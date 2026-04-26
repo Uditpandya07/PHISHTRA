@@ -1,0 +1,16 @@
+{
+  "pack_id": "sample-rules",
+  "version": "0.0.0",
+  "rules": [
+    {
+      "id": "sample-brand-keyword-examplebank",
+      "type": "brand_keyword",
+      "brand": "ExampleBank",
+      "keywords": ["examplebank"],
+      "official_domains": ["examplebank.test", "www.examplebank.test"],
+      "severity": "high",
+      "reason_code": "brand_impersonation"
+    }
+  ]
+}
+

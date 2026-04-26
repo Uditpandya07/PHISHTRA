@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  quality-gates:
+    name: Quality Gates
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate fixture formats
+        shell: pwsh
+        run: ./ci/scripts/validate-fixtures.ps1
+
+      - name: Check licenses
+        shell: pwsh
+        run: ./ci/scripts/check-licenses.ps1
+
+      - name: Check no telemetry dependencies
+        shell: pwsh
+        run: ./ci/scripts/check-no-telemetry-deps.ps1
+
+      - name: Check no network scanner behavior
+        shell: pwsh
+        run: ./ci/scripts/check-no-network-scanner.ps1
+
+      - name: Validate documentation links
+        shell: pwsh
+        run: ./ci/scripts/check-doc-links.ps1
+
+      - name: Run core tests
+        shell: pwsh
+        run: ./ci/scripts/run-core-tests.ps1
+

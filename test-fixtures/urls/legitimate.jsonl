@@ -1,0 +1,3 @@
+{"id":"legit-bank-example","url":"https://www.examplebank.test/login","expected_category":"legitimate","notes":"Synthetic legitimate banking fixture using reserved .test domain."}
+{"id":"legit-government-example","url":"https://services.gov.example.test/status","expected_category":"legitimate","notes":"Synthetic legitimate government fixture using reserved .test domain."}
+

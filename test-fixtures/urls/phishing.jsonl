@@ -1,0 +1,3 @@
+{"id":"phish-bank-keyword-unrelated-domain","url":"https://examplebank-login.attacker.test/verify","expected_category":"phishing","notes":"Synthetic brand impersonation fixture."}
+{"id":"phish-credential-path","url":"http://secure-update.example.test/login/verify-password","expected_category":"phishing","notes":"Synthetic credential collection fixture."}
+

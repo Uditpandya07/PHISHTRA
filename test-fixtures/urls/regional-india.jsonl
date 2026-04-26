@@ -1,0 +1,3 @@
+{"id":"india-upi-kyc-synthetic","url":"https://upi-kyc-update.attacker.test/verify","expected_category":"regional-india-phishing","notes":"Synthetic India-focused UPI/KYC phishing fixture."}
+{"id":"india-refund-synthetic","url":"https://refund-claim.attacker.test/pay","expected_category":"regional-india-phishing","notes":"Synthetic refund scam fixture."}
+

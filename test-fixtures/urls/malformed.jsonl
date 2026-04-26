@@ -1,0 +1,3 @@
+{"id":"empty-url","url":"","expected_category":"malformed","notes":"Parser should reject without panic."}
+{"id":"bad-port","url":"https://example.test:bad/login","expected_category":"malformed","notes":"Parser should reject invalid port."}
+

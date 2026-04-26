@@ -1,0 +1,94 @@
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*.swn
+
+# Logs
+*.log
+logs/
+
+# Rust
+/target/
+target-test/
+targetMd6pNS/
+Cargo.lock
+
+# Node/browser
+node_modules/
+dist/
+build/
+.turbo/
+.vite/
+*.tsbuildinfo
+
+# Python (models/training/eval)
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Android
+.gradle/
+local.properties
+*.apk
+*.aab
+
+# iOS/macOS
+DerivedData/
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+
+# Desktop packaging
+src-tauri/target/
+*.msi
+*.dmg
+*.deb
+*.rpm
+*.AppImage
+
+# Generated local packs and models
+*.pack
+*.onnx
+*.tflite
+*.sqlite
+*.db
+*.pt
+*.pth
+*.bin
+
+# Secrets and signing keys
+*.pem
+*.key
+*.p12
+*.keystore
+.env
+.env.*
+*.env
+
+# CI artifacts
+ci/scripts/*.ps1
+ci/scripts/*.bat
+
+# Compiled artifacts
+*.exe
+*.dll
+*.so
+*.dylib
+*.wasm
+*.class
+*.jar
+
+# IDE
+.project
+.classpath
+.settings/
+*.sublime-workspace
+*.sublime-project

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://phishguard.local/schemas/browser-message.schema.json",
+  "title": "BrowserMessage",
+  "type": "object",
+  "required": ["type"],
+  "properties": {
+    "type": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true
+}
+

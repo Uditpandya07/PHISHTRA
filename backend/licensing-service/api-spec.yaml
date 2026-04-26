@@ -1,0 +1,63 @@
+openapi: "3.0.0"
+info:
+  title: PhishGuard Licensing API
+  version: "0.1.0"
+  description: Placeholder API spec for the licensing service
+
+paths:
+  /api/v1/health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Service is healthy
+
+  /api/v1/licenses/generate:
+    post:
+      summary: Generate a new license key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                payment_txn_id:
+                  type: string
+                product_tier:
+                  type: string
+                  enum: [browser, android, desktop, ios]
+      responses:
+        "200":
+          description: License key generated
+
+  /api/v1/licenses/validate:
+    post:
+      summary: Validate a license key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                license_key:
+                  type: string
+                device_fingerprint:
+                  type: string
+      responses:
+        "200":
+          description: Validation result
+
+  /api/v1/licenses/regenerate:
+    post:
+      summary: Regenerate a license key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+      responses:
+        "200":
+          description: New license key generated
