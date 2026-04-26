@@ -215,6 +215,25 @@ Initial crate responsibilities:
 
 **Goal:** Create the initial solution shell before feature development begins. This sprint produces the folder structure, placeholder modules, documentation locations, CI skeleton, and test fixture scaffolding that all later sprints will build on.
 
+**Agent Owner(s):** `AGENT_INFRASTRUCTURE_CICD` (lead) · `AGENT_CORE_ENGINE` · `AGENT_BROWSER_EXTENSION` · `AGENT_ANDROID` · `AGENT_IOS` · `AGENT_DESKTOP` · `AGENT_BACKEND_LICENSING` · `AGENT_AI_ML` · `AGENT_RULEPACK_DATA`
+
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S0-T1 | All Agents — Engineering Lead approves |
+| S0-T2 | `AGENT_INFRASTRUCTURE_CICD` |
+| S0-T3 | `AGENT_CORE_ENGINE` |
+| S0-T4 | `AGENT_BROWSER_EXTENSION` |
+| S0-T5 | `AGENT_ANDROID` · `AGENT_IOS` · `AGENT_DESKTOP` |
+| S0-T6 | `AGENT_BROWSER_EXTENSION` |
+| S0-T7 | `AGENT_RULEPACK_DATA` · `AGENT_AI_ML` |
+| S0-T8 | `AGENT_INFRASTRUCTURE_CICD` |
+| S0-T9 | `AGENT_INFRASTRUCTURE_CICD` |
+| S0-T10 | `AGENT_INFRASTRUCTURE_CICD` |
+| S0-T11 | `AGENT_INFRASTRUCTURE_CICD` |
+| S0-T12 | `AGENT_BACKEND_LICENSING` |
+
 Tasks:
 
 | Task ID | Task | Detailed Deliverables |
@@ -281,6 +300,23 @@ Exit criteria:
 
 **Goal:** Build the first real core component: safe URL parsing and normalization. This absorbs the backlog items for URL parser/canonicalizer, public suffix/eTLD+1 handling, IDN/punycode/homograph groundwork, benchmark suite baseline, and fuzz suite baseline.
 
+**Agent Owner(s):** `AGENT_CORE_ENGINE` (all tasks)
+
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S1-T1 | `AGENT_CORE_ENGINE` |
+| S1-T2 | `AGENT_CORE_ENGINE` |
+| S1-T3 | `AGENT_CORE_ENGINE` |
+| S1-T4 | `AGENT_CORE_ENGINE` |
+| S1-T5 | `AGENT_CORE_ENGINE` |
+| S1-T6 | `AGENT_CORE_ENGINE` |
+| S1-T7 | `AGENT_CORE_ENGINE` |
+| S1-T8 | `AGENT_CORE_ENGINE` |
+| S1-T9 | `AGENT_CORE_ENGINE` · `AGENT_INFRASTRUCTURE_CICD` (fixture files in `test-fixtures/`) |
+| S1-T10 | `AGENT_CORE_ENGINE` |
+
 Tasks:
 
 | Task ID | Task | Detailed Deliverables |
@@ -335,6 +371,23 @@ Exit criteria:
 
 **Goal:** Convert normalized URLs into deterministic risk signals. This absorbs the backlog items for URL feature extraction, IDN/punycode/homograph detection, benchmark suite expansion, and inputs needed by brand impersonation matching.
 
+**Agent Owner(s):** `AGENT_CORE_ENGINE` (all tasks)
+
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S2-T1 | `AGENT_CORE_ENGINE` |
+| S2-T2 | `AGENT_CORE_ENGINE` |
+| S2-T3 | `AGENT_CORE_ENGINE` |
+| S2-T4 | `AGENT_CORE_ENGINE` |
+| S2-T5 | `AGENT_CORE_ENGINE` |
+| S2-T6 | `AGENT_CORE_ENGINE` |
+| S2-T7 | `AGENT_CORE_ENGINE` |
+| S2-T8 | `AGENT_CORE_ENGINE` |
+| S2-T9 | `AGENT_CORE_ENGINE` |
+| S2-T10 | `AGENT_CORE_ENGINE` · `AGENT_INFRASTRUCTURE_CICD` (snapshot fixture files) |
+
 Tasks:
 
 | Task ID | Task | Detailed Deliverables |
@@ -384,6 +437,23 @@ Exit criteria:
 ### Sprint 3: Rule Engine and Local Rule Format
 
 **Goal:** Build local rule matching without external threat services. This absorbs the backlog items for rule engine, brand impersonation matching, user allow/block list policy, rule source schema, binary pack format candidate, pack compiler prototype, and rule-engine fuzz/performance tests.
+
+**Agent Owner(s):** `AGENT_CORE_ENGINE` (lead) · `AGENT_RULEPACK_DATA`
+
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S3-T1 | `AGENT_CORE_ENGINE` |
+| S3-T2 | `AGENT_RULEPACK_DATA` (schema in `rulepacks/schemas/`) · `AGENT_CORE_ENGINE` (validates in `pg-rules`) |
+| S3-T3 | `AGENT_CORE_ENGINE` |
+| S3-T4 | `AGENT_CORE_ENGINE` |
+| S3-T5 | `AGENT_CORE_ENGINE` |
+| S3-T6 | `AGENT_CORE_ENGINE` |
+| S3-T7 | `AGENT_CORE_ENGINE` |
+| S3-T8 | `AGENT_CORE_ENGINE` |
+| S3-T9 | `AGENT_CORE_ENGINE` (`crates/pg-rules/src/compiler.rs`) · `AGENT_RULEPACK_DATA` (`rulepacks/compiler/`) |
+| S3-T10 | `AGENT_RULEPACK_DATA` |
 
 Tasks:
 
@@ -441,6 +511,23 @@ Exit criteria:
 ### Sprint 4: Decision Policy, Explanation Engine, and Core Scan API
 
 **Goal:** Convert parser output, features, rules, and optional model placeholders into user-facing risk decisions. This absorbs the backlog items for decision policy, explanation mapping, offline model adapter placeholder, golden corpus tests, and benchmark suite expansion.
+
+**Agent Owner(s):** `AGENT_CORE_ENGINE` (lead) · `AGENT_AI_ML` · `AGENT_INFRASTRUCTURE_CICD`
+
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S4-T1 | `AGENT_CORE_ENGINE` |
+| S4-T2 | `AGENT_CORE_ENGINE` |
+| S4-T3 | `AGENT_CORE_ENGINE` |
+| S4-T4 | `AGENT_CORE_ENGINE` |
+| S4-T5 | `AGENT_CORE_ENGINE` |
+| S4-T6 | `AGENT_CORE_ENGINE` |
+| S4-T7 | `AGENT_CORE_ENGINE` (trait definition) · `AGENT_AI_ML` (future implementation) |
+| S4-T8 | `AGENT_CORE_ENGINE` |
+| S4-T9 | `AGENT_CORE_ENGINE` (harness code) · `AGENT_INFRASTRUCTURE_CICD` (CI wiring + fixture files) |
+| S4-T10 | `AGENT_CORE_ENGINE` · `AGENT_INFRASTRUCTURE_CICD` (benchmark baseline tracking) |
 
 Tasks:
 
@@ -500,6 +587,8 @@ Exit criteria:
 
 **Goal:** Build the offline pack system that replaces external APIs.
 
+**Agent Owner(s):** `AGENT_CORE_ENGINE` (lead — `pg-update` crate) · `AGENT_RULEPACK_DATA` (dev signing key workflow, pack provenance fields, corrupted/invalid pack test fixtures)
+
 Tasks:
 
 - Implement `pg-update` crate.
@@ -540,6 +629,8 @@ Exit criteria:
 ### Sprint 6: Storage, Diagnostics, and Core API Stabilization
 
 **Goal:** Prepare core services for platform integration.
+
+**Agent Owner(s):** `AGENT_CORE_ENGINE` (all tasks — `pg-storage`, diagnostics, WASM build, native FFI design, `pg-core` API stabilization)
 
 Tasks:
 
@@ -584,6 +675,23 @@ Exit criteria:
 ### Sprint 6.5: Licensing Service Backend
 
 **Goal:** Build and deploy the licensing control portal that enables monetisation. Users purchase license keys from the portal (or from inside the app), and those keys unlock a 30-day free-use limit. The service enforces device binding so a single license cannot be used on multiple devices simultaneously, and supports key regeneration for users who forget their keys.
+
+**Agent Owner(s):** `AGENT_BACKEND_LICENSING` (all tasks)
+
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S6_5-T1 | `AGENT_BACKEND_LICENSING` |
+| S6_5-T2 | `AGENT_BACKEND_LICENSING` |
+| S6_5-T3 | `AGENT_BACKEND_LICENSING` |
+| S6_5-T4 | `AGENT_BACKEND_LICENSING` |
+| S6_5-T5 | `AGENT_BACKEND_LICENSING` |
+| S6_5-T6 | `AGENT_BACKEND_LICENSING` |
+| S6_5-T7 | `AGENT_BACKEND_LICENSING` |
+| S6_5-T8 | `AGENT_BACKEND_LICENSING` |
+| S6_5-T9 | `AGENT_BACKEND_LICENSING` |
+| S6_5-T10 | `AGENT_BACKEND_LICENSING` |
 
 Tasks:
 
@@ -641,6 +749,22 @@ Exit criteria:
 
 **Goal:** Embed the license unlock flow into every platform app so users can activate, validate, and (if expired) renew their license from inside the app, as well as regenerate a forgotten key. This sprint runs as a cross-cutting activity integrated into each platform build.
 
+**Agent Owner(s):** `AGENT_BACKEND_LICENSING` (crate lead) · `AGENT_BROWSER_EXTENSION` · `AGENT_ANDROID` · `AGENT_IOS` · `AGENT_DESKTOP` · `AGENT_INFRASTRUCTURE_CICD`
+
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S6_75-T1 | `AGENT_BACKEND_LICENSING` (shared contract definition) |
+| S6_75-T2 | `AGENT_BACKEND_LICENSING` (`crates/pg-license/`) |
+| S6_75-T3 | `AGENT_BACKEND_LICENSING` (device fingerprint logic in `pg-license`) |
+| S6_75-T4 | `AGENT_BACKEND_LICENSING` (local cache in `pg-license`) |
+| S6_75-T5 | `AGENT_BROWSER_EXTENSION` · `AGENT_ANDROID` · `AGENT_IOS` · `AGENT_DESKTOP` (each platform integrates enforcement gate) |
+| S6_75-T6 | `AGENT_BROWSER_EXTENSION` · `AGENT_ANDROID` · `AGENT_IOS` · `AGENT_DESKTOP` (per-platform activation UI) |
+| S6_75-T7 | `AGENT_BROWSER_EXTENSION` · `AGENT_ANDROID` · `AGENT_IOS` · `AGENT_DESKTOP` (per-platform regeneration flow) |
+| S6_75-T8 | `AGENT_BROWSER_EXTENSION` · `AGENT_ANDROID` · `AGENT_IOS` · `AGENT_DESKTOP` (per-platform license state badge) |
+| S6_75-T9 | `AGENT_INFRASTRUCTURE_CICD` |
+
 Tasks:
 
 | Task ID | Task | Detailed Deliverables |
@@ -690,6 +814,8 @@ Exit criteria:
 
 **Goal:** Build the extension plumbing before visual polish.
 
+**Agent Owner(s):** `AGENT_BROWSER_EXTENSION` (all tasks) · `AGENT_INFRASTRUCTURE_CICD` (privacy no-network test harness)
+
 Tasks:
 
 - Scaffold Chrome/Edge Manifest V3 extension.
@@ -730,6 +856,8 @@ Exit criteria:
 ### Sprint 8: Browser Warning Flow and Override Mechanics
 
 **Goal:** Implement behavior-first warning and override flow.
+
+**Agent Owner(s):** `AGENT_BROWSER_EXTENSION` (all tasks)
 
 Tasks:
 
@@ -772,6 +900,8 @@ Exit criteria:
 
 **Goal:** Add the remaining browser MVP product surfaces.
 
+**Agent Owner(s):** `AGENT_BROWSER_EXTENSION` (all tasks)
+
 Tasks:
 
 - Implement popup URL scanner.
@@ -810,6 +940,8 @@ Exit criteria:
 ### Sprint 10: Browser UI Polish, Accessibility, and Store Readiness
 
 **Goal:** Move browser MVP from functional to release candidate.
+
+**Agent Owner(s):** `AGENT_BROWSER_EXTENSION` (lead — UI polish, accessibility, store assets, release build) · `AGENT_INFRASTRUCTURE_CICD` (production no-network test, no-telemetry check, package size gate)
 
 Tasks:
 
@@ -859,6 +991,8 @@ Exit criteria:
 
 **Goal:** Build Android foundation and Rust core integration.
 
+**Agent Owner(s):** `AGENT_ANDROID` (all tasks — app scaffold, JNI bridge, storage adapter, manual scanner service)
+
 Tasks:
 
 - Scaffold Android app with Kotlin and Compose.
@@ -894,6 +1028,8 @@ Exit criteria:
 ### Sprint 12: Android Platform Services
 
 **Goal:** Build Android link input services before final UI.
+
+**Agent Owner(s):** `AGENT_ANDROID` (all tasks — share target, QR scanner, notification listener, VPN/DNS feasibility)
 
 Tasks:
 
@@ -935,6 +1071,8 @@ Exit criteria:
 
 **Goal:** Build Android user-facing flows.
 
+**Agent Owner(s):** `AGENT_ANDROID` (all tasks — Compose UI screens, permission onboarding, accessibility)
+
 Tasks:
 
 - Implement scanner screen.
@@ -973,6 +1111,8 @@ Exit criteria:
 ### Sprint 14: Android Hardening and Beta Candidate
 
 **Goal:** Prepare Android for beta testing.
+
+**Agent Owner(s):** `AGENT_ANDROID` (lead — profiling, signing, Play Store review) · `AGENT_INFRASTRUCTURE_CICD` (final no-network CI validation, golden corpus Android run)
 
 Tasks:
 
@@ -1017,6 +1157,8 @@ Exit criteria:
 
 **Goal:** Build desktop foundation before UI polish.
 
+**Agent Owner(s):** `AGENT_DESKTOP` (all tasks — Tauri scaffold, Rust core link, SQLite storage, tray shell, signed updater)
+
 Tasks:
 
 - Scaffold desktop app, preferably Tauri unless decision changes.
@@ -1054,6 +1196,8 @@ Exit criteria:
 
 **Goal:** Add desktop services that extend browser protection.
 
+**Agent Owner(s):** `AGENT_DESKTOP` (lead — native messaging host, clipboard scanner, warning notifications) · `AGENT_BROWSER_EXTENSION` (browser side of native messaging contract, per `packages/browser-shared/`)
+
 Tasks:
 
 - Implement native messaging host.
@@ -1089,6 +1233,8 @@ Exit criteria:
 ### Sprint 17: Desktop UI, Installer, and Beta Candidate
 
 **Goal:** Package desktop MVP for Windows beta.
+
+**Agent Owner(s):** `AGENT_DESKTOP` (lead — UI, installer, tray actions, release build) · `AGENT_INFRASTRUCTURE_CICD` (installer smoke test, memory/CPU benchmark gate, no-telemetry dep check)
 
 Tasks:
 
@@ -1133,6 +1279,8 @@ Exit criteria:
 
 **Goal:** Validate iOS scope and build the basic scanner app.
 
+**Agent Owner(s):** `AGENT_IOS` (all tasks — SwiftUI scaffold, Core FFI integration, manual scanner, feasibility research for Safari/SMS)
+
 Tasks:
 
 - Scaffold iOS app.
@@ -1167,6 +1315,8 @@ Exit criteria:
 ### Sprint 19: iOS Extensions and UI
 
 **Goal:** Build platform-allowed iOS protection surfaces.
+
+**Agent Owner(s):** `AGENT_IOS` (all tasks — share extension, QR scanner, Safari extension if approved, SMS filter if approved, result/warning UI) · `AGENT_INFRASTRUCTURE_CICD` (App Store privacy label CI check)
 
 Tasks:
 
@@ -1210,6 +1360,8 @@ Exit criteria:
 
 **Goal:** Improve relevance for India-first launch without cloud dependency.
 
+**Agent Owner(s):** `AGENT_RULEPACK_DATA` (lead — India brand allowlists, bank/govt/payment patterns, scam templates, legitimate corpus) · `AGENT_INFRASTRUCTURE_CICD` (CI pack activation tests, false-positive rate gate)
+
 Tasks:
 
 - Build India brand allowlist source.
@@ -1246,6 +1398,8 @@ Exit criteria:
 
 **Goal:** Prepare warnings for broader non-technical users.
 
+**Agent Owner(s):** `AGENT_BROWSER_EXTENSION` · `AGENT_ANDROID` · `AGENT_IOS` · `AGENT_DESKTOP` (each owns localization integration in their platform) · `AGENT_INFRASTRUCTURE_CICD` (missing-string CI check, layout overflow check)
+
 Tasks:
 
 - Create localization string framework.
@@ -1281,6 +1435,8 @@ Exit criteria:
 ### Sprint 22: Cross-Platform Release Candidate
 
 **Goal:** Stabilize builds and prevent regressions before broader beta.
+
+**Agent Owner(s):** All Agents — each agent owns the release gate checklist for their platform. `AGENT_INFRASTRUCTURE_CICD` coordinates the cross-platform gate CI job. `AGENT_RULEPACK_DATA` owns pack signing and release. `AGENT_AI_ML` provides model evaluation report.
 
 Tasks:
 
