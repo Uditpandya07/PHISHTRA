@@ -13,7 +13,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@fcb68c157cf6e6e5a39e1ae59ab63d50cb81b61a  # stable 2026-04
+        with:
+          components: rustfmt, clippy
 
       - name: Validate fixture formats
         shell: pwsh
@@ -35,7 +40,40 @@ jobs:
         shell: pwsh
         run: ./ci/scripts/check-doc-links.ps1
 
-      - name: Run core tests
+      - name: Run core tests (including golden corpus)
         shell: pwsh
         run: ./ci/scripts/run-core-tests.ps1
 
+  golden-corpus:
+    name: Golden Corpus Evaluation
+    runs-on: windows-latest
+    needs: quality-gates
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@fcb68c157cf6e6e5a39e1ae59ab63d50cb81b61a  # stable 2026-04
+
+      - name: Run golden corpus evaluation with verbose output
+        shell: pwsh
+        run: |
+          ./ci/scripts/run-core-tests.ps1
+
+  benchmark:
+    name: Benchmark Regression Check
+    runs-on: windows-latest
+    needs: quality-gates
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@fcb68c157cf6e6e5a39e1ae59ab63d50cb81b61a  # stable 2026-04
+
+      - name: Run benchmark regression check
+        shell: pwsh
+        run: ./ci/scripts/benchmark-regression.ps1

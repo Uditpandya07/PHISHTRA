@@ -1,0 +1,20 @@
+{"id":"port-standard-443","url":"https://example.test:443/path","expected_category":"legitimate","expected_risk":"safe","expected_reasons":[],"notes":"HTTPS URL with explicit standard port 443."}
+{"id":"port-standard-80","url":"http://example.test:80/path","expected_category":"legitimate","expected_risk":"safe","expected_reasons":[],"notes":"HTTP URL with explicit standard port 80."}
+{"id":"port-custom-high","url":"https://example.test:8443/api","expected_category":"legitimate","expected_risk":"safe","expected_reasons":[],"notes":"HTTPS URL with alternative TLS port 8443."}
+{"id":"port-custom-mid","url":"http://example.test:8080/app","expected_category":"legitimate","expected_risk":"safe","expected_reasons":[],"notes":"HTTP URL with common development port 8080."}
+{"id":"port-unusual-large","url":"http://example.test:65535/resource","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL with maximum valid port number 65535."}
+{"id":"port-unusual-small","url":"http://example.test:1/resource","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL with minimum non-zero port number 1."}
+{"id":"port-database-common","url":"https://example.test:5432/db","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default PostgreSQL port 5432."}
+{"id":"port-mail-smtp","url":"http://example.test:25/mail","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default SMTP port 25."}
+{"id":"port-mail-pop3","url":"http://example.test:110/mail","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default POP3 port 110."}
+{"id":"port-mail-imap","url":"http://example.test:143/mail","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default IMAP port 143."}
+{"id":"port-ssh","url":"http://example.test:22/ssh","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default SSH port 22."}
+{"id":"port-ftp","url":"http://example.test:21/ftp","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default FTP port 21."}
+{"id":"port-mysql","url":"http://example.test:3306/db","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default MySQL port 3306."}
+{"id":"port-redis","url":"http://example.test:6379/cache","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default Redis port 6379."}
+{"id":"port-mongodb","url":"http://example.test:27017/db","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default MongoDB port 27017."}
+{"id":"port-elasticsearch","url":"http://example.test:9200/search","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default Elasticsearch port 9200."}
+{"id":"port-dns","url":"http://example.test:53/dns","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default DNS port 53."}
+{"id":"port-rdp","url":"http://example.test:3389/remote","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default RDP port 3389."}
+{"id":"port-smtps","url":"https://example.test:465/mail","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default SMTPS port 465."}
+{"id":"port-telnet","url":"http://example.test:23/telnet","expected_category":"suspicious","expected_risk":"low","expected_reasons":["unusual_port"],"notes":"URL using default telnet port 23."}

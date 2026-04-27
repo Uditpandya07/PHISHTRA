@@ -1,3 +1,2 @@
-{"id":"phish-bank-keyword-unrelated-domain","url":"https://examplebank-login.attacker.test/verify","expected_category":"phishing","notes":"Synthetic brand impersonation fixture."}
-{"id":"phish-credential-path","url":"http://secure-update.example.test/login/verify-password","expected_category":"phishing","notes":"Synthetic credential collection fixture."}
-
+{"id":"phish-bank-keyword-unrelated-domain","url":"https://examplebank-login.attacker.test/verify","expected_category":"phishing","expected_risk":"high","expected_reasons":["suspicious_host_tokens","suspicious_path_tokens"],"notes":"Synthetic brand impersonation fixture. Host contains 'examplebank-login', path contains 'verify'."}
+{"id":"phish-credential-path","url":"http://secure-update.example.test/login/verify-password","expected_category":"phishing","expected_risk":"medium","expected_reasons":["missing_https","login_via_untrusted_host"],"notes":"Synthetic credential collection fixture. HTTP + login on untrusted host elevates to medium."}

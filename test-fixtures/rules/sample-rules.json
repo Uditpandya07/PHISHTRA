@@ -1,16 +1,52 @@
 {
   "pack_id": "sample-rules",
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "schema_version": "1.0.0",
+  "description": "Sample rule pack for testing",
   "rules": [
     {
-      "id": "sample-brand-keyword-examplebank",
-      "type": "brand_keyword",
-      "brand": "ExampleBank",
-      "keywords": ["examplebank"],
-      "official_domains": ["examplebank.test", "www.examplebank.test"],
+      "id": "sample-brand-impersonation-examplebank",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
       "severity": "high",
-      "reason_code": "brand_impersonation"
+      "description": "Detect ExampleBank impersonation",
+      "brand_name": "ExampleBank",
+      "keywords": ["examplebank"],
+      "official_domains": ["examplebank.test", "www.examplebank.test"]
+    },
+    {
+      "id": "sample-exact-block-evil",
+      "type": "exact_domain",
+      "category": "official_block",
+      "severity": "critical",
+      "description": "Block known evil domain",
+      "domain": "evil-phishing.test"
+    },
+    {
+      "id": "sample-suffix-block-freehost",
+      "type": "suffix_domain",
+      "category": "official_block",
+      "severity": "high",
+      "description": "Block free hosting abuse",
+      "suffix_domain": "freehosting.test"
+    },
+    {
+      "id": "sample-url-hash-malware",
+      "type": "url_hash",
+      "category": "malware_download",
+      "severity": "critical",
+      "description": "Block known malware URL hash",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "hash_algorithm": "sha256"
+    },
+    {
+      "id": "sample-pattern-suspicious-login",
+      "type": "pattern",
+      "category": "suspicious_pattern",
+      "severity": "medium",
+      "description": "Suspicious login path pattern",
+      "pattern": "login|verify|secure",
+      "match_on": "path"
     }
   ]
 }
-

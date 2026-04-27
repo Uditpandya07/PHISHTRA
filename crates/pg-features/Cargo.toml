@@ -8,3 +8,16 @@ repository.workspace = true
 [lib]
 path = "src/lib.rs"
 
+[dependencies]
+pg-url = { path = "../pg-url" }
+serde = { version = "1", features = ["derive"] }
+unicode-script = "0.5"
+idna = { version = "1", features = ["compiled_data"] }
+
+[dev-dependencies]
+serde_json = "1"
+criterion = { version = "0.5", features = ["html_reports"] }
+
+[[bench]]
+name = "features_benchmarks"
+harness = false

@@ -1,3 +1,2 @@
-{"id":"india-upi-kyc-synthetic","url":"https://upi-kyc-update.attacker.test/verify","expected_category":"regional-india-phishing","notes":"Synthetic India-focused UPI/KYC phishing fixture."}
-{"id":"india-refund-synthetic","url":"https://refund-claim.attacker.test/pay","expected_category":"regional-india-phishing","notes":"Synthetic refund scam fixture."}
-
+{"id":"india-upi-kyc-synthetic","url":"https://upi-kyc-update.attacker.test/verify","expected_category":"regional-india-phishing","expected_risk":"high","expected_reasons":["suspicious_host_tokens","suspicious_path_tokens"],"notes":"Synthetic India-focused UPI/KYC phishing fixture. Host contains 'upi-kyc-update', path contains 'verify'."}
+{"id":"india-refund-synthetic","url":"https://refund-claim.attacker.test/pay","expected_category":"regional-india-phishing","expected_risk":"high","expected_reasons":["suspicious_host_tokens"],"notes":"Synthetic refund scam fixture. Host contains 'refund-claim', path contains 'pay'."}

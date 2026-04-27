@@ -1,0 +1,158 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://phishguard.app/schemas/rules.schema.json",
+  "title": "PhishGuard Rule Pack Schema",
+  "description": "Schema for PhishGuard AI source rule packs. Defines the JSON format for authoring local detection rules used by the pg-rules compiler.",
+  "type": "object",
+  "required": ["pack_id", "version", "schema_version", "rules"],
+  "properties": {
+    "pack_id": {
+      "type": "string",
+      "description": "Unique identifier for this rule pack (e.g., 'base-rules', 'india-regional-v1').",
+      "pattern": "^[a-z0-9_-]+$"
+    },
+    "version": {
+      "type": "string",
+      "description": "Semantic version of this rule pack (e.g., '1.0.0').",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "schema_version": {
+      "type": "string",
+      "description": "Version of the schema used by this pack.",
+      "enum": ["1.0.0"]
+    },
+    "description": {
+      "type": "string",
+      "description": "Human-readable description of this rule pack."
+    },
+    "author": {
+      "type": "string",
+      "description": "Name of the organization or team that authored this pack."
+    },
+    "rules": {
+      "type": "array",
+      "description": "Array of rule definitions. Each rule can be one of several types.",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "severity", "description"],
+        "oneOf": [
+          { "$ref": "#/definitions/exact_domain_rule" },
+          { "$ref": "#/definitions/suffix_domain_rule" },
+          { "$ref": "#/definitions/url_hash_rule" },
+          { "$ref": "#/definitions/brand_rule" },
+          { "$ref": "#/definitions/pattern_rule" }
+        ]
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Optional metadata about the pack.",
+      "properties": {
+        "created": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "target_platforms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["all", "browser", "android", "ios", "desktop"]
+          }
+        },
+        "reference": {
+          "type": "string",
+          "description": "URL or reference to threat intel source."
+        }
+      }
+    }
+  },
+  "definitions": {
+    "exact_domain_rule": {
+      "type": "object",
+      "required": ["id", "type", "severity", "description", "domain"],
+      "properties": {
+        "id": { "type": "string", "description": "Unique rule identifier." },
+        "type": { "type": "string", "enum": ["exact_domain"] },
+        "category": { "type": "string", "enum": ["official_allow", "official_block", "malware_download"] },
+        "severity": { "$ref": "#/definitions/severity" },
+        "description": { "type": "string" },
+        "domain": { "type": "string", "description": "The exact domain to match (e.g., 'evil-phishing.com')." }
+      }
+    },
+    "suffix_domain_rule": {
+      "type": "object",
+      "required": ["id", "type", "severity", "description", "suffix_domain"],
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["suffix_domain"] },
+        "category": { "type": "string", "enum": ["official_block", "suspicious_pattern", "malware_download"] },
+        "severity": { "$ref": "#/definitions/severity" },
+        "description": { "type": "string" },
+        "suffix_domain": { "type": "string", "description": "Domain suffix to match (matches any subdomain, e.g., '.evil.com' matches 'a.evil.com')." }
+      }
+    },
+    "url_hash_rule": {
+      "type": "object",
+      "required": ["id", "type", "severity", "description", "hash", "hash_algorithm"],
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["url_hash"] },
+        "category": { "type": "string", "enum": ["official_block", "malware_download"] },
+        "severity": { "$ref": "#/definitions/severity" },
+        "description": { "type": "string" },
+        "hash": { "type": "string", "description": "Hex-encoded SHA-256 hash of the canonical URL." },
+        "hash_algorithm": { "type": "string", "enum": ["sha256"], "description": "Hash algorithm used." }
+      }
+    },
+    "brand_rule": {
+      "type": "object",
+      "required": ["id", "type", "severity", "description", "brand_name", "keywords", "official_domains"],
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["brand_impersonation"] },
+        "category": { "type": "string", "enum": ["brand_impersonation"] },
+        "severity": { "$ref": "#/definitions/severity" },
+        "description": { "type": "string" },
+        "brand_name": { "type": "string", "description": "Official brand name (e.g., 'PayPal', 'Google')." },
+        "keywords": {
+          "type": "array",
+          "description": "Keywords that indicate this brand in URLs.",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "official_domains": {
+          "type": "array",
+          "description": "Domains officially owned by this brand.",
+          "items": { "type": "string" },
+          "minItems": 1
+        }
+      }
+    },
+    "pattern_rule": {
+      "type": "object",
+      "required": ["id", "type", "severity", "description", "pattern"],
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["pattern"] },
+        "category": { "type": "string", "enum": ["suspicious_pattern", "shortener", "redirector", "malware_download"] },
+        "severity": { "$ref": "#/definitions/severity" },
+        "description": { "type": "string" },
+        "pattern": { "type": "string", "description": "A safe regex pattern (complexity-guarded)." },
+        "match_on": {
+          "type": "string",
+          "enum": ["host", "path", "full_url"],
+          "description": "Which URL component to match against."
+        }
+      }
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["safe", "low", "medium", "high", "critical"],
+      "description": "Risk severity level."
+    }
+  }
+}

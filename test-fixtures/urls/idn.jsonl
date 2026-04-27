@@ -1,0 +1,30 @@
+{"id":"idn-simple-cyrillic","url":"https://пример.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with Cyrillic Unicode domain name."}
+{"id":"idn-simple-chinese","url":"https://例子.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with Chinese (Simplified) Unicode domain name."}
+{"id":"idn-simple-japanese","url":"https://例え.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with Japanese Unicode domain name."}
+{"id":"idn-simple-korean","url":"https://실례.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with Korean Unicode domain name."}
+{"id":"idn-simple-arabic","url":"https://مثال.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with Arabic Unicode domain name."}
+{"id":"idn-simple-hindi","url":"https://उदाहरण.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with Hindi Unicode domain name."}
+{"id":"idn-german-umlaut","url":"https://münchen.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with German umlaut Unicode domain name."}
+{"id":"idn-french-accent","url":"https://café.test/menu","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with French accented Unicode domain name."}
+{"id":"idn-mixed-labels","url":"https://example.пример.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with mixed ASCII and Unicode labels."}
+{"id":"idn-diacritic-combining","url":"https://éxample.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with combining diacritical marks in domain."}
+{"id":"punycode-encoded-cyrillic","url":"https://xn--e1afmkfd.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"Punycode representation of Cyrillic domain имя.test."}
+{"id":"punycode-encoded-chinese","url":"https://xn--fsqu00a.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"Punycode representation of Chinese domain 例子.test."}
+{"id":"punycode-encoded-japanese","url":"https://xn--r8jz45g.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"Punycode representation of Japanese domain 例え.test."}
+{"id":"punycode-encoded-hindi","url":"https://xn--p1b6ci4b4b3e.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"Punycode representation of Hindi domain उदाहरण.test."}
+{"id":"punycode-mixed-with-ascii","url":"https://xn--e1afmkfd.xn--p1ai/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"Punycode-only domain with multiple non-ASCII labels."}
+{"id":"homograph-latin-cyrillic-a","url":"https://аррӏе.test/verify","expected_category":"idn","expected_risk":"medium","expected_reasons":["homograph_attack","mixed_script"],"notes":"Homograph attack using Cyrillic letters that resemble Latin 'apple'."}
+{"id":"homograph-latin-cyrillic-o","url":"https://g00gle.test/login","expected_category":"idn","expected_risk":"medium","expected_reasons":["homograph_attack","suspicious_keywords"],"notes":"Homograph using digit zero instead of letter 'o' combined with Cyrillic."}
+{"id":"homograph-mixed-script","url":"https://раypal.test/signin","expected_category":"idn","expected_risk":"high","expected_reasons":["homograph_attack","mixed_script","brand_impersonation"],"notes":"Homograph: Cyrillic 'р' and 'а' mixed with Latin 'ypal' to mimic PayPal."}
+{"id":"homograph-cyrillic-e","url":"https://еxample.test/verify","expected_category":"idn","expected_risk":"medium","expected_reasons":["homograph_attack","mixed_script"],"notes":"Homograph using Cyrillic 'е' (U+0435) instead of Latin 'e' (U+0065)."}
+{"id":"idn-subdomain","url":"https://idn.пример.test/page","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with Unicode subdomain and ASCII parent domain."}
+{"id":"idn-deep-path","url":"https://пример.test/русский/путь/документ.html","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with Unicode domain and Unicode path segments."}
+{"id":"idn-query-params","url":"https://пример.test/search?q=запрос&lang=ru","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with Unicode domain and Unicode query parameters."}
+{"id":"idn-fragment","url":"https://пример.test/page#раздел","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with Unicode domain and Unicode fragment identifier."}
+{"id":"idn-greek","url":"https://παράδειγμα.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with Greek Unicode domain name."}
+{"id":"idn-thai","url":"https://ตัวอย่าง.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with Thai Unicode domain name."}
+{"id":"idn-emoji-domain","url":"https://🛑.test/stop","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"URL with emoji in domain (edge case for homograph detection)."}
+{"id":"punycode-encoded-german","url":"https://xn--mnchen-3ya.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"Punycode representation of German domain münchen.test."}
+{"id":"punycode-encoded-french","url":"https://xn--caf-dma.test/menu","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"Punycode representation of French accented domain."}
+{"id":"idn-punycode-roundtrip","url":"https://xn--e1afmkfd.xn--80akhbyknj4f.test","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"Complex round-trip IDN with multiple punycode labels."}
+{"id":"idn-label-length-boundary","url":"https://ăb̆c̆d̆ĕf̆ğh̆ĭj̆k̆l̆m̆.test/path","expected_category":"idn","expected_risk":"low","expected_reasons":[],"notes":"IDN label approaching length limits with combining characters."}

@@ -1,3 +1,30 @@
-{"id":"empty-url","url":"","expected_category":"malformed","notes":"Parser should reject without panic."}
-{"id":"bad-port","url":"https://example.test:bad/login","expected_category":"malformed","notes":"Parser should reject invalid port."}
-
+{"id":"empty-url","url":"","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"Parser should reject without panic."}
+{"id":"bad-port","url":"https://example.test:bad/login","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"Parser should reject invalid port."}
+{"id":"missing-host","url":"https:///path/to/resource","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL with missing host, only path."}
+{"id":"invalid-scheme","url":"ftp://example.test/resource","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL with unsupported scheme (ftp)."}
+{"id":"double-encoded","url":"https://example.test/%252Fpath%252Fto%252Fresource","expected_category":"malformed","expected_risk":"safe","expected_reasons":[],"notes":"Double percent-encoded URL. Parser should safely decode."}
+{"id":"invalid-percent-encoding","url":"https://example.test/%GGpath","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"Invalid percent-encoding sequence (%GG is not valid hex)."}
+{"id":"truncated-percent","url":"https://example.test/%2","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"Truncated percent-encoding sequence."}
+{"id":"port-out-of-range","url":"https://example.test:99999/path","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"Port number exceeds maximum valid range (65535)."}
+{"id":"negative-port","url":"https://example.test:-1/path","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"Negative port number."}
+{"id":"zero-port","url":"https://example.test:0/path","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"Port number is zero, which is invalid."}
+{"id":"empty-port","url":"https://example.test:/path","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"Port with colon but empty value."}
+{"id":"punycode-invalid","url":"https://xn--invalid/path","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"Invalid punycode label (too short/truncated)."}
+{"id":"multiple-at-signs","url":"https://user:pass@evil@example.test/login","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL with multiple @ signs creating ambiguous authority."}
+{"id":"space-in-url","url":"https://example.test/path with spaces/file.html","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL containing raw spaces (should be percent-encoded)."}
+{"id":"newline-in-url","url":"https://example.test/path\n/to/resource","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL containing newline character."}
+{"id":"tab-in-url","url":"https://example.test/path\t/to/resource","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL containing tab character."}
+{"id":"unicode-raw","url":"https://example.test/path/café/menu","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL with raw unicode in path (should be percent-encoded)."}
+{"id":"null-byte","url":"https://example.test/path%00/to/resource","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL with null byte percent-encoded in path."}
+{"id":"invalid-ipv6-brackets","url":"https://[::1/path","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"IPv6 literal with missing closing bracket."}
+{"id":"invalid-ipv6-missing-brackets","url":"https://::1/path","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"IPv6 literal without required brackets."}
+{"id":"double-scheme","url":"https://https://example.test/path","expected_category":"malformed","expected_risk":"safe","expected_reasons":[],"notes":"URL with repeated scheme prefix. Parser may treat as valid but unusual."}
+{"id":"scheme-only","url":"https://","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL with only scheme and colon, no authority or path."}
+{"id":"too-many-dots","url":"https://example.....test/path","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL with repeated consecutive dots in domain."}
+{"id":"fragment-before-query","url":"https://example.test/page#frag?query=value","expected_category":"malformed","expected_risk":"safe","expected_reasons":[],"notes":"Fragment identifier appears before query string. May parse but unusual."}
+{"id":"backslash-in-path","url":"https://example.test/path\\to\\resource","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL with backslash in path instead of forward slash."}
+{"id":"trailing-dot-domain","url":"https://example.com./path","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL with trailing dot after hostname."}
+{"id":"encoded-null-in-domain","url":"https://example%00.com/path","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL with null byte encoded in domain part."}
+{"id":"empty-label-domain","url":"https://example..com/path","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL with consecutive dots creating an empty label."}
+{"id":"port-with-spaces","url":"https://example.test:80 /path","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL with space between port and path."}
+{"id":"partial-percent-end","url":"https://example.test/path%","expected_category":"malformed","expected_risk":"error","expected_reasons":[],"notes":"URL ending with incomplete percent encoding."}

@@ -1,0 +1,4 @@
+{"id":"qr-phishing-url","url":"https://bit.ly/3xK9mN2","expected_category":"phishing","expected_risk":"medium","expected_reasons":["shortened_url","suspicious_redirect"],"notes":"Synthetic QR-code scanned shortened URL (anonymous)."}
+{"id":"qr-idn-scam","url":"https://xn--80akhbybc2b.test/verify","expected_category":"phishing","expected_risk":"medium","expected_reasons":["punycode_present","suspicious_keywords"],"notes":"Synthetic QR-code scanned IDN homograph URL."}
+{"id":"qr-legitimate","url":"https://restaurant.example.test/menu","expected_category":"legitimate","expected_risk":"safe","expected_reasons":[],"notes":"Synthetic QR-code scanned legitimate restaurant menu URL."}
+{"id":"qr-payment","url":"https://pay.upi.test/merchant?txn=abc123","expected_category":"legitimate","expected_risk":"safe","expected_reasons":[],"notes":"Synthetic QR-code scanned UPI payment URL."}

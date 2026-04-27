@@ -1,0 +1,253 @@
+{
+  "pack_id": "base-rules-v1",
+  "version": "1.0.0",
+  "schema_version": "1.0.0",
+  "description": "Base rule pack for PhishGuard AI. Covers common phishing, brand impersonation, shorteners, redirectors, and malware download patterns.",
+  "author": "PhishGuard Engineering",
+  "metadata": {
+    "created": "2026-04-26T00:00:00Z",
+    "target_platforms": ["all"],
+    "reference": "https://phishguard.app/docs/rule-packs/base-v1"
+  },
+  "rules": [
+    {
+      "id": "block-known-malware-1",
+      "type": "exact_domain",
+      "category": "malware_download",
+      "severity": "critical",
+      "description": "Known malware distribution domain",
+      "domain": "malware-dist.example.test"
+    },
+    {
+      "id": "block-phishing-1",
+      "type": "exact_domain",
+      "category": "official_block",
+      "severity": "critical",
+      "description": "Known phishing domain targeting banking credentials",
+      "domain": "secure-bank-login.attacker.test"
+    },
+    {
+      "id": "block-free-hosting-abuse",
+      "type": "suffix_domain",
+      "category": "official_block",
+      "severity": "high",
+      "description": "Free hosting service abused for phishing",
+      "suffix_domain": "freehosting.test"
+    },
+    {
+      "id": "block-dynamic-dns-abuse",
+      "type": "suffix_domain",
+      "category": "official_block",
+      "severity": "high",
+      "description": "Dynamic DNS provider abused for phishing",
+      "suffix_domain": "dynamic-dns.test"
+    },
+    {
+      "id": "block-malware-hash-1",
+      "type": "url_hash",
+      "category": "malware_download",
+      "severity": "critical",
+      "description": "Known malware download URL hash",
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hash_algorithm": "sha256"
+    },
+    {
+      "id": "block-phishing-hash-1",
+      "type": "url_hash",
+      "category": "official_block",
+      "severity": "critical",
+      "description": "Known phishing page URL hash",
+      "hash": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+      "hash_algorithm": "sha256"
+    },
+    {
+      "id": "brand-paypal",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect PayPal brand impersonation: non-official domain using PayPal keywords",
+      "brand_name": "PayPal",
+      "keywords": ["paypal", "pay-pal", "paypall", "paypai", "paypa1"],
+      "official_domains": ["paypal.com", "paypal.me", "paypal-mktg.com"]
+    },
+    {
+      "id": "brand-google",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Google brand impersonation: non-official domain using Google keywords",
+      "brand_name": "Google",
+      "keywords": ["google", "g00gle", "googie", "go0gle"],
+      "official_domains": ["google.com", "googleapis.com", "google-analytics.com", "googletagmanager.com"]
+    },
+    {
+      "id": "brand-facebook",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Facebook brand impersonation",
+      "brand_name": "Facebook",
+      "keywords": ["facebook", "face-book", "faceb00k", "fb"],
+      "official_domains": ["facebook.com", "fb.com", "messenger.com"]
+    },
+    {
+      "id": "brand-microsoft",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Microsoft brand impersonation",
+      "brand_name": "Microsoft",
+      "keywords": ["microsoft", "ms", "office365", "outlook", "m365"],
+      "official_domains": ["microsoft.com", "office.com", "office365.com", "live.com", "outlook.com"]
+    },
+    {
+      "id": "brand-amazon",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Amazon brand impersonation",
+      "brand_name": "Amazon",
+      "keywords": ["amazon", "amzn", "aws", "prime"],
+      "official_domains": ["amazon.com", "aws.amazon.com", "amazonaws.com"]
+    },
+    {
+      "id": "brand-apple",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Apple brand impersonation",
+      "brand_name": "Apple",
+      "keywords": ["apple", "icloud", "appstore", "itunes"],
+      "official_domains": ["apple.com", "icloud.com"]
+    },
+    {
+      "id": "brand-netflix",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Netflix brand impersonation",
+      "brand_name": "Netflix",
+      "keywords": ["netflix", "net-flix"],
+      "official_domains": ["netflix.com"]
+    },
+    {
+      "id": "brand-instagram",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Instagram brand impersonation",
+      "brand_name": "Instagram",
+      "keywords": ["instagram", "insta", "instgram"],
+      "official_domains": ["instagram.com"]
+    },
+    {
+      "id": "brand-whatsapp",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect WhatsApp brand impersonation",
+      "brand_name": "WhatsApp",
+      "keywords": ["whatsapp", "whats-app", "wa"],
+      "official_domains": ["whatsapp.com"]
+    },
+    {
+      "id": "shortener-bitly",
+      "type": "pattern",
+      "category": "shortener",
+      "severity": "low",
+      "description": "Bitly URL shortener — treat direct clicks as low risk",
+      "pattern": "bit\\.ly",
+      "match_on": "host"
+    },
+    {
+      "id": "shortener-tinyurl",
+      "type": "pattern",
+      "category": "shortener",
+      "severity": "low",
+      "description": "TinyURL URL shortener",
+      "pattern": "tinyurl\\.com",
+      "match_on": "host"
+    },
+    {
+      "id": "shortener-tco",
+      "type": "pattern",
+      "category": "shortener",
+      "severity": "low",
+      "description": "Twitter/X URL shortener",
+      "pattern": "t\\.co",
+      "match_on": "host"
+    },
+    {
+      "id": "shortener-owly",
+      "type": "pattern",
+      "category": "shortener",
+      "severity": "low",
+      "description": "Ow.ly URL shortener (Hootsuite)",
+      "pattern": "ow\\.ly",
+      "match_on": "host"
+    },
+    {
+      "id": "shortener-rebrandly",
+      "type": "pattern",
+      "category": "shortener",
+      "severity": "low",
+      "description": "Rebrandly URL shortener",
+      "pattern": "rebrand\\.ly",
+      "match_on": "host"
+    },
+    {
+      "id": "shortener-isgd",
+      "type": "pattern",
+      "category": "shortener",
+      "severity": "low",
+      "description": "is.gd URL shortener",
+      "pattern": "is\\.gd",
+      "match_on": "host"
+    },
+    {
+      "id": "suspicious-login-path",
+      "type": "pattern",
+      "category": "suspicious_pattern",
+      "severity": "medium",
+      "description": "Path contains common login/verify/secure keywords on unfamiliar host",
+      "pattern": "(login|signin|verify|authenticate|secure|account|update|confirm|password)",
+      "match_on": "path"
+    },
+    {
+      "id": "suspicious-banking-path",
+      "type": "pattern",
+      "category": "suspicious_pattern",
+      "severity": "medium",
+      "description": "Path contains banking or payment keywords",
+      "pattern": "(banking|onlinebanking|netbanking|creditcard|debitcard|payment|transaction|otp)",
+      "match_on": "path"
+    },
+    {
+      "id": "suspicious-urgent-path",
+      "type": "pattern",
+      "category": "suspicious_pattern",
+      "severity": "medium",
+      "description": "Path contains urgency or scare-tactic keywords",
+      "pattern": "(urgent|suspended|limited|restricted|unusual|unauthorized|securityalert)",
+      "match_on": "path"
+    },
+    {
+      "id": "suspicious-download-exe",
+      "type": "pattern",
+      "category": "malware_download",
+      "severity": "high",
+      "description": "Path ends with executable file extension (potential malware download)",
+      "pattern": "\\.(exe|msi|bat|cmd|vbs|ps1|scr|com)$",
+      "match_on": "path"
+    },
+    {
+      "id": "redirector-open",
+      "type": "pattern",
+      "category": "redirector",
+      "severity": "medium",
+      "description": "Open redirect pattern — URL contains a redirect parameter with a full URL value",
+      "pattern": "(redirect|redirect_uri|return|return_to|next|continue|url|u)=https?://",
+      "match_on": "path"
+    }
+  ]
+}

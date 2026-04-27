@@ -1,0 +1,36 @@
+{
+  "snapshot_metadata": {
+    "compiler_version": "1.0.0",
+    "source_pack": "base-rules-v1",
+    "source_version": "1.0.0",
+    "generated_at": "2026-04-26T00:00:00Z",
+    "purpose": "Golden compiler output snapshot for regression testing"
+  },
+  "expected_output": {
+    "pack_id": "base-rules-v1",
+    "version": "1.0.0",
+    "exact_domains": [
+      "malware-dist.example.test",
+      "secure-bank-login.attacker.test"
+    ],
+    "suffix_domains": [
+      "freehosting.test",
+      "dynamic-dns.test"
+    ],
+    "url_hashes": [
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a"
+    ],
+    "brand_entries_count": 8,
+    "brand_entries": [
+      "PayPal", "Google", "Facebook", "Microsoft", "Amazon", "Apple", "Netflix", "Instagram", "WhatsApp"
+    ],
+    "pattern_count": 9,
+    "pattern_ids": [
+      "shortener-bitly", "shortener-tinyurl", "shortener-tco", "shortener-owly",
+      "shortener-rebrandly", "shortener-isgd",
+      "suspicious-login-path", "suspicious-banking-path", "suspicious-urgent-path",
+      "suspicious-download-exe", "redirector-open"
+    ]
+  }
+}
