@@ -1,0 +1,127 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://phishguard.app/schemas/manifest.schema.json",
+  "title": "PhishGuard Signed Update Manifest Schema",
+  "description": "Schema for PhishGuard AI signed update pack manifests. Defines the JSON format for authenticating and validating rule, model, policy, and localization packs distributed through the signed update channel.",
+  "type": "object",
+  "required": [
+    "manifest_version",
+    "pack_type",
+    "author",
+    "created_at",
+    "compatibility",
+    "min_core_version",
+    "checksums"
+  ],
+  "properties": {
+    "manifest_version": {
+      "type": "string",
+      "description": "Manifest schema version (e.g., '1.0.0'). Used for forward/backward compatibility of the manifest format itself.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "pack_type": {
+      "type": "string",
+      "description": "The type of content this pack carries.",
+      "enum": ["rule", "model", "policy", "localization"]
+    },
+    "author": {
+      "type": "string",
+      "description": "Human-readable name of the author or organisation that created this pack.",
+      "minLength": 1
+    },
+    "created_at": {
+      "type": "string",
+      "description": "ISO-8601 timestamp when this manifest was created.",
+      "format": "date-time"
+    },
+    "compatibility": {
+      "$ref": "#/definitions/CompatibilityRange",
+      "description": "Compatibility constraints that the pack declares for the target app and core engine versions."
+    },
+    "min_core_version": {
+      "type": "string",
+      "description": "Minimum core engine semver required to load this pack (e.g., '1.0.0'). Must match compatibility.min_core_version.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "checksums": {
+      "type": "array",
+      "description": "SHA-256 checksums for all resources included in this pack. Enables integrity verification of each resource before activation.",
+      "items": {
+        "$ref": "#/definitions/ResourceChecksum"
+      },
+      "minItems": 1
+    },
+    "signature": {
+      "type": "string",
+      "description": "Ed25519 signature of the canonical JSON representation of all preceding manifest fields. Hex-encoded. Absent in unsigned manifests (e.g., during development).",
+      "pattern": "^[0-9a-f]{128}$"
+    },
+    "signing_key_id": {
+      "type": "string",
+      "description": "Identifier of the Ed25519 signing key used (for key rotation tracking and revocation checking).",
+      "minLength": 1
+    },
+    "provenance": {
+      "$ref": "#/definitions/ProvenanceFields",
+      "description": "Optional provenance metadata about how this pack was built, from which source, and by whom it was reviewed."
+    }
+  },
+  "definitions": {
+    "CompatibilityRange": {
+      "type": "object",
+      "description": "Declares the app and core engine version constraints for this pack. The pack will only be activated if the running app version and core version fall within this range.",
+      "required": ["min_app_version", "min_core_version"],
+      "properties": {
+        "min_app_version": {
+          "type": "string",
+          "description": "Minimum app version that can consume this pack (inclusive, SemVer format).",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "max_app_version": {
+          "type": "string",
+          "description": "Maximum app version that can consume this pack (inclusive, SemVer format). Null or absent means no upper bound.",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "min_core_version": {
+          "type": "string",
+          "description": "Minimum core engine semver required to load this pack (inclusive).",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        }
+      }
+    },
+    "ResourceChecksum": {
+      "type": "object",
+      "description": "A verifiable checksum entry describing a single resource file within the pack payload.",
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative file path of the resource within the pack (e.g., 'rules.json', 'model.onnx')."
+        },
+        "sha256": {
+          "type": "string",
+          "description": "Hex-encoded SHA-256 hash of the resource file content (64 hex characters, lowercase).",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "ProvenanceFields": {
+      "type": "object",
+      "description": "Optional metadata describing the provenance of a signed pack: where it came from, how it was built, and who reviewed it.",
+      "properties": {
+        "source_repo": {
+          "type": "string",
+          "description": "URL or path to the source repository that produced this pack."
+        },
+        "build_commit": {
+          "type": "string",
+          "description": "Git commit hash at which this pack was built."
+        },
+        "reviewer": {
+          "type": "string",
+          "description": "Name or identifier of the reviewer who approved this pack for distribution."
+        }
+      }
+    }
+  }
+}

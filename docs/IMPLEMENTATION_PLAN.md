@@ -589,24 +589,44 @@ Exit criteria:
 
 **Agent Owner(s):** `AGENT_CORE_ENGINE` (lead — `pg-update` crate) · `AGENT_RULEPACK_DATA` (dev signing key workflow, pack provenance fields, corrupted/invalid pack test fixtures)
 
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S5-T1 | `AGENT_CORE_ENGINE` |
+| S5-T2 | `AGENT_CORE_ENGINE` |
+| S5-T3 | `AGENT_CORE_ENGINE` · `AGENT_RULEPACK_DATA` (pack metadata schema coordination) |
+| S5-T4 | `AGENT_CORE_ENGINE` |
+| S5-T5 | `AGENT_CORE_ENGINE` |
+| S5-T6 | `AGENT_CORE_ENGINE` |
+| S5-T7 | `AGENT_CORE_ENGINE` |
+| S5-T8 | `AGENT_RULEPACK_DATA` (dev signing key generation + test fixtures) |
+| S5-T9 | `AGENT_RULEPACK_DATA` · `AGENT_CORE_ENGINE` |
+| S5-T10 | `AGENT_RULEPACK_DATA` (provenance fields, corrupted/invalid pack fixtures) |
+
 Tasks:
 
-- Implement `pg-update` crate.
-- Define signed update manifest.
-- Define rule/model/policy/localization pack metadata.
-- Implement Ed25519 signature verification.
-- Implement pack staging and activation.
-- Implement rollback to previous known-good pack.
-- Implement compatibility version checks.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S5-T1 | Implement `pg-update` crate | `crates/pg-update/src/lib.rs` with public API: `load_pack(path: &Path) -> Result<Pack, PackError>`, `verify_pack(pack: &Pack) -> Result<VerificationReport, PackError>`; `Pack` struct with metadata, rules, model bytes, signature, compatibility version; `PackError` enum for corruption, signature failure, version mismatch, incomplete data |
+| S5-T2 | Define signed update manifest schema | `SignedManifest` struct containing manifest version, pack type (rule/model/policy/localization), author, created_at, target app version range, min_core_version, checksums (SHA-256 per resource), Ed25519 signature, signing key ID; JSON schema at `rulepacks/schemas/manifest.schema.json` |
+| S5-T3 | Define pack metadata model | `PackMetadata` struct: pack_id (UUID), pack_type (enum: RulePack / ModelPack / PolicyPack / LocalizationPack), version (semver), author, description, compatibility range (min_app_version, max_app_version), min_core_semver, created_at, signature_algorithm (Ed25519), signing_key_fingerprint, provenance fields (source_repo, build_commit, reviewer) |
+| S5-T4 | Implement Ed25519 signature verification | `verify_pack_signature(pack: &Pack, public_key: &[u8; 32]) -> Result<bool, PackError>`; constant-time comparison for signature bytes; reject on any verification failure; log verification outcome without exposing key material |
+| S5-T5 | Implement pack staging | `stage_pack(source: &Path, stage_dir: &Path) -> Result<StagedPack, PackError>`; copy pack to staging directory; verify signature; validate compatibility; compute and compare checksums; return `StagedPack` handle ready for activation; atomic staging using temp directory followed by rename |
+| S5-T6 | Implement pack activation | `activate_pack(staged: StagedPack, active_dir: &Path) -> Result<ActivePack, PackError>`; move staged pack to active directory; persist previous active pack as rollback candidate; update active pack registry file; log activation event with timestamp and pack ID |
+| S5-T7 | Implement rollback | `rollback_pack(pack_type: PackType, active_dir: &Path) -> Result<ActivePack, PackError>`; restore previous known-good pack from rollback directory; validate the rollback pack signature before activation; revert active pack registry; log rollback event |
+| S5-T8 | Implement compatibility version checks | `check_compatibility(pack: &Pack, app_version: &SemVer, core_version: &SemVer) -> Result<(), PackError>`; reject if app version outside pack's compatibility range; reject if core version below min_core_semver; clear error message for each rejection case |
+| S5-T9 | Implement dev signing key workflow | Script under `rulepacks/compiler/generate-dev-keys.sh` (or `.ps1`) that generates Ed25519 key pair; outputs public key for CI verification and private key for local dev signing; stores keys outside the repo tree; documents key rotation and compromise procedures in `docs/core/PACK_SIGNING.md` |
+| S5-T10 | Produce signed sample pack and fixtures | Build one valid signed sample pack at `test-fixtures/packs/valid/sample-rules.signed.pack`; build multiple invalid pack fixtures at `test-fixtures/packs/invalid/`: corrupted (bit-flipped bytes), wrong-signature (signed with different key), expired-timestamp, incompatible-version, truncated, and empty pack files; add manifest schema validation test fixtures |
 
 Subtasks:
 
-- Add dev signing key flow.
-- Add invalid signature tests.
-- Add corrupted pack tests.
-- Add interrupted activation tests.
-- Add manifest schema validation.
-- Add pack provenance fields.
+- Add module files: `crates/pg-update/src/lib.rs`, `manifest.rs`, `verification.rs`, `staging.rs`, `activation.rs`, `rollback.rs`, `compatibility.rs`, `errors.rs`.
+- Add `ed25519-dalek` dependency to `pg-update` Cargo.toml (no network-capable HTTP client dependency in this crate).
+- Add pack registry file format design doc in `docs/core/PACK_REGISTRY.md`.
+- Add pack signing documentation in `docs/core/PACK_SIGNING.md`.
+- Add provenance field definitions in `docs/core/PACK_PROVENANCE.md`.
+
 
 Tests and quality gates:
 
@@ -632,24 +652,32 @@ Exit criteria:
 
 **Agent Owner(s):** `AGENT_CORE_ENGINE` (all tasks — `pg-storage`, diagnostics, WASM build, native FFI design, `pg-core` API stabilization)
 
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S6-T1 | `AGENT_CORE_ENGINE` |
+| S6-T2 | `AGENT_CORE_ENGINE` |
+| S6-T3 | `AGENT_CORE_ENGINE` |
+| S6-T4 | `AGENT_CORE_ENGINE` |
+| S6-T5 | `AGENT_CORE_ENGINE` |
+| S6-T6 | `AGENT_CORE_ENGINE` |
+| S6-T7 | `AGENT_CORE_ENGINE` (API versioning contract) · `AGENT_INFRASTRUCTURE_CICD` (backward compat CI gate) |
+| S6-T8 | `AGENT_CORE_ENGINE` |
+
 Tasks:
 
-- Implement local storage interfaces.
-- Define settings, allowlist, blocklist, scan history, override log, and pack metadata models.
-- Implement diagnostics export redaction rules.
-- Stabilize `pg-core` API for platform consumers.
-- Implement WASM export surface.
-- Implement native FFI shape.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S6-T1 | Implement `pg-storage` crate storage interfaces | `StorageAdapter` trait with methods: `store_scan_result(result: &ScanResult) -> Result<(), StorageError>`, `get_scan_history(limit: u32, offset: u32) -> Result<Vec<ScanResult>, StorageError>`, `clear_history() -> Result<(), StorageError>`, `set_user_rule(rule: UserRule) -> Result<(), StorageError>`, `get_user_rules() -> Result<Vec<UserRule>, StorageError>`, `get_pack_metadata(pack_id: &str) -> Result<PackMetadata, StorageError>`; `UserRule` struct with domain/pattern, action (allow/block), created_at; `StorageError` enum for not-found, durability, serialization |
+| S6-T2 | Define storage data models | `ScannerConfig` struct: max_input_length, record_duration, enable_rule_matching, enable_model_scoring, history_retention_days, max_history_entries; settings model (persisted key-value pairs), allowlist/blocklist model (list of user rules), scan history model (ScanResult + timestamp + input URL redacted), override log model (timestamp, original decision, override reason, expiry), pack metadata model (pack_id, version, activation_date, rollback_available) |
+| S6-T3 | Implement in-memory storage adapter | `InMemoryStorage` that implements `StorageAdapter` using `HashMap` and `Vec` backing stores; supports all storage operations in memory for unit-test use; provides `reset()` for test isolation |
+| S6-T4 | Implement diagnostics export with redaction | `export_diagnostics() -> Result<DiagnosticsReport, StorageError>`; `DiagnosticsReport` struct with scanner_config, rule_pack_versions, scan_count (numeric only), last_scan_timestamp, error_log (redacted), storage_usage_bytes; raw URLs must be replaced with `[REDACTED]` in all export output; user rules must be exported without allowing reverse-engineering of user's blocklist |
+| S6-T5 | Stabilize `pg-core` public API for platform consumers | Audit `pg-core` public surface: freeze `scan_url()` signature, freeze `ScanResult` fields, freeze `ScannerConfig` fields, freeze error types; add `pub use` re-exports for all platform-facing types (`RiskDecision`, `RiskLevel`, `RiskAction`, `ScanResult`, `ScannerConfig`, `ScanError`); remove any `pub` items that are internal-only; add deprecation attribute path for future changes |
+| S6-T6 | Implement WASM export surface | Add `wasm-pack` build config to `pg-core` or create `pg-ffi/src/wasm.rs`; export `scan_url_wasm(input: &str, context: u8) -> JsValue` that returns serialized `ScanResult` JSON; export `init_panic_hook()` for WASM debugging; add `wasm-bindgen` dependency behind feature flag; add WASM build CI job |
+| S6-T7 | Implement native FFI shape (design + header) | Define C ABI in `pg-ffi/src/ffi.rs`: `pg_scan_url(input: *const c_char, context: u8) -> *mut c_char` returning JSON string; `pg_free_string(ptr: *mut c_char)` for memory cleanup; `pg_version() -> *mut c_char` returning semver; produce `pg_ffi.h` C header file using `cbindgen`; document FFI memory ownership rules |
+| S6-T8 | Add API versioning and backward compatibility tests | Define `PG_CORE_API_VERSION` constant (semver); add integration-level test that tests the full scan pipeline against a known corpus and verifies `ScanResult` field names and types match expected schema; add CI gate that flags any breaking change to public API |
 
-Subtasks:
-
-- Define `ScannerConfig`.
-- Define `StorageAdapter` trait/interface.
-- Add in-memory storage adapter for tests.
-- Add browser storage adapter design.
-- Add SQLite adapter design.
-- Add diagnostics redaction tests.
-- Add API versioning.
 
 Tests and quality gates:
 
@@ -816,42 +844,69 @@ Exit criteria:
 
 **Agent Owner(s):** `AGENT_BROWSER_EXTENSION` (all tasks) · `AGENT_INFRASTRUCTURE_CICD` (privacy no-network test harness)
 
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S7-T1 | `AGENT_BROWSER_EXTENSION` |
+| S7-T2 | `AGENT_BROWSER_EXTENSION` |
+| S7-T3 | `AGENT_BROWSER_EXTENSION` |
+| S7-T4 | `AGENT_BROWSER_EXTENSION` |
+| S7-T5 | `AGENT_BROWSER_EXTENSION` |
+| S7-T6 | `AGENT_BROWSER_EXTENSION` |
+| S7-T7 | `AGENT_BROWSER_EXTENSION` |
+| S7-T8 | `AGENT_BROWSER_EXTENSION` · `AGENT_INFRASTRUCTURE_CICD` |
+
 Tasks:
 
-- Scaffold Chrome/Edge Manifest V3 extension.
-- Add TypeScript build pipeline.
-- Load WASM detection core.
-- Load signed sample packs from extension storage.
-- Implement background service worker scanner service.
-- Implement content-script URL extraction service.
-- Implement navigation interception decision flow.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S7-T1 | Scaffold Chrome/Edge Manifest V3 extension | `apps/browser-extension/manifest.json` with Manifest V3, `background.service_worker`, `content_scripts`, `host_permissions` (`<all_urls>` or navigation API), `storage` permission, `action` popup placeholder; TypeScript `tsconfig.json`; npm `package.json` with build scripts for dev and prod |
+| S7-T2 | Add TypeScript build pipeline | Webpack or esbuild config that compiles `src/background/`, `src/content/`, `src/popup/`, `src/warning/`, `src/settings/`; outputs to `dist/` directory; source maps in dev; minified output in prod; lint and type-check scripts |
+| S7-T3 | Load WASM detection core | WASM module loaded in background service worker: `await WebAssembly.instantiateStreaming()` or fetch + instantiate fallback; expose `scan_url(input: string, context: number) -> ScanResult` wrapper; handle WASM load failure with graceful degradation message |
+| S7-T4 | Load signed sample packs from extension storage | On extension install/update, fetch signed pack from bundled assets or local storage; verify signature in WASM (call `pg-update` verify function via WASM); store verified pack in `chrome.storage.local`; log pack version and activation status |
+| S7-T5 | Implement background service worker scanner service | `ScannerService` class with: `scanUrl(url, context) -> Promise<ScanResult>`, `loadPack(packData) -> Promise<void>`, `getHistory() -> ScanResult[]`, `clearHistory()`, `getConfig() -> ScannerConfig`, `updateConfig(config) -> void`; persist scan history in `chrome.storage.local`; listen for tab update events |
+| S7-T6 | Implement content-script URL extraction service | Content script injected on all pages: extract `document.URL`, all `<a>` href attributes, all `window.location` changes; send extracted URLs to background service worker via `chrome.runtime.sendMessage`; debounce rapid URL events; respect user's opt-out for URL extraction |
+| S7-T7 | Implement navigation interception decision flow | Before tab navigates to a URL, call background scanner → if risk >= medium, intercept navigation and show warning page (delegate to Sprint 8 for warning UI); if risk is safe/low, allow navigation; if WASM unavailable, allow with passive notice |
+| S7-T8 | Add privacy no-network test harness | E2E test that installs the extension, captures all network requests via `chrome.webRequest` or puppeteer CDN session, triggers scan of 10 URLs, and asserts zero external network requests were made; produce test report with all captured URLs |
+
 
 Subtasks:
 
-- Define extension message contracts.
-- Add scan request/response types.
-- Add error handling for WASM load failure.
-- Add local extension storage adapter.
-- Add static DNR ruleset prototype.
-- Add privacy no-network test harness.
+- Add Chrome and Edge-specific manifest differences (Edge uses `__MSG_` for localization, Chrome uses `_locales/`).
+- Add WASM binary optimization: compress WASM module with brotli for distribution, lazy-load on service worker start.
+- Add storage migration strategy for future schema changes in `chrome.storage.local`.
+- Add tab-scoped scan deduplication: avoid re-scanning the same URL within 30 seconds.
+- Add error fallback: if WASM load fails, extension shows "Scanner unavailable" passive notice without crashing.
+- Add debug logging mode toggled via extension settings for development builds.
 
 Tests and quality gates:
 
-- Unit tests for message contracts.
-- Integration test for service worker scan call.
-- WASM load test.
-- Extension must build without telemetry dependencies.
+- Unit tests for `ScannerService` message handling (mock chrome API).
+- Unit tests for content script URL extraction and deduplication.
+- Unit tests for navigation interception decision logic.
+- Integration test: extension loads WASM successfully on install.
+- Integration test: signed pack loads and verifies correctly.
+- Integration test: content script sends URLs to background service worker.
+- Privacy no-network test: triggers 10 URL scans and asserts zero external network connections.
+- WASM load failure test: simulate failed WASM instantiation and verify graceful degradation message.
 
 Deliverables:
 
-- Browser extension scaffold.
-- Scanner service.
-- Content script extraction service.
-- Extension storage adapter.
+- Chrome/Edge Manifest V3 extension scaffold with TypeScript build pipeline.
+- Background service worker with WASM detection core loaded.
+- Content script for URL extraction from all web pages.
+- Navigation interception decision flow.
+- Privacy no-network test harness for CI.
 
 Exit criteria:
 
-- Extension can scan a pasted or clicked URL and log a local decision without final UI.
+- Extension installs and loads WASM core without errors.
+- Content script extracts URLs from example.com page and sends them to background service worker.
+- Navigation to a medium/high risk URL can be intercepted (UI comes in Sprint 8).
+- Zero network requests made during scan in production build.
+
+
 
 ### Sprint 8: Browser Warning Flow and Override Mechanics
 
@@ -859,42 +914,76 @@ Exit criteria:
 
 **Agent Owner(s):** `AGENT_BROWSER_EXTENSION` (all tasks)
 
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S8-T1 | `AGENT_BROWSER_EXTENSION` |
+| S8-T2 | `AGENT_BROWSER_EXTENSION` |
+| S8-T3 | `AGENT_BROWSER_EXTENSION` |
+| S8-T4 | `AGENT_BROWSER_EXTENSION` |
+| S8-T5 | `AGENT_BROWSER_EXTENSION` |
+| S8-T6 | `AGENT_BROWSER_EXTENSION` |
+| S8-T7 | `AGENT_BROWSER_EXTENSION` |
+| S8-T8 | `AGENT_BROWSER_EXTENSION` |
+
 Tasks:
 
-- Implement warning page route.
-- Implement risk decision handoff from background service.
-- Implement medium-risk continue flow.
-- Implement high/critical block by default.
-- Implement deliberate override confirmation.
-- Implement local override log.
-- Implement local allow/block actions.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S8-T1 | Implement warning page route | HTML page at `apps/browser-extension/src/warning/warning.html` with locked-down CSP; displayed when navigation is intercepted; shows risk level (medium/high/critical), reason summary, domain display (redacted/truncated for safety), and action buttons (go back vs. continue with override) |
+| S8-T2 | Implement risk decision handoff from background service | Background service worker sends `RiskDecision` to warning page via `chrome.runtime.sendMessage`; warning page renders risk level, matched signals, and explanation string; pass navigation target URL and tab ID for redirect on override |
+| S8-T3 | Implement medium-risk continue flow | For medium-risk decisions, show warning with "Continue anyway" option in a single-step confirmation; no timeout requirement; log the override decision locally |
+| S8-T4 | Implement high/critical block by default | For high/critical risk, navigation is blocked by default; warning page shows "Dangerous URL blocked" heading; override requires deliberate multi-step confirmation (type "continue" or hold checkbox + confirm); 5-second cooldown before override is available |
+| S8-T5 | Implement deliberate override confirmation | For high/critical: user must check "I understand the risks" checkbox, wait 5 seconds, then click "Continue anyway"; override token is single-use and expires after 30 seconds; on expiry, user must repeat the confirmation flow |
+| S8-T6 | Implement local override log | Each override is logged to `chrome.storage.local` with: timestamp, original URL (hashed for privacy), risk level, matched signals, override reason (user-provided optional text), token expiry; log viewable in settings page (Sprint 9) |
+| S8-T7 | Implement local allow/block actions | Warning page includes "Always allow this domain" and "Always block this domain" buttons; allow action adds domain to user allowlist; block action adds to user blocklist; blocklist entries have higher precedence than allowlist |
+| S8-T8 | Add warning state machine and tests | Finite state machine: `intercepted -> warning_shown -> [override_confirmation -> overridden -> navigated] \| [go_back -> safe_return] \| [timeout -> return_to_safety]`; unit tests for each state transition; E2E tests for safe/medium/high/override flows |
+
 
 Subtasks:
 
-- Add warning state machine.
-- Add safe redirect back to original URL after override.
-- Add domain display safety rules.
-- Add tests for override token expiry.
-- Add tests for blocked navigation.
-- Add tests for user allowlist behavior.
+- Add URL display safety rules: truncate long URLs (max 120 chars shown), redact query parameters with sensitive values (password, token, secret, otp, key), show only registrable domain + first subdomain for clarity.
+- Add override token expiry handling: token expires after 30 seconds, show countdown timer on warning page, auto-return to safe state on expiry.
+- Add keyboard shortcuts: ESC to go back, Enter/Space to confirm override, Tab to cycle through buttons.
+- Add warning page CSP: locked-down Content Security Policy that blocks inline scripts, external images, and iframe embeds on the warning page.
+- Add test fixtures for different risk levels and matched signal combinations to verify warning page rendering.
 
 Tests and quality gates:
 
-- Browser E2E: safe URL passes.
-- Browser E2E: medium URL warns.
-- Browser E2E: high URL blocks.
-- Browser E2E: override requires deliberate action.
-- Browser E2E: allowlist affects future decisions.
+- Unit tests for warning state machine: each state transition tested (intercepted -> warning_shown -> override_confirmation -> overridden -> navigated, warning_shown -> go_back -> safe_return, warning_shown -> timeout -> return_to_safety).
+- Unit tests for override token generation, validation, and expiry.
+- Unit tests for local allow/block actions and their effect on subsequent scans.
+- E2E test: safe URL passes through without warning.
+- E2E test: medium-risk URL shows warning and user can continue with single click.
+- E2E test: high-risk URL blocks navigation, override requires multi-step confirmation.
+- E2E test: override token expires, user must repeat confirmation flow.
+- E2E test: user clicks "Always allow this domain" and subsequent scan of same domain is allowed.
+- E2E test: user clicks "Always block this domain" and subsequent scan of same domain is blocked.
+- E2E test: blocked domain overrides allowed domain (blocklist has higher precedence).
+- Override is logged locally with hashed URL and timestamp.
 
 Deliverables:
 
-- Functional warning flow.
-- Override mechanism.
-- Local decision history.
+- Warning page HTML with locked-down CSP and risk-level-appropriate UI.
+- Medium-risk continue flow with single-step confirmation.
+- High/critical block flow with deliberate multi-step override (checkbox + 5s cooldown).
+- Override token system with 30-second expiry and countdown.
+- Local override log with hashed URL, risk level, and timestamp.
+- Local allow/block actions integrated with user list storage.
+- Warning state machine with unit tests for all transitions.
 
 Exit criteria:
 
-- Browser MVP behavior works end to end with basic UI.
+- Warning page displays correctly for medium, high, and critical risk levels.
+- Medium-risk user can continue with single confirmation click.
+- High/critical user must complete deliberate override flow before navigation proceeds.
+- Override token expires after 30 seconds and user must re-confirm.
+- Allow/block actions persist and affect future scans.
+- All state machine transitions are covered by unit tests.
+- Override is logged locally with privacy-preserving URL hashing.
+
+
 
 ### Sprint 9: Browser Settings, Popup Scanner, and Local History
 
@@ -902,87 +991,139 @@ Exit criteria:
 
 **Agent Owner(s):** `AGENT_BROWSER_EXTENSION` (all tasks)
 
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S9-T1 | `AGENT_BROWSER_EXTENSION` |
+| S9-T2 | `AGENT_BROWSER_EXTENSION` |
+| S9-T3 | `AGENT_BROWSER_EXTENSION` |
+| S9-T4 | `AGENT_BROWSER_EXTENSION` |
+| S9-T5 | `AGENT_BROWSER_EXTENSION` |
+| S9-T6 | `AGENT_BROWSER_EXTENSION` |
+| S9-T7 | `AGENT_BROWSER_EXTENSION` |
+| S9-T8 | `AGENT_BROWSER_EXTENSION` |
+
 Tasks:
 
-- Implement popup URL scanner.
-- Implement settings page.
-- Implement allowlist/blocklist management.
-- Implement scan history view.
-- Implement history retention controls.
-- Implement update-pack import/activation UI for local testing.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S9-T1 | Implement popup URL scanner | `apps/browser-extension/src/popup/popup.html` with text input for manual URL entry; "Scan" button triggers background scan via `chrome.runtime.sendMessage`; result display showing risk level (color-coded), matched signals, explanation text, and action buttons (allow/block domain); loading spinner during scan; error state for invalid input |
+| S9-T2 | Implement settings page | `apps/browser-extension/src/settings/settings.html` with toggle switches for: enable/disable scanner, record history, enable notifications, enable content script URL extraction; slider for history retention days (1-90); dropdown for max history entries; "Clear all history" button with confirmation dialog; link to privacy policy |
+| S9-T3 | Implement allowlist/blocklist management | Settings section showing two lists: allowed domains and blocked domains; each entry shows domain, date added, and a "Remove" button; "Add domain" text input with validation; allowlist entries show green badge; blocklist entries show red badge; blocklist entries include warning text about precedence |
+| S9-T4 | Implement scan history view | Settings section with paginated list of recent scans: URL (truncated/redacted), risk level badge, timestamp, matched signals summary; click to expand details (full explanation, matched rules, scan duration); "Clear all" button with confirmation; empty state message when no history |
+| S9-T5 | Implement history retention controls | Automatic cleanup: on extension startup and after each scan, remove entries older than `history_retention_days` setting; if `max_history_entries` exceeded, remove oldest entries first; retention runs in background service worker; log number of purged entries for diagnostics |
+| S9-T6 | Implement update-pack import/activation UI for local testing | Dev-only settings section: "Import Rule Pack" button opens file picker for `.signed.pack` files; displays pack metadata (name, version, author, created_at) before activation; "Activate" button triggers pack verification and activation via WASM; shows success/failure message with error details |
+| S9-T7 | Add accessibility labels and keyboard navigation | All interactive elements have `aria-label` or `title` attributes; focus order follows visual layout; keyboard shortcuts: Enter/Space to toggle, Tab to navigate, Escape to close modals; screen reader announcements for risk level changes; large text mode support via CSS media query |
+| S9-T8 | Add empty/error states and E2E tests | Empty state illustrations/text for: no history, empty allowlist, empty blocklist; error states for: scan failure, pack import failure, storage full; unit tests for all settings state transitions; E2E tests: popup scan returns decision, clear history removes records, disabled history records no new scans |
+
 
 Subtasks:
 
-- Add empty/error states.
-- Add clear history action.
-- Add disable history setting.
-- Add manual pack import dev flow.
-- Add accessibility labels.
-- Add keyboard navigation.
+- Add popup URL validation: reject non-http/https schemes, check URL length < 2048 chars before scanning, show inline validation error message.
+- Add keyboard navigation for popup: Enter to submit, Escape to close, Tab to cycle through focusable elements.
+- Add settings persistence validation: verify all toggle states survive extension restart and browser restart.
+- Add history empty state: illustration and message "No scans yet. Scan a URL to see your history here."
+- Add allowlist/blocklist empty states: "No allowed domains" / "No blocked domains" with explanation text.
+- Add history retention edge cases: ensure cleanup runs correctly when retention is set to 1 day (clean hourly), when max entries is 10 (keep 10 most recent), and when both settings change simultaneously.
 
 Tests and quality gates:
 
-- UI unit tests for settings state.
-- E2E: popup scan returns decision.
-- E2E: clear history removes local records.
-- E2E: disabled history records no new scans.
+- Unit tests for settings state transitions: enable/disable scanner, toggle history, toggle content script, change retention days.
+- Unit tests for history retention cleanup logic: entries older than retention days are removed, oldest entries removed when max exceeded.
+- Unit tests for allowlist/blocklist: add domain, remove domain, validate domain format, deduplicate entries.
+- Unit tests for popup scan flow: valid URL returns decision, invalid URL shows error, empty input shows prompt.
+- E2E test: popup scan returns correct risk decision for known safe URL.
+- E2E test: popup scan returns correct risk decision for known phishing URL.
+- E2E test: clear history removes all records from display and storage.
+- E2E test: disabled history records no new scans (history list remains empty after scan).
+- E2E test: allowlist prevents warning on previously blocked domain.
+- E2E test: blocklist triggers warning even for normally safe URL.
+- E2E test: pack import UI loads, validates, and activates a signed test pack.
+- E2E test: accessibility labels present on all interactive elements in popup and settings.
 
 Deliverables:
 
-- Browser popup.
-- Browser settings.
-- Browser local history.
+- Popup URL scanner with text input, scan button, and result display (risk level, matched signals, explanation, allow/block actions).
+- Settings page with toggles for scanner, history, notifications, content script extraction; slider for retention days; dropdown for max entries.
+- Allowlist/blocklist management with add/remove domain, green/red badges, precedence documentation.
+- Scan history view with paginated list, expandable details, clear all button.
+- History retention controls with automatic cleanup on startup and after each scan.
+- Update-pack import/activation UI with pack metadata display and verification status.
+- Accessibility labels and keyboard navigation for all UI elements.
+- Empty and error states for history, allowlist, blocklist, and scan failure.
 
 Exit criteria:
 
-- All Browser MVP functional requirements are represented.
+- User can scan a URL from the popup and see a complete result with risk level, explanation, and action buttons.
+- User can configure all settings and settings persist across browser restarts.
+- User can manage allowlist and blocklist, and these affect scan decisions.
+- User can view and clear scan history, and retention controls work correctly.
+- Test pack import/activation works for development workflows.
+- All UI elements are accessible via keyboard and screen reader.
+
+
 
 ### Sprint 10: Browser UI Polish, Accessibility, and Store Readiness
 
 **Goal:** Move browser MVP from functional to release candidate.
 
-**Agent Owner(s):** `AGENT_BROWSER_EXTENSION` (lead — UI polish, accessibility, store assets, release build) · `AGENT_INFRASTRUCTURE_CICD` (production no-network test, no-telemetry check, package size gate)
+**Agent Owner(s):** `AGENT_BROWSER_EXTENSION` (lead - UI polish, accessibility, store assets, release build) . `AGENT_INFRASTRUCTURE_CICD` (production no-network test, no-telemetry check, package size gate)
+
+**Task -> Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S10-T1 | `AGENT_BROWSER_EXTENSION` |
+| S10-T2 | `AGENT_BROWSER_EXTENSION` |
+| S10-T3 | `AGENT_BROWSER_EXTENSION` |
+| S10-T4 | `AGENT_BROWSER_EXTENSION` |
+| S10-T5 | `AGENT_BROWSER_EXTENSION` |
+| S10-T6 | `AGENT_BROWSER_EXTENSION` . `AGENT_INFRASTRUCTURE_CICD` |
+| S10-T7 | `AGENT_BROWSER_EXTENSION` |
+| S10-T8 | `AGENT_BROWSER_EXTENSION` . `AGENT_INFRASTRUCTURE_CICD` |
 
 Tasks:
 
-- Polish warning page visual design.
-- Polish popup and settings UI.
-- Add accessibility pass.
-- Add onboarding/privacy screens.
-- Implement local crash/diagnostics infrastructure with user-controlled opt-in export.
-
-- Add store assets and descriptions.
-- Add extension permissions review.
-- Add package size optimization.
-- Add release build process.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S10-T1 | Polish warning page visual design | Warning page with animated shield icon (green/yellow/red based on risk level), gradient background matching risk severity, centered card layout with shadow, responsive design for all window sizes, favicon update to show warning state in browser tab |
+| S10-T2 | Polish popup and settings UI | Popup: rounded corners, smooth transitions between idle/loading/result states, hover effects on buttons, consistent spacing and typography, brand colors applied throughout; Settings: section headers with icons, collapsible sections, smooth toggle animations, consistent with Chrome/Edge design language |
+| S10-T3 | Add accessibility pass | Verify WCAG AA contrast ratio (4.5:1 for normal text, 3:1 for large text) on all color combinations; add aria-live regions for dynamic content changes (risk level updates, scan results); add role="alert" for warning messages; test with ChromeVox screen reader; ensure all interactive elements are keyboard-focusable; add skip-to-content link on warning page |
+| S10-T4 | Add onboarding/privacy screens | First-install experience: welcome screen explaining product (offline-first, no data collection), permission explanation screen (storage for history, host permissions for URL scanning), feature tour (popup scanner, automatic protection, settings), privacy policy link; screens shown only on first install or after update with new permissions |
+| S10-T5 | Implement local crash/diagnostics infrastructure | Catch unhandled exceptions and Promise rejections in service worker and content script; store last 10 crash reports in chrome.storage.local with redacted context (extension version, browser version, timestamp, no URLs); Settings page has "Export Diagnostics" button that produces a JSON file with redacted info; user-controlled opt-in only; no automatic crash reporting |
+| S10-T6 | Add store assets and descriptions | Chrome Web Store: 128x128 icon, 440x280 promo tile, 6 screenshots (popup scan, warning page, settings, history, allowlist, onboarding), detailed description covering features, permissions explanation, privacy policy URL; Edge Add-ons: equivalent assets; verify all assets meet store size/format requirements |
+| S10-T7 | Add extension permissions review and package size optimization | Audit all manifest permissions against actual usage: remove unused permissions, add optional_permissions where possible; minimize package size: remove dev-only files from dist, compress WASM binary, tree-shake JavaScript, optimize SVGs, enable brotli for distribution; target < 2MB packaged size |
+| S10-T8 | Add release build process | Production build script: npm run build:prod that runs type-check, lint, tests, WASM build, pack assets, version bump from git tag, output signed .zip; CI job that runs on release branch: builds, tests, packages, and uploads to store channels |
 
 Subtasks:
 
-- Verify WCAG AA contrast.
-- Review copy for non-technical users.
-- Remove development-only logs.
-- Add production privacy no-network test.
-- Document permissions in store copy.
-- Add release checklist.
+- Verify WCAG AA contrast for all text and background color combinations on warning page, popup, and settings using automated tool + manual review.
+- Review warning copy for non-technical users at 8th-grade reading level with UX writer.
+- Remove all development-only console.log statements, debug flags, and mock data from production build.
+- Add production privacy no-network test as CI gate: Puppeteer test loads extension, scans 50 URLs, captures all network requests via page.on('request'), asserts zero external HTTP requests.
+- Document each Chrome API permission in store copy with clear explanation of why the extension needs it.
+- Create release checklist document docs/RELEASE_CHECKLIST.md covering all browser MVP exit criteria.
 
 Tests and quality gates:
 
-- Full browser E2E suite passes.
-- Accessibility checks pass.
-- No production network calls except update endpoint.
-- Detection benchmarks meet target.
-- Golden corpus thresholds meet target.
+- Full browser E2E suite passes: safe URL pass-through, medium warning with continue, high block with override, allowlist override, blocklist enforcement, popup scan, settings persistence, history retention and clearing.
+- Accessibility checks pass: WCAG AA contrast verified with axe DevTools, keyboard navigation covers all UI elements, screen reader announces risk level changes.
+- No production network calls detected: verified by privacy test that scans 50 URLs and asserts zero outbound HTTP connections (except licensing service validation).
+- Detection benchmarks meet target: p95 scan latency < 50ms on mid-range desktop, WASM cold load time < 500ms.
+- Golden corpus evaluation passes thresholds: false positive rate < 1% on legitimate corpus, false negative rate < 3% on phishing corpus.
+- Packaged extension size < 2MB.
 
 Deliverables:
 
-- Chrome/Edge release candidate.
-- Store submission package.
-- Release notes.
+- Chrome/Edge release candidate with polished UI, WCAG AA accessibility, onboarding flow, and crash diagnostics.
+- Store submission package: extension .zip, all required store assets (icon, promo tile, screenshots, description), privacy policy document.
+- Release notes document covering what's new in this build, known issues, and upgrade instructions for beta testers.
 
 Exit criteria:
 
-- Browser MVP is ready for controlled beta or store submission.
-
+- Browser MVP extension is fully polished, accessibility-checked, privacy-verified, and ready for Chrome Web Store submission or controlled beta distribution.
+- All store materials are prepared and reviewed.
 ---
 
 ## Phase 3: Android MVP Services Before UI
@@ -991,164 +1132,230 @@ Exit criteria:
 
 **Goal:** Build Android foundation and Rust core integration.
 
-**Agent Owner(s):** `AGENT_ANDROID` (all tasks — app scaffold, JNI bridge, storage adapter, manual scanner service)
+**Agent Owner(s):** `AGENT_ANDROID` (all tasks - app scaffold, JNI bridge, storage adapter, manual scanner service)
+
+**Task -> Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S11-T1 | `AGENT_ANDROID` |
+| S11-T2 | `AGENT_ANDROID` |
+| S11-T3 | `AGENT_ANDROID` |
+| S11-T4 | `AGENT_ANDROID` |
+| S11-T5 | `AGENT_ANDROID` |
+| S11-T6 | `AGENT_ANDROID` |
 
 Tasks:
 
-- Scaffold Android app with Kotlin and Compose.
-- Integrate Rust core through JNI or selected FFI path.
-- Add local storage layer.
-- Add settings and permission state models.
-- Add manual URL scanner service.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S11-T1 | Scaffold Android app with Kotlin and Compose | Android project under `apps/android/` with Gradle (Kotlin DSL), Compose enabled, min SDK 26, target SDK 34; navigation component with bottom nav bar (Scanner, History, Settings tabs); Material 3 theme with dynamic color support; Hilt dependency injection setup; LeakCanary for debug memory leak detection |
+| S11-T2 | Integrate Rust core through JNI | Build Rust core (pg-core, pg-url, pg-features, pg-rules, pg-policy, pg-explain, pg-update) as shared library (.so) for Android ABIs: arm64-v8a, armeabi-v7a, x86_64 (emulator); use cargo-ndk for cross-compilation; create RustBridge.kt Kotlin object with external fun declarations: scanUrl(input: String, context: Byte): String, loadPack(path: String): Boolean, getVersion(): String, freeString(ptr: Long) |
+| S11-T3 | Add local storage layer | Room database with DAOs: ScanHistoryDao (insert, query paged, delete older than, clear all), UserRuleDao (insert, query all, delete by domain), ScannerConfigDao (upsert, query); StorageAdapter implementation using Room; database migration support for schema changes; WAL mode for performance |
+| S11-T4 | Add settings and permission state models | ScannerConfig data class with fields: scannerEnabled, historyEnabled, historyRetentionDays, maxHistoryEntries, notificationScannerEnabled, qrScannerDefault, themeMode (system/light/dark); PermissionState sealed class for each runtime permission; persisted via DataStore Preferences |
+| S11-T5 | Implement manual URL scanner service | ScannerService class that runs scan on Dispatchers.Default: validates input, calls RustBridge.scanUrl(), deserializes JSON result to ScanResult data class, stores result in Room, returns result to caller; error handling for invalid URL, scan timeout, JNI crash; coroutine-based with structured concurrency |
+| S11-T6 | Add build flavors for debug/release and no-network production check | Gradle build flavors: debug (debuggable, LeakCanary, strict mode), release (minified, proguard, no debuggable); CI check: search release dependency tree for telemetry/analytics/crash-reporting SDKs (Firebase, Sentry, Crashlytics, Mixpanel, Amplitude); fail build if any found |
 
 Subtasks:
 
-- Add Android build flavors for debug/release.
-- Add JNI smoke test.
-- Add scanner service test.
-- Add local pack loading.
-- Add no-network production build check.
+- Add cargo-ndk build script to Gradle that cross-compiles Rust libraries for all Android ABIs before APK assembly.
+- Add JNI smoke test: call RustBridge.scanUrl("https://example.com", 0) on emulator and verify non-null result.
+- Add scanner service unit test with mocked JNI bridge returning known results.
+- Add local signed pack loading: copy .signed.pack from assets to app data directory on first launch.
+- Ensure no telemetry SDKs (Firebase Analytics, Crashlytics, Sentry, etc.) appear in release dependency tree.
 
 Tests and quality gates:
 
-- Android unit tests pass.
-- Rust core scan works on Android emulator/device.
-- No telemetry dependencies in dependency tree.
+- Android unit tests pass: ViewModel tests, Repository tests, Room DAO tests (with in-memory database).
+- Rust core scan works on Android emulator (x86_64) and physical device (arm64-v8a).
+- JNI bridge handles null/empty/malformed input without crashing the JVM.
+- Release build has no telemetry, analytics, crash-reporting, ad attribution, or external URL-scoring SDKs in dependency tree.
+- Scanner service processes 100 URLs in under 5 seconds on mid-range emulator.
 
 Deliverables:
 
-- Android app scaffold.
-- Core scanner service.
-- Local storage adapter.
+- Android app scaffold with Compose, navigation, Hilt, Material 3.
+- RustCore JNI bridge for arm64-v8a, armeabi-v7a, x86_64.
+- Room database with scan history, user rules, and config DAOs.
+- Manual scanner service with coroutine-based async scanning.
+- Debug/release build flavors with no-telemetry CI validation.
 
 Exit criteria:
 
-- Android app can scan a URL through shared core.
-
+- Android app can scan a URL through shared Rust core and display the result in a debug Compose view.
+- Scanner service persists results to Room and handles all error cases.
+- No prohibited SDKs in release build dependency tree.
 ### Sprint 12: Android Platform Services
 
 **Goal:** Build Android link input services before final UI.
 
-**Agent Owner(s):** `AGENT_ANDROID` (all tasks — share target, QR scanner, notification listener, VPN/DNS feasibility)
+**Agent Owner(s):** `AGENT_ANDROID` (all tasks - share target, QR scanner, notification listener, VPN/DNS feasibility)
+
+**Task -> Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S12-T1 | `AGENT_ANDROID` |
+| S12-T2 | `AGENT_ANDROID` |
+| S12-T3 | `AGENT_ANDROID` |
+| S12-T4 | `AGENT_ANDROID` |
+| S12-T5 | `AGENT_ANDROID` |
+| S12-T6 | `AGENT_ANDROID` |
+| S12-T7 | `AGENT_ANDROID` |
 
 Tasks:
 
-- Implement share-target scanner.
-- Implement QR scanner service.
-- Implement notification listener service.
-- Implement notification URL extraction.
-- Implement warning notification behavior.
-- Research and prototype optional local VPN/DNS blocking.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S12-T1 | Implement share-target scanner | Android intent filter in AndroidManifest.xml for ACTION_SEND with text/plain MIME type; ShareActivity that receives shared text, validates it contains a URL, calls ScannerService.scanUrl(), displays result in a bottom sheet with risk level badge and explanation |
+| S12-T2 | Implement QR scanner service | CameraX-based QR scanner using ML Kit Barcode Scanning (offline model); QrScannerActivity with viewfinder overlay; extracted URL text passed to ScannerService.scanUrl(); result displayed with risk badge; torch/flashlight toggle for low-light scanning |
+| S12-T3 | Implement notification listener service | NotificationListenerService bound in manifest; on notification posted, extract text content from title and body; detect URLs using regex/pattern matching; pass detected URLs through scanner; if risk >= medium, post a local warning notification with override action |
+| S12-T4 | Implement notification URL extraction | URL detection logic: extract URLs from notification title and body text using URI regex; deduplicate same URL from multiple notifications; respect per-app notification opt-out list; handle edge cases: no URL found, malformed text, non-URL content |
+| S12-T5 | Implement warning notification behavior | For medium/high/critical scan results from notification listener, post Android notification with: title (risk level + domain), body (explanation summary), action button to open warning detail screen, action button to allow domain; notification priority matches risk level |
+| S12-T6 | Add permission education flow logic | For notification listener: show rationale dialog explaining why notification access is needed and how data is used; link to system Settings for enabling the permission; detect permission revocation and disable notification scanner; for QR scanner: camera permission rationale with illustration |
+| S12-T7 | Research and prototype optional local VPN/DNS blocking | Feasibility study document: Android VPN API requirements, always-on VPN restrictions, split-tunneling for non-browser apps, DNS-over-HTTP local blocking feasibility, battery impact of local VPN service, user permission friction; produce decision recommendation (include/defer/exclude) for Android MVP |
 
 Subtasks:
 
-- Add permission education flow logic.
-- Add notification text redaction rules.
-- Add QR URL extraction tests.
-- Add notification extraction tests.
-- Add service lifecycle tests.
-- Document local VPN feasibility decision.
+- Add notification text redaction rules: notification content is scanned but never stored or logged.
+- Add QR URL extraction unit tests with known QR code images.
+- Add notification extraction unit tests with sample notification payloads.
+- Add service lifecycle tests: verify services restart after process kill.
+- Document VPN/DNS feasibility decision in docs/PLATFORM_DECISIONS.md.
 
 Tests and quality gates:
 
-- Notification scanning only works after explicit permission.
-- Raw notification content is not stored.
-- Share-target scanner works offline.
-- QR scanner returns local decisions.
+- Notification scanning only triggers after user explicitly grants notification listener permission.
+- Raw notification content is never stored in database, logs, or shared preferences.
+- Share-target scanner works in airplane mode (offline).
+- QR scanner returns correct risk decisions and works in low-light conditions.
+- Notification listener does not scan URLs from the app's own notifications (infinite loop prevention).
 
 Deliverables:
 
-- Android share scanner.
-- Android notification scanner.
-- Android QR scanner.
-- VPN/DNS feasibility note.
+- Android share target scanner with result bottom sheet.
+- Android QR scanner with camera preview, torch, gallery import.
+- Android notification listener with URL extraction and warning notifications.
+- Permission education flow for notification access and camera.
+- VPN/DNS feasibility research document with recommendation.
 
 Exit criteria:
 
-- Android core platform services work with simple/debug UI.
-
+- Android core platform services work with debug UI: share target returns scan result, QR scanner decodes and scans, notification listener extracts URLs and posts warnings.
+- Notification scanning is gated behind explicit user permission.
 ### Sprint 13: Android UI and Permission UX
 
 **Goal:** Build Android user-facing flows.
 
-**Agent Owner(s):** `AGENT_ANDROID` (all tasks — Compose UI screens, permission onboarding, accessibility)
+**Agent Owner(s):** `AGENT_ANDROID` (all tasks - Compose UI screens, permission onboarding, accessibility)
+
+**Task -> Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S13-T1 | `AGENT_ANDROID` |
+| S13-T2 | `AGENT_ANDROID` |
+| S13-T3 | `AGENT_ANDROID` |
+| S13-T4 | `AGENT_ANDROID` |
+| S13-T5 | `AGENT_ANDROID` |
+| S13-T6 | `AGENT_ANDROID` |
+| S13-T7 | `AGENT_ANDROID` |
+| S13-T8 | `AGENT_ANDROID` |
 
 Tasks:
 
-- Implement scanner screen.
-- Implement result/warning screen.
-- Implement share result screen.
-- Implement QR scan result flow.
-- Implement notification permission onboarding.
-- Implement settings and history screens.
-- Implement allowlist/blocklist UI.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S13-T1 | Implement scanner screen | Compose screen with: text input field for URL (with paste detection), Scan FAB button, scan history list below input; loading state with circular progress indicator; result card slides in from bottom showing risk level (color-coded badge), matched signals count, explanation summary; action buttons: View Details, Allow Domain, Block Domain |
+| S13-T2 | Implement result/warning screen | Full-screen warning for medium/high/critical results: animated shield icon (green/yellow/red), risk level text (SAFE / WARNING / DANGEROUS), domain display (redacted/truncated), explanation list with bullet points, matched signals breakdown; action buttons: Go Back (safe return), Continue Anyway (override for medium/high), Allow Domain, Block Domain |
+| S13-T3 | Implement share result screen | Bottom sheet shown after share-target scan; shows same risk result format as scanner screen; compact layout for share context; action to open full result/warning screen; close button to dismiss |
+| S13-T4 | Implement QR scan result flow | After QR scan, show result overlay on camera preview: green border + safe icon, or red border + warning icon; tap result overlay to open full result/warning screen; option to scan another QR without leaving the activity |
+| S13-T5 | Implement notification permission onboarding | Compose screen shown on first notification scanner activation: illustration explaining notification scanning, bullet points about privacy (no content stored, no network sent), Enable button (opens system Settings), Maybe Later button |
+| S13-T6 | Implement settings and history screens | Settings: Compose screen with toggle switches (scanner enabled, history enabled, notification scanner, QR scanner default), dropdowns (history retention days, max entries), Clear All History button with confirmation dialog; History: LazyColumn of scan results with pull-to-refresh, swipe-to-delete, pagination |
+| S13-T7 | Implement allowlist/blocklist UI | Two-tab layout: Allowed Domains / Blocked Domains; each tab shows LazyColumn with domain, date added, Remove icon button; Add Domain button with dialog input; allowlist entries show green shield icon; blocklist entries show red block icon with warning text |
+| S13-T8 | Add accessibility and large-text support | Content descriptions for all icons and buttons; focus order follows visual layout; minimum touch target 48dp; text scaling support (sp units); dark theme support; screen reader announcements for risk level changes; test with TalkBack on physical device |
 
 Subtasks:
 
-- Add copy explaining local-only scanning.
-- Add permission copy for notification access.
-- Add accessibility labels and large-text behavior.
-- Add clear history and disable history controls.
-- Add warning override UI.
+- Add copy explaining local-only scanning in scanner screen and settings.
+- Add permission copy specific to notification access: describe exactly what is read and what is not stored.
+- Add warning override UI: confirmation dialog with "I understand the risks" text for high/critical overrides.
+- Add clear history with confirmation dialog.
+- Add disable history control that stops all history recording immediately.
 
 Tests and quality gates:
 
-- Compose UI tests for scanner/result/settings.
-- Permission flow tests.
-- Accessibility checks.
-- Manual device test on at least 3 Android versions.
+- Compose UI tests for scanner screen (input validation, scan trigger, result display).
+- Compose UI tests for settings screen (toggle persistence, clear history).
+- Permission flow tests: grant, deny, revoke scenarios for notification and camera.
+- Accessibility checks pass: TalkBack can navigate all screens, all controls have content descriptions.
+- Manual device test on at least 3 Android versions (Android 10, 12, 14) and 2 screen sizes.
 
 Deliverables:
 
-- Android MVP UI.
-- Android local history/settings.
-- Android warning flows.
+- Android MVP UI with scanner, result/warning, share result, QR result, and settings screens.
+- Android local history, allowlist, blocklist management.
+- Android warning and override flows with permission onboarding.
 
 Exit criteria:
 
-- Android MVP is ready for internal alpha.
-
+- Android MVP UI is complete and testable: user can scan a URL via text input, see a result, override a warning, manage allowlist/blocklist, and configure settings.
+- Notification and camera permissions have proper onboarding and education flows.
 ### Sprint 14: Android Hardening and Beta Candidate
 
 **Goal:** Prepare Android for beta testing.
 
-**Agent Owner(s):** `AGENT_ANDROID` (lead — profiling, signing, Play Store review) · `AGENT_INFRASTRUCTURE_CICD` (final no-network CI validation, golden corpus Android run)
+**Agent Owner(s):** `AGENT_ANDROID` (lead - profiling, signing, Play Store review) . `AGENT_INFRASTRUCTURE_CICD` (final no-network CI validation, golden corpus Android run)
+
+**Task -> Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S14-T1 | `AGENT_ANDROID` |
+| S14-T2 | `AGENT_ANDROID` |
+| S14-T3 | `AGENT_ANDROID` |
+| S14-T4 | `AGENT_ANDROID` |
+| S14-T5 | `AGENT_ANDROID` |
+| S14-T6 | `AGENT_ANDROID` . `AGENT_INFRASTRUCTURE_CICD` |
+| S14-T7 | `AGENT_ANDROID` |
 
 Tasks:
 
-- Battery and memory profiling.
-- App startup profiling.
-- Release signing setup.
-- Store policy review.
-- Permission claims review.
-- Crash/local diagnostics flow.
-- Final no-network validation.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S14-T1 | Battery and memory profiling | Profile on low-end (3GB RAM, Android 10): idle memory, scan peak, notification listener background, QR camera; mid-range (6GB, Android 12) and high-end (12GB, Android 14); targets: idle < 80MB, scan peak < 150MB |
+| S14-T2 | App startup profiling | Cold start (process creation to first scan ready) and warm start; optimize JNI loading, Room init, pack loading sequence; targets: cold < 2s, warm < 500ms |
+| S14-T3 | Release signing setup | Play App Signing key; upload key in Gradle; signing config for release flavor; CI keystore handling; verify APK alignment and signature |
+| S14-T4 | Store policy review | Google Play Deceptive Behavior policy, Permissions policy (notification access justification), privacy policy; draft Play Store privacy page |
+| S14-T5 | Crash/local diagnostics flow | Catch uncaught Kotlin exceptions and native crashes; store last N redacted reports locally (app version, device, OS, no URLs); user-initiated export to file; opt-in only, no auto-reporting |
+| S14-T6 | Final no-network validation | Install release APK on emulator, scan suite (10 legit + 10 phishing + 10 malformed URLs), capture all network via iptables; assert zero external connections; document results |
+| S14-T7 | Golden corpus Android run and Play Store materials | Run golden corpus on Android x86_64 and ARM64 emulators; compare against core baseline; produce test report; prepare Play Store screenshots (scanner, result, settings, QR, notification permission), description, feature graphic |
 
 Subtasks:
 
-- Test on low/mid/high-end devices.
-- Validate notification scanner lifecycle.
-- Validate pack updates.
-- Validate history retention.
-- Prepare Play Store listing copy.
+- Test on low/mid/high-end devices (document device models and OS versions).
+- Validate notification scanner lifecycle: service restarts after process kill, permission persists.
+- Validate pack update: install v1 pack, scan, update to v2, verify new rules active.
+- Validate history retention: set 1-day retention, verify entries older than 1 day are cleaned.
+- Prepare Play Store listing copy with privacy claims matching implementation.
 
 Tests and quality gates:
 
-- Android idle memory under target.
-- Cold start under target.
-- No URL uploads in network inspection.
-- Golden corpus results match core baseline.
+- Android idle memory < 80MB, cold start < 2s on all target devices.
+- No URL uploads in network inspection: zero outbound HTTP connections during scan.
+- Golden corpus results on Android match core baseline within 0.5% tolerance.
+- App does not crash on any of the 30 test URLs (malformed included).
 
 Deliverables:
 
-- Android beta candidate.
-- Play Store draft materials.
-- Android test report.
+- Android beta candidate APK/AAB ready for distribution.
+- Play Store draft materials (screenshots, description, privacy policy).
+- Android test report covering performance, privacy, and golden corpus results.
 
 Exit criteria:
 
-- Android build is ready for closed testing.
-
+- Android build is ready for closed beta testing via Google Play internal testing track.
+- Privacy guarantees are validated: no scanned URLs leave the device.
 ---
 
 ## Phase 4: Desktop Companion
@@ -1157,119 +1364,176 @@ Exit criteria:
 
 **Goal:** Build desktop foundation before UI polish.
 
-**Agent Owner(s):** `AGENT_DESKTOP` (all tasks — Tauri scaffold, Rust core link, SQLite storage, tray shell, signed updater)
+**Agent Owner(s):** `AGENT_DESKTOP` (all tasks - Tauri scaffold, Rust core link, SQLite storage, tray shell, signed updater)
+
+**Task -> Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S15-T1 | `AGENT_DESKTOP` |
+| S15-T2 | `AGENT_DESKTOP` |
+| S15-T3 | `AGENT_DESKTOP` |
+| S15-T4 | `AGENT_DESKTOP` |
+| S15-T5 | `AGENT_DESKTOP` |
+| S15-T6 | `AGENT_DESKTOP` |
+| S15-T7 | `AGENT_DESKTOP` |
 
 Tasks:
 
-- Scaffold desktop app, preferably Tauri unless decision changes.
-- Integrate Rust core directly.
-- Implement local scanner service.
-- Implement SQLite storage.
-- Implement tray/menu shell.
-- Implement signed updater prototype.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S15-T1 | Scaffold desktop app (Tauri) | Tauri project under `apps/desktop/` with Rust backend + web frontend; tauri.conf.json for Windows (msi/nsis), system tray config, app icon; build scripts for dev (npm run tauri dev) and release (npm run tauri build) |
+| S15-T2 | Integrate Rust core directly | Link pg-core, pg-update, pg-storage crates directly into Tauri Rust backend; expose #[tauri::command] functions: scan_url(input, context) -> ScanResult, load_pack(path) -> bool, get_history(limit, offset) -> Vec<ScanResult>, get_config() -> ScannerConfig, update_config(config) |
+| S15-T3 | Implement SQLite storage | rusqlite database with tables: scan_history (id, url_hash, risk_level, score, explanation, matched_signals, timestamp), user_rules (id, domain, action allow/block, created_at), scanner_config (key, value), pack_metadata (pack_id, version, activation_date); migration system; WAL mode for performance |
+| S15-T4 | Implement tray/menu shell | System tray icon with context menu: Open Scanner, Recent Scans (submenu with last 10 results), Enable/Disable Protection (toggle state), Open Settings, Check for Updates, About, Exit; tray icon color changes: green=active, gray=paused, red=error state; double-click tray icon opens scanner window |
+| S15-T5 | Implement signed updater prototype | Check for updates on startup; download signed update package; verify Ed25519 signature; stage update to temp directory; apply update on application restart; rollback on failure to previous known-good version |
+| S15-T6 | Add pack loading and storage migration tests | Unit test: load signed pack and verify activation; Integration test: scan URL with loaded pack returns correct risk; Storage test: old schema migrates to new schema without data loss; Security test: invalid/corrupted pack fails safely without affecting current state |
+| S15-T7 | Add Windows-first build configuration | Configure MSI installer with: app name, icon, publisher metadata, version from Cargo.toml; add code signing certificate placeholder for future store distribution; document macOS/Linux build config as deferred work |
 
 Subtasks:
 
-- Add Windows-first build configuration.
-- Add app startup tests.
-- Add storage migration tests.
-- Add pack loading tests.
-- Add updater signature tests.
+- Add Windows-first build configuration: MSI installer with app icon, publisher metadata.
+- Add app startup tests: verify tray icon loads, scanner window opens, database initializes.
+- Add storage migration tests: create v1 schema, apply migration to v2, verify data preserved.
+- Add pack loading tests: valid pack activates, invalid pack fails with clear error.
+- Add updater signature tests: valid signature passes, invalid signature rejected.
 
 Tests and quality gates:
 
-- Windows build passes.
-- Desktop scanner works offline.
-- Invalid update pack fails safely.
+- Windows build passes: npm run tauri build produces working MSI installer.
+- Desktop scanner works offline: scan URL in airplane mode returns correct result.
+- Invalid update pack fails safely: corrupted pack does not replace active pack.
+- Storage migration preserves existing data when upgrading database schema.
+- Tray icon and menu functional on Windows 10 and 11.
 
 Deliverables:
 
-- Desktop scaffold.
-- Tray service.
-- Local scanner service.
+- Desktop app scaffold (Tauri + web frontend) with Rust core integration.
+- Tray service with context menu and status icon.
+- Local scanner service with SQLite storage backend.
+- Signed updater prototype with signature verification.
 
 Exit criteria:
 
-- Desktop can scan manually with debug/basic UI.
-
+- Desktop app can scan a URL through shared Rust core and display result in debug frontend.
+- Tray icon appears in system tray with functional menu.
+- Invalid packs are rejected and do not affect existing functionality.
 ### Sprint 16: Desktop Browser Bridge and Clipboard Service
 
 **Goal:** Add desktop services that extend browser protection.
 
-**Agent Owner(s):** `AGENT_DESKTOP` (lead — native messaging host, clipboard scanner, warning notifications) · `AGENT_BROWSER_EXTENSION` (browser side of native messaging contract, per `packages/browser-shared/`)
+**Agent Owner(s):** `AGENT_DESKTOP` (lead - native messaging host, clipboard scanner, warning notifications) . `AGENT_BROWSER_EXTENSION` (browser side of native messaging contract)
+
+**Task -> Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S16-T1 | `AGENT_DESKTOP` |
+| S16-T2 | `AGENT_DESKTOP` . `AGENT_BROWSER_EXTENSION` |
+| S16-T3 | `AGENT_DESKTOP` |
+| S16-T4 | `AGENT_DESKTOP` |
+| S16-T5 | `AGENT_DESKTOP` |
 
 Tasks:
 
-- Implement native messaging host.
-- Connect browser extension to desktop service.
-- Implement clipboard scanner with explicit opt-in.
-- Implement local warning notification behavior.
-- Prototype local DNS/proxy domain blocking if still in scope.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S16-T1 | Implement native messaging host | Native messaging executable registered via Chrome/Edge manifest; JSON message protocol: incoming {type: "scan_url", url: string, context: byte} and outgoing {type: "scan_result", result: ScanResultJSON}; install native manifest alongside desktop app; gracefully handle missing/uninstalled browser |
+| S16-T2 | Connect browser extension to desktop service | Extension background service detects native messaging host availability via chrome.runtime.connectNative; for faster scan performance, delegates scan request to desktop service; falls back to WASM-based scanning if native host unavailable; synchronizes allowlist/blocklist between extension and desktop storage |
+| S16-T3 | Implement clipboard scanner (opt-in) | Monitor clipboard changes via Windows clipboard API; detect URL content using URI pattern matching; call scan_url() on detected URL; if risk >= medium, show desktop warning notification; opt-in only (disabled by default); scanned clipboard URLs never stored unless history is explicitly enabled and redaction policy allows |
+| S16-T4 | Implement local warning notification behavior | Windows toast notification for scan results from clipboard scanner and browser bridge: risk level icon, domain, explanation summary; action buttons: View Details (opens scanner window), Allow Domain (adds to allowlist), Dismiss; notification priority matches risk level; rate-limited to 1 notification per URL per 5 minutes |
+| S16-T5 | Prototype local DNS/proxy blocking feasibility | Feasibility study: hosts file approach, local DNS proxy service, PAC file configuration, Windows Filtering Platform (WFP) driver approach; document limitations (admin rights required, VPN conflicts, browser-specific behavior, enterprise policy restrictions); produce recommendation for desktop MVP scope |
 
 Subtasks:
 
-- Add native messaging contract tests.
-- Add clipboard opt-in state tests.
-- Add clipboard no-store tests.
-- Add browser-to-desktop integration test.
-- Document DNS/proxy limitations.
+- Add native messaging contract tests: verify JSON message format and error handling.
+- Add clipboard opt-in state tests: opt-in persists across app restarts, opt-out stops monitoring immediately.
+- Add clipboard no-store tests: verify clipboard content is not stored unless explicitly enabled by user.
+- Add browser-to-desktop integration test: send scan request from extension, receive result from native host.
+- Document DNS/proxy limitations in docs/PLATFORM_DECISIONS.md.
 
 Tests and quality gates:
 
-- Clipboard scanner disabled by default.
-- Browser bridge works without external network.
-- Clipboard content is not stored unless URL history is enabled and redacted policy allows it.
+- Clipboard scanner is disabled by default and requires explicit user opt-in.
+- Browser bridge works without external network: scans are processed locally.
+- Clipboard content is not stored unless URL history is explicitly enabled and redaction policy allows it.
+- Native messaging host registers correctly with Chrome and Edge on Windows.
 
 Deliverables:
 
-- Native messaging bridge.
-- Clipboard scanner.
-- Desktop service integration.
+- Native messaging bridge between browser extension and desktop app.
+- Clipboard scanner with explicit opt-in and notification warnings.
+- Desktop warning notifications for high-risk URLs.
+- DNS/proxy blocking feasibility document.
 
 Exit criteria:
 
-- Desktop companion provides meaningful value beyond manual scan.
-
+- Desktop companion provides meaningful value beyond manual scan: browser integration for faster scanning, clipboard monitoring for paste protection.
+- All privacy invariants are met: clipboard scanning is opt-in, none of the scanned data leaves the device.
 ### Sprint 17: Desktop UI, Installer, and Beta Candidate
 
 **Goal:** Package desktop MVP for Windows beta.
 
 **Agent Owner(s):** `AGENT_DESKTOP` (lead — UI, installer, tray actions, release build) · `AGENT_INFRASTRUCTURE_CICD` (installer smoke test, memory/CPU benchmark gate, no-telemetry dep check)
 
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S17-T1 | `AGENT_DESKTOP` |
+| S17-T2 | `AGENT_DESKTOP` |
+| S17-T3 | `AGENT_DESKTOP` |
+| S17-T4 | `AGENT_DESKTOP` |
+| S17-T5 | `AGENT_DESKTOP` |
+| S17-T6 | `AGENT_DESKTOP` |
+| S17-T7 | `AGENT_DESKTOP` · `AGENT_INFRASTRUCTURE_CICD` |
+
 Tasks:
 
-- Implement desktop scanner UI.
-- Implement history/settings UI.
-- Implement allowlist/blocklist UI.
-- Implement tray actions.
-- Build Windows installer.
-- Add update/rollback UX.
-- Prepare beta documentation.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S17-T1 | Implement desktop scanner UI | Tauri frontend scanner page: URL input field with Scan button, result display with risk level badge, explanation text, matched signals list, action buttons (Allow Domain, Block Domain, Copy Result); keyboard shortcut (Ctrl+Shift+S) to open scanner window from anywhere |
+| S17-T2 | Implement history/settings UI | History page: paginated table of recent scans with URL (truncated), risk level badge, timestamp, View Details action; Clear All button with confirmation; Settings page: toggle switches (protection enabled, clipboard scanner, notifications, history), dropdowns (history retention days, 1-90), theme selector (light/dark/system) |
+| S17-T3 | Implement allowlist/blocklist UI | Two-column layout: Allowed Domains (left) and Blocked Domains (right); each column lists domains with Remove button and date added; Add Domain input at top of each column; allowlist entries show green badge; blocklist entries show red badge with precedence warning; search/filter across both lists |
+| S17-T4 | Implement tray actions | Tray context menu fully functional: Open Scanner, Recent Scans (dynamic submenu with last 10), Enable/Disable Protection (toggle state persisted), Open Settings, Check for Updates, About, Exit; tray icon updates in real-time when protection state changes; double-click tray icon opens scanner window |
+| S17-T5 | Build Windows installer | Configure Tauri bundler for Windows: NSIS or MSI installer with app icon, publisher metadata, version info; include native messaging host manifests in installer; include signed pack files in app data directory; add uninstaller that cleans app data, registry entries, and native messaging manifests; test clean install, upgrade, and uninstall |
+| S17-T6 | Add update/rollback UX | Settings section for updates: current version display, Check for Updates button, last check timestamp, update progress bar; on new version available: notification with changelog, Download and Install button, Remind Later button; on update failure: error message with retry and rollback option; manual rollback to previous version in settings |
+| S17-T7 | Add beta documentation and release checklist | Create RELEASE_CHECKLIST.md: clean install test, upgrade test, uninstall test, scanner smoke test, clipboard scanner opt-in test, native messaging bridge test, golden corpus evaluation, no-network privacy test, memory/CPU benchmark, accessibility check; add manual test plan document for beta testers |
+
+
 
 Subtasks:
 
-- Add accessibility pass.
-- Add installer signing plan.
-- Add uninstall cleanup behavior.
-- Add release notes.
-- Add manual test checklist.
+- Add accessibility pass for desktop UI: verify keyboard navigation, narrator support, high-contrast theme.
+- Add installer code signing: set up certificate, configure Tauri bundler for signed installer.
+- Add uninstaller cleanup: remove app data, registry entries, native messaging host manifests.
+- Add startup registration: option to start with Windows (startup shortcut in installer).
+- Add first-run experience: welcome screen explaining features on first launch.
 
 Tests and quality gates:
 
-- Installer smoke test.
-- Upgrade/downgrade/rollback tests.
-- Memory and idle CPU benchmarks.
-- No telemetry dependency check.
+- Installer smoke test: clean install, verify app launches and tray icon appears.
+- Upgrade test: install v1, install v2 over it, verify settings and history preserved.
+- Uninstall test: uninstall, verify no leftover files or registry entries.
+- Scanner smoke test: scan https://example.com returns safe result.
+- Clipboard scanner test: enable opt-in, copy phishing URL, verify notification appears.
+- Native messaging test: browser extension connects to desktop, scan returns result.
+- Golden corpus evaluation on Windows: results match core baseline.
+- No-network privacy test: scan URLs while monitoring network, verify zero outbound connections.
+- Memory/CPU benchmarks: idle < 50MB, scan peak < 100MB, CPU < 5% idle.
 
 Deliverables:
 
-- Windows desktop beta candidate.
-- Installer.
-- Desktop test report.
+- Desktop scanner UI with scan, history, settings, and allowlist/blocklist management.
+- Tray actions fully functional with dynamic recent scans submenu.
+- Windows installer (MSI/NSIS) with clean install, upgrade, and uninstall.
+- Update/rollback UX with notification and progress.
+- Release checklist and beta test plan document.
 
 Exit criteria:
 
-- Desktop build is ready for controlled beta.
+- Desktop beta candidate is packaged, tested, and ready for Windows beta distribution.
+- All privacy invariants validated: no outbound network during scanning, clipboard scanner is opt-in.
 
 ---
 
@@ -1281,36 +1545,56 @@ Exit criteria:
 
 **Agent Owner(s):** `AGENT_IOS` (all tasks — SwiftUI scaffold, Core FFI integration, manual scanner, feasibility research for Safari/SMS)
 
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S18-T1 | `AGENT_IOS` |
+| S18-T2 | `AGENT_IOS` |
+| S18-T3 | `AGENT_IOS` |
+| S18-T4 | `AGENT_IOS` |
+| S18-T5 | `AGENT_IOS` |
+
 Tasks:
 
-- Scaffold iOS app.
-- Integrate shared core through selected FFI path.
-- Implement manual URL scanner.
-- Implement local pack loading.
-- Implement local settings and history.
-- Confirm Safari extension and SMS filter feasibility.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S18-T1 | Scaffold iOS app | SwiftUI project under `apps/ios/` with iOS 16+ minimum deployment target; Xcode project with SwiftUI lifecycle; tab-based navigation (Scanner, History, Settings); placeholder views for each tab; Swift Package Manager config; debug/release build schemes |
+| S18-T2 | Integrate shared core through selected FFI path | Evaluate FFI options: C ABI static library (recommended), Rust -> C -> Swift bridging, or cargo-xcframework; build Rust core as universal static library for iOS simulator and device; create Swift wrapper class CoreScanner that calls C FFI functions: pg_scan_url, pg_load_pack, pg_free_string; add smoke test that verifies scan works on simulator |
+| S18-T3 | Implement manual URL scanner | SwiftUI ScannerView with TextField for URL input, Scan button, loading indicator, result card showing risk level, explanation, matched signals; calls CoreScanner.scanUrl() on background thread; handles errors gracefully (invalid URL, scan failure, core not loaded) |
+| S18-T4 | Implement local pack loading | Bundle signed rule packs in Xcode asset catalog; on first launch, copy packs to app Documents directory; call CoreScanner.loadPack() with pack path; verify pack signature; log activation status; periodic pack refresh via signed update channel (deferred) |
+| S18-T5 | Confirm Safari extension and SMS filter feasibility | Research document: Safari Web Extension availability on iOS (container app + extension bundle), SMS/MMS Message Filter extension API (ILMessageFilterExtension), App Store review guidelines for both extension types, privacy implications, user permission flow for each; produce scope recommendation: include, defer, or exclude for iOS MVP |
+
+
 
 Subtasks:
 
-- Add iOS core scan smoke test.
-- Add platform entitlement checklist.
-- Add App Store claim review.
-- Add no-network validation plan.
+- Add Xcode project configuration for iOS 16+ with SwiftUI lifecycle.
+- Add cargo-xcframework build script to produce universal static library for simulator + device.
+- Add CoreScanner smoke test: call CoreScanner.scanUrl() on simulator and verify non-nil result.
+- Add error handling for FFI failures: null pointer, empty string, timeout.
+- Add documentation for FFI build process in docs/core/IOS_FFI_BUILD.md.
 
 Tests and quality gates:
 
-- iOS scanner works offline.
-- No claim depends on unavailable platform access.
-- No telemetry SDKs included.
+- iOS unit tests pass on simulator (x86_64) and device (arm64).
+- CoreScanner scan returns correct risk decision for known test URLs.
+- Local pack loading from asset catalog works on simulator and device.
+- Pack signature verification passes for bundled packs.
+- App does not crash on invalid URL input or FFI failure.
 
 Deliverables:
 
-- iOS scanner prototype.
-- iOS feasibility report.
+- iOS SwiftUI app scaffold with tab navigation (Scanner, History, Settings).
+- CoreScanner Swift wrapper for Rust FFI integration.
+- Manual URL scanner with input validation and result display.
+- Local pack loading from asset catalog with signature verification.
+- Safari/SMS feasibility report with scope recommendation.
 
 Exit criteria:
 
-- iOS MVP scope is locked.
+- iOS app can scan a URL through shared Rust core and display result.
+- Safari extension and SMS filter feasibility is documented with clear recommendations.
 
 ### Sprint 19: iOS Extensions and UI
 
@@ -1318,39 +1602,62 @@ Exit criteria:
 
 **Agent Owner(s):** `AGENT_IOS` (all tasks — share extension, QR scanner, Safari extension if approved, SMS filter if approved, result/warning UI) · `AGENT_INFRASTRUCTURE_CICD` (App Store privacy label CI check)
 
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S19-T1 | `AGENT_IOS` |
+| S19-T2 | `AGENT_IOS` |
+| S19-T3 | `AGENT_IOS` (if approved) |
+| S19-T4 | `AGENT_IOS` (if approved) |
+| S19-T5 | `AGENT_IOS` |
+| S19-T6 | `AGENT_IOS` |
+
 Tasks:
 
-- Implement share extension.
-- Implement QR scanner.
-- Implement Safari extension/content blocker if approved.
-- Implement SMS/MMS filter if approved.
-- Implement result/warning UI.
-- Implement settings/history UI.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S19-T1 | Implement share extension | iOS Share Extension target: UIViewController with compact layout; receives NSExtensionItem with text content; extracts URL using NSDataDetector; calls CoreScanner.scanUrl() via shared app group container; displays result inline with risk level badge, explanation, and Allow/Block actions; Close button to dismiss |
+| S19-T2 | Implement QR scanner | AVFoundation-based QR scanner view in main app; AVCaptureSession with metadata output for QR codes; extracted URL text passed to CoreScanner.scanUrl(); result overlay on camera preview (green/red border); tap to open full result view; torch toggle for low-light scanning; gallery image import option |
+| S19-T3 | Implement Safari extension/content blocker (if approved) | Safari Web Extension target: inject content script into web pages; extract page URL; send to parent app via openURL or app group UserDefaults; display inline warning banner on high/critical risk pages; user action to dismiss warning or navigate away |
+| S19-T4 | Implement SMS/MMS filter (if approved) | ILMessageFilterExtension target: implement resolveMessage callback; extract URLs from message body using NSDataDetector; call CoreScanner.scanUrl() via shared container; return ILMessageFilterActionFilter for high/critical risk; return ILMessageFilterActionAllow for safe/low |
+| S19-T5 | Implement result/warning UI | SwiftUI ResultView: animated shield icon with risk color, risk level text, domain (redacted), explanation cards list, matched signals breakdown; action buttons: Go Back, Continue Anyway (override), Allow Domain, Block Domain; override requires confirmation alert for high/critical |
+| S19-T6 | Implement settings/history UI | SwiftUI SettingsView: toggle switches (scanner enabled, history enabled, notification scanner, QR default), clear history with confirmation, about section (version, licenses, privacy policy); HistoryView: List of recent scans with pull-to-refresh, swipe-to-delete, URL (truncated), risk badge, timestamp |
+
+
 
 Subtasks:
 
-- Add extension data-sharing design.
-- Add app group storage if required.
-- Add SMS filter test cases.
-- Add Safari content blocker test cases.
-- Add accessibility pass.
+- Add share extension target in Xcode with proper entitlements.
+- Add app group container for data sharing between main app and extensions.
+- Add QR scanner permission flow: camera rationale dialog before first scan.
+- Add Safari extension bundle (if approved) with content script for URL detection.
+- Add SMS filter extension (if approved) with ILMessageFilterExtension implementation.
+- Add Accessibility labels and dynamic type support for all UI screens.
 
 Tests and quality gates:
 
-- Share extension scans locally.
-- QR scanner scans locally.
-- SMS/Safari tests pass where included.
-- App Store privacy labels align with behavior.
+- Share extension scan returns correct risk decision for shared URLs.
+- QR scanner decodes QR codes from camera and gallery images correctly.
+- Safari extension (if approved) displays warning banner on high-risk pages.
+- SMS filter (if approved) blocks phishing URLs in messages.
+- No data sharing between extensions and third-party apps.
+- Accessibility checks pass: VoiceOver navigable, dynamic type supported.
+- App Store privacy labels match actual behavior (no data collection).
 
 Deliverables:
 
-- iOS MVP candidate.
-- Extension test report.
-- App Store readiness checklist.
+- iOS Share Extension for URL scanning from other apps.
+- iOS QR scanner with camera preview and gallery import.
+- Safari extension (if approved) with inline warning banner.
+- SMS/MMS filter extension (if approved) for message URL scanning.
+- Result/warning UI with risk level display and override flow.
+- Settings and history screens with allowlist/blocklist management.
 
 Exit criteria:
 
-- iOS build is ready for internal testing or store review prep.
+- All iOS MVP features approved for scope are implemented and tested.
+- App privacy labels accurately reflect offline-only scanning behavior.
 
 ---
 
@@ -1362,37 +1669,59 @@ Exit criteria:
 
 **Agent Owner(s):** `AGENT_RULEPACK_DATA` (lead — India brand allowlists, bank/govt/payment patterns, scam templates, legitimate corpus) · `AGENT_INFRASTRUCTURE_CICD` (CI pack activation tests, false-positive rate gate)
 
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S20-T1 | `AGENT_RULEPACK_DATA` |
+| S20-T2 | `AGENT_RULEPACK_DATA` |
+| S20-T3 | `AGENT_RULEPACK_DATA` |
+| S20-T4 | `AGENT_RULEPACK_DATA` |
+| S20-T5 | `AGENT_RULEPACK_DATA` |
+| S20-T6 | `AGENT_RULEPACK_DATA` · `AGENT_INFRASTRUCTURE_CICD` |
+
 Tasks:
 
-- Build India brand allowlist source.
-- Build bank/government/payment impersonation patterns.
-- Build regional scam templates.
-- Build shortener and redirector pack.
-- Add curated legitimate Indian site corpus.
-- Add curated phishing/scam corpus.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S20-T1 | Build India brand allowlist source | Curated JSON file under `rulepacks/samples/india-brand-allowlist.json` containing official domains for: top 50 Indian banks (SBI, HDFC, ICICI, Axis, Kotak, Yes Bank, PNB, BOB, etc.), government portals (income tax, DigiLocker, Aadhaar, PAN, passport seva, EPFO, UMANG, etc.), payment platforms (Paytm, PhonePe, Google Pay, Amazon Pay, CRED, etc.), e-commerce (Flipkart, Amazon.in, Myntra, Ajio, etc.), delivery services (Zomato, Swiggy, Blinkit, Zepto, etc.) |
+| S20-T2 | Build bank/government/payment impersonation patterns | JSON rule entries for: exact domain and suffix-domain matches for known phishing domains (from curated corpus); brand keyword + domain mismatch rules (e.g., url contains "sbi" + domain != sbi.co.in); regional bank name variants (e.g., "SBI", "State Bank", "HDFC", "ICICI" in host/path); government portal impersonation patterns (e.g., "income tax", "tax return", "ITR" + suspicious host) |
+| S20-T3 | Build regional scam templates | Rule entries for common India-specific scams: KYC update scams ("update KYC", "complete KYC", "KYC expiry"), SIM card scams ("SIM blocked", "SIM expiry", "SIM recharge"), courier scams ("shipment held", "customs fee", "package delivery"), lottery/prize scams ("lottery winner", "you won", "cash prize India"), fake invoice/scareware ("bill overdue", "legal notice", "service suspended") |
+| S20-T4 | Build shortener and redirector pack | Rule entries for common shorteners used in India: bit.ly, tinyurl, ow.ly, is.gd, rb.gy, shorturl.at, t.co, lnkd.in, and Indian-specific ones; redirect parameter extraction: all common redirect params (url, redirect, to, next, continue, return) in both English and Hindi transliterations in paths |
+| S20-T5 | Add curated legitimate Indian site corpus and phishing corpus | `test-fixtures/urls/regional-india.jsonl` expanded to at least 200 legitimate Indian URLs across all categories; `test-fixtures/urls/phishing.jsonl` expanded with 100+ India-specific phishing URLs from known patterns; each entry includes expected risk level and expected reason codes |
+| S20-T6 | Add pack signing workflow and CI validation | Script to compile, sign, and pack India regional rules into `.signed.pack`; CI job that activates the India pack and runs golden corpus evaluation; CI fails if false positive rate > 1% on Indian legitimate corpus or false negative rate > 5% on Indian phishing corpus; produce evaluation report |
+
+
 
 Subtasks:
 
-- Define brand ownership metadata.
-- Add review process for allowlist entries.
-- Add false positive review checklist.
-- Add corpus update process.
-- Add pack signing workflow.
+- Add brand allowlist review process: each entry must be verified by 2 reviewers before inclusion.
+- Add false-positive review checklist: document steps for investigating and fixing false positives.
+- Add corpus update process: script to validate JSONL format and expected decision fields.
+- Add pack signing workflow documentation in docs/core/REGIONAL_PACK_BUILD.md.
 
 Tests and quality gates:
 
-- False positive rate under target on legitimate corpus.
-- High-risk detections for known scam templates.
-- Pack activation tests pass.
+- False positive rate < 1% on Indian legitimate corpus (at least 200 URLs).
+- False negative rate < 5% on Indian phishing corpus (at least 100 URLs).
+- CI pack activation test: compile, sign, activate India pack, run golden corpus, fail if thresholds exceeded.
+- Every allowlist entry has a corresponding legitimate URL in the test corpus.
+- Every impersonation pattern has at least 3 phishing test URLs.
 
 Deliverables:
 
-- India regional pack v0.
-- Evaluation report.
+- India brand allowlist JSON file with reviewed entries for banks, government, payment, e-commerce, delivery.
+- India impersonation rule pack covering bank, government, and payment brand phishing.
+- India scam template rule pack for KYC, SIM, courier, lottery, and invoice scams.
+- India shortener and redirector rule pack.
+- Expanded regional-india.jsonl (200+ legitimate URLs) and phishing.jsonl (100+ India-specific phishing URLs).
+- Pack signing workflow script and CI validation job.
+- Evaluation report with false positive and false negative rates.
 
 Exit criteria:
 
-- Regional pack is safe enough for beta distribution.
+- India regional pack meets accuracy thresholds: FP < 1%, FN < 5%.
+- All pack contents are reviewed and signed for distribution.
 
 ### Sprint 21: Localization and Accessibility
 
@@ -1400,37 +1729,61 @@ Exit criteria:
 
 **Agent Owner(s):** `AGENT_BROWSER_EXTENSION` · `AGENT_ANDROID` · `AGENT_IOS` · `AGENT_DESKTOP` (each owns localization integration in their platform) · `AGENT_INFRASTRUCTURE_CICD` (missing-string CI check, layout overflow check)
 
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S21-T1 | `AGENT_BROWSER_EXTENSION` (lead for framework) |
+| S21-T2 | `AGENT_BROWSER_EXTENSION` (lead for Hindi first) |
+| S21-T3 | All platform agents |
+| S21-T4 | All platform agents |
+| S21-T5 | All platform agents |
+| S21-T6 | `AGENT_INFRASTRUCTURE_CICD` |
+| S21-T7 | `AGENT_INFRASTRUCTURE_CICD` · Product Lead |
+
 Tasks:
 
-- Create localization string framework.
-- Localize core warnings into Hindi first.
-- Add selected regional languages after review.
-- Add large text testing.
-- Add screen reader testing.
-- Add warning comprehension study plan.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S21-T1 | Create localization string framework | JSON-based i18n system: locale files in `packages/ui-shared/locales/{locale}.json`; each locale file contains key-value pairs for all user-facing strings (warning titles, explanations, settings labels, button text, error messages, risk level names); fallback chain: requested locale -> en -> key name; string interpolation support for dynamic values (domain name, risk level, count) |
+| S21-T2 | Localize core warnings into Hindi | Create `hi.json` locale file with translations for: all risk level names (safe/surakshit, warning/savdhani, dangerous/khatarnak), all warning explanation templates (10+ templates for credential theft, OTP theft, payment fraud, malware, spoofed brand, homograph, shortener, redirect, unusual port, embedded credentials), settings labels, button text (scan/jaanch karein, allow/anumati den, block/avrodh karein, go back/vapas jayein), error messages; reviewed by native Hindi speaker |
+| S21-T3 | Add selected regional languages after review | Prioritize additional languages based on user distribution: Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Urdu; each language gets a locale file with review gate (at least 2 reviewers per language); minimum viable set: risk levels, warning explanations, settings labels; full set: all user-facing strings |
+| S21-T4 | Add large text testing | Test each platform UI with system font size set to largest setting (Android: Font size largest, iOS: Accessibility -> Larger Text); verify no text truncation or overlap; verify touch targets remain at least 48dp; fix layout issues with dynamic text sizing; add CI layout snapshot tests for longest-string locales |
+| S21-T5 | Add screen reader testing | Test each platform with screen reader: Android TalkBack, iOS VoiceOver, Windows Narrator, browser NVDA; verify all controls have content descriptions; verify warning announcements are clear; verify override flow is fully navigable with screen reader; fix any accessibility issues found |
+| S21-T6 | Add missing-string CI check | CI job that scans all locale files against UI source code to find missing keys; fails build if any locale is missing a key that exists in en.json; fails build if any UI string is not wrapped in i18n function; produces report of missing strings per locale |
+| S21-T7 | Add warning comprehension study plan | Document plan for user study: recruit 10-20 non-technical users, show them warning pages in their preferred language, ask comprehension questions (what is the warning about, what should you do, how confident are you); measure comprehension rate target > 80%; incorporate feedback into warning copy |
+
+
 
 Subtasks:
 
-- Add translation review workflow.
-- Add string snapshot tests.
-- Add missing-string CI check.
-- Add UI layout checks for longer strings.
+- Add locale file validation: each locale JSON must have same keys as en.json (verified by CI).
+- Add translation review workflow: each locale file approved by at least 2 native speakers.
+- Add layout snapshot tests for each locale's longest string to catch overflow.
+- Add screen reader test plan documenting expected announcements for each screen.
 
 Tests and quality gates:
 
-- No missing strings in supported locales.
-- Warning text fits in UI.
-- Accessibility checks pass.
+- Missing-string CI check fails if any locale is missing a key that exists in en.json.
+- Missing-string CI check fails if any UI string is not wrapped in i18n function.
+- Layout overflow CI check fails if any UI element clips text in any supported locale.
+- Screen reader test passes: all screens navigable with TalkBack/VoiceOver/NVDA.
+- Warning comprehension study target: >80% of non-technical users understand the warning correctly.
 
 Deliverables:
 
-- Localization framework.
-- Hindi warning pack.
-- Accessibility report.
+- JSON-based localization framework with fallback chain and string interpolation.
+- Hindi locale file with reviewed translations for all user-facing strings.
+- Locale files for up to 8 additional Indian languages (minimum viable set).
+- Accessibility test reports for all platforms.
+- Missing-string CI job integrated into platform build pipelines.
+- Warning comprehension study plan document.
 
 Exit criteria:
 
-- Core warnings are understandable and accessible.
+- Core warnings are available in Hindi and at least 3 additional regional languages.
+- Accessibility tests pass on all supported platforms.
+- Missing-string CI gate prevents locale gaps from reaching production.
 
 ### Sprint 22: Cross-Platform Release Candidate
 
@@ -1438,43 +1791,67 @@ Exit criteria:
 
 **Agent Owner(s):** All Agents — each agent owns the release gate checklist for their platform. `AGENT_INFRASTRUCTURE_CICD` coordinates the cross-platform gate CI job. `AGENT_RULEPACK_DATA` owns pack signing and release. `AGENT_AI_ML` provides model evaluation report.
 
+**Task → Agent:**
+
+| Task ID | Owning Agent(s) |
+|---|---|
+| S22-T1 | `AGENT_CORE_ENGINE` |
+| S22-T2 | `AGENT_INFRASTRUCTURE_CICD` |
+| S22-T3 | `AGENT_INFRASTRUCTURE_CICD` |
+| S22-T4 | `AGENT_INFRASTRUCTURE_CICD` |
+| S22-T5 | `AGENT_CORE_ENGINE` (core) · `AGENT_RULEPACK_DATA` (pack security) · `AGENT_INFRASTRUCTURE_CICD` |
+| S22-T6 | `AGENT_BROWSER_EXTENSION` · `AGENT_ANDROID` · `AGENT_IOS` · `AGENT_DESKTOP` |
+| S22-T7 | `AGENT_INFRASTRUCTURE_CICD` |
+| S22-T8 | Product Lead |
+
 Tasks:
 
-- Run full regression suite.
-- Run golden corpus evaluation on all platforms.
-- Run no-network privacy tests.
-- Run dependency and license audit.
-- Run security review.
-- Run store policy review.
-- Prepare release notes.
-- Prepare support and feedback workflow.
+| Task ID | Task | Detailed Deliverables |
+|---|---|---|
+| S22-T1 | Run full regression suite | Execute the complete test suite across all platforms: Rust unit tests, WASM tests, browser E2E tests, Android instrumentation tests, iOS XCTests, desktop integration tests; golden corpus evaluation on all platforms; compare results against baseline thresholds; any regression must be documented and approved before release |
+| S22-T2 | Run no-network privacy tests on all platforms | Browser: Puppeteer/Playwright test that scans 50 URLs and captures all network requests, asserts zero external connections (except licensing validation). Android: install APK on emulator, run full scan suite, capture network via iptables log. iOS: run on device with network proxy, verify no outgoing connections. Desktop: run scanner, monitor network activity with traffic capture |
+| S22-T3 | Run dependency and license audit | Run cargo-deny for Rust dependencies: verify no GPL/AGPL dependencies in client builds, no dependencies with known critical CVEs, all licenses on allowlist; run npm audit for browser extension; run vulnerability scanner (Snyk or equivalent) for all platforms; produce dependency audit report |
+| S22-T4 | Verify pack updates, rollback, local history deletion, and override logging | Test signed pack update: install v1 pack, scan URL, update to v2 pack, verify new rules active; test pack rollback: update to corrupted pack, verify rollback to v1; clear local history on all platforms; verify override log is properly recorded; test that local history deletion actually removes all local scan data |
+| S22-T5 | Run security review | Threat model review: verify all privacy invariants from PRIVACY_MODEL.md are enforced; review pack signature verification flow; review input validation in scanner; review WASM/FFI memory safety; review notification listener data handling; produce security review report with any findings and remediation plans |
+| S22-T6 | Prepare store materials and release notes | Each platform: Chrome Web Store listing (screenshots, description, permissions justification, privacy policy); Play Store listing (screenshots, description, privacy policy, permissions); App Store listing (privacy labels, screenshots, description); Desktop (installer, README, release notes); unified release notes covering all platforms with what's new, known issues, and upgrade instructions |
+| S22-T7 | Create cross-platform release candidate build matrix | CI pipeline that builds all platforms from a single git tag: produces browser extension .zip, Android AAB/APK, iOS archive (.xcarchive + .ipa), desktop installer (.msi/.dmg); runs full regression suite on each build; signs all artifacts; uploads to store-specific channels (Chrome Web Store developer dashboard, Play Console internal testing, App Store Connect, GitHub Releases for desktop) |
+| S22-T8 | Prepare support and feedback workflow | Create support email address/contact form; create FAQ document for beta testers; create bug report template with privacy-preserving log collection instructions; set up feedback tracking (GitHub Issues or equivalent); create internal escalation path for security/privacy issues |
+
+
 
 Subtasks:
 
-- Create release candidate build matrix.
-- Validate pack updates across platforms.
-- Validate rollback across platforms.
-- Validate local history deletion.
-- Validate override logging.
-- Validate app-store listing claims.
+- Create release candidate build matrix script that tags all platforms from a single git tag.
+- Create support email address and contact form for beta feedback.
+- Create FAQ document for beta testers covering: what data is collected (none), how to report bugs, how updates work.
+- Create bug report template with privacy-preserving log collection instructions.
+- Create internal escalation path for security/privacy issue handling.
 
 Tests and quality gates:
 
-- All critical tests pass.
-- No critical CVEs.
-- No GPL/AGPL client dependency.
-- No production URL uploads.
-- Performance targets met or exceptions approved.
+- Full regression suite passes on all platforms (Rust, WASM, browser E2E, Android, iOS, desktop).
+- No-network privacy tests pass on all platforms: zero external connections during scan.
+- Dependency audit passes: no GPL/AGPL dependencies, no critical CVEs, all licenses allowlisted.
+- Pack update/rollback tests pass on all platforms.
+- Security review finds no critical or high-severity issues.
+- Store materials (descriptions, screenshots, privacy labels) are accurate and reviewed.
 
 Deliverables:
 
-- Cross-platform release candidate.
-- Release checklist.
-- Security/privacy review report.
+- Cross-platform release candidate build matrix from a single git tag.
+- Full regression test report for all platforms.
+- Dependency audit report with license and vulnerability scan results.
+- Security review report with findings and remediation plan.
+- Store submission materials for Chrome Web Store, Play Store, App Store, and desktop installer.
+- Store policy review: execute each platform's MVP gate checklist from Section 10 and confirm all items are checked.
+- Release notes covering all platforms: what's new, known issues, upgrade instructions.
+- Support workflow: FAQ, bug report template, feedback channel, escalation path.
 
 Exit criteria:
 
-- Product is ready for public beta or staged app-store release.
+- Product is ready for public beta or staged store release on target platforms.
+- All privacy, security, and license checks pass with no blockers.
+- Store listings are accurate and approved by product and legal review.
 
 ---
 
