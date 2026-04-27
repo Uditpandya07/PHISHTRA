@@ -8,3 +8,13 @@ repository.workspace = true
 [lib]
 path = "src/lib.rs"
 
+[dependencies]
+pg-core = { path = "../pg-core" }
+pg-update = { path = "../pg-update" }
+pg-policy = { path = "../pg-policy" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+pg-url = { path = "../pg-url" }

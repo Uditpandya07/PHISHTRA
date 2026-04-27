@@ -29,11 +29,7 @@
 //! # Quick Start
 //!
 //! ```rust,ignore
-//! use pg_core::Scanner;
-//! use pg_core::models::ScannerConfig;
-//! use pg_core::context::ScanContext;
-//! use pg_policy::{PolicyEngine, PolicyConfig};
-//! use pg_model::NoModelScoreProvider;
+//! use pg_core::*;
 //!
 //! let scanner = Scanner::new(
 //!     ScannerConfig::default(),
@@ -51,8 +47,38 @@
 //!     result.decision.risk_level,
 //!     result.decision.action,
 //! );
-//! # Ok::<_, pg_core::errors::ScanError>(())
+//! # Ok::<_, ScanError>(())
 //! ```
+//!
+//! # Stabilized API (S6-T5)
+//!
+//! The following types are part of the frozen public API contract for
+//! platform consumers. Changes to these types require cross-agent
+//! acknowledgement and a major version bump.
+//!
+//! | Type | Source | Status |
+//! |---|---|---|
+//! | [`Scanner`] | `pg_core::Scanner` | Frozen |
+//! | [`ScanResult`] | `pg_core::ScanResult` | Frozen |
+//! | [`ScannerConfig`] | `pg_core::ScannerConfig` | Frozen |
+//! | [`ScanError`] | `pg_core::ScanError` | Frozen |
+//! | [`ScanContext`] | `pg_core::ScanContext` | Frozen |
+//! | [`ContextFeatures`] | `pg_core::ContextFeatures` | Stable |
+//! | [`RiskDecision`] | `pg_core::RiskDecision` | Frozen |
+//! | [`RiskLevel`] | `pg_core::RiskLevel` | Frozen |
+//! | [`RiskAction`] | `pg_core::RiskAction` | Frozen |
+//!
+//! "Frozen" means the fields, method signatures, and serialization format
+//! will not change without a major version bump and documented migration path.
+//! "Stable" means the type is available but may receive additive changes.
+//!
+//! # Deprecation Policy
+//!
+//! API items marked with `#[deprecated]` will remain available for one minor
+//! version cycle before removal. See the [`API_CHANGELOG`] for migration guides.
+//! Platform consumers should migrate to the recommended replacement before
+//! the next major version bump.
+
 
 // Public modules
 pub mod context;
@@ -60,14 +86,53 @@ pub mod errors;
 pub mod models;
 pub mod scanner;
 
-// Re-export core types for convenience
+// ────────────────────────────────────────────────────────────────────────────
+// Re-exported types — Frozen public API for platform consumers (S6-T5)
+// ────────────────────────────────────────────────────────────────────────────
+
+// Core scan types
 pub use models::{ScanResult, ScannerConfig, MAX_URL_LENGTH};
 pub use scanner::Scanner;
+
+// Error types
+pub use errors::ScanError;
+
+// Scan context types (re-exported from pg-core::context for convenience)
+pub use context::{ScanContext, ContextFeatures};
+
+// Policy decision types (re-exported so platform consumers don't need
+// a direct dependency on pg-policy)
+pub use pg_policy::decision::{
+    RiskDecision,
+    RiskLevel,
+    RiskAction,
+    OverrideRequirement,
+    DecisionReason,
+    RiskSignal,
+    SignalSource,
+    ReasonCategory,
+    ConfirmationType,
+};
+
+/// The version of the stabilized `pg-core` public API.
+///
+/// This constant MUST be bumped according to semver rules whenever the
+/// frozen public API types (`ScanResult`, `ScannerConfig`, `ScanError`,
+/// `ScanContext`, `RiskDecision`, `RiskLevel`, `RiskAction`) change.
+///
+/// - **Patch bump**: Backward-compatible bug fix (no API change).
+/// - **Minor bump**: Backward-compatible addition (new fields, new methods).
+/// - **Major bump**: Breaking change (field removal, type removal, method signature change).
+///
+/// Platform consumers should pin to a specific major version and verify
+/// compatibility at build time.
+pub const PG_CORE_API_VERSION: &str = "1.0.0";
 
 /// Returns the crate name for Sprint 0 smoke tests.
 pub fn crate_name() -> &'static str {
     "pg-core"
 }
+
 
 #[cfg(test)]
 mod tests {

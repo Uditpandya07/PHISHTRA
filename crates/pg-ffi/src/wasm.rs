@@ -1,0 +1,307 @@
+//! WebAssembly (WASM) export surface for the shared detection core.
+//!
+//! This module exposes `pg-core`'s `scan_url()` function to JavaScript
+//! environments (browser extensions, web pages) via `wasm-bindgen`.
+//!
+//! # Architecture
+//!
+//! ```text
+//!  JavaScript (browser)
+//!      │
+//!      ├─ scanUrl(input, context)   → JSON string
+//!      ├─ initPanicHook()           → initialize WASM panic hook
+//!      └─ pgVersion()              → semver string
+//! ```
+//!
+//! # Usage (JavaScript)
+//!
+//! ```javascript
+//! import init, { scanUrl, pgVersion } from './pg_core.js';
+//!
+//! await init();
+//!
+//! const resultJson = scanUrl(
+//!     "https://example.com",
+//!     1,  // ScanContext::BrowserClick
+//! );
+//! const result = JSON.parse(resultJson);
+//! console.log(result.decision.risk_level);
+//! ```
+//!
+//! # Privacy
+//!
+//! - All scanning happens locally in the WASM module — no network calls.
+//! - Raw input URLs are processed in-memory and discarded after scanning.
+//! - No telemetry, analytics, or crash reporting is included.
+//! - Panic hook is only enabled in debug builds by default.
+//!
+//! # Error Handling
+//!
+//! All errors are returned as JSON strings with an `"error"` field:
+//!
+//! ```json
+//! { "error": "invalid input: URL string must not be empty", "error_type": "InputInvalid" }
+//! ```
+
+use wasm_bindgen::prelude::*;
+
+use pg_core::context::ScanContext;
+use pg_core::errors::ScanError;
+use pg_core::models::ScannerConfig;
+use pg_core::scanner::Scanner;
+use pg_model::NoModelScoreProvider;
+use pg_policy::{PolicyConfig, PolicyEngine};
+
+/// The WASM-compatible scanner instance.
+///
+/// Created once during module initialisation and reused for all scans.
+/// This avoids re-creating the rule matcher and policy engine for each call.
+///
+/// # Safety
+///
+/// Access is guarded by `unsafe` in `init_scanner()` (single initialisation)
+/// and `scan_url()` (immutable borrow). `wasm-bindgen` ensures single-threaded
+/// execution in the browser's main/worker context, so no data races occur.
+#[allow(static_mut_refs)]
+static mut SCANNER: Option<Scanner<NoModelScoreProvider>> = None;
+
+// ────────────────────────────────────────────────────────────────────────────
+// Public API — exported to JavaScript
+// ────────────────────────────────────────────────────────────────────────────
+
+/// Initialise the WASM panic hook for better debugging.
+///
+/// Call this once after loading the WASM module to get human-readable
+/// panic messages in the browser console. In production builds, this
+/// is safe to call but has no effect if the console hook is not configured.
+#[wasm_bindgen]
+pub fn init_panic_hook() {
+    // `console_error_panic_hook` provides better panic messages in WASM.
+    // If the dependency is not available, this is a no-op.
+    #[cfg(feature = "console_error_panic_hook")]
+    console_error_panic_hook::set_once();
+}
+
+/// Initialise the scanner with a default configuration.
+///
+/// Must be called once before `scanUrl()`. Creates a scanner with sensible
+/// V1 defaults:
+/// - Rules-only mode (no ML model scoring).
+/// - No rule matcher (browser packs are loaded separately via `loadPack`).
+/// - Default `ScannerConfig` (max URL length 8192, duration recording enabled).
+///
+/// This function is idempotent — calling it multiple times is safe and
+/// re-initialises the scanner with the same defaults.
+#[wasm_bindgen]
+pub fn init_scanner() -> Result<(), JsValue> {
+    let config = ScannerConfig::default();
+    let policy = PolicyEngine::new(PolicyConfig::default());
+    let scanner = Scanner::new(config, policy, None, NoModelScoreProvider);
+
+    unsafe {
+        SCANNER = Some(scanner);
+    }
+
+    Ok(())
+}
+
+/// Scan a URL and return the result as a JSON string.
+///
+/// # Arguments
+///
+/// * `input` — The URL string to scan (e.g., `"https://example.com"`).
+/// * `context` — Numeric representation of the scan context:
+///   - `0` = Background (automatic, no direct user action)
+///   - `1` = BrowserClick (user clicked a link)
+///   - `2` = Paste (user pasted a URL)
+///   - `3` = QR (scanned from a QR code)
+///   - `4` = Notification (from an OS notification)
+///   - `5` = SMS (from an SMS/MMS message)
+///   - `6` = Share (shared from another app)
+///   - `7` = Clipboard (from clipboard monitoring)
+///
+/// # Returns
+///
+/// A JSON-encoded `ScanResult` string on success, or a JSON error object
+/// on failure:
+///
+/// ```json
+/// {
+///   "decision": {
+///     "risk_level": "Safe",
+///     "action": "Allow",
+///     "numeric_score": 0.0,
+///     ...
+///   },
+///   "rule_match_count": 0,
+///   "scan_duration_ms": 5
+/// }
+/// ```
+///
+/// On error:
+/// ```json
+/// { "error": "scanner not initialised", "error_type": "Internal" }
+/// ```
+#[wasm_bindgen]
+#[allow(static_mut_refs)]
+pub fn scan_url(input: &str, context: u8) -> JsValue {
+    let scanner = unsafe { SCANNER.as_ref() };
+
+    let result = match scanner {
+        Some(s) => {
+            let ctx = numeric_context_to_enum(context);
+            s.scan_url(input, ctx).map_err(|e| scan_error_to_js_string(&e))
+        }
+        None => Err("scanner not initialised".to_string()),
+    };
+
+    match result {
+        Ok(scan_result) => {
+            // Serialise the scan result to JSON
+            match serde_json::to_string(&scan_result) {
+                Ok(json) => JsValue::from_str(&json),
+                Err(e) => {
+                    let error_json = format!(
+                        r#"{{"error":"serialization failed: {}","error_type":"Internal"}}"#,
+                        e
+                    );
+                    JsValue::from_str(&error_json)
+                }
+            }
+        }
+        Err(error_msg) => {
+            // Determine error type from the message prefix
+            let error_type = if error_msg.contains("invalid input") {
+                "InputInvalid"
+            } else if error_msg.contains("URL parse") {
+                "UrlParse"
+            } else if error_msg.contains("rule engine") {
+                "RuleEngine"
+            } else if error_msg.contains("model scoring") {
+                "ModelScore"
+            } else if error_msg.contains("policy") {
+                "Policy"
+            } else if error_msg.contains("explanation") {
+                "Explanation"
+            } else {
+                "Internal"
+            };
+
+            let error_json = serde_json::json!({
+                "error": error_msg,
+                "error_type": error_type,
+            });
+            JsValue::from_str(&error_json.to_string())
+        }
+    }
+}
+
+/// Return the pg-core API version as a semver string.
+///
+/// Example: `"1.0.0"`
+#[wasm_bindgen]
+pub fn pg_version() -> String {
+    pg_core::PG_CORE_API_VERSION.to_string()
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Internal helpers
+// ────────────────────────────────────────────────────────────────────────────
+
+/// Convert a numeric context value to a `ScanContext` enum variant.
+///
+/// Maps the compact integer representation (usable from JavaScript,
+/// FFI, and message passing) to the Rust `ScanContext` enum.
+///
+/// # Mapping
+///
+/// | Value | ScanContext Variant |
+/// |-------|---------------------|
+/// | 0     | Background          |
+/// | 1     | BrowserClick        |
+/// | 2     | ClipboardPaste      |
+/// | 3     | QrCode              |
+/// | 4     | Notification        |
+/// | 5     | Sms                 |
+/// | 6     | Share               |
+/// | 7     | ManualEntry         |
+/// | 8+    | None (unknown)      |
+fn numeric_context_to_enum(value: u8) -> Option<ScanContext> {
+    match value {
+        0 => Some(ScanContext::Background),
+        1 => Some(ScanContext::BrowserClick),
+        2 => Some(ScanContext::ClipboardPaste),
+        3 => Some(ScanContext::QrCode),
+        4 => Some(ScanContext::Notification),
+        5 => Some(ScanContext::Sms),
+        6 => Some(ScanContext::Share),
+        7 => Some(ScanContext::ManualEntry),
+        _ => None, // Unknown context — caller omitted context
+    }
+}
+
+/// Convert a `ScanError` to a human-readable string for JS consumers.
+fn scan_error_to_js_string(err: &ScanError) -> String {
+    match err {
+        ScanError::InputInvalid(msg) => format!("invalid input: {}", msg),
+        ScanError::UrlParse(msg) => format!("URL parse error: {}", msg),
+        ScanError::RuleEngine(msg) => format!("rule engine error: {}", msg),
+        ScanError::ModelScore(msg) => format!("model scoring error: {}", msg),
+        ScanError::Policy(msg) => format!("policy error: {}", msg),
+        ScanError::Explanation(msg) => format!("explanation error: {}", msg),
+        ScanError::Internal(msg) => format!("internal error: {}", msg),
+    }
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Tests
+// ────────────────────────────────────────────────────────────────────────────
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_numeric_context_mapping() {
+        assert_eq!(numeric_context_to_enum(0), Some(ScanContext::Background));
+        assert_eq!(numeric_context_to_enum(1), Some(ScanContext::BrowserClick));
+        assert_eq!(numeric_context_to_enum(2), Some(ScanContext::ClipboardPaste));
+        assert_eq!(numeric_context_to_enum(3), Some(ScanContext::QrCode));
+        assert_eq!(numeric_context_to_enum(4), Some(ScanContext::Notification));
+        assert_eq!(numeric_context_to_enum(5), Some(ScanContext::Sms));
+        assert_eq!(numeric_context_to_enum(6), Some(ScanContext::Share));
+        assert_eq!(numeric_context_to_enum(7), Some(ScanContext::ManualEntry));
+    }
+
+    #[test]
+    fn test_numeric_context_unknown_returns_none() {
+        assert_eq!(numeric_context_to_enum(255), None);
+        assert_eq!(numeric_context_to_enum(8), None);
+    }
+
+    #[test]
+    fn test_scan_error_to_js_string() {
+        let err = ScanError::InputInvalid("empty URL".to_string());
+        let msg = scan_error_to_js_string(&err);
+        assert!(msg.contains("invalid input"));
+
+        let err = ScanError::UrlParse("bad host".to_string());
+        let msg = scan_error_to_js_string(&err);
+        assert!(msg.contains("URL parse error"));
+
+        let err = ScanError::Internal("something broke".to_string());
+        let msg = scan_error_to_js_string(&err);
+        assert!(msg.contains("internal error"));
+    }
+
+    #[test]
+    fn test_pg_version_returns_semver() {
+        let version = pg_version();
+        assert!(!version.is_empty(), "version should not be empty");
+        assert!(
+            version.split('.').count() == 3,
+            "version should be semver (x.y.z): {}",
+            version
+        );
+    }
+}

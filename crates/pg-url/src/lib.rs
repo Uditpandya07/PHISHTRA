@@ -38,23 +38,45 @@ pub use idn::{process_idn, IdnResult, is_potential_homograph, display_safe_domai
 pub const API_VERSION: &str = "0.1.0";
 
 /// Redact the password from a URL string if present.
+///
+/// # Safety
+///
+/// This function is guaranteed not to panic on any input, including
+/// malformed strings where `@` appears before `://` or where slice
+/// boundaries would otherwise be invalid.
 pub fn redact_url(url: &str) -> String {
-    if let Some(at_idx) = url.find('@') {
-        if let Some(proto_idx) = url.find("://") {
-            let auth_part = &url[proto_idx + 3..at_idx];
+    // Find the protocol separator and the credentials separator.
+    let proto_idx = url.find("://");
+    let at_idx = url.find('@');
+
+    match (proto_idx, at_idx) {
+        (Some(p), Some(a)) if p < a => {
+            // `://` appears before `@` — valid credential pattern.
+            // Guard: ensure the slice between `://` + 3 and `@` is valid.
+            let auth_start = p + 3;
+            if auth_start >= a {
+                // Edge case: nothing between `://` and `@`, e.g. "http://@host"
+                return url.to_string();
+            }
+            let auth_part = &url[auth_start..a];
             if let Some(colon_idx) = auth_part.find(':') {
                 // We have user:pass
                 let user = &auth_part[..colon_idx];
                 return format!(
                     "{}://{}:<redacted>@{}",
-                    &url[..proto_idx],
+                    &url[..p],
                     user,
-                    &url[at_idx + 1..]
+                    &url[a + 1..]
                 );
             }
+            url.to_string()
+        }
+        _ => {
+            // Either no `://`, no `@`, or `@` before `://` — nothing to redact,
+            // or the pattern is too malformed to safely interpret.
+            url.to_string()
         }
     }
-    url.to_string()
 }
 
 /// Maximum input length for URL parsing.

@@ -7,4 +7,25 @@ repository.workspace = true
 
 [lib]
 path = "src/lib.rs"
+crate-type = ["lib", "cdylib", "staticlib"]
 
+[dependencies]
+pg-core = { path = "../pg-core" }
+pg-model = { path = "../pg-model" }
+pg-policy = { path = "../pg-policy" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# WASM support (optional, enabled via feature flag)
+wasm-bindgen = { version = "0.2", optional = true }
+
+# Better WASM panic messages (optional, used for WASM debugging)
+console_error_panic_hook = { version = "0.1", optional = true }
+
+# cbindgen support (optional, used for header generation)
+cbindgen = { version = "0.26", optional = true }
+
+[features]
+default = []
+wasm = ["wasm-bindgen", "console_error_panic_hook"]
+ffi-header = ["cbindgen"]
