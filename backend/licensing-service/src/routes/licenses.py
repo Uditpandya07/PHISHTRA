@@ -1,0 +1,253 @@
+"""License management route handlers.
+
+Privacy invariant: these endpoints process only license metadata.
+No scanned URLs, browsing history, or user messages are accepted or processed.
+
+RULE-S2: Rate limiting on key generation and validation endpoints.
+RULE-S3: Audit logging for all license state changes.
+RULE-A1: Admin endpoints require authentication.
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth import require_admin_key
+from src.audit import AuditEvent, record_audit_event
+from src.database import get_session
+from src.rate_limit import limiter
+
+from src.schemas import (
+    ActivateLicenseRequest,
+    ActivateLicenseResponse,
+    GenerateLicenseRequest,
+    GenerateLicenseResponse,
+    LicenseResponse,
+    RegenerateLicenseRequest,
+    RegenerateLicenseResponse,
+    RevokeLicenseRequest,
+    RevokeLicenseResponse,
+    UnbindLicenseRequest,
+    UnbindLicenseResponse,
+    ValidateLicenseRequest,
+    ValidateLicenseResponse,
+)
+from src.services import license_service
+
+router = APIRouter(prefix="/api/v1/licenses", tags=["licenses"])
+
+
+@router.post(
+    "/generate",
+    response_model=GenerateLicenseResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Generate a new license key",
+    description="Creates a new cryptographically random UUID license key. "
+    "Optionally tied to a payment transaction ID (stub). "
+    "Rate-limited to 10 requests per minute. Requires admin API key.",
+)
+@limiter.limit("10/minute")
+async def generate_license(
+    request: Request,
+    req: GenerateLicenseRequest,
+    session: AsyncSession = Depends(get_session),
+    _admin: None = Depends(require_admin_key),
+) -> GenerateLicenseResponse:
+    result = await license_service.generate_license(req, session)
+    # RULE-S3: Audit log for license generation
+    record_audit_event(
+        AuditEvent.LICENSE_GENERATED,
+        {
+            "license_key": result.license_key,
+            "product_tier": req.product_tier,
+            "payment_txn_id": req.payment_txn_id,
+            "ip_address": request.client.host if request.client else None,
+        },
+    )
+    return result
+
+
+@router.post(
+    "/validate",
+    response_model=ValidateLicenseResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Validate a license key",
+    description="Validates a license key + device fingerprint pair. Returns "
+    "validity status, days remaining, and optional block reason. "
+    "Rate-limited to 30 requests per minute.",
+)
+@limiter.limit("30/minute")
+async def validate_license(
+    request: Request,
+    req: ValidateLicenseRequest,
+    session: AsyncSession = Depends(get_session),
+) -> ValidateLicenseResponse:
+    result = await license_service.validate_license(req, session)
+    # RULE-S3: Audit log validation events
+    if result.valid:
+        record_audit_event(
+            AuditEvent.LICENSE_VALIDATED,
+            {
+                "license_key": req.license_key,
+                "status": result.status.value,
+                "days_remaining": result.days_remaining,
+                "ip_address": request.client.host if request.client else None,
+            },
+        )
+    else:
+        record_audit_event(
+            AuditEvent.LICENSE_VALIDATION_FAILED,
+            {
+                "license_key": req.license_key,
+                "reason": result.message,
+                "ip_address": request.client.host if request.client else None,
+            },
+        )
+    return result
+
+
+@router.post(
+    "/activate",
+    response_model=ActivateLicenseResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Activate a license on a device",
+    description="First-time activation binds the license to the requesting "
+    "device fingerprint. Subsequent activations validate device match.",
+)
+@limiter.limit("20/minute")
+async def activate_license(
+    request: Request,
+    req: ActivateLicenseRequest,
+    session: AsyncSession = Depends(get_session),
+) -> ActivateLicenseResponse:
+    result = await license_service.activate_license(req, session)
+    # RULE-S3: Audit log for license activation
+    record_audit_event(
+        AuditEvent.LICENSE_ACTIVATED,
+        {
+            "license_key": req.license_key,
+            "device_name": req.device_name,
+            "success": result.success,
+            "ip_address": request.client.host if request.client else None,
+        },
+    )
+    return result
+
+
+@router.post(
+    "/regenerate",
+    response_model=RegenerateLicenseResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Regenerate a license key",
+    description="Email-based rekey flow. The old key is marked as regenerated "
+    "and a new key is issued. Enforces a regeneration limit (default 3).",
+)
+@limiter.limit("5/minute")
+async def regenerate_license(
+    request: Request,
+    req: RegenerateLicenseRequest,
+    session: AsyncSession = Depends(get_session),
+) -> RegenerateLicenseResponse:
+    result = await license_service.regenerate_license(req, session)
+    # RULE-S3: Audit log for license regeneration
+    if result.success:
+        record_audit_event(
+            AuditEvent.LICENSE_REGENERATED,
+            {
+                "new_key": result.new_license_key,
+                "ip_address": request.client.host if request.client else None,
+            },
+        )
+    else:
+        # req.email may be None when regenerating by license_key only
+        redacted_email: str | None = None
+        if req.email is not None:
+            redacted_email = req.email[:3] + "..." if len(req.email) > 3 else req.email
+        record_audit_event(
+            AuditEvent.LICENSE_REGEN_LIMIT_REACHED,
+            {
+                "email": redacted_email,
+                "ip_address": request.client.host if request.client else None,
+            },
+        )
+    return result
+
+
+@router.post(
+    "/revoke",
+    response_model=RevokeLicenseResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Revoke a license key (admin)",
+    description="Admin action to revoke a license key. Requires admin API key. "
+    "Rate-limited to 20 requests per minute.",
+)
+@limiter.limit("20/minute")
+async def revoke_license(
+    request: Request,
+    req: RevokeLicenseRequest,
+    session: AsyncSession = Depends(get_session),
+    _admin: None = Depends(require_admin_key),
+) -> RevokeLicenseResponse:
+    result = await license_service.revoke_license(req, session)
+    # RULE-S3: Audit log for license revocation
+    record_audit_event(
+        AuditEvent.LICENSE_REVOKED,
+        {
+            "license_key": req.license_key,
+            "reason": req.reason,
+            "ip_address": request.client.host if request.client else None,
+        },
+    )
+    return result
+
+@router.post(
+    "/unbind",
+    response_model=UnbindLicenseResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Unbind a license from its device (admin override)",
+    description="Admin action to reset device binding on a license. Used for "
+    "the manual override flow when a user genuinely changes devices "
+    "(e.g., lost phone, upgraded laptop). "
+    "The expiry_date is preserved so the user doesn't lose remaining time. "
+    "Requires admin API key.",
+)
+@limiter.limit("10/minute")
+async def unbind_device(
+    request: Request,
+    req: UnbindLicenseRequest,
+    session: AsyncSession = Depends(get_session),
+    _admin: None = Depends(require_admin_key),
+) -> UnbindLicenseResponse:
+    result = await license_service.unbind_device(req, session)
+    # RULE-S3: Audit log for device unbinding
+    if result.success:
+        record_audit_event(
+            AuditEvent.LICENSE_DEVICE_UNBOUND,
+            {
+                "license_key": req.license_key,
+                "reason": req.reason,
+                "ip_address": request.client.host if request.client else None,
+            },
+        )
+    return result
+
+
+@router.get(
+    "",
+    response_model=list[LicenseResponse],
+    summary="List licenses (admin)",
+    description="List all licenses with optional status filter and pagination. "
+    "Requires admin API key.",
+)
+async def list_licenses(
+    request: Request,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
+    status: str | None = Query(None, description="Filter by status"),
+    session: AsyncSession = Depends(get_session),
+    _admin: None = Depends(require_admin_key),
+) -> list[LicenseResponse]:
+    return await license_service.list_licenses(session, skip=skip, limit=limit, status_filter=status)
+
+

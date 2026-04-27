@@ -1,63 +1,643 @@
-openapi: "3.0.0"
+openapi: "3.1.0"
+
 info:
-  title: PhishGuard Licensing API
+  title: PhishGuard AI — Licensing Service API
+  description: |
+    License key generation, validation, device binding, regeneration, and
+    admin management for PhishGuard AI anti-phishing products.
+
+    **Privacy:** This service handles only license metadata (license keys,
+    hashed device fingerprints, activation timestamps, payment references).
+    No scanned URLs, browsing history, or user message data is ever accepted,
+    processed, logged, or stored by this service.
+
+    **Security:** All write endpoints (generate, activate, regenerate, revoke)
+    require an `X-Admin-Key` header in production. Rate limiting is applied
+    on key generation and validation endpoints.
   version: "0.1.0"
-  description: Placeholder API spec for the licensing service
+  contact:
+    name: PhishGuard AI
+    url: https://phishguard.example.com
+
+servers:
+  - url: http://localhost:8080
+    description: Local development
+  - url: https://api.licensing.phishguard.example.com
+    description: Production
 
 paths:
-  /api/v1/health:
+  # ── Health ──────────────────────────────────────────────────────────────
+
+  /health:
     get:
-      summary: Health check
+      operationId: healthCheck
+      summary: Service health check
+      description: Returns service health status. Used by load balancers and monitoring tools.
       responses:
         "200":
           description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  # ── License endpoints ───────────────────────────────────────────────────
 
   /api/v1/licenses/generate:
     post:
+      operationId: generateLicense
       summary: Generate a new license key
+      description: |
+        Creates a cryptographically random UUID license key. Optionally tied
+        to a payment transaction ID (stub in MVP).
+      tags: [Licenses]
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                payment_txn_id:
-                  type: string
-                product_tier:
-                  type: string
-                  enum: [browser, android, desktop, ios]
+              $ref: "#/components/schemas/GenerateLicenseRequest"
+      security:
+        - AdminKey: []
       responses:
         "200":
-          description: License key generated
+          description: License key generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateLicenseResponse"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   /api/v1/licenses/validate:
     post:
-      summary: Validate a license key
+      operationId: validateLicense
+      summary: Validate a license key + device fingerprint
+      description: |
+        Validates a license key and device fingerprint pair. Returns validity
+        status, days remaining, and an optional block reason if the device
+        fingerprint does not match the bound device.
+      tags: [Licenses]
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                license_key:
-                  type: string
-                device_fingerprint:
-                  type: string
+              $ref: "#/components/schemas/ValidateLicenseRequest"
       responses:
         "200":
           description: Validation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidateLicenseResponse"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
-  /api/v1/licenses/regenerate:
+  /api/v1/licenses/activate:
     post:
-      summary: Regenerate a license key
+      operationId: activateLicense
+      summary: Activate (bind) a license to a device
+      description: |
+        First-time activation binds the license to the requesting device
+        fingerprint and starts the 30-day trial timer. Subsequent activations
+        validate that the same device is being used.
+      tags: [Licenses]
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                email:
-                  type: string
+              $ref: "#/components/schemas/ActivateLicenseRequest"
       responses:
         "200":
-          description: New license key generated
+          description: Activation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivateLicenseResponse"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/licenses/regenerate:
+    post:
+      operationId: regenerateLicense
+      summary: Regenerate a license key
+      description: |
+        Email-based rekey flow. The old key is marked as 'regenerated' and a
+        new key is issued. Enforces a regeneration limit (default 3 per purchase).
+      tags: [Licenses]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegenerateLicenseRequest"
+      security:
+        - AdminKey: []
+      responses:
+        "200":
+          description: Regeneration result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegenerateLicenseResponse"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/licenses/revoke:
+    post:
+      operationId: revokeLicense
+      summary: Revoke a license key (admin)
+      description: |
+        Admin action to revoke a license key. Requires admin API key.
+      tags: [Licenses]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevokeLicenseRequest"
+      security:
+        - AdminKey: []
+      responses:
+        "200":
+          description: Revocation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevokeLicenseResponse"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/licenses/unbind:
+    post:
+      operationId: unbindLicenseDevice
+      summary: Unbind a license from its device (admin)
+      description: |
+        Admin action to reset device binding on a license. Used for the
+        manual override flow when a user genuinely changes devices.
+        The expiry_date is preserved so the user does not lose remaining time.
+      tags: [Licenses]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnbindLicenseRequest"
+      security:
+        - AdminKey: []
+      responses:
+        "200":
+          description: Device unbound successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnbindLicenseResponse"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/licenses:
+    get:
+      operationId: listLicenses
+      summary: List licenses (admin)
+      description: |
+        List all licenses with optional status filter and pagination.
+        Requires admin API key.
+      tags: [Licenses]
+      parameters:
+        - name: skip
+          in: query
+          description: Number of records to skip for pagination
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          description: Maximum number of records to return
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+        - name: status
+          in: query
+          description: Filter by license status
+          schema:
+            $ref: "#/components/schemas/LicenseStatus"
+      security:
+        - AdminKey: []
+      responses:
+        "200":
+          description: List of licenses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LicenseResponse"
+
+components:
+  securitySchemes:
+    AdminKey:
+      type: apiKey
+      in: header
+      name: X-Admin-Key
+      description: Admin API key for privileged operations.
+
+  schemas:
+    # ── Enums ────────────────────────────────────────────────────────────
+
+    ProductTier:
+      type: string
+      enum: [browser, android, desktop, ios]
+      description: Which product a license unlocks.
+
+    LicenseStatus:
+      type: string
+      enum: [active, expired, revoked, regenerated]
+      description: Lifecycle state of a license.
+
+    # ── Request schemas ──────────────────────────────────────────────────
+
+    GenerateLicenseRequest:
+      type: object
+      required: [product_tier]
+      properties:
+        product_tier:
+          $ref: "#/components/schemas/ProductTier"
+        payment_txn_id:
+          type: string
+          description: Payment gateway transaction ID (stub)
+          maxLength: 128
+      example:
+        product_tier: browser
+        payment_txn_id: "txn_test_12345"
+
+    ValidateLicenseRequest:
+      type: object
+      required: [license_key, device_fingerprint]
+      properties:
+        license_key:
+          type: string
+          description: UUID-format license key
+          minLength: 36
+          maxLength: 36
+          format: uuid
+        device_fingerprint:
+          type: string
+          description: Device fingerprint identifier (will be SHA-256 hashed server-side)
+          minLength: 1
+          maxLength: 512
+      example:
+        license_key: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        device_fingerprint: "hashed-device-id-value"
+
+    ActivateLicenseRequest:
+      type: object
+      required: [license_key, device_fingerprint]
+      properties:
+        license_key:
+          type: string
+          description: UUID-format license key
+          minLength: 36
+          maxLength: 36
+          format: uuid
+        device_fingerprint:
+          type: string
+          description: Device fingerprint identifier (SHA-256 hashed before storage)
+          minLength: 1
+          maxLength: 512
+        device_name:
+          type: string
+          description: Human-readable device label
+          maxLength: 256
+      example:
+        license_key: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        device_fingerprint: "my-device-fingerprint"
+        device_name: "My Laptop"
+
+    RegenerateLicenseRequest:
+      type: object
+      description: |
+        Payload to regenerate a license key.
+        Accepts either the original license key OR the registered email.
+        At least one identifier must be provided.
+      oneOf:
+        - required: [license_key]
+        - required: [email]
+      properties:
+        license_key:
+          type: string
+          description: Original license key to regenerate (alternative to email)
+          minLength: 36
+          maxLength: 36
+          format: uuid
+        email:
+          type: string
+          description: Registered email for the license (alternative to license_key)
+          minLength: 3
+          maxLength: 256
+          format: email
+      examples:
+        by_key:
+          value:
+            license_key: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        by_email:
+          value:
+            email: "user@example.com"
+
+    RevokeLicenseRequest:
+      type: object
+      required: [license_key]
+      properties:
+        license_key:
+          type: string
+          description: UUID-format license key to revoke
+          minLength: 36
+          maxLength: 36
+          format: uuid
+        reason:
+          type: string
+          description: Reason for revocation
+          maxLength: 512
+      example:
+        license_key: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        reason: "Fraud detected"
+
+    UnbindLicenseRequest:
+      type: object
+      required: [license_key, reason]
+      properties:
+        license_key:
+          type: string
+          description: UUID-format license key to unbind
+          minLength: 36
+          maxLength: 36
+          format: uuid
+        reason:
+          type: string
+          description: Reason for device unbinding (required for audit)
+          maxLength: 1024
+      example:
+        license_key: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        reason: "Lost device — user requested override"
+
+    # ── Response schemas ─────────────────────────────────────────────────
+
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy]
+          default: healthy
+        service:
+          type: string
+          default: phishguard-licensing
+        version:
+          type: string
+          default: "0.1.0"
+      example:
+        status: healthy
+        service: phishguard-licensing
+        version: "0.1.0"
+
+    LicenseResponse:
+      type: object
+      description: Public representation of a license (no internal IDs exposed).
+      properties:
+        license_key:
+          type: string
+          format: uuid
+        product_tier:
+          $ref: "#/components/schemas/ProductTier"
+        status:
+          $ref: "#/components/schemas/LicenseStatus"
+        device_fingerprint_hash:
+          type: string
+          nullable: true
+          description: SHA-256 hashed device fingerprint (null if not activated)
+        device_name:
+          type: string
+          nullable: true
+          description: Human-readable device label
+        activation_date:
+          type: string
+          format: date-time
+          nullable: true
+        expiry_date:
+          type: string
+          format: date-time
+          nullable: true
+        days_remaining:
+          type: integer
+          description: Whole days remaining before expiry (0 if expired/not activated)
+          minimum: 0
+        regeneration_count:
+          type: integer
+          minimum: 0
+        regeneration_limit:
+          type: integer
+          minimum: 1
+          default: 3
+        created_at:
+          type: string
+          format: date-time
+      example:
+        license_key: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        product_tier: browser
+        status: active
+        device_fingerprint_hash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        device_name: "My Laptop"
+        activation_date: "2026-04-27T12:00:00"
+        expiry_date: "2026-05-27T12:00:00"
+        days_remaining: 28
+        regeneration_count: 0
+        regeneration_limit: 3
+        created_at: "2026-04-27T12:00:00"
+
+    GenerateLicenseResponse:
+      type: object
+      properties:
+        license_key:
+          type: string
+          format: uuid
+        product_tier:
+          $ref: "#/components/schemas/ProductTier"
+        status:
+          $ref: "#/components/schemas/LicenseStatus"
+        message:
+          type: string
+          default: "License key generated successfully"
+      example:
+        license_key: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        product_tier: browser
+        status: active
+        message: "License key generated successfully"
+
+    ValidateLicenseResponse:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/LicenseStatus"
+        product_tier:
+          allOf:
+            - $ref: "#/components/schemas/ProductTier"
+          nullable: true
+        days_remaining:
+          type: integer
+          minimum: 0
+        message:
+          type: string
+      examples:
+        valid_response:
+          value:
+            valid: true
+            status: active
+            product_tier: browser
+            days_remaining: 28
+            message: "License is valid"
+        invalid_expired:
+          value:
+            valid: false
+            status: expired
+            product_tier: null
+            days_remaining: 0
+            message: "License has expired"
+        device_mismatch:
+          value:
+            valid: false
+            status: active
+            product_tier: null
+            days_remaining: 5
+            message: "Device fingerprint mismatch — license is bound to another device"
+
+    ActivateLicenseResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        license_key:
+          type: string
+          format: uuid
+        product_tier:
+          $ref: "#/components/schemas/ProductTier"
+        status:
+          $ref: "#/components/schemas/LicenseStatus"
+        days_remaining:
+          type: integer
+          minimum: 0
+        message:
+          type: string
+      examples:
+        first_activation:
+          value:
+            success: true
+            license_key: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+            product_tier: browser
+            status: active
+            days_remaining: 30
+            message: "License activated successfully"
+        device_mismatch:
+          value:
+            success: false
+            license_key: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+            product_tier: browser
+            status: active
+            days_remaining: 28
+            message: "Device mismatch — this license is already bound to another device"
+
+    RegenerateLicenseResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        new_license_key:
+          type: string
+          nullable: true
+          format: uuid
+        message:
+          type: string
+      examples:
+        success:
+          value:
+            success: true
+            new_license_key: "new-uuid-here"
+            message: "License key regenerated successfully. Old key is now invalid."
+        no_eligible:
+          value:
+            success: false
+            new_license_key: null
+            message: "No eligible license found for regeneration (limit reached or none exist)"
+
+    RevokeLicenseResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      example:
+        success: true
+        message: "License key revoked successfully"
+
+    UnbindLicenseResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        license_key:
+          type: string
+          format: uuid
+        message:
+          type: string
+      examples:
+        success:
+          value:
+            success: true
+            license_key: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+            message: "Device binding reset successfully. The license can now be activated on a new device."
+        not_found:
+          value:
+            success: false
+            license_key: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+            message: "License key not found"
+        no_binding:
+          value:
+            success: false
+            license_key: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+            message: "License has no active device binding to unbind"
+
+    # ── Error schemas ────────────────────────────────────────────────────
+
+    ValidationErrorDetail:
+      type: object
+      properties:
+        loc:
+          type: array
+          items:
+            type: string
+        msg:
+          type: string
+        type:
+          type: string
+
+    HTTPValidationError:
+      type: object
+      properties:
+        detail:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationErrorDetail"
+
+  responses:
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/HTTPValidationError"

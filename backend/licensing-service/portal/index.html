@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhishGuard Licensing Portal</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Auth gate -->
+    <div id="auth-gate" class="gate-screen">
+        <div class="gate-card">
+            <div class="gate-icon">🔐</div>
+            <h1>PhishGuard Licensing Portal</h1>
+            <p>Enter your admin API key to manage licenses</p>
+            <div class="auth-form">
+                <input type="password" id="api-key-input" placeholder="API Key" autocomplete="off" />
+                <button id="auth-submit" class="btn-primary">Sign In</button>
+            </div>
+            <p id="auth-error" class="error-msg"></p>
+        </div>
+    </div>
+
+    <!-- Main app -->
+    <div id="app" class="hidden">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-left">
+                <h1><span class="brand-icon">🛡️</span> PhishGuard Licensing</h1>
+            </div>
+            <div class="header-right">
+                <span id="connection-status" class="status-badge status-ok">Connected</span>
+                <button id="logout-btn" class="btn-outline">Sign Out</button>
+            </div>
+        </header>
+
+        <!-- Tab bar -->
+        <section class="tab-bar">
+            <button class="tab-btn tab-active" data-tab="licenses">📋 Licenses</button>
+            <button class="tab-btn" data-tab="analytics">📊 Analytics</button>
+        </section>
+
+        <!-- Stats bar -->
+        <section class="stats-bar">
+            <div class="stat-card" id="stat-total">
+                <span class="stat-value">—</span>
+                <span class="stat-label">Total Licenses</span>
+            </div>
+            <div class="stat-card" id="stat-active">
+                <span class="stat-value">—</span>
+                <span class="stat-label">Active</span>
+            </div>
+            <div class="stat-card" id="stat-expired">
+                <span class="stat-value">—</span>
+                <span class="stat-label">Expired</span>
+            </div>
+            <div class="stat-card" id="stat-revoked">
+                <span class="stat-value">—</span>
+                <span class="stat-label">Revoked</span>
+            </div>
+            <div class="stat-card" id="stat-regenerated">
+                <span class="stat-value">—</span>
+                <span class="stat-label">Regenerated</span>
+            </div>
+            <div class="stat-card" id="stat-total-regens">
+                <span class="stat-value">—</span>
+                <span class="stat-label">Total Regenerations</span>
+            </div>
+        </section>
+
+        <!-- Analytics Dashboard -->
+        <section id="analytics-dashboard" class="hidden">
+            <section class="analytics-section">
+                <h2 class="section-title">📅 Expiry Distribution</h2>
+                <div class="expiry-grid" id="expiry-grid">
+                    <!-- Filled by JS -->
+                </div>
+            </section>
+
+            <section class="analytics-section">
+                <h2 class="section-title">📱 Tier Distribution</h2>
+                <div class="tier-grid" id="tier-grid">
+                    <!-- Filled by JS -->
+                </div>
+            </section>
+        </section>
+
+
+        <!-- Actions bar -->
+        <section class="actions-bar">
+            <div class="search-box">
+                <input type="text" id="search-input" placeholder="Search by key, device, or tier..." />
+                <select id="status-filter">
+                    <option value="">All Statuses</option>
+                    <option value="active">Active</option>
+                    <option value="expired">Expired</option>
+                    <option value="revoked">Revoked</option>
+                    <option value="regenerated">Regenerated</option>
+                </select>
+            </div>
+            <button id="refresh-btn" class="btn-secondary">🔄 Refresh</button>
+        </section>
+
+        <!-- License table -->
+        <section class="table-section">
+            <table id="license-table">
+                <thead>
+                    <tr>
+                        <th>License Key</th>
+                        <th>Tier</th>
+                        <th>Status</th>
+                        <th>Device</th>
+                        <th>Days Left</th>
+                        <th>Regens</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="license-table-body">
+                    <tr id="loading-row">
+                        <td colspan="8" class="loading-cell">Loading licenses...</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="pagination-bar">
+                <button id="prev-page" class="btn-small" disabled>← Prev</button>
+                <span id="page-info">Page 1</span>
+                <button id="next-page" class="btn-small">Next →</button>
+            </div>
+        </section>
+
+        <!-- Modal overlay -->
+        <div id="modal-overlay" class="modal-overlay hidden">
+            <div class="modal-card" id="modal-content">
+                <!-- Dynamic content inserted by JS -->
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
