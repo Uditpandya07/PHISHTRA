@@ -1,0 +1,111 @@
+/**
+ * License state constants and types for PhishGuard Browser Extension.
+ *
+ * This module mirrors the Rust `pg-license` types so the browser extension
+ * can check and display license state without needing the WASM licensing
+ * client. The canonical source of truth is `crates/pg-license/src/types.rs`.
+ *
+ * S6_75-T5, T6, T7, T8: License enforcement, activation, regeneration, and UI indicators.
+ */
+
+// ── License State ──────────────────────────────────────────────────────────
+
+export enum LicenseState {
+  /** No license key has been configured or entered by the user. */
+  Unlicensed = 'unlicensed',
+  /** License is within the 30-day free trial window and active. */
+  TrialActive = 'trial_active',
+  /** The 30-day free trial has expired and no paid license was activated. */
+  TrialExpired = 'trial_expired',
+  /** A valid, paid license is active. */
+  Licensed = 'licensed',
+  /** The license has expired after the 30-day period. */
+  Expired = 'expired',
+  /** The license key is invalid, revoked, or has been regenerated. */
+  Invalid = 'invalid',
+}
+
+export namespace LicenseState {
+  export function canScan(state: LicenseState): boolean {
+    return state === LicenseState.TrialActive || state === LicenseState.Licensed;
+  }
+
+  export function isLocked(state: LicenseState): boolean {
+    return !canScan(state);
+  }
+
+  export function label(state: LicenseState): string {
+    switch (state) {
+      case LicenseState.Unlicensed:
+        return 'Unlicensed';
+      case LicenseState.TrialActive:
+        return 'Trial Active';
+      case LicenseState.TrialExpired:
+        return 'Trial Expired';
+      case LicenseState.Licensed:
+        return 'Licensed';
+      case LicenseState.Expired:
+        return 'Expired';
+      case LicenseState.Invalid:
+        return 'Invalid';
+    }
+  }
+
+  /** CSS color class to use for each state's badge. */
+  export function badgeClass(state: LicenseState): string {
+    switch (state) {
+      case LicenseState.Licensed:
+        return 'badge-success';
+      case LicenseState.TrialActive:
+        return 'badge-info';
+      case LicenseState.Unlicensed:
+      case LicenseState.TrialExpired:
+      case LicenseState.Expired:
+        return 'badge-warning';
+      case LicenseState.Invalid:
+        return 'badge-error';
+    }
+  }
+}
+
+// ── License Validation Result ──────────────────────────────────────────────
+
+export interface LicenseValidationResult {
+  readonly state: LicenseState;
+  readonly days_remaining: number;
+  readonly product_tier: string | null;
+  readonly message: string;
+}
+
+// ── Activation / Regeneration Results ──────────────────────────────────────
+
+export interface ActivationResult {
+  readonly success: boolean;
+  readonly license_key: string;
+  readonly product_tier: string;
+  readonly state: LicenseState;
+  readonly days_remaining: number;
+  readonly message: string;
+}
+
+export interface RegenerateResult {
+  readonly success: boolean;
+  readonly new_license_key: string | null;
+  readonly message: string;
+}
+
+// ── Storage keys ───────────────────────────────────────────────────────────
+
+export const LICENSE_STORAGE_KEYS = {
+  LICENSE_KEY: 'phishguard_license_key',
+  CACHED_STATE: 'phishguard_license_cached_state',
+  CACHED_RESULT: 'phishguard_license_cached_result',
+  CACHE_TIMESTAMP: 'phishguard_license_cache_timestamp',
+  DEVICE_FINGERPRINT: 'phishguard_device_fingerprint',
+} as const;
+
+/** Default TTL for cached validation (1 hour in milliseconds). */
+export const CACHE_TTL_MS = 60 * 60 * 1000;
+
+/** Licensing service base URL. */
+export const LICENSING_SERVICE_URL = 'https://license.phishguard.dev';

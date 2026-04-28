@@ -11,6 +11,7 @@ members = [
     "crates/pg-update",
     "crates/pg-storage",
     "crates/pg-ffi",
+    "crates/pg-license",
     "rulepacks/compiler/fixture-gen",
 ]
 

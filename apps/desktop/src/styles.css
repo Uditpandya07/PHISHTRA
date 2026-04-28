@@ -1,0 +1,489 @@
+/* ──────────────────────────────────────────────────────────────────────────
+ * PhishGuard AI Desktop – License Activation UI (S6_75-T5,T6,T7,T8)
+ * ────────────────────────────────────────────────────────────────────── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --color-bg: #0f1117;
+  --color-surface: #1a1d27;
+  --color-border: #2a2d3a;
+  --color-text: #e1e4eb;
+  --color-text-secondary: #8b8fa3;
+  --color-primary: #4f8cff;
+  --color-primary-hover: #6b9fff;
+  --color-success: #2ed573;
+  --color-warning: #ffa502;
+  --color-error: #ff4757;
+  --color-info: #4fc3f7;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
+    Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 32px 24px;
+}
+
+/* ── Error state ─────────────────────────────────────────────────────── */
+
+.error {
+  color: var(--color-error);
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+/* ── License badge ───────────────────────────────────────────────────── */
+
+.license-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.license-badge--badge-success {
+  background: rgba(46, 213, 115, 0.15);
+  color: var(--color-success);
+}
+
+.license-badge--badge-info {
+  background: rgba(79, 195, 247, 0.15);
+  color: var(--color-info);
+}
+
+.license-badge--badge-warning {
+  background: rgba(255, 165, 2, 0.15);
+  color: var(--color-warning);
+}
+
+.license-badge--badge-error {
+  background: rgba(255, 71, 87, 0.15);
+  color: var(--color-error);
+}
+
+.license-badge__days {
+  background: rgba(255, 255, 255, 0.1);
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+/* ── Scanner Active ──────────────────────────────────────────────────── */
+
+.scanner-active {
+  width: 100%;
+  max-width: 420px;
+}
+
+.scanner-active__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.scanner-active__header h1 {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.scanner-active__message {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-bottom: 20px;
+}
+
+.scanner-active__input-area {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.scanner-active__input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 200ms;
+}
+
+.scanner-active__input:focus {
+  border-color: var(--color-primary);
+}
+
+.scanner-active__scan-btn {
+  padding: 10px 20px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 200ms;
+}
+
+.scanner-active__scan-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.scanner-active__scan-btn:not(:disabled):hover {
+  background: var(--color-primary-hover);
+}
+
+.scanner-active__footer {
+  display: flex;
+  justify-content: center;
+}
+
+.scanner-active__license-link {
+  background: none;
+  border: none;
+  color: var(--color-primary);
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.scanner-active__license-link:hover {
+  color: var(--color-primary-hover);
+}
+
+/* ── T8: License Warning Banner ──────────────────────────────────────── */
+
+.scanner-active__warning {
+  margin-bottom: 12px;
+}
+
+.license-warning-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.license-warning-banner--expired {
+  background: rgba(255, 71, 87, 0.12);
+  border: 1px solid rgba(255, 71, 87, 0.25);
+  color: var(--color-error);
+}
+
+.license-warning-banner--nearing {
+  background: rgba(255, 165, 2, 0.12);
+  border: 1px solid rgba(255, 165, 2, 0.25);
+  color: var(--color-warning);
+}
+
+.license-warning-banner__icon {
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.license-warning-banner__text {
+  flex: 1;
+}
+
+.license-warning-banner__action {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: none;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--color-primary);
+  color: #fff;
+  transition: background 200ms;
+}
+
+.license-warning-banner__action:hover {
+  background: var(--color-primary-hover);
+}
+
+/* ── Scanner Locked ──────────────────────────────────────────────────── */
+
+.scanner-locked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 360px;
+}
+
+.scanner-locked__icon {
+  font-size: 48px;
+  margin-bottom: 16px;
+  opacity: 0.7;
+}
+
+.scanner-locked__heading {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.scanner-locked__message {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-bottom: 20px;
+  line-height: 1.6;
+}
+
+.scanner-locked .license-badge {
+  margin-bottom: 24px;
+}
+
+.scanner-locked__activate-btn,
+.scanner-locked__buy-btn {
+  display: block;
+  width: 100%;
+  padding: 11px 20px;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 200ms;
+  margin-bottom: 10px;
+}
+
+.scanner-locked__activate-btn {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.scanner-locked__activate-btn:hover {
+  background: var(--color-primary-hover);
+}
+
+.scanner-locked__buy-btn {
+  background: transparent;
+  color: var(--color-primary);
+  border: 1px solid var(--color-primary);
+}
+
+.scanner-locked__buy-btn:hover {
+  background: rgba(79, 140, 255, 0.1);
+}
+
+/* ── Activation view ─────────────────────────────────────────────────── */
+
+.license-activation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 380px;
+}
+
+.license-activation__heading {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.license-activation__message {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-bottom: 20px;
+  line-height: 1.6;
+}
+
+.license-activation__btn {
+  display: block;
+  width: 100%;
+  padding: 11px 20px;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 200ms;
+  margin-bottom: 10px;
+}
+
+.license-activation__btn--primary {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.license-activation__btn--primary:hover {
+  background: var(--color-primary-hover);
+}
+
+.license-activation__btn--secondary {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+
+.license-activation__btn--secondary:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.license-activation__btn--secondary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.license-activation__form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.license-activation__input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+  letter-spacing: 1px;
+  outline: none;
+  transition: border-color 200ms;
+  text-align: center;
+}
+
+.license-activation__input:focus {
+  border-color: var(--color-primary);
+}
+
+.license-activation__input::placeholder {
+  letter-spacing: normal;
+  font-family: var(--font);
+  color: var(--color-text-secondary);
+}
+
+.license-activation__link {
+  background: none;
+  border: none;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  margin-top: 4px;
+}
+
+.license-activation__link:hover {
+  color: var(--color-primary);
+}
+
+/* ── Regeneration view ────────────────────────────────────────────────── */
+
+.license-regeneration {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 380px;
+}
+
+.license-regeneration__heading {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.license-regeneration__message {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-bottom: 20px;
+  line-height: 1.6;
+}
+
+.license-regeneration__form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.license-regeneration__input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 200ms;
+  text-align: center;
+}
+
+.license-regeneration__input:focus {
+  border-color: var(--color-primary);
+}
+
+.license-regeneration__btn {
+  width: 100%;
+  padding: 11px 20px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 200ms;
+}
+
+.license-regeneration__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.license-regeneration__btn:not(:disabled):hover {
+  background: var(--color-primary-hover);
+}
+
+.license-regeneration__success {
+  font-size: 14px;
+  color: var(--color-success);
+  margin-bottom: 20px;
+  line-height: 1.6;
+}

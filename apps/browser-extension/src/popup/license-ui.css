@@ -1,0 +1,569 @@
+/**
+ * License UI styles for the browser extension popup.
+ *
+ * S6_75-T8: License state badge and indicator styling.
+ */
+
+/* ── License Badge ─────────────────────────────────────────────────────────── */
+
+.license-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.license-badge--badge-success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.license-badge--badge-info {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.license-badge--badge-warning {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.license-badge--badge-error {
+  background: #fce4ec;
+  color: #b71c1c;
+}
+
+.license-badge__label {
+  text-transform: capitalize;
+}
+
+.license-badge__days {
+  background: rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
+  padding: 0 5px;
+  font-size: 10px;
+}
+
+/* ── Scanner Locked Overlay ──────────────────────────────────────────────── */
+
+.scanner-locked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.scanner-locked__icon {
+  font-size: 48px;
+  line-height: 1;
+}
+
+.scanner-locked__heading {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.scanner-locked__message {
+  margin: 0;
+  font-size: 13px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+.scanner-locked__activate-btn,
+.scanner-locked__buy-btn {
+  width: 100%;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.scanner-locked__activate-btn {
+  background: #2563eb;
+  color: #fff;
+}
+
+.scanner-locked__activate-btn:hover {
+  background: #1d4ed8;
+}
+
+.scanner-locked__buy-btn {
+  background: #f59e0b;
+  color: #fff;
+}
+
+.scanner-locked__buy-btn:hover {
+  background: #d97706;
+}
+
+/* ── Activation Screen ────────────────────────────────────────────────────── */
+
+.license-activation {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 16px;
+}
+
+.license-activation__heading {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.license-activation__message {
+  margin: 0;
+  font-size: 13px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+.license-activation__form {
+  display: flex;
+  gap: 8px;
+}
+
+.license-activation__input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+}
+
+.license-activation__input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.license-activation__btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.license-activation__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.license-activation__btn--primary {
+  background: #2563eb;
+  color: #fff;
+}
+
+.license-activation__btn--secondary {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.license-activation__link {
+  background: none;
+  border: none;
+  color: #2563eb;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 4px 0;
+}
+
+.license-activation__link:hover {
+  color: #1d4ed8;
+}
+
+.license-activation__error {
+  color: #dc2626;
+  font-size: 12px;
+  margin: 4px 0 0;
+}
+
+/* ── Regeneration Screen ──────────────────────────────────────────────────── */
+
+.license-regeneration {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 16px;
+}
+
+.license-regeneration__heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.license-regeneration__message {
+  margin: 0;
+  font-size: 13px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+.license-regeneration__form {
+  display: flex;
+  gap: 8px;
+}
+
+.license-regeneration__input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+}
+
+.license-regeneration__input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.license-regeneration__btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  background: #059669;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.license-regeneration__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.license-regeneration__error {
+  color: #dc2626;
+  font-size: 12px;
+  margin: 4px 0 0;
+}
+
+.license-regeneration__success {
+  color: #166534;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ── Active Scanner View ──────────────────────────────────────────────────── */
+
+.scanner-active {
+  padding: 16px;
+}
+
+.scanner-active__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.scanner-active__header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.scanner-active__input-area {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.scanner-active__input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+}
+
+.scanner-active__input:focus {
+  border-color: #2563eb;
+}
+
+.scanner-active__scan-btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scanner-active__scan-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.scanner-active__footer {
+  border-top: 1px solid #e5e7eb;
+  padding-top: 8px;
+  text-align: center;
+}
+
+.scanner-active__license-link {
+  background: none;
+  border: none;
+  color: #6b7280;
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* ── Settings License Section ─────────────────────────────────────────────── */
+
+.license-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: #f9fafb;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.license-status__badge {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.license-status__badge--badge-success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.license-status__badge--badge-info {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.license-status__badge--badge-warning {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.license-status__badge--badge-error {
+  background: #fce4ec;
+  color: #b71c1c;
+}
+
+.license-status__detail {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.license-status__info {
+  padding: 8px 12px;
+  background: #f0fdf4;
+  border-radius: 6px;
+  margin-bottom: 12px;
+}
+
+.license-status__info p {
+  margin: 0;
+  font-size: 13px;
+  color: #374151;
+}
+
+.license-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.license-action__btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.license-action__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.license-action__btn--primary {
+  background: #2563eb;
+  color: #fff;
+}
+
+.license-action__btn--secondary {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.license-action__btn--danger {
+  background: #dc2626;
+  color: #fff;
+}
+
+.license-activate-form__row,
+.license-regenerate-section__row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.license-activate-form__input,
+.license-regenerate-section__input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+}
+
+.license-activate-form__input:focus,
+.license-regenerate-section__input:focus {
+  border-color: #2563eb;
+}
+
+.settings-page__title {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0 0 24px;
+}
+
+.settings-section {
+  margin-bottom: 24px;
+}
+
+.settings-section__title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+.settings-section__desc {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 0 0 12px;
+}
+
+.settings-section__error {
+  color: #dc2626;
+  font-size: 13px;
+}
+
+.error {
+  color: #dc2626;
+  font-size: 12px;
+  margin: 4px 0 0;
+}
+
+/* ── License Warning Banner (S6_75-T8) ───────────────────────────────────── */
+
+.license-warning-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 12px;
+  animation: fadeInBanner 0.3s ease-out;
+}
+
+@keyframes fadeInBanner {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.license-warning-banner--expired {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.license-warning-banner--nearing {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.license-warning-banner__icon {
+  font-size: 16px;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.license-warning-banner__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.license-warning-banner__action {
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.license-warning-banner--expired .license-warning-banner__action {
+  background: #dc2626;
+  color: #fff;
+}
+
+.license-warning-banner--expired .license-warning-banner__action:hover {
+  background: #b91c1c;
+}
+
+.license-warning-banner--expired .license-warning-banner__action--secondary {
+  background: transparent;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.license-warning-banner--expired .license-warning-banner__action--secondary:hover {
+  background: #fef2f2;
+}
+
+.license-warning-banner--nearing .license-warning-banner__action {
+  background: #f59e0b;
+  color: #fff;
+}
+
+.license-warning-banner--nearing .license-warning-banner__action:hover {
+  background: #d97706;
+}
+
+

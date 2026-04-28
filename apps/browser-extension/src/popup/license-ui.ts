@@ -1,0 +1,416 @@
+/**
+ * Browser extension popup license management UI.
+ *
+ * S6_75-T5, T6, T7, T8: Enforcement gate, activation screen, regeneration
+ * flow, and license state badge in the popup.
+ */
+
+import { LicenseState } from '../shared/license-constants';
+import type { LicenseValidationResult, ActivationResult, RegenerateResult } from '../shared/license-constants';
+import { LICENSE_MESSAGE_TYPES } from '../shared/license-client';
+
+// ── Render helpers ─────────────────────────────────────────────────────────
+
+function createElement<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string> = {},
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  for (const [key, val] of Object.entries(attrs)) {
+    el.setAttribute(key, val);
+  }
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string> = {},
+  ...children: (HTMLElement | string)[]
+): HTMLElementTagNameMap[K] {
+  const element = createElement(tag, attrs);
+  for (const child of children) {
+    if (typeof child === 'string') {
+      element.appendChild(document.createTextNode(child));
+    } else {
+      element.appendChild(child);
+    }
+  }
+  return element;
+}
+
+// ── License Badge Component ────────────────────────────────────────────────
+
+/**
+ * Renders a small license state badge for the popup header.
+ *
+ * S6_75-T8: License state UI indicators
+ */
+export function renderLicenseBadge(
+  container: HTMLElement,
+  result: LicenseValidationResult,
+): void {
+  container.innerHTML = '';
+  const state = result.state;
+  const badge = el('span', {
+    class: `license-badge license-badge--${LicenseState.badgeClass(state)}`,
+  });
+
+  const labelSpan = el('span', { class: 'license-badge__label' });
+  labelSpan.textContent = LicenseState.label(state);
+
+  if ((state === LicenseState.TrialActive || state === LicenseState.Licensed) && result.days_remaining > 0) {
+    const daysSpan = el('span', { class: 'license-badge__days' });
+    daysSpan.textContent = `${result.days_remaining}d`;
+    badge.appendChild(labelSpan);
+    badge.appendChild(daysSpan);
+  } else {
+    badge.appendChild(labelSpan);
+  }
+
+  container.appendChild(badge);
+}
+
+// ── License Warning Banner ─────────────────────────────────────────────────
+
+/**
+ * Threshold in days below which we show a nearing-expiry warning banner.
+ * When trial or license has 7 or fewer days remaining, a subtle banner
+ * is rendered to alert the user.
+ */
+const EXPIRY_WARNING_THRESHOLD_DAYS = 7;
+
+/**
+ * Renders a warning banner when the license is expired or nearing expiry.
+ *
+ * S6_75-T8: License state UI indicators — warning banner on expiry
+ *
+ * The banner appears in two scenarios:
+ *
+ * 1. **Expired / Trial expired** — prominent red/orange banner with
+ *    a "Buy License" or "Activate" call to action.
+ * 2. **Nearing expiry** — When trial or license has <= 7 days remaining,
+ *    a subtle amber banner reminding the user to renew.
+ */
+export function renderLicenseWarningBanner(
+  container: HTMLElement,
+  result: LicenseValidationResult,
+  onActivate?: () => void,
+  onBuy?: () => void,
+): void {
+  container.innerHTML = '';
+  const state = result.state;
+  const days = result.days_remaining;
+
+  // ── Case 1: Expired / Trial expired — full banner ──────────────────────
+  if (state === LicenseState.TrialExpired || state === LicenseState.Expired) {
+    const isTrial = state === LicenseState.TrialExpired;
+    const banner = el('div', { class: 'license-warning-banner license-warning-banner--expired' });
+
+    const icon = el('span', { class: 'license-warning-banner__icon' }, isTrial ? '⏰' : '🔴');
+    banner.appendChild(icon);
+
+    const text = el('span', { class: 'license-warning-banner__text' });
+    text.textContent = isTrial
+      ? 'Your free trial has ended. Activate now to continue scanning.'
+      : 'Your license has expired. Renew now to continue using PhishGuard.';
+    banner.appendChild(text);
+
+    if (isTrial && onActivate) {
+      const actionBtn = el('button', {
+        class: 'license-warning-banner__action',
+      }, 'Activate');
+      actionBtn.addEventListener('click', onActivate);
+      banner.appendChild(actionBtn);
+    } else if (!isTrial && onBuy) {
+      const actionBtn = el('button', {
+        class: 'license-warning-banner__action',
+      }, 'Buy License');
+      actionBtn.addEventListener('click', onBuy);
+      banner.appendChild(actionBtn);
+    }
+
+    if (onActivate) {
+      const settingsBtn = el('button', {
+        class: 'license-warning-banner__action license-warning-banner__action--secondary',
+      }, 'Enter Key');
+      settingsBtn.addEventListener('click', onActivate);
+      banner.appendChild(settingsBtn);
+    }
+
+    container.appendChild(banner);
+    return;
+  }
+
+  // ── Case 2: Invalid license — banner ───────────────────────────────────
+  if (state === LicenseState.Invalid) {
+    const banner = el('div', { class: 'license-warning-banner license-warning-banner--expired' });
+    const icon = el('span', { class: 'license-warning-banner__icon' }, '⚠️');
+    banner.appendChild(icon);
+    const text = el('span', { class: 'license-warning-banner__text' });
+    text.textContent = 'Your license key is invalid. Please check your key or activate a new one.';
+    banner.appendChild(text);
+    if (onActivate) {
+      const actionBtn = el('button', { class: 'license-warning-banner__action' }, 'Activate');
+      actionBtn.addEventListener('click', onActivate);
+      banner.appendChild(actionBtn);
+    }
+    container.appendChild(banner);
+    return;
+  }
+
+  // ── Case 3: Nearing expiry (≤ 7 days) — subtle warning banner ──────────
+  if ((state === LicenseState.TrialActive || state === LicenseState.Licensed)
+      && days > 0 && days <= EXPIRY_WARNING_THRESHOLD_DAYS) {
+    const isTrial = state === LicenseState.TrialActive;
+    const banner = el('div', { class: 'license-warning-banner license-warning-banner--nearing' });
+
+    const icon = el('span', { class: 'license-warning-banner__icon' }, isTrial ? '⏳' : '🟡');
+    banner.appendChild(icon);
+
+    const text = el('span', { class: 'license-warning-banner__text' });
+    text.textContent = isTrial
+      ? `Your free trial ends in ${days} day${days === 1 ? '' : 's'}. Purchase a license to keep scanning.`
+      : `Your license expires in ${days} day${days === 1 ? '' : 's'}. Renew to avoid interruption.`;
+    banner.appendChild(text);
+
+    if (onBuy) {
+      const actionBtn = el('button', {
+        class: 'license-warning-banner__action',
+      }, 'Renew');
+      actionBtn.addEventListener('click', onBuy);
+      banner.appendChild(actionBtn);
+    }
+
+    container.appendChild(banner);
+    return;
+  }
+
+  // ── No banner needed ───────────────────────────────────────────────────
+  container.innerHTML = '';
+}
+
+
+// ── License Screen: Show when scanner is locked ────────────────────────────
+
+/**
+ * Renders the activation/purchase screen when the user is unlicensed or
+ * their trial has expired.
+ *
+ * S6_75-T6: In-app purchase/activation screen
+ */
+export function renderActivationScreen(
+  container: HTMLElement,
+  result: LicenseValidationResult,
+  onActivate: (key: string) => void,
+  onRegenerate: () => void,
+): void {
+  container.innerHTML = '';
+  container.className = 'license-activation';
+
+  const isTrialExpired = result.state === LicenseState.TrialExpired;
+  const isExpired = result.state === LicenseState.Expired;
+  const isInvalid = result.state === LicenseState.Invalid;
+  const isUnlicensed = result.state === LicenseState.Unlicensed;
+
+  // Heading
+  let headingText = 'Activate PhishGuard';
+  if (isTrialExpired) headingText = 'Trial Ended';
+  else if (isExpired) headingText = 'License Expired';
+  else if (isInvalid) headingText = 'License Issue';
+
+  container.appendChild(el('h2', { class: 'license-activation__heading' }, headingText));
+
+  // Message
+  const msg = el('p', { class: 'license-activation__message' });
+  msg.textContent = result.message;
+  container.appendChild(msg);
+
+  // Show Buy option for trial-expired / unlicensed / expired
+  if (isUnlicensed || isTrialExpired || isExpired) {
+    const buyBtn = el('button', {
+      class: 'license-activation__btn license-activation__btn--primary',
+    }, 'Buy License');
+    buyBtn.addEventListener('click', () => {
+      window.open('https://phishguard.dev/pricing', '_blank');
+    });
+    container.appendChild(buyBtn);
+  }
+
+  // Activation form: enter license key
+  if (isUnlicensed || isInvalid || isTrialExpired || isExpired) {
+    const form = el('div', { class: 'license-activation__form' });
+
+    const input = el('input', {
+      type: 'text',
+      class: 'license-activation__input',
+      placeholder: 'Enter your license key',
+    }) as HTMLInputElement;
+
+    const activateBtn = el('button', {
+      class: 'license-activation__btn license-activation__btn--secondary',
+      disabled: 'true',
+    }, 'Activate');
+
+    // Enable button only when input has content
+    input.addEventListener('input', () => {
+      activateBtn.removeAttribute('disabled');
+    });
+
+    activateBtn.addEventListener('click', async () => {
+      const key = input.value.trim();
+      if (!key) return;
+      activateBtn.disabled = true;
+      activateBtn.textContent = 'Activating…';
+      try {
+        onActivate(key);
+      } catch {
+        activateBtn.disabled = false;
+        activateBtn.textContent = 'Activate';
+      }
+    });
+
+    form.appendChild(input);
+    form.appendChild(activateBtn);
+    container.appendChild(form);
+  }
+
+  // Regenerate link
+  const regenerateLink = el('button', {
+    class: 'license-activation__link',
+  }, 'Forgot your key? Regenerate it');
+  regenerateLink.addEventListener('click', () => onRegenerate());
+  container.appendChild(regenerateLink);
+
+  // Settings link
+  const settingsLink = el('button', {
+    class: 'license-activation__link',
+  }, 'Open Settings');
+  settingsLink.addEventListener('click', () => {
+    chrome.runtime.openOptionsPage();
+  });
+  container.appendChild(settingsLink);
+}
+
+// ── Regeneration Screen ────────────────────────────────────────────────────
+
+/**
+ * Renders the license regeneration screen where the user can enter their
+ * email to receive a new license key.
+ *
+ * S6_75-T7: In-app regeneration flow
+ */
+export function renderRegenerationScreen(
+  container: HTMLElement,
+  onBack: () => void,
+): void {
+  container.innerHTML = '';
+  container.className = 'license-regeneration';
+
+  container.appendChild(el('h2', { class: 'license-regeneration__heading' }, 'Regenerate License Key'));
+
+  const msg = el('p', { class: 'license-regeneration__message' });
+  msg.textContent = 'Enter the email address you used during purchase, and we will issue a new license key.';
+  container.appendChild(msg);
+
+  const form = el('div', { class: 'license-regeneration__form' });
+
+  const emailInput = el('input', {
+    type: 'email',
+    class: 'license-regeneration__input',
+    placeholder: 'your@email.com',
+  }) as HTMLInputElement;
+
+  const submitBtn = el('button', {
+    class: 'license-regeneration__btn',
+    disabled: 'true',
+  }, 'Regenerate');
+
+  emailInput.addEventListener('input', () => {
+    if (emailInput.value.trim().includes('@')) {
+      submitBtn.removeAttribute('disabled');
+    } else {
+      submitBtn.setAttribute('disabled', 'true');
+    }
+  });
+
+  submitBtn.addEventListener('click', async () => {
+    const email = emailInput.value.trim();
+    if (!email) return;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Requesting…';
+
+    try {
+      const response = await chrome.runtime.sendMessage({
+        type: LICENSE_MESSAGE_TYPES.REGENERATE_LICENSE,
+        email,
+      });
+
+      if (response?.success) {
+        container.innerHTML = '';
+        container.appendChild(el('h2', {}, 'License Regenerated'));
+        const successMsg = el('p', { class: 'license-regeneration__success' });
+        successMsg.textContent = response.message || 'Your new license key has been issued. It has been saved automatically.';
+        container.appendChild(successMsg);
+
+        const backBtn = el('button', {
+          class: 'license-activation__btn license-activation__btn--primary',
+        }, 'Back to Scanner');
+        backBtn.addEventListener('click', () => onBack());
+        container.appendChild(backBtn);
+      } else {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Regenerate';
+        const errMsg = el('p', { class: 'license-regeneration__error' });
+        errMsg.textContent = response?.message || 'Regeneration failed. Please try again.';
+        container.appendChild(errMsg);
+      }
+    } catch (err) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Regenerate';
+      const errMsg = el('p', { class: 'license-regeneration__error' });
+      errMsg.textContent = 'Could not contact licensing service. Please check your connection.';
+      container.appendChild(errMsg);
+    }
+  });
+
+  form.appendChild(emailInput);
+  form.appendChild(submitBtn);
+  container.appendChild(form);
+
+  // Back link
+  const backLink = el('button', { class: 'license-activation__link' }, 'Back');
+  backLink.addEventListener('click', () => onBack());
+  container.appendChild(backLink);
+}
+
+// ── Scanner Locked Overlay ─────────────────────────────────────────────────
+
+/**
+ * Shows a full overlay explaining that the scanner is locked and prompting
+ * the user to activate their license.
+ *
+ * S6_75-T5: Enforcement gate
+ */
+export function renderScannerLockedOverlay(
+  container: HTMLElement,
+  result: LicenseValidationResult,
+): void {
+  container.innerHTML = '';
+  container.className = 'scanner-locked';
+
+  // Icon area
+  const icon = el('div', { class: 'scanner-locked__icon' }, '🔒');
+  container.appendChild(icon);
+
+  const headingText =
+    result.state === LicenseState.TrialExpired
+      ? 'Free Trial Ended'
+      : result.state === LicenseState.Expired
+        ? 'License Expired'
+        : 'Scanner Locked';
+
+  container.appendChild(el('h2', { class: 'scanner-locked__heading' }, headingText));
+  container.appendChild(el('p', { class: 'scanner-locked__message' }, result.message));
+}

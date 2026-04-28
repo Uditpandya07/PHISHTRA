@@ -40,6 +40,10 @@ jobs:
         shell: pwsh
         run: ./ci/scripts/check-doc-links.ps1
 
+      - name: Check license enforcement (S6_75-T9)
+        shell: pwsh
+        run: ./ci/scripts/check-license-enforcement.ps1
+
       - name: Run core tests (including golden corpus)
         shell: pwsh
         run: ./ci/scripts/run-core-tests.ps1
