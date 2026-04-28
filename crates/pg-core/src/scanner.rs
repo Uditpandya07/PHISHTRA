@@ -18,7 +18,7 @@
 //! - **Panic-free**: All errors are returned through `ScanError`.
 //! - **No telemetry**: No analytics or crash-reporting in the scan path.
 
-use std::time::Instant;
+use web_time::Instant;
 
 use pg_features::extract_features;
 use pg_features::models::ScanContext;

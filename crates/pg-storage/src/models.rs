@@ -638,7 +638,7 @@ fn redact_url_for_history(url: &str) -> String {
 ///
 /// Uses `std::time::SystemTime` to avoid pulling in `chrono` as a dependency.
 fn chrono_now_iso() -> String {
-    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    use web_time::{Duration, SystemTime, UNIX_EPOCH};
 
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)

@@ -21,5 +21,8 @@ edition = "2021"
 license = "Apache-2.0 OR MIT"
 repository = "TBD"
 
+[workspace.dependencies]
+web-time = "1.1"
+
 [workspace.lints.rust]
 unsafe_code = "forbid"

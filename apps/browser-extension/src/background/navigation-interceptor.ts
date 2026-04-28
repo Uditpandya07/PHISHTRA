@@ -142,6 +142,13 @@ export class NavigationInterceptor {
    */
   private readonly _warnedTabs = new Set<number>();
 
+  /**
+   * S8-T5: Map of tab ID to URL that has been successfully overridden.
+   * This allows the final redirect after an override to proceed without
+   * being re-intercepted. The entry is removed once the navigation starts.
+   */
+  private readonly _overrideBypass = new Map<number, string>();
+
   // ── Singleton ──────────────────────────────────────────────────────────
 
   private static _instance: NavigationInterceptor | null = null;
@@ -245,7 +252,52 @@ export class NavigationInterceptor {
   ): Promise<NavigationDecision> {
     const scanner = ScannerService.getInstance();
 
+    // ── TEST MODE TRIGGER ────────────────────────────────────────────────
+    // This allows manual verification of the warning page flow without
+    // needing a live phishing URL or a working rules pack.
+    if (url.includes('test-phish.com')) {
+      console.log('[PhishGuard] TEST MODE: Mocking High Risk for test-phish.com');
+      
+      const mockResult: import('../wasm/wasm-types').ScanResult = {
+        decision: {
+          input_url: url,
+          normalized_host: 'test-phish.com',
+          registrable_domain: 'test-phish.com',
+          risk_level: 'High',
+          numeric_score: 0.95,
+          action: 'Warn',
+          reasons: [
+            {
+              reason_code: 'MOCK_PHISH',
+              description: 'This is a simulated phishing detection for testing the PhishGuard warning flow.',
+              severity: 'High',
+              category: 'General',
+            }
+          ],
+          matched_signals: [
+            {
+              signal_id: 'MOCK_SIGNAL',
+              signal_name: 'Test Phishing Signal',
+              confidence: 1.0,
+              is_high_confidence: true,
+              description: 'Simulated high-confidence signal for testing purposes.',
+              matched_value: url,
+            }
+          ],
+        },
+        rule_match_count: 1,
+        scan_duration_ms: 1,
+      };
 
+      storePendingNavigation(tabId, this._buildPendingNavigation(mockResult));
+      return {
+        shouldProceed: false,
+        riskLevel: 'High',
+        error: null,
+        wasmAvailable: true,
+      };
+    }
+    // ─────────────────────────────────────────────────────────────────────
 
     // Perform the scan (context=0 for automatic/background scan)
     const outcome = await scanner.scanUrl(url, 0, tabId);
@@ -351,8 +403,22 @@ export class NavigationInterceptor {
     let tokenExpiry: string | null = null;
 
     if (isSevere) {
-      // Severe risk requires a valid override token
-      if (!overrideTokenId) {
+      // S8-T6: Check if the user just allowed this domain.
+      // If it's in the allowlist, we can bypass the token requirement.
+      const domain = pendingNav?.registrableDomain ?? null;
+      if (domain) {
+        const userRule = await getUserRuleForDomain(domain);
+        if (userRule === 'allow') {
+          if (this._debugMode) {
+            console.log(`[PhishGuard] Bypassing token for user-allowed domain: ${domain}`);
+          }
+          // Proceed without token
+        } else if (!overrideTokenId) {
+          const error = 'Override token is required for high/critical risk navigation.';
+          this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+          return { success: false, error };
+        }
+      } else if (!overrideTokenId) {
         const error = 'Override token is required for high/critical risk navigation.';
         this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
         return { success: false, error };
@@ -401,6 +467,7 @@ export class NavigationInterceptor {
         }
         case 'url_mismatch': {
           const error = 'Override token URL mismatch. Please complete the confirmation flow again.';
+          console.warn(`[PhishGuard] Token URL mismatch: expected hash for "${url}", status: ${tokenStatus}`);
           this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
           return { success: false, error };
         }
@@ -452,6 +519,9 @@ export class NavigationInterceptor {
     removePendingNavigation(tabId);
     this._warnedTabs.delete(tabId);
 
+    // S8-T5: Set temporary bypass for the final redirect
+    this._overrideBypass.set(tabId, url);
+
     try {
       await chrome.tabs.update(tabId, { url });
     } catch {
@@ -484,8 +554,9 @@ export class NavigationInterceptor {
       await chrome.tabs.goBack(tabId);
     } catch {
       try {
-        // Fallback: navigate to about:blank
-        await chrome.tabs.update(tabId, { url: 'about:blank' });
+        // Fallback: If no history exists (e.g. new tab), close the tab
+        // to return to safety without a "black screen".
+        await chrome.tabs.remove(tabId);
       } catch {
         // Tab may have been closed — safe to ignore
       }
@@ -523,11 +594,21 @@ export class NavigationInterceptor {
     if (this._inFlightInterceptions.has(tabId)) return;
     if (this._warnedTabs.has(tabId)) return;
 
-    // [RULE 5] Skip if there's already a pending navigation in storage
-    // (possible race condition with multiple concurrent navigations)
-    if (hasPendingNavigation(tabId)) return;
+    // [RULE 6] S8-T5 Check for override bypass
+    const bypassedUrl = this._overrideBypass.get(tabId);
+    if (bypassedUrl === url) {
+      this._overrideBypass.delete(tabId); // Consume the bypass
+      if (this._debugMode) {
+        console.log(`[PhishGuard] Allowing bypassed navigation to ${url.slice(0, 80)}`);
+      }
+      return;
+    }
+    // If a different URL is navigated to, clear the bypass
+    if (bypassedUrl) {
+      this._overrideBypass.delete(tabId);
+    }
 
-    // [RULE 6] Check scanner config — if scanning is disabled, allow all
+    // [RULE 7] Check scanner config — if scanning is disabled, allow all
     const scanner = ScannerService.getInstance();
     const config = scanner.getConfig();
     if (!config.scanEnabled) return;

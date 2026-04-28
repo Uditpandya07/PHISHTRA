@@ -18,7 +18,8 @@
 //!   offline resilience. The app re-validates at startup, after any network
 //!   state change, and on explicit payment/regeneration actions.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 use crate::{LicenseError, LicenseValidationResult};
 
@@ -87,7 +88,7 @@ impl LicenseCache {
     /// # Example
     ///
     /// ```rust
-    /// use std::time::Duration;
+    /// use web_time::Instant;
     /// use pg_license::cache::LicenseCache;
     ///
     /// // 30-minute TTL

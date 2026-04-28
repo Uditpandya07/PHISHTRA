@@ -154,7 +154,7 @@ fn update_registry(active_dir: &Path, metadata: &PackMetadata) -> Result<(), Pac
 /// Get the current ISO-8601 timestamp.
 fn chrono_now() -> String {
     // Simple timestamp generation without chrono dependency
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use web_time::{SystemTime, UNIX_EPOCH};
     let duration = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();

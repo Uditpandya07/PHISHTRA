@@ -40,6 +40,7 @@ import type {
   WasmStatus,
 } from './wasm-types';
 import { WasmModuleStatus, WasmErrorType } from './wasm-types';
+import wasmInit, * as wasmExports from 'wasm-glue';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -96,108 +97,13 @@ function isContextValid(): boolean {
 }
 
 /**
- * Attempts to dynamically import the wasm-bindgen JS glue module.
- * This module is bundled with the extension and loaded from the extension's
- * `wasm/` directory at runtime.
- *
- * The glue module exports an `init` function and the WASM functions.
+ * Extract the WASM exports from the statically imported glue module.
  */
-async function tryLoadGlueModule(): Promise<{
-  default: (module_or_path?: unknown) => Promise<unknown>;
-  scan_url?: (input: string, context: number) => string;
-  pg_version?: () => string;
-  init_panic_hook?: () => void;
-  init_scanner?: () => unknown;
-} | null> {
-  try {
-    // The glue module path relative to the background service worker script
-    const glueUrl = chrome.runtime.getURL(WASM_GLUE_PATH);
-    const glueModule = await import(/* @vite-ignore */ glueUrl);
-    return glueModule as unknown as {
-      default: (module_or_path?: unknown) => Promise<unknown>;
-      scan_url?: (input: string, context: number) => string;
-      pg_version?: () => string;
-      init_panic_hook?: () => void;
-      init_scanner?: () => unknown;
-    };
-  } catch (err) {
-    console.warn(
-      '[PhishGuard] WASM glue module not available at',
-      WASM_GLUE_PATH,
-      err instanceof Error ? err.message : String(err),
-    );
-    return null;
-  }
-}
-
-/**
- * Fallback: Load the WASM binary directly via fetch + instantiate,
- * bypassing the wasm-bindgen glue module. This is used when the glue
- * module cannot be loaded (e.g., during testing or if the glue module
- * is not bundled).
- */
-async function tryLoadWasmDirect(): Promise<WasmModuleExports | null> {
-  try {
-    const wasmUrl = chrome.runtime.getURL(WASM_BINARY_PATH);
-    const response = await fetch(wasmUrl);
-
-    if (!response.ok) {
-      throw new Error(
-        `Failed to fetch WASM binary: HTTP ${response.status} ${response.statusText}`,
-      );
-    }
-
-    const wasmBytes = await response.arrayBuffer();
-    const wasmModule = await WebAssembly.instantiate(wasmBytes, {
-      // wasm-bindgen expects certain imports from the environment
-      // If the glue module is missing, we may not have the correct imports
-      // This fallback is best-effort
-    });
-
-    const instance = wasmModule.instance;
-    const exports = instance.exports as Record<string, unknown>;
-
-    // Check if the expected exports exist
-    const scanUrlFn = exports.scan_url as
-      | ((input: number, context: number) => number)
-      | undefined;
-    const pgVersionFn = exports.pg_version as (() => number) | undefined;
-    const memory = exports.memory as WebAssembly.Memory | undefined;
-
-    if (!scanUrlFn || !pgVersionFn || !memory) {
-      throw new Error(
-        'WASM binary does not expose expected exports (scan_url, pg_version, memory). ' +
-          'The binary may need the wasm-bindgen JS glue module to function correctly.',
-      );
-    }
-
-    // When loading directly (without wasm-bindgen glue), we need to handle
-    // string passing manually. Since this is complex and fragile, we prefer
-    // the glue module path. For now, this fallback reports the limitation.
-    throw new Error(
-      'Direct WASM loading requires the wasm-bindgen JS glue module for ' +
-        'string marshalling. Ensure pg_core.js is available in the wasm/ directory.',
-    );
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.warn('[PhishGuard] Direct WASM load failed:', message);
-    return null;
-  }
-}
-
-/**
- * Extract the WASM exports from a successfully loaded glue module.
- * The glue module's `default()` init function resolves to the module instance,
- * and the top-level exports are the WASM functions.
- */
-function extractExports(
-  glueModule: NonNullable<Awaited<ReturnType<typeof tryLoadGlueModule>>>,
-): WasmModuleExports | null {
-  const scanUrlFn = glueModule.scan_url;
-  const pgVersionFn = glueModule.pg_version;
-  const initPanicHookFn = glueModule.init_panic_hook;
-  const initScannerFn = glueModule.init_scanner;
-  // Use default function
+function extractExports(): WasmModuleExports | null {
+  const scanUrlFn = wasmExports.scan_url;
+  const pgVersionFn = wasmExports.pg_version;
+  const initPanicHookFn = wasmExports.init_panic_hook;
+  const initScannerFn = wasmExports.init_scanner;
 
   if (typeof scanUrlFn !== 'function' || typeof pgVersionFn !== 'function') {
     return null;
@@ -283,40 +189,28 @@ export async function initWasm(): Promise<boolean> {
         throw new Error('Extension context is invalid (service worker may be terminating)');
       }
 
-      // Step 2: Try loading the wasm-bindgen glue module
-      const glueModule = await tryLoadGlueModule();
-
-      if (!glueModule) {
-        // Step 3: Fallback — try direct WASM load
-        const directExports = await tryLoadWasmDirect();
-        if (!directExports) {
-          throw new Error(
-            'WASM core could not be loaded. Ensure pg_core.js and pg_core_bg.wasm ' +
-              'are present in the wasm/ directory of the extension package.',
-          );
-        }
-        _moduleExports = directExports;
-      } else {
-        // Step 4: Run the wasm-bindgen init function (default export)
-        // This function fetches and instantiates the WASM binary
-        try {
-          await glueModule.default();
-        } catch (initErr) {
-          throw new Error(
-            `WASM glue module init failed: ${initErr instanceof Error ? initErr.message : String(initErr)}`,
-          );
-        }
-
-        // Step 5: Extract the WASM exports
-        const exports = extractExports(glueModule);
-        if (!exports) {
-          throw new Error(
-            'WASM module loaded but does not expose required functions ' +
-              '(scan_url, pg_version). Check the WASM build configuration.',
-          );
-        }
-        _moduleExports = exports;
+      // Step 2: Initialize the WASM binary via the glue's init function
+      // In MV3 Service Worker, we must fetch the WASM binary and pass it to init.
+      try {
+        const wasmUrl = chrome.runtime.getURL(WASM_BINARY_PATH);
+        const response = await fetch(wasmUrl);
+        const wasmBytes = await response.arrayBuffer();
+        await wasmInit({ module_or_path: wasmBytes });
+      } catch (initErr) {
+        throw new Error(
+          `WASM binary initialization failed: ${initErr instanceof Error ? initErr.message : String(initErr)}`,
+        );
       }
+
+      // Step 3: Extract the WASM exports
+      const exports = extractExports();
+      if (!exports) {
+        throw new Error(
+          'WASM module loaded but does not expose required functions ' +
+            '(scan_url, pg_version). Check the WASM build configuration.',
+        );
+      }
+      _moduleExports = exports;
 
       // Step 6: Initialize panic hook (best-effort)
       _moduleExports.init_panic_hook();

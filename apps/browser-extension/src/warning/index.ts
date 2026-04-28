@@ -307,7 +307,13 @@ async function initialize(): Promise<void> {
   try {
     // Parse query parameters
     const params = new URLSearchParams(window.location.search);
-    const url = params.get('url') ?? '';
+    
+    // S8-T5: Use a more robust way to get the raw URL to avoid auto-decoding
+    // mismatches with the background script's hash.
+    const rawSearch = window.location.search;
+    const urlMatch = rawSearch.match(/[?&]url=([^&]*)/);
+    const url = urlMatch ? decodeURIComponent(urlMatch[1]) : (params.get('url') ?? '');
+    
     const riskLevel = params.get('risk') ?? 'Unknown';
     const tabIdStr = params.get('tabId') ?? '0';
     const tabId = parseInt(tabIdStr, 10);
@@ -327,16 +333,17 @@ async function initialize(): Promise<void> {
     };
 
     // S8-T5: Compute URL hash for token scoping
+    // MUST match background/storage/override-log.ts normalization (NFKC)
     try {
       const encoder = new TextEncoder();
-      const data = encoder.encode(url);
+      const data = encoder.encode(url.normalize('NFKC'));
       const hashBuffer = await crypto.subtle.digest('SHA-256', data);
       _urlHash = Array.from(new Uint8Array(hashBuffer))
         .map((b) => b.toString(16).padStart(2, '0'))
         .join('');
     } catch {
       // Fallback: use a basic hash if Web Crypto is unavailable
-      _urlHash = simpleHash(url);
+      _urlHash = simpleHash(url.normalize('NFKC'));
     }
 
     // Set up keyboard shortcuts

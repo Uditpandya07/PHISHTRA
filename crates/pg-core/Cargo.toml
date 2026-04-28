@@ -16,6 +16,7 @@ pg-policy = { path = "../pg-policy" }
 pg-explain = { path = "../pg-explain" }
 pg-model = { path = "../pg-model" }
 serde = { version = "1", features = ["derive"] }
+web-time = { workspace = true }
 
 [dev-dependencies]
 serde_json = "1"

@@ -6,7 +6,7 @@
 
 use std::fs;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
+use web_time::{SystemTime, UNIX_EPOCH};
 
 use crate::compatibility::check_compatibility;
 use crate::errors::PackError;

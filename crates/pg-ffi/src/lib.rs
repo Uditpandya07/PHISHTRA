@@ -36,6 +36,7 @@
 #[cfg(feature = "wasm")]
 pub mod wasm;
 
+#[cfg(not(feature = "wasm"))]
 pub mod ffi;
 
 /// Returns the crate name for Sprint 0 smoke tests.
