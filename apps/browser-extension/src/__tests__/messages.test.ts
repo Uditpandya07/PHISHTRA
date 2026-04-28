@@ -38,10 +38,11 @@ describe('SCAN_MESSAGE_TYPES', () => {
     expect(SCAN_MESSAGE_TYPES.NAVIGATION_CHECK_RESULT).toBe('nav:check-result');
   });
 
-  it('has the correct count of message types (S7-T3 through S7-T6)', () => {
+  it('has the correct count of message types (S7-T3 through S8-T5)', () => {
     const types = Object.keys(SCAN_MESSAGE_TYPES);
-    // 7 (S7-T3 scan/WASM/navigation) + 4 (S7-T4 pack) + 8 (S7-T5 config/history) + 2 (S7-T6 tab ID) = 21
-    expect(types).toHaveLength(25);
+    // 7 (S7-T3 scan/WASM/navigation) + 4 (S7-T4 pack) + 8 (S7-T5 config/history)
+    // + 2 (S7-T6 tab ID) + 6 (S7-T7 warning page) + 2 (S8-T5 override token) = 29
+    expect(types).toHaveLength(29);
   });
 });
 
@@ -49,14 +50,16 @@ describe('MESSAGE_TYPE_VERSIONS', () => {
   it('has version entries for all message types', () => {
     const messageTypes = Object.values(SCAN_MESSAGE_TYPES);
     for (const type of messageTypes) {
-      expect(MESSAGE_TYPE_VERSIONS[type]).toBe('1.0');
+      // WARNING_CONTINUE is v2.0; all others are v1.0
+      const expected = type === SCAN_MESSAGE_TYPES.WARNING_CONTINUE ? '2.0' : '1.0';
+      expect(MESSAGE_TYPE_VERSIONS[type]).toBe(expected);
     }
   });
 
-  it('has exactly 21 entries', () => {
+  it('has exactly 29 entries', () => {
     const entries = Object.keys(MESSAGE_TYPE_VERSIONS);
-    // 21 values in SCAN_MESSAGE_TYPES → 21 version entries
-    expect(entries).toHaveLength(25);
+    // 29 values in SCAN_MESSAGE_TYPES → 29 version entries
+    expect(entries).toHaveLength(29);
   });
 });
 

@@ -56,13 +56,34 @@ import { ScannerService } from '../scanner/index';
 
 import { RiskLevel } from '../wasm/wasm-types';
 import { isWasmReady } from '../wasm/index';
+import { getUserRuleForDomain } from '../storage/user-rules';
 import {
   storePendingNavigation,
   removePendingNavigation,
+  peekPendingNavigation,
   hasPendingNavigation,
 } from '../shared/navigation-storage';
 
-import type { PendingNavigation, WarningReason } from '../shared/navigation-storage';
+import type { PendingNavigation, WarningReason, MatchedSignalSummary } from '../shared/navigation-storage';
+
+// S8-T3: Override logging
+import {
+  addOverrideLogEntry,
+  hashUrl,
+  generateOverrideEntryId,
+} from '../storage/override-log';
+import type { OverrideLogSignal } from '../storage/override-log';
+
+// S8-T5: Override token system
+import {
+  validateOverrideToken,
+  consumeOverrideToken,
+  revokeTokensForTab,
+  getOverrideToken,
+} from '../shared/override-token';
+import type { TokenStatus } from '../shared/override-token';
+
+
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
@@ -246,11 +267,19 @@ export class NavigationInterceptor {
     const riskLevel = decision.risk_level;
     const config = scanner.getConfig();
 
-    // Determine whether to intercept based on block threshold
-    const shouldIntercept = this._riskMeetsOrExceedsThreshold(
-      riskLevel,
-      config.blockThreshold,
-    );
+    const userRule = await getUserRuleForDomain(decision.normalized_host);
+
+    let shouldIntercept = false;
+    if (userRule === 'block') {
+      shouldIntercept = true;
+    } else if (userRule === 'allow') {
+      shouldIntercept = false;
+    } else {
+      shouldIntercept = this._riskMeetsOrExceedsThreshold(
+        riskLevel,
+        config.blockThreshold,
+      );
+    }
 
     if (!shouldIntercept) {
       // Safe or below threshold — allow navigation
@@ -288,13 +317,138 @@ export class NavigationInterceptor {
   /**
    * Handle user "continue" action from the warning page.
    *
+   * S8-T3: Extended to log the override decision locally before navigating.
+   * The override log stores a hashed URL (not the raw URL), the risk level,
+   * and the matched signal names — never the full URL or sensitive data.
+   *
+   * S8-T5: Extended to accept and validate override token for high/critical
+   * risk overrides. If the risk is severe (High/Critical), the caller must
+   * provide a valid, non-expired, non-consumed token. The token is consumed
+   * (single-use) after successful validation. Medium-risk overrides do not
+   * require a token.
+   *
    * Navigates the tab to the risky URL after the user has acknowledged
-   * the warning.
+   * the warning and the token (if required) has been validated.
    *
    * @param tabId - The tab ID to navigate.
    * @param url - The URL the user chose to continue to.
+   * @param reason - Optional user-provided reason for the override.
+   * @param overrideTokenId - Override token ID for high/critical risk,
+   *   or null for medium-risk overrides.
+   * @returns A result indicating success or the token validation failure reason.
    */
-  public async handleContinue(tabId: number, url: string): Promise<void> {
+  public async handleContinue(
+    tabId: number,
+    url: string,
+    reason: string | null = null,
+    overrideTokenId: string | null = null,
+  ): Promise<{ success: boolean; error: string | null }> {
+    // ── S8-T5: Validate override token for severe risk ────────────────
+    const pendingNav = peekPendingNavigation(tabId);
+    const riskLevel = pendingNav?.riskLevel ?? null;
+    const isSevere = riskLevel === 'High' || riskLevel === 'Critical';
+
+    let tokenExpiry: string | null = null;
+
+    if (isSevere) {
+      // Severe risk requires a valid override token
+      if (!overrideTokenId) {
+        const error = 'Override token is required for high/critical risk navigation.';
+        this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+        return { success: false, error };
+      }
+
+      // Hash the URL for token validation
+      const urlHash = await hashUrl(url);
+      
+      const token = getOverrideToken(overrideTokenId);
+      if (token) {
+        tokenExpiry = token.expiresAt;
+      }
+      
+      const tokenStatus: TokenStatus = validateOverrideToken(overrideTokenId, tabId, urlHash);
+
+      switch (tokenStatus) {
+        case 'valid': {
+          // Token is valid — consume it (single-use enforcement)
+          consumeOverrideToken(overrideTokenId);
+          if (this._debugMode) {
+            console.log(
+              `[PhishGuard] Override token validated and consumed: ${overrideTokenId.slice(0, 8)}..., tab=${tabId}`,
+            );
+          }
+          break;
+        }
+        case 'expired': {
+          const error = 'Override token has expired. Please complete the confirmation flow again.';
+          this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+          return { success: false, error };
+        }
+        case 'used': {
+          const error = 'Override token has already been used. Please complete the confirmation flow again.';
+          this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+          return { success: false, error };
+        }
+        case 'not_found': {
+          const error = 'Override token not found. Please complete the confirmation flow again.';
+          this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+          return { success: false, error };
+        }
+        case 'tab_mismatch': {
+          const error = 'Override token tab mismatch. Please complete the confirmation flow again.';
+          this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+          return { success: false, error };
+        }
+        case 'url_mismatch': {
+          const error = 'Override token URL mismatch. Please complete the confirmation flow again.';
+          this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+          return { success: false, error };
+        }
+      }
+    }
+
+    // ── S8-T3: Log the override decision ──────────────────────────────
+    if (pendingNav) {
+      try {
+        const urlHash = await hashUrl(url);
+
+        // Build OverrideLogSignal array from the safe matched signal summaries
+        const matchedSignals: OverrideLogSignal[] =
+          pendingNav.matchedSignals.map((s) => ({
+            signalName: s.signalName,
+            confidence: s.confidence,
+            isHighConfidence: s.isHighConfidence,
+          }));
+
+        await addOverrideLogEntry({
+          id: generateOverrideEntryId(),
+          timestamp: new Date().toISOString(),
+          urlHash,
+          riskLevel: riskLevel ?? 'Unknown',
+          matchedSignals,
+          reason,
+          isSevere,
+          tokenExpiry,
+        });
+
+        if (this._debugMode) {
+          console.log(
+            `[PhishGuard] Override logged: ${riskLevel} risk, ${matchedSignals.length} signals, ` +
+            `hash=${urlHash.slice(0, 12)}..., tab=${tabId}`,
+          );
+        }
+      } catch (err) {
+        // Override logging is best-effort — never block navigation
+        this._logDebug('[PhishGuard] Override log write failed:', err);
+      }
+    } else {
+      this._logDebug(
+        `[PhishGuard] No pending navigation found for tab ${tabId} — cannot log override`,
+      );
+    }
+
+    // ── Clean up pending navigation and navigate ─────────────────────
+    revokeTokensForTab(tabId);
     removePendingNavigation(tabId);
     this._warnedTabs.delete(tabId);
 
@@ -306,10 +460,13 @@ export class NavigationInterceptor {
 
     if (this._debugMode) {
       console.log(
-        `[PhishGuard] User continued to ${url.slice(0, 80)} in tab ${tabId}`,
+        `[PhishGuard] User continued to ${url.slice(0, 80)} in tab ${tabId}${reason ? ` (reason: ${reason})` : ''}`,
       );
     }
+
+    return { success: true, error: null };
   }
+
 
   /**
    * Handle user "go back" action from the warning page.
@@ -420,9 +577,9 @@ export class NavigationInterceptor {
     this._warnedTabs.add(tabId);
 
     try {
-      // Get the warning page URL (relative to extension)
+      // S8-T1: Redirect to warning.html with locked-down CSP
       const warningUrl = chrome.runtime.getURL(
-        `warning/index.html?url=${encodeURIComponent(originalUrl)}&risk=${encodeURIComponent(riskLevel)}&tabId=${tabId}`,
+        `warning/warning.html?url=${encodeURIComponent(originalUrl)}&risk=${encodeURIComponent(riskLevel)}&tabId=${tabId}`,
       );
 
       await chrome.tabs.update(tabId, { url: warningUrl });
@@ -439,6 +596,15 @@ export class NavigationInterceptor {
    * Build a PendingNavigation object from a scan result.
    *
    * Only user-facing fields are included — no sensitive matched signals.
+   * Matched signals are distilled into safe-for-display summaries that
+   * include only the signal name, confidence, and description — never
+   * the raw matched values or input URL data.
+   *
+   * The explanation string is built from the reasons array if the
+   * scan result doesn't provide an explicit explanation.
+   *
+   * S8-T2: Risk decision handoff — includes matched signals and
+   * explanation for the warning page to render.
    *
    * @param scanResult - The full scan result from ScannerService.
    * @returns A PendingNavigation suitable for warning page display.
@@ -455,6 +621,25 @@ export class NavigationInterceptor {
       category: r.category,
     }));
 
+    // Build safe-for-display matched signal summaries
+    // Only include user-facing fields — never the raw matched_value
+    const matchedSignals: MatchedSignalSummary[] = decision.matched_signals.map((s) => ({
+      signalId: s.signal_id,
+      signalName: s.signal_name,
+      confidence: s.confidence,
+      isHighConfidence: s.is_high_confidence,
+      description: s.description,
+    }));
+
+    // Build a human-readable explanation from the reasons
+    let explanation: string | null = null;
+    if (decision.reasons.length > 0) {
+      explanation = decision.reasons
+        .map((r) => r.description)
+        .filter(Boolean)
+        .join('; ');
+    }
+
     return {
       url: decision.input_url,
       normalizedHost: decision.normalized_host,
@@ -464,8 +649,11 @@ export class NavigationInterceptor {
       reasons,
       isWasmAvailable: true,
       interceptedAt: new Date().toISOString(),
+      matchedSignals,
+      explanation,
     };
   }
+
 
   /**
    * Check whether a URL is an extension-internal URL that should be skipped.

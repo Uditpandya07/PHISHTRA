@@ -212,6 +212,9 @@ export interface WarningPageQueryRequest extends BrowserMessage {
 
 /**
  * Response from the background with the pending navigation data.
+ *
+ * S8-T2: Extended with matchedSignals summary and explanation string
+ * for the warning page to render the full risk decision.
  */
 export interface WarningPageQueryResponse extends BrowserMessage {
   readonly type: typeof SCAN_MESSAGE_TYPES.WARNING_PAGE_QUERY_RESULT;
@@ -230,17 +233,66 @@ export interface WarningPageQueryResponse extends BrowserMessage {
   }>;
   readonly isWasmAvailable: boolean;
   readonly error: string | null;
+  /**
+   * Safe-for-display summaries of all matched signals that contributed
+   * to the risk decision. Each signal includes a human-readable name,
+   * confidence score, and description — no raw matched values.
+   *
+   * S8-T2: Warning page renders matched signal summary.
+   */
+  readonly matchedSignals: ReadonlyArray<{
+    readonly signalId: string;
+    readonly signalName: string;
+    readonly confidence: number;
+    readonly isHighConfidence: boolean;
+    readonly description: string;
+  }>;
+  /**
+   * Human-readable explanation string describing why the URL was flagged.
+   * This is an aggregate summary of the risk decision.
+   *
+   * S8-T2: Warning page renders explanation string.
+   */
+  readonly explanation: string | null;
 }
+
 
 /**
  * User action from warning page: continue to the risky URL.
+ *
+ * S8-T3: Added optional `reason` field for user-provided override reason text.
+ * When non-null, this text is logged alongside the override event for
+ * user review in the settings page.
+ *
+ * S8-T5: Added `overrideTokenId` field for single-use token validation.
+ * When the user completes the deliberate override flow for high/critical risk,
+ * the warning page requests a token from the background and sends it here.
+ * The background validates the token before allowing navigation.
  */
 export interface WarningContinueRequest extends BrowserMessage {
   readonly type: typeof SCAN_MESSAGE_TYPES.WARNING_CONTINUE;
-  readonly version: '1.0';
+  readonly version: '2.0';
   readonly tabId: number;
   readonly url: string;
+  /**
+   * Optional user-provided reason for the override.
+   * Free-text string entered by the user when overriding the warning.
+   * Set to null if no reason was provided.
+   *
+   * S8-T3: Added for override logging.
+   */
+  readonly reason: string | null;
+  /**
+   * Override token ID for high/critical risk overrides.
+   * The token must be validated by the background before navigation proceeds.
+   * Set to null for medium-risk overrides (no token required).
+   *
+   * S8-T5: Single-use token with 30-second expiry.
+   */
+  readonly overrideTokenId: string | null;
 }
+
+
 
 /**
  * User action from warning page: go back / abort navigation.
@@ -249,6 +301,56 @@ export interface WarningGoBackRequest extends BrowserMessage {
   readonly type: typeof SCAN_MESSAGE_TYPES.WARNING_GO_BACK;
   readonly version: '1.0';
   readonly tabId: number;
+}
+
+/**
+ * User action from warning page: add user rule (allow/block).
+ * S8-T7: Always allow / Always block.
+ */
+export interface WarningAddUserRuleRequest extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.WARNING_ADD_USER_RULE;
+  readonly version: '1.0';
+  readonly domain: string;
+  readonly action: 'allow' | 'block';
+}
+
+export interface WarningAddUserRuleResponse extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.WARNING_ADD_USER_RULE_RESULT;
+  readonly version: '1.0';
+  readonly success: boolean;
+  readonly error: string | null;
+}
+
+// ── S8-T5: Override Token Messages ──────────────────────────────────────────
+
+/**
+ * Request from the warning page to request an override token.
+ *
+ * After the user completes the cooldown + confirmation on the warning page,
+ * the warning page requests a single-use token from the background. The token
+ * must be validated before navigation proceeds.
+ */
+export interface OverrideTokenRequest extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_REQUEST;
+  readonly version: '1.0';
+  /** The tab ID where the warning page is displayed. */
+  readonly tabId: number;
+  /** SHA-256 hash of the URL the user is overriding (generated on warning page). */
+  readonly urlHash: string;
+}
+
+/**
+ * Response from the background with the override token.
+ */
+export interface OverrideTokenResponse extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_RESPONSE;
+  readonly version: '1.0';
+  /** The token ID (UUID v4), or null if token generation failed. */
+  readonly tokenId: string | null;
+  /** ISO 8601 timestamp of when the token expires. */
+  readonly expiresAt: string | null;
+  /** Error message if token generation failed. */
+  readonly error: string | null;
 }
 
 // ── Message Type Constants ──────────────────────────────────────────────────
@@ -307,7 +409,19 @@ export const SCAN_MESSAGE_TYPES = {
   WARNING_CONTINUE: 'warning:continue',
   /** Warning page → Background: user chose to go back / abort */
   WARNING_GO_BACK: 'warning:go-back',
+  /** Warning page → Background: user chose to add an allow/block rule */
+  WARNING_ADD_USER_RULE: 'warning:add-user-rule',
+  /** Background → Warning page: add user rule result */
+  WARNING_ADD_USER_RULE_RESULT: 'warning:add-user-rule-result',
+  // ═══════════════════════════════════════════════════════════════════
+  // S8-T5: Override token messages
+  // ═══════════════════════════════════════════════════════════════════
+  /** Warning page → Background: request an override token */
+  OVERRIDE_TOKEN_REQUEST: 'override:token-request',
+  /** Background → Warning page: override token response */
+  OVERRIDE_TOKEN_RESPONSE: 'override:token-response',
 } as const;
+
 
 
 // ── Message Type Union ──────────────────────────────────────────────────────
@@ -338,7 +452,13 @@ export type ExtensionMessage =
   | WarningPageQueryRequest
   | WarningPageQueryResponse
   | WarningContinueRequest
-  | WarningGoBackRequest;
+  | WarningGoBackRequest
+  | WarningAddUserRuleRequest
+  | WarningAddUserRuleResponse
+  // S8-T5: Override token messages
+  | OverrideTokenRequest
+  | OverrideTokenResponse;
+
 
 // ── Message Type Version Map ────────────────────────────────────────────────
 
@@ -371,6 +491,12 @@ export const MESSAGE_TYPE_VERSIONS: Record<string, string> = {
   // S7-T7: Warning page messages
   [SCAN_MESSAGE_TYPES.WARNING_PAGE_QUERY]: '1.0',
   [SCAN_MESSAGE_TYPES.WARNING_PAGE_QUERY_RESULT]: '1.0',
-  [SCAN_MESSAGE_TYPES.WARNING_CONTINUE]: '1.0',
+  [SCAN_MESSAGE_TYPES.WARNING_CONTINUE]: '2.0',
   [SCAN_MESSAGE_TYPES.WARNING_GO_BACK]: '1.0',
+  [SCAN_MESSAGE_TYPES.WARNING_ADD_USER_RULE]: '1.0',
+  [SCAN_MESSAGE_TYPES.WARNING_ADD_USER_RULE_RESULT]: '1.0',
+  // S8-T5: Override token messages
+  [SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_REQUEST]: '1.0',
+  [SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_RESPONSE]: '1.0',
 } as const;
+

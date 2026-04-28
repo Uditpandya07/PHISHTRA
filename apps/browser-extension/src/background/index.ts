@@ -51,13 +51,24 @@ import type {
 
 // S7-T7: Navigation interception
 import { NavigationInterceptor } from './navigation-interceptor';
-import { queryPendingNavigation } from '../shared/navigation-storage';
+import { peekPendingNavigation } from '../shared/navigation-storage';
 import type {
   WarningPageQueryRequest,
   WarningPageQueryResponse,
   WarningContinueRequest,
   WarningGoBackRequest,
 } from '../shared/messages';
+
+// S8-T5: Override token system
+import {
+  initTokenStore,
+  generateOverrideToken,
+} from '../shared/override-token';
+import type { OverrideTokenRequest, OverrideTokenResponse } from '../shared/messages';
+
+import { addUserRule } from '../storage/user-rules';
+import type { WarningAddUserRuleRequest, WarningAddUserRuleResponse } from '../shared/messages';
+
 
 // ── Service Worker Lifecycle ────────────────────────────────────────────────
 
@@ -103,7 +114,12 @@ async function initializeExtension(): Promise<void> {
   const scannerService = ScannerService.getInstance();
   await scannerService.initialize();
 
+  // S8-T5: Initialize the in-memory override token store
+  // Starts a periodic cleanup interval for expired tokens.
+  initTokenStore();
+
   // S7-T7: Start navigation interception
+
   const interceptor = NavigationInterceptor.getInstance();
   interceptor.start();
 }
@@ -424,7 +440,9 @@ chrome.runtime.onMessage.addListener(
         const warningQuery = message as unknown as WarningPageQueryRequest;
 
         // Retrieve the pending navigation data from the in-memory store
-        const pending = queryPendingNavigation(warningQuery.tabId);
+        // S8-T3: Use peekPendingNavigation instead of queryPendingNavigation
+        // to preserve the entry for override logging in handleContinue().
+        const pending = peekPendingNavigation(warningQuery.tabId);
 
         if (!pending) {
           const response: WarningPageQueryResponse = {
@@ -439,10 +457,21 @@ chrome.runtime.onMessage.addListener(
             reasons: [],
             isWasmAvailable: false,
             error: 'No pending navigation data found. The warning may have expired.',
+            matchedSignals: [],
+            explanation: null,
           };
           sendResponse(response);
           return false;
         }
+
+        // S8-T2: Forward matched signals and explanation to the warning page
+        const matchedSignals = pending.matchedSignals.map((s) => ({
+          signalId: s.signalId,
+          signalName: s.signalName,
+          confidence: s.confidence,
+          isHighConfidence: s.isHighConfidence,
+          description: s.description,
+        }));
 
         const response: WarningPageQueryResponse = {
           type: SCAN_MESSAGE_TYPES.WARNING_PAGE_QUERY_RESULT,
@@ -461,21 +490,53 @@ chrome.runtime.onMessage.addListener(
           })),
           isWasmAvailable: pending.isWasmAvailable,
           error: null,
+          matchedSignals,
+          explanation: pending.explanation,
         };
         sendResponse(response);
         return false;
       }
 
+
       // ── User chose to continue to the risky URL ────────────────
       case SCAN_MESSAGE_TYPES.WARNING_CONTINUE: {
         const continueReq = message as unknown as WarningContinueRequest;
         const interceptor = NavigationInterceptor.getInstance();
-        interceptor.handleContinue(continueReq.tabId, continueReq.url)
-          .catch((err: unknown) => {
-            console.warn('[PhishGuard] Failed to handle continue action:', err);
+        // S8-T3: Pass user-provided reason (if any) to handleContinue
+        // for override logging.
+        // S8-T5: Pass overrideTokenId for token validation on high/critical risk.
+        interceptor.handleContinue(
+          continueReq.tabId,
+          continueReq.url,
+          continueReq.reason ?? null,
+          continueReq.overrideTokenId ?? null,
+        ).then((result) => {
+          if (!result.success) {
+            // Token validation failed — send error back to warning page
+            sendResponse({
+              type: 'warning:continue-ack',
+              version: '2.0',
+              success: false,
+              error: result.error,
+            });
+          } else {
+            sendResponse({
+              type: 'warning:continue-ack',
+              version: '2.0',
+              success: true,
+              error: null,
+            });
+          }
+        }).catch((err: unknown) => {
+          console.warn('[PhishGuard] Failed to handle continue action:', err);
+          sendResponse({
+            type: 'warning:continue-ack',
+            version: '2.0',
+            success: false,
+            error: err instanceof Error ? err.message : 'Failed to handle continue action',
           });
-        sendResponse({ type: 'warning:continue-ack', version: '1.0', success: true });
-        return false;
+        });
+        return true;
       }
 
       // ── User chose to go back from the warning page ────────────
@@ -486,12 +547,70 @@ chrome.runtime.onMessage.addListener(
           .catch((err: unknown) => {
             console.warn('[PhishGuard] Failed to handle go-back action:', err);
           });
-        sendResponse({ type: 'warning:go-back-ack', version: '1.0', success: true });
+        sendResponse({ type: SCAN_MESSAGE_TYPES.WARNING_GO_BACK, version: '1.0', success: true });
         return false;
+      }
+
+      // ── User chose to add an allow/block rule ──────────────────
+      case SCAN_MESSAGE_TYPES.WARNING_ADD_USER_RULE: {
+        const addRuleReq = message as unknown as WarningAddUserRuleRequest;
+        
+        addUserRule(addRuleReq.domain, addRuleReq.action)
+          .then(() => {
+            sendResponse({
+              type: SCAN_MESSAGE_TYPES.WARNING_ADD_USER_RULE_RESULT,
+              version: '1.0',
+              success: true,
+              error: null,
+            } satisfies WarningAddUserRuleResponse);
+          })
+          .catch((err: unknown) => {
+            sendResponse({
+              type: SCAN_MESSAGE_TYPES.WARNING_ADD_USER_RULE_RESULT,
+              version: '1.0',
+              success: false,
+              error: err instanceof Error ? err.message : 'Failed to add user rule',
+            } satisfies WarningAddUserRuleResponse);
+          });
+        return true;
+      }
+
+      // ═══════════════════════════════════════════════════════════════════
+      // S8-T5: Override token message handlers
+      // ═══════════════════════════════════════════════════════════════════
+
+      // ── Warning page requests an override token ────────────────
+      case SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_REQUEST: {
+        const tokenReq = message as unknown as OverrideTokenRequest;
+
+        // Generate a single-use override token for this tab and URL hash
+        generateOverrideToken(tokenReq.tabId, tokenReq.urlHash)
+          .then((token) => {
+            const response: OverrideTokenResponse = {
+              type: SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_RESPONSE,
+              version: '1.0',
+              tokenId: token.id,
+              expiresAt: token.expiresAt,
+              error: null,
+            };
+            sendResponse(response);
+          })
+          .catch((err: unknown) => {
+            const response: OverrideTokenResponse = {
+              type: SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_RESPONSE,
+              version: '1.0',
+              tokenId: null,
+              expiresAt: null,
+              error: err instanceof Error ? err.message : 'Failed to generate override token',
+            };
+            sendResponse(response);
+          });
+        return true;
       }
 
       default:
         return false;
+
     }
   },
 );

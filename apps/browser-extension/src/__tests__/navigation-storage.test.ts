@@ -47,6 +47,23 @@ const mockPendingNav: PendingNavigation = {
   ],
   isWasmAvailable: true,
   interceptedAt: '2026-04-28T12:00:00.000Z',
+  matchedSignals: [
+    {
+      signalId: 'DOMAIN_LOOKALIKE',
+      signalName: 'Domain Lookalike',
+      confidence: 0.92,
+      isHighConfidence: true,
+      description: 'Domain visually resembles paypal.com',
+    },
+    {
+      signalId: 'RECENT_REGISTRATION',
+      signalName: 'Recent Registration',
+      confidence: 0.85,
+      isHighConfidence: true,
+      description: 'Domain was registered less than 30 days ago',
+    },
+  ],
+  explanation: 'Domain appears to mimic a known brand and was registered recently.',
 };
 
 const mockPendingNavMedium: PendingNavigation = {
@@ -58,7 +75,10 @@ const mockPendingNavMedium: PendingNavigation = {
   reasons: [],
   isWasmAvailable: true,
   interceptedAt: '2026-04-28T12:00:00.000Z',
+  matchedSignals: [],
+  explanation: null,
 };
+
 
 // ── Tests ───────────────────────────────────────────────────────────────────
 
@@ -292,6 +312,37 @@ describe('navigation-storage', () => {
       expect(retrieved.isWasmAvailable).toBe(mockPendingNav.isWasmAvailable);
       expect(retrieved.interceptedAt).toBe(mockPendingNav.interceptedAt);
     });
+
+    it('preserves matchedSignals array through store/query cycle', () => {
+      storePendingNavigation(42, mockPendingNav);
+      const retrieved = queryPendingNavigation(42)!;
+
+      expect(retrieved.matchedSignals).toHaveLength(mockPendingNav.matchedSignals.length);
+      expect(retrieved.matchedSignals[0]!.signalId).toBe('DOMAIN_LOOKALIKE');
+      expect(retrieved.matchedSignals[0]!.signalName).toBe('Domain Lookalike');
+      expect(retrieved.matchedSignals[0]!.confidence).toBe(0.92);
+      expect(retrieved.matchedSignals[0]!.isHighConfidence).toBe(true);
+      expect(retrieved.matchedSignals[0]!.description).toBe('Domain visually resembles paypal.com');
+      expect(retrieved.matchedSignals[1]!.signalId).toBe('RECENT_REGISTRATION');
+    });
+
+    it('preserves explanation string through store/query cycle', () => {
+      storePendingNavigation(42, mockPendingNav);
+      const retrieved = queryPendingNavigation(42)!;
+
+      expect(retrieved.explanation).toBe(
+        'Domain appears to mimic a known brand and was registered recently.',
+      );
+    });
+
+    it('handles empty matchedSignals and null explanation', () => {
+      storePendingNavigation(42, mockPendingNavMedium);
+      const retrieved = queryPendingNavigation(42)!;
+
+      expect(retrieved.matchedSignals).toHaveLength(0);
+      expect(retrieved.explanation).toBeNull();
+    });
+
 
     it('preserves reasons array through store/query cycle', () => {
       storePendingNavigation(42, mockPendingNav);

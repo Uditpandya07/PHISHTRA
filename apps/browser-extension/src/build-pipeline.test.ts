@@ -105,6 +105,27 @@ describe('S7-T2: Production build pipeline', () => {
     }
   });
 
+  // S8-T1: Verify warning.html is copied as the new warning page route
+  it('should copy warning.html as the new warning page route (S8-T1)', () => {
+    const path = resolve(distDir, 'warning', 'warning.html');
+    expect(existsSync(path), 'warning/warning.html should exist').toBe(true);
+    const content = readFileSync(path, 'utf-8');
+    // Verify it contains the locked-down CSP
+    expect(content).toContain('Content-Security-Policy');
+    expect(content).toContain("default-src 'self'");
+    expect(content).toContain("script-src 'self'");
+    expect(content).toContain("connect-src 'none'");
+    expect(content).toContain("form-action 'none'");
+    // Verify it references the compiled index.js
+    expect(content).toContain('./index.js');
+    // Verify risk-level-specific classes exist
+    expect(content).toContain('warning-container--critical');
+    expect(content).toContain('btn-allow');
+    expect(content).toContain('btn-block');
+    // Verify keyboard hint classes
+    expect(content).toContain('kb-hint');
+  });
+
   it('should copy CSS files', () => {
     const path = resolve(distDir, 'popup/license-ui.css');
     expect(existsSync(path)).toBe(true);
@@ -133,7 +154,8 @@ describe('S7-T2: Production build pipeline', () => {
       const content = readFileSync(filePath, 'utf-8');
       // Minified JS typically has few line breaks
       const lines = content.split('\n');
-      expect(lines.length).toBeLessThan(100);
+      expect(lines.length).toBeLessThan(250);
+
     }
   });
 

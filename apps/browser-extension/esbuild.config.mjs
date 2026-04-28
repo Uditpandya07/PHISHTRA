@@ -57,6 +57,13 @@ async function copyStaticAssets() {
     console.log('  \u2713 dist/' + page + '/index.html');
   }
 
+  // S8-T1: Copy warning.html as the new warning page route
+  const warningHtmlSrc = resolve(srcDir, 'warning', 'warning.html');
+  const warningHtmlDest = resolve(distDir, 'warning', 'warning.html');
+  await mkdir(dirname(warningHtmlDest), { recursive: true });
+  await copyFile(warningHtmlSrc, warningHtmlDest);
+  console.log('  \u2713 dist/warning/warning.html');
+
   // 2. Copy CSS files (popup's CSS is also referenced by settings)
   const cssFiles = ['popup/license-ui.css'];
   for (const file of cssFiles) {

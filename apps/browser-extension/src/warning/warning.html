@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src 'none'; frame-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>PhishGuard Warning — Navigation Blocked</title>
+    <style>
+      /* ── Reset & Base ────────────────────────────────────────────────── */
+      *, *::before, *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Oxygen, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+        color: #1a1a2e;
+        background: #f5f5f7;
+      }
+
+      body {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+      }
+
+      /* ── Utility: sr-only for screen readers ─────────────────────────── */
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      /* ── Warning Container ───────────────────────────────────────────── */
+      .warning-container {
+        max-width: 560px;
+        width: 100%;
+        background: #ffffff;
+        border-radius: 12px;
+        box-shadow: 0 2px 16px rgba(0, 0, 0, 0.08);
+        padding: 2rem 1.5rem;
+        border-top: 4px solid #b42318;
+      }
+
+      .warning-container--error {
+        border-top-color: #666;
+        text-align: center;
+      }
+
+      .warning-container--critical {
+        border-top-color: #7A271A;
+      }
+
+      /* ── Header ──────────────────────────────────────────────────────── */
+      .warning-header {
+        text-align: center;
+        margin-bottom: 1.5rem;
+      }
+
+      .risk-badge {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: 999px;
+        color: #ffffff;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 0.75rem;
+      }
+
+      .warning-header h1 {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: #1a1a2e;
+      }
+
+      .warning-header--critical h1 {
+        color: #7A271A;
+      }
+
+      .warning-header--high h1 {
+        color: #B42318;
+      }
+
+      .icon-blocked {
+        display: block;
+        font-size: 2.5rem;
+        margin-bottom: 0.5rem;
+      }
+
+      /* ── Destination ─────────────────────────────────────────────────── */
+      .warning-destination {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        word-break: break-all;
+      }
+
+      .destination-label {
+        font-size: 0.8rem;
+        color: #666;
+        margin-bottom: 0.25rem;
+      }
+
+      .destination-host {
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: #1a1a2e;
+        margin-bottom: 0.25rem;
+      }
+
+      .destination-url {
+        font-size: 0.78rem;
+        color: #888;
+        line-height: 1.4;
+      }
+
+      /* ── Risk Score ──────────────────────────────────────────────────── */
+      .warning-score {
+        margin-bottom: 1rem;
+        font-size: 0.95rem;
+      }
+
+      /* ── Reasons ─────────────────────────────────────────────────────── */
+      .warning-reasons {
+        background: #fff8f0;
+        border: 1px solid #fdecc8;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+      }
+
+      .warning-reasons--critical {
+        background: #fef2f2;
+        border-color: #fecaca;
+      }
+
+      .warning-reasons h3 {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #9a6700;
+        margin-bottom: 0.5rem;
+      }
+
+      .warning-reasons--critical h3 {
+        color: #991b1b;
+      }
+
+      .warning-reasons ul {
+        list-style: none;
+        padding: 0;
+      }
+
+      .warning-reasons li {
+        font-size: 0.85rem;
+        color: #5c3d00;
+        padding: 0.35rem 0;
+        border-bottom: 1px solid #fdecc8;
+      }
+
+      .warning-reasons--critical li {
+        color: #7f1d1d;
+        border-bottom-color: #fecaca;
+      }
+
+      .warning-reasons li:last-child {
+        border-bottom: none;
+      }
+
+      .warning-reasons li strong {
+        font-weight: 600;
+      }
+
+      /* ── WASM Notice ─────────────────────────────────────────────────── */
+      .wasm-notice {
+        background: #fff3cd;
+        border: 1px solid #ffeeba;
+        border-radius: 8px;
+        padding: 0.75rem 1rem;
+        margin-bottom: 1rem;
+        font-size: 0.85rem;
+        color: #856404;
+      }
+
+      /* ── Cooldown Indicator ──────────────────────────────────────────── */
+      .cooldown-section {
+        margin-bottom: 1rem;
+        text-align: center;
+      }
+
+      .cooldown-timer {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 1rem;
+        background: #f8f9fa;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        color: #666;
+      }
+
+      .cooldown-count {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: #b42318;
+        min-width: 2ch;
+        text-align: center;
+      }
+
+      /* ── Confirmation Checkbox ───────────────────────────────────────── */
+      .confirm-section {
+        margin-bottom: 1rem;
+        padding: 0.75rem 1rem;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+      }
+
+      .confirm-label {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        font-size: 0.85rem;
+        color: #7f1d1d;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .confirm-label input[type="checkbox"] {
+        margin-top: 0.15rem;
+        width: 1rem;
+        height: 1rem;
+        cursor: pointer;
+        accent-color: #b42318;
+      }
+
+      .confirm-label input[type="checkbox"]:focus-visible {
+        outline: 2px solid #b42318;
+        outline-offset: 2px;
+      }
+
+      /* ── S8-T4: "I understand the risks" instruction text ────────────── */
+      .confirm-instruction {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #7f1d1d;
+        margin-bottom: 0.5rem;
+      }
+
+      /* ── S8-T4: Divider between checkbox and text confirmation ────────── */
+      .confirm-divider {
+        display: flex;
+        align-items: center;
+        margin: 0.5rem 0;
+        text-align: center;
+      }
+
+      .confirm-divider::before,
+      .confirm-divider::after {
+        content: '';
+        flex: 1;
+        border-bottom: 1px solid #fecaca;
+      }
+
+      .confirm-divider-text {
+        padding: 0 0.75rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #9ca3af;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      /* ── S8-T4: Text confirmation "Type 'continue'" label ────────────── */
+      .confirm-label--text {
+        flex-direction: column;
+        gap: 0.35rem;
+        margin-top: 0.25rem;
+      }
+
+      .confirm-label--text span {
+        font-size: 0.85rem;
+        color: #7f1d1d;
+      }
+
+      .confirm-label--text kbd {
+        display: inline-block;
+        padding: 0.1rem 0.35rem;
+        font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #7f1d1d;
+        background: #fee2e2;
+        border: 1px solid #fecaca;
+        border-radius: 4px;
+        line-height: 1.4;
+      }
+
+      /* ── S8-T4: Text input for typing "continue" ─────────────────────── */
+      .confirm-text-input {
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.9rem;
+        font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+        color: #1a1a2e;
+        background: #ffffff;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        outline: none;
+        transition: border-color 0.15s, box-shadow 0.15s;
+      }
+
+      .confirm-text-input::placeholder {
+        color: #9ca3af;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Oxygen, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
+        font-size: 0.82rem;
+      }
+
+      .confirm-text-input:focus {
+        border-color: #b42318;
+        box-shadow: 0 0 0 2px rgba(180, 35, 24, 0.15);
+      }
+
+      .confirm-text-input:focus-visible {
+        outline: 2px solid #b42318;
+        outline-offset: 2px;
+      }
+
+      /* ── Actions ──────────────────────────────────────────────────────── */
+      .warning-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.75rem 1.5rem;
+        border: none;
+        border-radius: 8px;
+        font-size: 0.95rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 0.15s, transform 0.1s;
+        text-decoration: none;
+        gap: 0.5rem;
+      }
+
+      .btn:active {
+        transform: scale(0.98);
+      }
+
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      .btn:focus-visible {
+        outline: 2px solid #1a1a2e;
+        outline-offset: 2px;
+      }
+
+      .btn-primary {
+        background: #e9ecef;
+        color: #1a1a2e;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: #dee2e6;
+      }
+
+      .btn-danger {
+        background: #b42318;
+        color: #ffffff;
+      }
+
+      .btn-danger:hover:not(:disabled) {
+        background: #9a1e14;
+      }
+
+      .btn-danger:focus-visible {
+        outline-color: #ffffff;
+      }
+
+      .btn-secondary {
+        background: transparent;
+        color: #666;
+        border: 1px solid #d1d5db;
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        background: #f3f4f6;
+      }
+
+      .btn-allow {
+        background: #1F7A4D;
+        color: #ffffff;
+      }
+
+      .btn-allow:hover:not(:disabled) {
+        background: #166534;
+      }
+
+      .btn-block {
+        background: #6b7280;
+        color: #ffffff;
+      }
+
+      .btn-block:hover:not(:disabled) {
+        background: #4b5563;
+      }
+
+      /* ── Override Actions Row ────────────────────────────────────────── */
+      .override-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        margin-top: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid #e5e7eb;
+      }
+
+      .override-actions-label {
+        font-size: 0.8rem;
+        color: #9ca3af;
+        text-align: center;
+      }
+
+      /* ── S8-T5: Token Phase ──────────────────────────────────────────── */
+
+      /* Token countdown section wrapper */
+      .token-section {
+        margin-bottom: 1rem;
+      }
+
+      /* Token countdown box */
+      .token-countdown {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 0.75rem;
+        text-align: center;
+      }
+
+      .token-instruction {
+        font-size: 0.85rem;
+        color: #7f1d1d;
+        margin-bottom: 0.75rem;
+      }
+
+      .token-timer-display {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .token-timer-label {
+        font-size: 0.85rem;
+        color: #666;
+      }
+
+      .token-countdown-count {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: #b42318;
+        min-width: 3ch;
+        text-align: center;
+      }
+
+      .token-countdown-unit {
+        font-size: 0.85rem;
+        color: #666;
+      }
+
+      .token-timer-bar-track {
+        width: 100%;
+        height: 6px;
+        background: #fee2e2;
+        border-radius: 3px;
+        overflow: hidden;
+        margin-bottom: 0.5rem;
+      }
+
+      .token-timer-bar {
+        height: 100%;
+        background: #b42318;
+        border-radius: 3px;
+        transition: width 0.25s linear, background-color 0.5s ease;
+      }
+
+      .token-hint {
+        font-size: 0.72rem;
+        color: #9ca3af;
+        font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+      }
+
+      /* Token expired message */
+      .token-expired {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 0.75rem;
+        text-align: center;
+      }
+
+      .token-expired-text {
+        font-size: 0.9rem;
+        color: #991b1b;
+      }
+
+      /* Token error message (inline error) */
+      .token-error-message {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        border-radius: 6px;
+        padding: 0.5rem 0.75rem;
+        margin-bottom: 0.5rem;
+        font-size: 0.82rem;
+        color: #991b1b;
+        text-align: center;
+      }
+
+      .token-error {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 0.75rem;
+        text-align: center;
+      }
+
+      .token-error p {
+        font-size: 0.9rem;
+        color: #991b1b;
+      }
+
+      /* ── Keyboard hints ──────────────────────────────────────────────── */
+      .kb-hint {
+        font-size: 0.7rem;
+        color: #9ca3af;
+        display: inline-block;
+        margin-left: 0.25rem;
+      }
+
+      /* ── Responsive ──────────────────────────────────────────────────── */
+      @media (min-width: 480px) {
+        .warning-actions {
+          flex-direction: row;
+        }
+
+        .btn {
+          flex: 1;
+        }
+
+        .override-actions {
+          flex-direction: row;
+          flex-wrap: wrap;
+        }
+
+        .override-actions .btn {
+          flex: 1;
+          min-width: 180px;
+        }
+      }
+
+      /* ── Print: hide warning page entirely ───────────────────────────── */
+      @media print {
+        .warning-container {
+          display: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app" role="alertdialog" aria-labelledby="warning-heading" aria-describedby="warning-description">
+      <!-- Content rendered dynamically by index.js -->
+      <div class="warning-container" style="text-align: center;" role="status">
+        <p>Loading warning details…</p>
+      </div>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

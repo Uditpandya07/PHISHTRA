@@ -24,13 +24,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NavigationInterceptor } from '../background/navigation-interceptor';
 import { ScannerService } from '../scanner/ScannerService';
-import { RiskLevel } from '../wasm/wasm-types';
+import { RiskLevel, WasmErrorType } from '../wasm/wasm-types';
 import {
   storePendingNavigation,
   clearAllPendingNavigations,
   pendingNavigationCount,
 } from '../shared/navigation-storage';
 import type { PendingNavigation } from '../shared/navigation-storage';
+import { loadUserRules } from '../storage/user-rules';
 
 // The test setup (setup.ts) stubs `chrome` on the global object via
 // `vi.stubGlobal`. This declaration provides TypeScript types for the stub.
@@ -329,11 +330,13 @@ describe('NavigationInterceptor', () => {
         url: 'https://risky-site.com/login',
         normalizedHost: 'risky-site.com',
         registrableDomain: null,
-        riskLevel: 'High',
-        numericScore: 0.87,
+        riskLevel: 'Medium',
+        numericScore: 0.55,
         reasons: [],
         isWasmAvailable: true,
         interceptedAt: new Date().toISOString(),
+        matchedSignals: [],
+        explanation: null,
       };
 
       storePendingNavigation(42, pendingNav);
@@ -345,18 +348,355 @@ describe('NavigationInterceptor', () => {
       expect(pendingNavigationCount()).toBe(0);
     });
 
+
     it('should handle tabs.update rejection gracefully', async () => {
       (chrome.tabs.update as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
         new Error('Tab not found'),
       );
 
       const interceptor = NavigationInterceptor.getInstance();
-      // Should not throw
+      // Should not throw; should return success: true (tab close is non-fatal)
       await expect(
         interceptor.handleContinue(999, 'https://example.com'),
-      ).resolves.toBeUndefined();
+      ).resolves.toEqual({ success: true, error: null });
+    });
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // S8-T5: Override token validation in handleContinue
+    // ═══════════════════════════════════════════════════════════════════════
+
+    it('should require override token for High risk (severe)', async () => {
+      // Store a pending navigation with High risk level
+      const pendingNav: PendingNavigation = {
+        url: 'https://high-risk-site.com/login',
+        normalizedHost: 'high-risk-site.com',
+        registrableDomain: 'high-risk-site.com',
+        riskLevel: 'High',
+        numericScore: 0.92,
+        reasons: [],
+        isWasmAvailable: true,
+        interceptedAt: new Date().toISOString(),
+        matchedSignals: [],
+        explanation: null,
+      };
+      storePendingNavigation(42, pendingNav);
+
+      const interceptor = NavigationInterceptor.getInstance();
+      // No token provided — should fail for High risk
+      const result = await interceptor.handleContinue(
+        42,
+        'https://high-risk-site.com/login',
+        null,
+        null,
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('Override token is required');
+    });
+
+    it('should require override token for Critical risk (severe)', async () => {
+      const pendingNav: PendingNavigation = {
+        url: 'https://critical-risk-site.com/login',
+        normalizedHost: 'critical-risk-site.com',
+        registrableDomain: 'critical-risk-site.com',
+        riskLevel: 'Critical',
+        numericScore: 0.97,
+        reasons: [],
+        isWasmAvailable: true,
+        interceptedAt: new Date().toISOString(),
+        matchedSignals: [],
+        explanation: null,
+      };
+      storePendingNavigation(42, pendingNav);
+
+      const interceptor = NavigationInterceptor.getInstance();
+      const result = await interceptor.handleContinue(
+        42,
+        'https://critical-risk-site.com/login',
+        null,
+        null,
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('Override token is required');
+    });
+
+    it('should accept valid override token for High risk', async () => {
+      // Must import hashUrl since the token store uses the actual hash
+      const { hashUrl } = await import('../storage/override-log');
+      const urlHash = await hashUrl('https://high-risk-site.com/login');
+
+      // Generate a valid token via the token store
+      const { generateOverrideToken } = await import('../shared/override-token');
+      const token = await generateOverrideToken(42, urlHash);
+
+      // Store pending navigation
+      const pendingNav: PendingNavigation = {
+        url: 'https://high-risk-site.com/login',
+        normalizedHost: 'high-risk-site.com',
+        registrableDomain: 'high-risk-site.com',
+        riskLevel: 'High',
+        numericScore: 0.92,
+        reasons: [],
+        isWasmAvailable: true,
+        interceptedAt: new Date().toISOString(),
+        matchedSignals: [],
+        explanation: null,
+      };
+      storePendingNavigation(42, pendingNav);
+
+      const interceptor = NavigationInterceptor.getInstance();
+      const result = await interceptor.handleContinue(
+        42,
+        'https://high-risk-site.com/login',
+        null,
+        token.id,
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.error).toBeNull();
+    });
+
+    it('should reject expired override token for High risk', async () => {
+      vi.useFakeTimers();
+
+      const { hashUrl } = await import('../storage/override-log');
+      const urlHash = await hashUrl('https://high-risk-site.com/login');
+
+      const { generateOverrideToken, TOKEN_LIFETIME_MS } = await import('../shared/override-token');
+      const token = await generateOverrideToken(42, urlHash);
+
+      // Advance past token expiry
+      vi.advanceTimersByTime(TOKEN_LIFETIME_MS + 1000);
+
+      const pendingNav: PendingNavigation = {
+        url: 'https://high-risk-site.com/login',
+        normalizedHost: 'high-risk-site.com',
+        registrableDomain: 'high-risk-site.com',
+        riskLevel: 'High',
+        numericScore: 0.92,
+        reasons: [],
+        isWasmAvailable: true,
+        interceptedAt: new Date().toISOString(),
+        matchedSignals: [],
+        explanation: null,
+      };
+      storePendingNavigation(42, pendingNav);
+
+      const interceptor = NavigationInterceptor.getInstance();
+      const result = await interceptor.handleContinue(
+        42,
+        'https://high-risk-site.com/login',
+        null,
+        token.id,
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('expired');
+
+      vi.useRealTimers();
+    });
+
+    it('should reject already-consumed override token', async () => {
+      const { hashUrl } = await import('../storage/override-log');
+      const urlHash = await hashUrl('https://high-risk-site.com/login');
+
+      const { generateOverrideToken, consumeOverrideToken } = await import('../shared/override-token');
+      const token = await generateOverrideToken(42, urlHash);
+
+      // Consume the token first
+      consumeOverrideToken(token.id);
+
+      const pendingNav: PendingNavigation = {
+        url: 'https://high-risk-site.com/login',
+        normalizedHost: 'high-risk-site.com',
+        registrableDomain: 'high-risk-site.com',
+        riskLevel: 'High',
+        numericScore: 0.92,
+        reasons: [],
+        isWasmAvailable: true,
+        interceptedAt: new Date().toISOString(),
+        matchedSignals: [],
+        explanation: null,
+      };
+      storePendingNavigation(42, pendingNav);
+
+      const interceptor = NavigationInterceptor.getInstance();
+      const result = await interceptor.handleContinue(
+        42,
+        'https://high-risk-site.com/login',
+        null,
+        token.id,
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('already been used');
+    });
+
+    it('should reject override token that was generated for a different tab', async () => {
+      const { hashUrl } = await import('../storage/override-log');
+      const urlHash = await hashUrl('https://high-risk-site.com/login');
+
+      const { generateOverrideToken } = await import('../shared/override-token');
+      // Generate token for tab 99 but try to use it on tab 42
+      const token = await generateOverrideToken(99, urlHash);
+
+      const pendingNav: PendingNavigation = {
+        url: 'https://high-risk-site.com/login',
+        normalizedHost: 'high-risk-site.com',
+        registrableDomain: 'high-risk-site.com',
+        riskLevel: 'High',
+        numericScore: 0.92,
+        reasons: [],
+        isWasmAvailable: true,
+        interceptedAt: new Date().toISOString(),
+        matchedSignals: [],
+        explanation: null,
+      };
+      storePendingNavigation(42, pendingNav);
+
+      const interceptor = NavigationInterceptor.getInstance();
+      const result = await interceptor.handleContinue(
+        42,
+        'https://high-risk-site.com/login',
+        null,
+        token.id,
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('tab mismatch');
+    });
+
+    it('should reject override token that was generated for a different URL', async () => {
+      const { hashUrl } = await import('../storage/override-log');
+      const urlHashOriginal = await hashUrl('https://high-risk-site.com/login');
+      const urlHashDifferent = await hashUrl('https://different-site.com/login');
+
+      const { generateOverrideToken } = await import('../shared/override-token');
+      // Generate token for one URL but try to use it on another
+      const token = await generateOverrideToken(42, urlHashOriginal);
+
+      const pendingNav: PendingNavigation = {
+        url: 'https://different-site.com/login',
+        normalizedHost: 'different-site.com',
+        registrableDomain: 'different-site.com',
+        riskLevel: 'High',
+        numericScore: 0.92,
+        reasons: [],
+        isWasmAvailable: true,
+        interceptedAt: new Date().toISOString(),
+        matchedSignals: [],
+        explanation: null,
+      };
+      storePendingNavigation(42, pendingNav);
+
+      const interceptor = NavigationInterceptor.getInstance();
+      const result = await interceptor.handleContinue(
+        42,
+        'https://different-site.com/login',
+        null,
+        token.id,
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('URL mismatch');
+    });
+
+    it('should not require override token for Medium risk', async () => {
+      const pendingNav: PendingNavigation = {
+        url: 'https://medium-risk-site.com/page',
+        normalizedHost: 'medium-risk-site.com',
+        registrableDomain: 'medium-risk-site.com',
+        riskLevel: 'Medium',
+        numericScore: 0.55,
+        reasons: [],
+        isWasmAvailable: true,
+        interceptedAt: new Date().toISOString(),
+        matchedSignals: [],
+        explanation: null,
+      };
+      storePendingNavigation(42, pendingNav);
+
+      const interceptor = NavigationInterceptor.getInstance();
+      // Medium risk should succeed without a token
+      const result = await interceptor.handleContinue(
+        42,
+        'https://medium-risk-site.com/page',
+        null,
+        null,
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.error).toBeNull();
+    });
+
+    it('should consume override token on successful validation before navigation', async () => {
+      const { hashUrl } = await import('../storage/override-log');
+      const urlHash = await hashUrl('https://high-risk-site.com/login');
+
+      const { generateOverrideToken, getOverrideToken, clearAllTokens }
+        = await import('../shared/override-token');
+      const token = await generateOverrideToken(42, urlHash);
+
+      const pendingNav: PendingNavigation = {
+        url: 'https://high-risk-site.com/login',
+        normalizedHost: 'high-risk-site.com',
+        registrableDomain: 'high-risk-site.com',
+        riskLevel: 'High',
+        numericScore: 0.92,
+        reasons: [],
+        isWasmAvailable: true,
+        interceptedAt: new Date().toISOString(),
+        matchedSignals: [],
+        explanation: null,
+      };
+      storePendingNavigation(42, pendingNav);
+
+      const interceptor = NavigationInterceptor.getInstance();
+      await interceptor.handleContinue(
+        42,
+        'https://high-risk-site.com/login',
+        null,
+        token.id,
+      );
+
+      // handleContinue calls consumeOverrideToken then revokeTokensForTab,
+      // which deletes the token. We verify it was consumed by checking the
+      // token was deleted (not_found) and verifying with getOverrideToken.
+      const deletedToken = getOverrideToken(token.id);
+      expect(deletedToken).toBeUndefined();
+
+      clearAllTokens();
+    });
+
+    it('should reject non-existent override token (not_found)', async () => {
+      const pendingNav: PendingNavigation = {
+        url: 'https://high-risk-site.com/login',
+        normalizedHost: 'high-risk-site.com',
+        registrableDomain: 'high-risk-site.com',
+        riskLevel: 'High',
+        numericScore: 0.92,
+        reasons: [],
+        isWasmAvailable: true,
+        interceptedAt: new Date().toISOString(),
+        matchedSignals: [],
+        explanation: null,
+      };
+      storePendingNavigation(42, pendingNav);
+
+      const interceptor = NavigationInterceptor.getInstance();
+      const result = await interceptor.handleContinue(
+        42,
+        'https://high-risk-site.com/login',
+        null,
+        'non-existent-uuid',
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('not found');
     });
   });
+
 
   // ── handleGoBack ───────────────────────────────────────────────────────
 
@@ -392,6 +732,8 @@ describe('NavigationInterceptor', () => {
         reasons: [],
         isWasmAvailable: true,
         interceptedAt: new Date().toISOString(),
+        matchedSignals: [],
+        explanation: null,
       };
 
       storePendingNavigation(42, pendingNav);
@@ -402,6 +744,7 @@ describe('NavigationInterceptor', () => {
 
       expect(pendingNavigationCount()).toBe(0);
     });
+
 
     it('should handle tabs.goBack and tabs.update both failing gracefully', async () => {
       (chrome.tabs.goBack as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
@@ -469,6 +812,193 @@ describe('NavigationInterceptor', () => {
       // We can't call private methods directly, but we can verify
       // the behavior through the public API
       expect(interceptor).toBeDefined();
+    });
+  });
+
+  // ── User Rule Integration (S8-T7) ─────────────────────────────────────
+
+  describe('user rule integration (S8-T7)', () => {
+    const USER_RULES_STORAGE_KEY = 'phishguard_user_rules';
+
+    /**
+     * Pre-populate chrome.storage.local with user rules for testing.
+     * After setting the mock, force a cache reload so subsequent
+     * getUserRuleForDomain() calls pick up the updated data.
+     */
+    async function setUserRulesInStorage(rules: Array<{ domain: string; action: 'allow' | 'block'; createdAt: string }>): Promise<void> {
+      (chrome.storage.local.get as ReturnType<typeof vi.fn>).mockImplementation(
+        (keys: string | string[] | object | null) => {
+          // If called with a key or array that includes our storage key
+          if (typeof keys === 'string' && keys === USER_RULES_STORAGE_KEY) {
+            return Promise.resolve({ [USER_RULES_STORAGE_KEY]: rules });
+          }
+          if (Array.isArray(keys) && keys.includes(USER_RULES_STORAGE_KEY)) {
+            return Promise.resolve({ [USER_RULES_STORAGE_KEY]: rules });
+          }
+          // Default fallback: return empty
+          return Promise.resolve({});
+        },
+      );
+      // Force cache reload to ensure getUserRuleForDomain() uses the updated mock
+      await loadUserRules();
+    }
+
+    it('should block navigation for a blocklisted domain even when scan says Safe', async () => {
+      // Set a block rule for example.com
+      await setUserRulesInStorage([
+        { domain: 'example.com', action: 'block', createdAt: new Date().toISOString() },
+      ]);
+
+      const svc = ScannerService.getInstance();
+      await svc.initialize();
+
+      const interceptor = NavigationInterceptor.getInstance();
+      const decision = await interceptor.decideNavigation(
+        'https://example.com/safe-but-blocklisted',
+        42,
+      );
+
+      // Even though the scan returns Safe (the default mock), the blocklist
+      // rule should cause interception
+      expect(decision.shouldProceed).toBe(false);
+      expect(decision.riskLevel).toBe('Safe');
+    });
+
+    it('should allow navigation for an allowlisted domain even with high risk scan', async () => {
+      // Set an allow rule for example.com
+      await setUserRulesInStorage([
+        { domain: 'example.com', action: 'allow', createdAt: new Date().toISOString() },
+      ]);
+
+      const svc = ScannerService.getInstance();
+      await svc.initialize();
+      // Change threshold to Low so any non-trivial risk would be intercepted
+      await svc.updateConfig({ blockThreshold: RiskLevel.Low });
+
+      const interceptor = NavigationInterceptor.getInstance();
+      const decision = await interceptor.decideNavigation(
+        'https://example.com/page',
+        42,
+      );
+
+      // Even with Low threshold, the allowlist should allow navigation
+      // since mock returns Safe and allow rule applies
+      expect(decision.shouldProceed).toBe(true);
+    });
+
+    it('should allow navigation when no rules match', async () => {
+      // Set rules for different domains
+      await setUserRulesInStorage([
+        { domain: 'other.com', action: 'block', createdAt: new Date().toISOString() },
+      ]);
+
+      const svc = ScannerService.getInstance();
+      await svc.initialize();
+
+      const interceptor = NavigationInterceptor.getInstance();
+      const decision = await interceptor.decideNavigation(
+        'https://unrelated.com/page',
+        42,
+      );
+
+      // No rule matches unrelated.com, so default scan behavior applies
+      expect(decision.shouldProceed).toBe(true);
+      expect(decision.riskLevel).toBe('Safe');
+    });
+
+  it('should block navigation for a blocklisted subdomain even when parent is not listed', async () => {
+      // Block a subdomain but not its parent
+      await setUserRulesInStorage([
+        { domain: 'login.phishing.com', action: 'block', createdAt: new Date().toISOString() },
+      ]);
+
+      const svc = ScannerService.getInstance();
+      await svc.initialize();
+      // Spy on scanUrl to return the correct normalized_host for this URL
+      vi.spyOn(svc, 'scanUrl').mockResolvedValueOnce({
+        ok: true,
+        result: {
+          decision: {
+            input_url: 'https://login.phishing.com/steal-credentials',
+            normalized_host: 'login.phishing.com',
+            registrable_domain: 'phishing.com',
+            risk_level: 'Safe',
+            numeric_score: 0.02,
+            action: 'Allow',
+            reasons: [],
+            matched_signals: [],
+            override_requirement: null,
+            policy_version: '1.0.0',
+            pack_versions: ['builtin-rules@1.0.0'],
+          },
+        },
+      } as any);
+
+      const interceptor = NavigationInterceptor.getInstance();
+      const decision = await interceptor.decideNavigation(
+        'https://login.phishing.com/steal-credentials',
+        42,
+      );
+
+      // Exact match for login.phishing.com should cause interception
+      expect(decision.shouldProceed).toBe(false);
+    });
+
+    it('should block navigation for subdomain when parent domain is blocklisted', async () => {
+      // Block the parent domain
+      await setUserRulesInStorage([
+        { domain: 'evil.com', action: 'block', createdAt: new Date().toISOString() },
+      ]);
+
+      const svc = ScannerService.getInstance();
+      await svc.initialize();
+      // Spy on scanUrl to return the correct normalized_host for this URL
+      vi.spyOn(svc, 'scanUrl').mockResolvedValueOnce({
+        ok: true,
+        result: {
+          decision: {
+            input_url: 'https://sub.evil.com/malware',
+            normalized_host: 'sub.evil.com',
+            registrable_domain: 'evil.com',
+            risk_level: 'Safe',
+            numeric_score: 0.02,
+            action: 'Allow',
+            reasons: [],
+            matched_signals: [],
+            override_requirement: null,
+            policy_version: '1.0.0',
+            pack_versions: ['builtin-rules@1.0.0'],
+          },
+        },
+      } as any);
+
+      const interceptor = NavigationInterceptor.getInstance();
+      const decision = await interceptor.decideNavigation(
+        'https://sub.evil.com/malware',
+        42,
+      );
+
+      // 'sub.evil.com' ends with '.evil.com' so the block rule should match via suffix matching
+      expect(decision.shouldProceed).toBe(false);
+    });
+
+    it('should reset user rule storage between tests', async () => {
+      // After previous tests with rules, verify a fresh interceptor works
+      vi.clearAllMocks();
+      // Reset storage to empty
+      (chrome.storage.local.get as ReturnType<typeof vi.fn>).mockResolvedValue({});
+
+      const svc = ScannerService.getInstance();
+      await svc.initialize();
+
+      const interceptor = NavigationInterceptor.getInstance();
+      const decision = await interceptor.decideNavigation(
+        'https://example.com/page',
+        42,
+      );
+
+      // No rules in storage, should proceed based on scan result (Safe -> proceed)
+      expect(decision.shouldProceed).toBe(true);
     });
   });
 });

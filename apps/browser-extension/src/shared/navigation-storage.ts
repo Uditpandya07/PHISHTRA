@@ -52,6 +52,26 @@ export interface WarningReason {
 }
 
 /**
+ * A safe-for-display summary of a matched signal from the scan result.
+ * Contains only user-facing fields — no raw matched values that could
+ * contain sensitive data.
+ *
+ * S8-T2: Risk decision handoff — warning page renders matched signal summary.
+ */
+export interface MatchedSignalSummary {
+  /** The signal identifier (e.g., "DOMAIN_LOOKALIKE", "SUSPICIOUS_TLD"). */
+  readonly signalId: string;
+  /** Human-readable signal name. */
+  readonly signalName: string;
+  /** Confidence score (0.0 – 1.0). */
+  readonly confidence: number;
+  /** Whether this is a high-confidence match. */
+  readonly isHighConfidence: boolean;
+  /** Human-readable description of what was detected. */
+  readonly description: string;
+}
+
+/**
  * Pending navigation data stored for the warning page.
  * Contains only the fields needed for display — no sensitive matched signals.
  */
@@ -72,9 +92,26 @@ export interface PendingNavigation {
   readonly isWasmAvailable: boolean;
   /** ISO 8601 timestamp of when the navigation was intercepted. */
   readonly interceptedAt: string;
+  /**
+   * Safe-for-display summaries of all matched signals that contributed
+   * to the risk decision. Each signal includes a human-readable name,
+   * confidence score, and description — no raw matched values.
+   *
+   * S8-T2: Risk decision handoff — warning page renders matched signals.
+   */
+  readonly matchedSignals: ReadonlyArray<MatchedSignalSummary>;
+  /**
+   * Human-readable explanation string describing why the URL was flagged.
+   * This is an aggregate summary (e.g., "Domain appears to mimic paypal.com
+   * and was registered recently").
+   *
+   * S8-T2: Risk decision handoff — warning page renders explanation.
+   */
+  readonly explanation: string | null;
 }
 
 // ── Constants ──────────────────────────────────────────────────────────────
+
 
 /**
  * Maximum time (in milliseconds) that a pending navigation entry can live
@@ -131,10 +168,35 @@ export function storePendingNavigation(
 }
 
 /**
+ * Retrieve a pending navigation for a given tab WITHOUT consuming it.
+ *
+ * Unlike `queryPendingNavigation`, this does NOT remove the entry.
+ * The entry remains available for subsequent queries and will be
+ * cleaned up by the eviction timer or an explicit remove.
+ *
+ * S8-T3: Used to preserve pending navigation data so that the
+ * override logging logic in `handleContinue()` can access the
+ * risk level and matched signals when the user chooses to continue.
+ *
+ * @param tabId - The tab ID to peek.
+ * @returns The pending navigation data, or null if none exists.
+ */
+export function peekPendingNavigation(
+  tabId: number,
+): PendingNavigation | null {
+  return _pendingNavigations.get(tabId) ?? null;
+}
+
+/**
  * Retrieve and remove a pending navigation for a given tab.
  *
  * This is a consume-once operation — after the warning page retrieves
  * the data, the entry is removed to prevent replay.
+ *
+ * S8-T3: The `WARNING_PAGE_QUERY` handler now uses `peekPendingNavigation`
+ * instead of this, so that override logging can still access the data.
+ * This function is still used for final cleanup after the user continues
+ * or goes back.
  *
  * @param tabId - The tab ID to query.
  * @returns The pending navigation data, or null if none exists.
