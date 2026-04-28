@@ -6,7 +6,7 @@
  */
 
 import { LicenseState } from '../shared/license-constants';
-import type { LicenseValidationResult, ActivationResult, RegenerateResult } from '../shared/license-constants';
+import type { LicenseValidationResult } from '../shared/license-constants';
 import { LICENSE_MESSAGE_TYPES } from '../shared/license-client';
 
 // ── Render helpers ─────────────────────────────────────────────────────────

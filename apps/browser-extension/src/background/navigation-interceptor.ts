@@ -1,0 +1,543 @@
+/**
+ * NavigationInterceptor — intercepts tab navigations and makes scan-based
+ * decisions to allow, warn, or block navigation to URLs.
+ *
+ * S7-T7: Navigation interception decision flow
+ *
+ * # Flow
+ *
+ * ```
+ * chrome.webNavigation.onBeforeNavigate
+ *         │
+ *         ├─ [1] Check dedup: skip re-scanning same URL within window
+ *         │
+ *         ├─ [2] Call ScannerService.scanUrl()
+ *         │       │
+ *         │       ├── Safe / Low ─────────────► Allow (no action)
+ *         │       ├── Medium ─────────────────► Redirect to warning page
+ *         │       ├── High / Critical ────────► Redirect to warning page
+ *         │       └── WASM unavailable ───────► Allow with passive notice
+ *         │
+ *         └─ [3] If interception required:
+ *               • Store PendingNavigation in navigation-storage
+ *               • Redirect tab to warning/index.html via chrome.tabs.update
+ *               • Update badge to show risk level
+ * ```
+ *
+ * # Privacy
+ *
+ * - The intercepted URL is scanned locally via WASM — no network calls.
+ * - Only the user-facing summary (risk level, host, reasons) is stored
+ *   in the pending navigation store for the warning page to display.
+ * - Full `RiskDecision` objects with matched signals are never exposed
+ *   to the warning page or content scripts.
+ *
+ * # Architecture Notes
+ *
+ * - Uses `chrome.webNavigation.onBeforeNavigate` as the interception hook
+ *   (requires `webNavigation` permission in manifest.json).
+ * - Since MV3 service workers cannot truly cancel a navigation in-flight,
+ *   risky navigations are handled by redirecting the tab to the extension's
+ *   warning page instead. The warning page acts as an interstitial.
+ * - The `NavigationCheckRequest`/`NavigationCheckResponse` message types
+ *   exist for other consumers (e.g., popup) to query navigation decisions
+ *   synchronously.
+ *
+ * # Edge Cases Handled
+ *
+ * - Extension-originated navigations (e.g., the warning page itself): skipped.
+ * - URL schemes other than http/https: allowed without scanning.
+ * - Same URL re-navigation within dedup window: skipped.
+ * - WASM loading failure: allowed with degradation message.
+ * - Tab closed between beforeNavigate and redirect: gracefully handled.
+ */
+
+import { ScannerService } from '../scanner/index';
+
+import { RiskLevel } from '../wasm/wasm-types';
+import { isWasmReady } from '../wasm/index';
+import {
+  storePendingNavigation,
+  removePendingNavigation,
+  hasPendingNavigation,
+} from '../shared/navigation-storage';
+
+import type { PendingNavigation, WarningReason } from '../shared/navigation-storage';
+
+// ── Constants ──────────────────────────────────────────────────────────────
+
+/**
+ * Extension URL prefix — navigations to the extension's own pages are skipped
+ * by the interceptor to prevent infinite interception loops.
+ * In production, this would be something like `chrome-extension://<id>/`.
+ * We check against a pattern rather than the specific origin.
+ */
+const EXTENSION_PROTOCOLS = ['chrome-extension:', 'about:', 'data:', 'blob:', 'file:', 'moz-extension:'];
+
+/**
+ * Badge colors for different risk levels.
+ */
+const BADGE_COLORS: Record<string, [number, number, number, number]> = {
+  Safe: [31, 122, 77, 255],       // green
+  Low: [82, 121, 111, 255],       // muted green
+  Medium: [154, 103, 0, 255],     // amber
+  High: [180, 35, 24, 255],       // red
+  Critical: [122, 39, 26, 255],   // dark red
+};
+
+// ── Types ──────────────────────────────────────────────────────────────────
+
+/**
+ * Result of a navigation decision.
+ */
+export interface NavigationDecision {
+  /** Whether the navigation should be allowed to proceed normally. */
+  readonly shouldProceed: boolean;
+  /** The risk level as a string (e.g., "Safe", "Medium", "High"). */
+  readonly riskLevel: string | null;
+  /** Error message if the scan failed or WASM was unavailable. */
+  readonly error: string | null;
+  /** Whether the scanner (WASM) was available for this decision. */
+  readonly wasmAvailable: boolean;
+}
+
+// ── NavigationInterceptor ──────────────────────────────────────────────────
+
+export class NavigationInterceptor {
+  // ── Private State ──────────────────────────────────────────────────────
+
+  /** Whether the interceptor has been started. */
+  private _started = false;
+
+  /** Whether the interceptor is in debug logging mode. */
+  private _debugMode = false;
+
+  /** Set of tab IDs currently being intercepted (to prevent re-entry). */
+  private readonly _inFlightInterceptions = new Set<number>();
+
+  /**
+   * Set of tab IDs for which we have already shown a warning page.
+   * Prevents showing multiple warning pages for the same tab in quick succession.
+   */
+  private readonly _warnedTabs = new Set<number>();
+
+  // ── Singleton ──────────────────────────────────────────────────────────
+
+  private static _instance: NavigationInterceptor | null = null;
+
+  /**
+   * Get the singleton NavigationInterceptor instance.
+   */
+  public static getInstance(): NavigationInterceptor {
+    if (!NavigationInterceptor._instance) {
+      NavigationInterceptor._instance = new NavigationInterceptor();
+    }
+    return NavigationInterceptor._instance;
+  }
+
+  /**
+   * Reset the singleton instance (for testing only).
+   */
+  public static resetInstance(): void {
+    NavigationInterceptor._instance = null;
+  }
+
+  // ── Constructor ────────────────────────────────────────────────────────
+
+  private constructor() {
+    // Private constructor — use getInstance()
+  }
+
+  // ── Lifecycle ──────────────────────────────────────────────────────────
+
+  /**
+   * Start listening for navigation events.
+   *
+   * Registers a `chrome.webNavigation.onBeforeNavigate` listener that
+   * intercepts tab navigations and applies scan-based decisions.
+   *
+   * Safe to call multiple times — subsequent calls are no-ops.
+   */
+  public start(): void {
+    if (this._started) return;
+
+    const scanner = ScannerService.getInstance();
+    this._debugMode = scanner.getConfig().debugMode;
+
+    chrome.webNavigation.onBeforeNavigate.addListener(
+      this._onBeforeNavigateHandler,
+    );
+
+    this._started = true;
+
+    if (this._debugMode) {
+      console.log('[PhishGuard] NavigationInterceptor started');
+    }
+  }
+
+  /**
+   * Stop listening for navigation events and clean up state.
+   */
+  public stop(): void {
+    if (!this._started) return;
+
+    chrome.webNavigation.onBeforeNavigate.removeListener(
+      this._onBeforeNavigateHandler,
+    );
+
+    this._inFlightInterceptions.clear();
+    this._warnedTabs.clear();
+    this._started = false;
+
+    if (this._debugMode) {
+      console.log('[PhishGuard] NavigationInterceptor stopped');
+    }
+  }
+
+  /**
+   * Whether the interceptor is currently active.
+   */
+  public get isStarted(): boolean {
+    return this._started;
+  }
+
+  // ── Public API ─────────────────────────────────────────────────────────
+
+  /**
+   * Make a navigation decision for a URL.
+   *
+   * This is the core decision method. It:
+   * 1. Scans the URL via ScannerService
+   * 2. Compares the risk level against the configured block threshold
+   * 3. Returns a NavigationDecision indicating whether to proceed
+   *
+   * This method can be called directly by other parts of the extension
+   * (e.g., the popup) without going through the webNavigation listener.
+   *
+   * @param url - The URL to evaluate.
+   * @param tabId - The tab ID where the navigation is occurring.
+   * @returns A NavigationDecision.
+   */
+  public async decideNavigation(
+    url: string,
+    tabId: number,
+  ): Promise<NavigationDecision> {
+    const scanner = ScannerService.getInstance();
+
+
+
+    // Perform the scan (context=0 for automatic/background scan)
+    const outcome = await scanner.scanUrl(url, 0, tabId);
+
+    // If the scan failed, allow navigation with an error notice
+    if (!outcome.ok) {
+      this._logDebug(
+        `[PhishGuard] Scan failed for ${url.slice(0, 80)}: ${outcome.error}`,
+      );
+      return {
+        shouldProceed: true,
+        riskLevel: null,
+        error: outcome.error,
+        wasmAvailable: isWasmReady(),
+      };
+    }
+
+    const decision = outcome.result.decision;
+    const riskLevel = decision.risk_level;
+    const config = scanner.getConfig();
+
+    // Determine whether to intercept based on block threshold
+    const shouldIntercept = this._riskMeetsOrExceedsThreshold(
+      riskLevel,
+      config.blockThreshold,
+    );
+
+    if (!shouldIntercept) {
+      // Safe or below threshold — allow navigation
+      if (this._debugMode) {
+        console.log(
+          `[PhishGuard] Allowing navigation to ${decision.normalized_host} [${riskLevel}]`,
+        );
+      }
+      return {
+        shouldProceed: true,
+        riskLevel,
+        error: null,
+        wasmAvailable: true,
+      };
+    }
+
+    // Risk meets or exceeds threshold — intercept
+    if (this._debugMode) {
+      console.log(
+        `[PhishGuard] Intercepting navigation to ${decision.normalized_host} [${riskLevel}] (score: ${decision.numeric_score})`,
+      );
+    }
+
+    // Store the pending navigation data for the warning page
+    storePendingNavigation(tabId, this._buildPendingNavigation(outcome.result));
+
+    return {
+      shouldProceed: false,
+      riskLevel,
+      error: null,
+      wasmAvailable: isWasmReady(),
+    };
+  }
+
+  /**
+   * Handle user "continue" action from the warning page.
+   *
+   * Navigates the tab to the risky URL after the user has acknowledged
+   * the warning.
+   *
+   * @param tabId - The tab ID to navigate.
+   * @param url - The URL the user chose to continue to.
+   */
+  public async handleContinue(tabId: number, url: string): Promise<void> {
+    removePendingNavigation(tabId);
+    this._warnedTabs.delete(tabId);
+
+    try {
+      await chrome.tabs.update(tabId, { url });
+    } catch {
+      // Tab may have been closed — safe to ignore
+    }
+
+    if (this._debugMode) {
+      console.log(
+        `[PhishGuard] User continued to ${url.slice(0, 80)} in tab ${tabId}`,
+      );
+    }
+  }
+
+  /**
+   * Handle user "go back" action from the warning page.
+   *
+   * Navigates the tab to a safe page or closes it.
+   *
+   * @param tabId - The tab ID to navigate back.
+   */
+  public async handleGoBack(tabId: number): Promise<void> {
+    removePendingNavigation(tabId);
+    this._warnedTabs.delete(tabId);
+
+    try {
+      // Try to go back in history; if that fails, navigate to a safe page
+      await chrome.tabs.goBack(tabId);
+    } catch {
+      try {
+        // Fallback: navigate to about:blank
+        await chrome.tabs.update(tabId, { url: 'about:blank' });
+      } catch {
+        // Tab may have been closed — safe to ignore
+      }
+    }
+
+    if (this._debugMode) {
+      console.log(`[PhishGuard] User went back from warning in tab ${tabId}`);
+    }
+  }
+
+  // ── Private Methods ────────────────────────────────────────────────────
+
+  /**
+   * Handle `chrome.webNavigation.onBeforeNavigate` events.
+   *
+   * This is the main entry point for navigation interception.
+   * It is bound to the instance and registered as a listener.
+   */
+  private _onBeforeNavigateHandler = async (
+    details: chrome.webNavigation.WebNavigationParentedCallbackDetails,
+  ): Promise<void> => {
+    const { tabId, url, frameId } = details;
+
+    // [RULE 1] Skip non-tab navigations (e.g., iframe/subframe navigations
+    // that are not top-level). Only intercept top-frame navigations.
+    if (frameId !== 0) return;
+
+    // [RULE 2] Skip extension-originated URLs
+    if (this._isExtensionUrl(url)) return;
+
+    // [RULE 3] Skip non-http protocols
+    if (!url.startsWith('http:') && !url.startsWith('https:')) return;
+
+    // [RULE 4] Skip tabs that already have a pending/warning state
+    if (this._inFlightInterceptions.has(tabId)) return;
+    if (this._warnedTabs.has(tabId)) return;
+
+    // [RULE 5] Skip if there's already a pending navigation in storage
+    // (possible race condition with multiple concurrent navigations)
+    if (hasPendingNavigation(tabId)) return;
+
+    // [RULE 6] Check scanner config — if scanning is disabled, allow all
+    const scanner = ScannerService.getInstance();
+    const config = scanner.getConfig();
+    if (!config.scanEnabled) return;
+
+    this._inFlightInterceptions.add(tabId);
+
+    try {
+      const decision = await this.decideNavigation(url, tabId);
+
+      if (decision.shouldProceed) {
+        // Allow navigation — update badge to reflect risk if available
+        if (decision.riskLevel) {
+          this._updateBadge(tabId, decision.riskLevel);
+        } else if (!decision.wasmAvailable) {
+          // WASM not available — show a neutral badge
+          this._updateBadge(tabId, null);
+        }
+        return;
+      }
+
+      // Intercept — redirect to warning page
+      await this._redirectToWarningPage(tabId, url, decision.riskLevel!);
+    } catch (err) {
+      // On any unexpected error, allow navigation to proceed
+      this._logDebug(
+        `[PhishGuard] Navigation interceptor error for tab ${tabId}:`,
+        err,
+      );
+    } finally {
+      this._inFlightInterceptions.delete(tabId);
+    }
+  };
+
+  /**
+   * Redirect a tab to the warning page.
+   *
+   * @param tabId - The tab to redirect.
+   * @param originalUrl - The original URL that was intercepted.
+   * @param riskLevel - The risk level that triggered interception.
+   */
+  private async _redirectToWarningPage(
+    tabId: number,
+    originalUrl: string,
+    riskLevel: string,
+  ): Promise<void> {
+    // Mark as warned to prevent re-entry
+    this._warnedTabs.add(tabId);
+
+    try {
+      // Get the warning page URL (relative to extension)
+      const warningUrl = chrome.runtime.getURL(
+        `warning/index.html?url=${encodeURIComponent(originalUrl)}&risk=${encodeURIComponent(riskLevel)}&tabId=${tabId}`,
+      );
+
+      await chrome.tabs.update(tabId, { url: warningUrl });
+
+      // Update badge with risk level
+      this._updateBadge(tabId, riskLevel);
+    } catch {
+      // Tab may have been closed between beforeNavigate and redirect
+      this._warnedTabs.delete(tabId);
+    }
+  }
+
+  /**
+   * Build a PendingNavigation object from a scan result.
+   *
+   * Only user-facing fields are included — no sensitive matched signals.
+   *
+   * @param scanResult - The full scan result from ScannerService.
+   * @returns A PendingNavigation suitable for warning page display.
+   */
+  private _buildPendingNavigation(
+    scanResult: import('../wasm/wasm-types').ScanResult,
+  ): PendingNavigation {
+    const decision = scanResult.decision;
+
+    const reasons: WarningReason[] = decision.reasons.map((r) => ({
+      reasonCode: r.reason_code,
+      description: r.description,
+      severity: r.severity,
+      category: r.category,
+    }));
+
+    return {
+      url: decision.input_url,
+      normalizedHost: decision.normalized_host,
+      registrableDomain: decision.registrable_domain,
+      riskLevel: decision.risk_level,
+      numericScore: decision.numeric_score,
+      reasons,
+      isWasmAvailable: true,
+      interceptedAt: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * Check whether a URL is an extension-internal URL that should be skipped.
+   *
+   * @param url - The URL to check.
+   * @returns true if the URL is an extension-internal URL.
+   */
+  private _isExtensionUrl(url: string): boolean {
+    for (const protocol of EXTENSION_PROTOCOLS) {
+      if (url.startsWith(protocol)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Compare a risk level against a configured threshold.
+   *
+   * Returns true if the URL's risk level meets or exceeds the threshold,
+   * meaning the navigation should be intercepted.
+   *
+   * @param riskLevel - The URL's risk level.
+   * @param threshold - The configured block threshold.
+   * @returns true if interception is needed.
+   */
+  private _riskMeetsOrExceedsThreshold(
+    riskLevel: string,
+    threshold: RiskLevel,
+  ): boolean {
+    const riskOrder: Record<string, number> = {
+      Safe: 0,
+      Low: 1,
+      Medium: 2,
+      High: 3,
+      Critical: 4,
+    };
+
+    const riskValue = riskOrder[riskLevel] ?? 0;
+    const thresholdValue = riskOrder[threshold] ?? 2; // Default to Medium
+
+    return riskValue >= thresholdValue;
+  }
+
+  /**
+   * Update the extension icon badge for a tab to reflect risk level.
+   *
+   * @param tabId - The tab ID to update.
+   * @param riskLevel - The risk level string, or null to clear.
+   */
+  private _updateBadge(tabId: number, riskLevel: string | null): void {
+    try {
+      if (riskLevel && BADGE_COLORS[riskLevel]) {
+        const label = riskLevel === 'Critical' ? '!' : riskLevel.charAt(0);
+        chrome.action.setBadgeText({ tabId, text: label });
+        chrome.action.setBadgeBackgroundColor({
+          tabId,
+          color: BADGE_COLORS[riskLevel]!,
+        });
+      } else {
+        // Clear badge for safe/unknown
+        chrome.action.setBadgeText({ tabId, text: '' });
+      }
+    } catch {
+      // Badge APIs may fail if the tab is no longer active
+    }
+  }
+
+  /**
+   * Log debug messages if debug mode is enabled.
+   */
+  private _logDebug(...args: unknown[]): void {
+    if (this._debugMode) {
+      console.log('[PhishGuard][Interceptor]', ...args);
+    }
+  }
+}

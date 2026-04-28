@@ -1,0 +1,237 @@
+/**
+ * esbuild configuration for PhishGuard Browser Extension.
+ *
+ * S7-T2: TypeScript build pipeline
+ *
+ * - Compiles 5 entry points (background, content, popup, warning, settings)
+ * - Outputs ESM bundles for background SW, popup, warning, and settings
+ * - Outputs IIFE bundle for content scripts (maximum page-context compatibility)
+ * - Source maps in dev, minified in prod
+ * - Copies static assets (HTML, CSS, manifest, icons) to dist/
+ * - Watch mode for development
+ *
+ * Usage:
+ *   node esbuild.config.mjs              # Production build
+ *   node esbuild.config.mjs --dev        # Dev build with source maps
+ *   node esbuild.config.mjs --watch      # Watch mode (dev defaults)
+ *   node esbuild.config.mjs --dev --watch  # Explicit dev + watch
+ */
+
+import * as esbuild from 'esbuild';
+import { copyFile, mkdir, readdir, rm } from 'node:fs/promises';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const srcDir = resolve(__dirname, 'src');
+const distDir = resolve(__dirname, 'dist');
+
+// ── Mode detection ─────────────────────────────────────────────────────────
+
+const isWatch = process.argv.includes('--watch');
+const isDev = process.argv.includes('--dev') || isWatch;
+
+// ── Shared esbuild options ─────────────────────────────────────────────────
+
+const sharedOptions = {
+  bundle: true,
+  target: 'es2020',
+  sourcemap: isDev,
+  minify: !isDev,
+  legalComments: 'none',
+  define: {
+    'process.env.NODE_ENV': isDev ? '"development"' : '"production"',
+  },
+};
+
+// ── Copy static assets ─────────────────────────────────────────────────────
+
+async function copyStaticAssets() {
+  // 1. Copy HTML files
+  const htmlPages = ['popup', 'warning', 'settings'];
+  for (const page of htmlPages) {
+    const src = resolve(srcDir, page, 'index.html');
+    const dest = resolve(distDir, page, 'index.html');
+    await mkdir(dirname(dest), { recursive: true });
+    await copyFile(src, dest);
+    console.log('  \u2713 dist/' + page + '/index.html');
+  }
+
+  // 2. Copy CSS files (popup's CSS is also referenced by settings)
+  const cssFiles = ['popup/license-ui.css'];
+  for (const file of cssFiles) {
+    const src = resolve(srcDir, file);
+    const dest = resolve(distDir, file);
+    await mkdir(dirname(dest), { recursive: true });
+    await copyFile(src, dest);
+    console.log('  \u2713 dist/' + file);
+  }
+
+  // 3. Copy manifest.json
+  await copyFile(resolve(__dirname, 'manifest.json'), resolve(distDir, 'manifest.json'));
+  console.log('  \u2713 dist/manifest.json');
+
+  // 4. Copy WASM files (wasm-bindgen output: pg_core.js + pg_core_bg.wasm)
+  const wasmSrcDir = resolve(__dirname, 'wasm');
+  const wasmDestDir = resolve(distDir, 'wasm');
+  try {
+    const wasmFiles = await readdir(wasmSrcDir);
+    if (wasmFiles.length > 0) {
+      await mkdir(wasmDestDir, { recursive: true });
+      for (const wasmFile of wasmFiles) {
+        await copyFile(resolve(wasmSrcDir, wasmFile), resolve(wasmDestDir, wasmFile));
+        console.log('  \u2713 dist/wasm/' + wasmFile);
+      }
+    }
+  } catch {
+    console.log('  ~ No WASM files found (wasm/ directory is empty or missing)');
+    console.log('    Run "npm run build:wasm" to build the WASM core module.');
+  }
+
+  // 5. Copy pack files (signed sample packs bundled with extension)
+  const packsSrcDir = resolve(__dirname, 'assets/packs');
+  const packsDestDir = resolve(distDir, 'assets/packs');
+  try {
+    const packFiles = await readdir(packsSrcDir);
+    if (packFiles.length > 0) {
+      await mkdir(packsDestDir, { recursive: true });
+      for (const packFile of packFiles) {
+        await copyFile(resolve(packsSrcDir, packFile), resolve(packsDestDir, packFile));
+        console.log('  \u2713 dist/assets/packs/' + packFile);
+      }
+    }
+  } catch {
+    console.log('  ~ No pack files found (assets/packs/ is empty or missing)');
+  }
+
+  // 6. Copy icons (if they exist)
+  const iconsSrcDir = resolve(__dirname, 'assets/icons');
+  const iconsDestDir = resolve(distDir, 'assets/icons');
+  try {
+    const iconFiles = await readdir(iconsSrcDir);
+    const pngFiles = iconFiles.filter(function (f) { return f.endsWith('.png'); });
+    if (pngFiles.length > 0) {
+      await mkdir(iconsDestDir, { recursive: true });
+      for (const iconFile of pngFiles) {
+        await copyFile(resolve(iconsSrcDir, iconFile), resolve(iconsDestDir, iconFile));
+        console.log('  \u2713 dist/assets/icons/' + iconFile);
+      }
+    }
+  } catch {
+    // icons directory doesn't exist or is empty — not a build error
+    console.log('  ~ No icons found (assets/icons/ is empty or missing)');
+  }
+}
+
+// ── Main build / watch ─────────────────────────────────────────────────────
+
+async function main() {
+  // Clean previous build
+  await rm(distDir, { recursive: true, force: true });
+  await mkdir(distDir, { recursive: true });
+
+  const startTime = Date.now();
+
+  // ═════════════════════════════════════════════════════════════════════
+  // Build 1: Main entry points (background SW, popup, warning, settings)
+  // Format: ESM — required for MV3 module service worker, compatible
+  //          with popup/warning/settings HTML module scripts.
+  // ═════════════════════════════════════════════════════════════════════
+  const mainEntries = [
+    resolve(srcDir, 'background/index.ts'),
+    resolve(srcDir, 'popup/index.ts'),
+    resolve(srcDir, 'warning/index.ts'),
+    resolve(srcDir, 'settings/index.ts'),
+  ];
+
+  const mainCtx = await esbuild.context({
+    ...sharedOptions,
+    entryPoints: mainEntries,
+    outdir: distDir,
+    outbase: srcDir,
+    format: 'esm',
+    outExtension: { '.js': '.js' },
+    // Resolve aliases matching tsconfig paths (for future workspace package usage)
+    alias: {
+      '@phishguard/browser-shared': resolve(__dirname, '../../packages/browser-shared/src'),
+      '@phishguard/ui-shared': resolve(__dirname, '../../packages/ui-shared/src'),
+    },
+  });
+
+  // ═════════════════════════════════════════════════════════════════════
+  // Build 2: Content script
+  // Format: IIFE — ensures maximum compatibility when injected into page
+  //          context via manifest content_scripts. Avoids ESM scope issues.
+  // ═════════════════════════════════════════════════════════════════════
+  const contentCtx = await esbuild.context({
+    ...sharedOptions,
+    entryPoints: [resolve(srcDir, 'content/index.ts')],
+    outfile: resolve(distDir, 'content/index.js'),
+    format: 'iife',
+    globalName: '__PhishGuardContent',
+    alias: {
+      '@phishguard/browser-shared': resolve(__dirname, '../../packages/browser-shared/src'),
+    },
+  });
+
+  // ── Build or Watch ──────────────────────────────────────────────────
+
+  if (isWatch) {
+    console.log('\n\u{1F50D} PhishGuard Extension \u2014 Watch mode\n');
+
+    await Promise.all([
+      mainCtx.watch(),
+      contentCtx.watch(),
+    ]);
+
+    // Copy assets once (they don't change during watch)
+    await copyStaticAssets();
+
+    console.log('\n\u2705 Watching for changes... (' + (Date.now() - startTime) + 'ms)');
+    console.log('   Edit files in src/ to trigger rebuild.\n');
+
+    // Keep process alive
+    await new Promise(function () { /* never resolves */ });
+  } else {
+    console.log('\n\u{1F4E6} PhishGuard Extension \u2014 ' + (isDev ? 'Development' : 'Production') + ' build\n');
+
+    const results = await Promise.all([
+      mainCtx.rebuild(),
+      contentCtx.rebuild(),
+    ]);
+
+    // Dispose contexts after single build
+    mainCtx.dispose();
+    contentCtx.dispose();
+
+    // Validate outputs
+    const mainResult = results[0];
+    const contentResult = results[1];
+    const hasErrors = mainResult.errors.length > 0 || contentResult.errors.length > 0;
+
+    if (hasErrors) {
+      console.error('\n\u274C Build failed with errors:');
+      for (const err of [...mainResult.errors, ...contentResult.errors]) {
+        console.error('   - ' + err.text);
+      }
+      process.exit(1);
+    }
+
+    console.log('  \u2713 dist/background/index.js');
+    console.log('  \u2713 dist/popup/index.js');
+    console.log('  \u2713 dist/warning/index.js');
+    console.log('  \u2713 dist/settings/index.js');
+    console.log('  \u2713 dist/content/index.js');
+
+    // Copy static assets
+    await copyStaticAssets();
+
+    const elapsed = Date.now() - startTime;
+    console.log('\n\u2705 Build complete in ' + elapsed + 'ms\n');
+  }
+}
+
+main().catch(function (err) {
+  console.error('\n\u274C Build failed:', err);
+  process.exit(1);
+});

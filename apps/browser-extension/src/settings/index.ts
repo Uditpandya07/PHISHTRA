@@ -8,8 +8,7 @@
 
 import { mountLicenseSettings } from './license-settings';
 
-const appEl = document.getElementById('app');
-if (!appEl) throw new Error('Settings root #app element not found');
+const appEl: HTMLElement = document.getElementById('app')!;
 
 async function init(): Promise<void> {
   appEl.innerHTML =

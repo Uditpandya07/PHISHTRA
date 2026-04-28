@@ -1,24 +1,54 @@
 {
   "manifest_version": 3,
   "name": "PhishGuard AI",
-  "version": "0.0.0",
-  "description": "Offline-first phishing URL protection.",
+  "version": "0.1.0",
+  "description": "Offline-first phishing URL protection. Scans URLs locally using the WASM-based detection engine — no data leaves your browser.",
   "permissions": [
     "storage",
     "declarativeNetRequest",
-    "contextMenus"
+    "contextMenus",
+    "tabs",
+    "webNavigation"
   ],
   "host_permissions": [
     "<all_urls>"
   ],
   "background": {
-    "service_worker": "src/background/index.js",
+    "service_worker": "background/index.js",
     "type": "module"
   },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content/index.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true
+    }
+  ],
   "action": {
     "default_title": "PhishGuard AI",
-    "default_popup": "src/popup/index.html"
+    "default_popup": "popup/index.html"
   },
-  "options_page": "src/settings/index.html"
+  "options_page": "settings/index.html",
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "warning/index.html",
+        "warning/*",
+        "popup/*",
+        "settings/*",
+        "wasm/*"
+      ],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "icons": {
+    "16": "assets/icons/icon-16.png",
+    "48": "assets/icons/icon-48.png",
+    "128": "assets/icons/icon-128.png"
+  }
 }
-

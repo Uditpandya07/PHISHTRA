@@ -1,0 +1,40 @@
+{
+  "name": "@phishguard/browser-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PhishGuard AI browser extension — offline-first phishing URL protection",
+  "type": "module",
+  "scripts": {
+    "dev": "node esbuild.config.mjs --dev",
+    "watch": "node esbuild.config.mjs --watch",
+    "build:dev": "node esbuild.config.mjs --dev",
+    "build:prod": "node esbuild.config.mjs",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "build": "npm run build:prod",
+    "clean": "rimraf dist",
+    "typecheck": "tsc --noEmit --strict",
+    "lint": "eslint src/ --ext .ts",
+    "lint:fix": "eslint src/ --ext .ts --fix",
+    "prebuild": "npm run typecheck && npm run lint",
+    "pretest": "npm run typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "postbuild": "echo 'Build complete. Output in dist/'"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.280",
+    "@types/node": "^20.0.0",
+    "esbuild": "^0.24.0",
+    "eslint": "^9.0.0",
+    "rimraf": "^6.0.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "browserslist": [
+    "last 2 Chrome versions",
+    "last 2 Edge versions"
+  ]
+}

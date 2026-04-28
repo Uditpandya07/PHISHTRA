@@ -7,7 +7,7 @@
 
 import { LicenseState } from '../shared/license-constants';
 import type { LicenseValidationResult } from '../shared/license-constants';
-import { checkScanAllowed, activateLicense, LICENSE_MESSAGE_TYPES } from '../shared/license-client';
+import { checkScanAllowed, activateLicense } from '../shared/license-client';
 import {
   renderLicenseBadge,
   renderLicenseWarningBanner,
@@ -18,8 +18,7 @@ import {
 
 // ── DOM refs ───────────────────────────────────────────────────────────────
 
-const appEl = document.getElementById('app');
-if (!appEl) throw new Error('Popup root #app element not found');
+const appEl: HTMLElement = document.getElementById('app')!;
 
 // ── State ──────────────────────────────────────────────────────────────────
 

@@ -9,12 +9,10 @@ import { LicenseState } from '../shared/license-constants';
 import type { LicenseValidationResult } from '../shared/license-constants';
 import {
   checkScanAllowed,
-  validateLicense,
   activateLicense,
   regenerateLicense,
   removeStoredLicenseKey,
   clearLicenseCache,
-  LICENSE_MESSAGE_TYPES,
 } from '../shared/license-client';
 
 // ── Element helpers ────────────────────────────────────────────────────────
@@ -147,7 +145,7 @@ async function renderLicenseStatus(
 function renderLicenseActions(
   section: HTMLElement,
   state: LicenseState,
-  result: LicenseValidationResult,
+  _result: LicenseValidationResult,
 ): void {
   const actions = div('license-actions');
 

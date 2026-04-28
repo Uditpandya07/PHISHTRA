@@ -42,11 +42,6 @@ export async function getOrCreateDeviceFingerprint(): Promise<string> {
 
 // ── Cache ──────────────────────────────────────────────────────────────────
 
-interface CachedEntry {
-  result: LicenseValidationResult;
-  timestamp: number; // Date.now() when cached
-}
-
 /**
  * Reads the cached license result from chrome.storage.local.
  * Returns null if no valid cache entry exists or TTL has expired.
