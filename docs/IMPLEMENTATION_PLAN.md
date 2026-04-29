@@ -1126,35 +1126,45 @@ Exit criteria:
 - All store materials are prepared and reviewed.
 ---
 
-## Phase 3: Android MVP Services Before UI
+## Phase 3: Proactive Extension & Android MVP
 
-### Sprint 11: Android Project Scaffold and Core Integration
+### Sprint 11: Web Extension Proactive Shield
 
-**Goal:** Build Android foundation and Rust core integration.
+**Goal:** Transform the extension to scan delivered content (WhatsApp, Gmail, Social Media) in the DOM before interaction.
 
-**Agent Owner(s):** `AGENT_ANDROID` (all tasks - app scaffold, JNI bridge, storage adapter, manual scanner service)
+**Agent Owner(s):** `AGENT_BROWSER_EXTENSION` (Lead), `AGENT_CORE_ENGINE` (Batch performance)
 
-**Task -> Agent:**
+| Task ID | Task | Owning Agent(s) | Detailed Deliverables |
+|---|---|---|---|
+| S11-T1 | Implement Real-time DOM Mutation Observer | `AGENT_BROWSER_EXTENSION` | Persistent observer in Content Script that detects `<a>` tags and text-URLs in message bubbles (WhatsApp/Gmail/Slack); extracts URLs instantly as they are rendered in the viewport. |
+| S11-T2 | Implement WASM Batch Scanning API | `AGENT_CORE_ENGINE` | Refactor `pg-ffi` and `ScannerService` to support parallel/batch scans; allows scanning 20+ URLs in a single pass (<150ms) to prevent UI lag on link-heavy pages. |
+| S11-T3 | Implement "Link Shield" Visual Badges | `AGENT_BROWSER_EXTENSION` | Shadow DOM injection of mini safety badges (Green/Red/Yellow) next to links in the page; prevents layout shift; includes proactive tooltips showing risk signals. |
+| S11-T4 | Implement Proactive Social App Adaptors | `AGENT_BROWSER_EXTENSION` | Custom logic for WhatsApp Web, Gmail, and Telegram Web to intercept "as-received" message text and pre-scan hidden links. |
 
-| Task ID | Owning Agent(s) |
-|---|---|
-| S11-T1 | `AGENT_ANDROID` |
-| S11-T2 | `AGENT_ANDROID` |
-| S11-T3 | `AGENT_ANDROID` |
-| S11-T4 | `AGENT_ANDROID` |
-| S11-T5 | `AGENT_ANDROID` |
-| S11-T6 | `AGENT_ANDROID` |
+### Sprint 12: Android Project Scaffold and Core Integration
 
-Tasks:
+**Goal:** Build Android foundation with Proactive detection capability.
 
-| Task ID | Task | Detailed Deliverables |
-|---|---|---|
-| S11-T1 | Scaffold Android app with Kotlin and Compose | Android project under `apps/android/` with Gradle (Kotlin DSL), Compose enabled, min SDK 26, target SDK 34; navigation component with bottom nav bar (Scanner, History, Settings tabs); Material 3 theme with dynamic color support; Hilt dependency injection setup; LeakCanary for debug memory leak detection |
-| S11-T2 | Integrate Rust core through JNI | Build Rust core (pg-core, pg-url, pg-features, pg-rules, pg-policy, pg-explain, pg-update) as shared library (.so) for Android ABIs: arm64-v8a, armeabi-v7a, x86_64 (emulator); use cargo-ndk for cross-compilation; create RustBridge.kt Kotlin object with external fun declarations: scanUrl(input: String, context: Byte): String, loadPack(path: String): Boolean, getVersion(): String, freeString(ptr: Long) |
-| S11-T3 | Add local storage layer | Room database with DAOs: ScanHistoryDao (insert, query paged, delete older than, clear all), UserRuleDao (insert, query all, delete by domain), ScannerConfigDao (upsert, query); StorageAdapter implementation using Room; database migration support for schema changes; WAL mode for performance |
-| S11-T4 | Add settings and permission state models | ScannerConfig data class with fields: scannerEnabled, historyEnabled, historyRetentionDays, maxHistoryEntries, notificationScannerEnabled, qrScannerDefault, themeMode (system/light/dark); PermissionState sealed class for each runtime permission; persisted via DataStore Preferences |
-| S11-T5 | Implement manual URL scanner service | ScannerService class that runs scan on Dispatchers.Default: validates input, calls RustBridge.scanUrl(), deserializes JSON result to ScanResult data class, stores result in Room, returns result to caller; error handling for invalid URL, scan timeout, JNI crash; coroutine-based with structured concurrency |
-| S11-T6 | Add build flavors for debug/release and no-network production check | Gradle build flavors: debug (debuggable, LeakCanary, strict mode), release (minified, proguard, no debuggable); CI check: search release dependency tree for telemetry/analytics/crash-reporting SDKs (Firebase, Sentry, Crashlytics, Mixpanel, Amplitude); fail build if any found |
+**Agent Owner(s):** `AGENT_ANDROID` (Lead), `AGENT_CORE_ENGINE` (JNI Bridge)
+
+| Task ID | Task | Owning Agent(s) | Detailed Deliverables |
+|---|---|---|---|
+| S12-T1 | Scaffold Android app with Kotlin and Compose | `AGENT_ANDROID` | Android project under `apps/android/`; navigation component; Material 3 theme; Hilt DI setup. |
+| S12-T2 | Integrate Rust core through JNI | `AGENT_CORE_ENGINE` | Build Rust core shared library (.so); create `RustBridge.kt` with batch-scanning support; cross-compilation for arm64-v8a and x86_64. |
+| S12-T3 | Add Proactive Scanner Service | `AGENT_ANDROID` | Service that runs on `Dispatchers.Default`; handles background scan requests from system-level interceptors. |
+
+### Sprint 13: Android Proactive Platform Services
+
+**Goal:** Implement "Notification Shield" and "Delivered Content" scanning for Mobile.
+
+**Agent Owner(s):** `AGENT_ANDROID` (Lead), `APEX` (Privacy/Redaction policy)
+
+| Task ID | Task | Owning Agent(s) | Detailed Deliverables |
+|---|---|---|---|
+| S13-T1 | Implement Notification Listener Service | `AGENT_ANDROID` | System service that extracts URLs from incoming WhatsApp/SMS/Email notifications as they arrive; triggers background scan. |
+| S13-T2 | Implement Proactive Warning Notifications | `AGENT_ANDROID` | If a notification contains a high-risk link, post a high-priority "System Warning" notification before the user even opens the messaging app. |
+| S13-T3 | Implement QR/Share Proactive Hooks | `AGENT_ANDROID` | CameraX-based QR scanner (offline); Share-target listener for proactive link analysis from other apps. |
+| S13-T4 | Privacy Redaction Policy | `APEX` | Ensure raw message text from notifications is never stored; only URLs and risk results are processed; zero-logs policy for message content. |
 
 Subtasks:
 
@@ -1358,37 +1368,31 @@ Exit criteria:
 - Privacy guarantees are validated: no scanned URLs leave the device.
 ---
 
-## Phase 4: Desktop Companion
+## Phase 4: Desktop Companion & Proactive Bridge
 
-### Sprint 15: Desktop Scaffold and Local Services
+### Sprint 16: Desktop Foundation and Local Proactive Services
 
-**Goal:** Build desktop foundation before UI polish.
+**Goal:** Build desktop foundation with "Clipboard & Messaging" proactive shield.
 
-**Agent Owner(s):** `AGENT_DESKTOP` (all tasks - Tauri scaffold, Rust core link, SQLite storage, tray shell, signed updater)
+**Agent Owner(s):** `AGENT_DESKTOP` (Lead), `AGENT_CORE_ENGINE` (Native Bridge)
 
-**Task -> Agent:**
+| Task ID | Task | Owning Agent(s) | Detailed Deliverables |
+|---|---|---|---|
+| S16-T1 | Scaffold Desktop App (Tauri) | `AGENT_DESKTOP` | Tauri project under `apps/desktop/` with direct Rust core linking; tray menu and status icon. |
+| S16-T2 | Implement Proactive Clipboard Scanner | `AGENT_DESKTOP` | Opt-in service that monitors clipboard for URLs; scans as soon as a link is copied; shows desktop toast warning if malicious content is detected. |
+| S16-T3 | Implement Native Messaging Bridge | `AGENT_DESKTOP` | High-speed JSON bridge between Browser Extension and Desktop app for offloading heavy proactive scans from the browser process. |
 
-| Task ID | Owning Agent(s) |
-|---|---|
-| S15-T1 | `AGENT_DESKTOP` |
-| S15-T2 | `AGENT_DESKTOP` |
-| S15-T3 | `AGENT_DESKTOP` |
-| S15-T4 | `AGENT_DESKTOP` |
-| S15-T5 | `AGENT_DESKTOP` |
-| S15-T6 | `AGENT_DESKTOP` |
-| S15-T7 | `AGENT_DESKTOP` |
+### Sprint 17: Desktop UI and Installer
 
-Tasks:
+**Goal:** Package the Desktop Proactive Shield for beta testing.
 
-| Task ID | Task | Detailed Deliverables |
-|---|---|---|
-| S15-T1 | Scaffold desktop app (Tauri) | Tauri project under `apps/desktop/` with Rust backend + web frontend; tauri.conf.json for Windows (msi/nsis), system tray config, app icon; build scripts for dev (npm run tauri dev) and release (npm run tauri build) |
-| S15-T2 | Integrate Rust core directly | Link pg-core, pg-update, pg-storage crates directly into Tauri Rust backend; expose #[tauri::command] functions: scan_url(input, context) -> ScanResult, load_pack(path) -> bool, get_history(limit, offset) -> Vec<ScanResult>, get_config() -> ScannerConfig, update_config(config) |
-| S15-T3 | Implement SQLite storage | rusqlite database with tables: scan_history (id, url_hash, risk_level, score, explanation, matched_signals, timestamp), user_rules (id, domain, action allow/block, created_at), scanner_config (key, value), pack_metadata (pack_id, version, activation_date); migration system; WAL mode for performance |
-| S15-T4 | Implement tray/menu shell | System tray icon with context menu: Open Scanner, Recent Scans (submenu with last 10 results), Enable/Disable Protection (toggle state), Open Settings, Check for Updates, About, Exit; tray icon color changes: green=active, gray=paused, red=error state; double-click tray icon opens scanner window |
-| S15-T5 | Implement signed updater prototype | Check for updates on startup; download signed update package; verify Ed25519 signature; stage update to temp directory; apply update on application restart; rollback on failure to previous known-good version |
-| S15-T6 | Add pack loading and storage migration tests | Unit test: load signed pack and verify activation; Integration test: scan URL with loaded pack returns correct risk; Storage test: old schema migrates to new schema without data loss; Security test: invalid/corrupted pack fails safely without affecting current state |
-| S15-T7 | Add Windows-first build configuration | Configure MSI installer with: app name, icon, publisher metadata, version from Cargo.toml; add code signing certificate placeholder for future store distribution; document macOS/Linux build config as deferred work |
+**Agent Owner(s):** `AGENT_DESKTOP` (Lead), `AGENT_INFRASTRUCTURE_CICD` (Installer validation)
+
+| Task ID | Task | Owning Agent(s) | Detailed Deliverables |
+|---|---|---|---|
+| S17-T1 | Implement Desktop Scanner & History UI | `AGENT_DESKTOP` | Frontend for manual scans, history, and Proactive Shield toggle settings. |
+| S17-T2 | Build Windows Signed Installer | `AGENT_INFRASTRUCTURE_CICD` | NSIS/MSI installer; code-signing; automatic update channel setup; uninstaller cleanup logic. |
+te placeholder for future store distribution; document macOS/Linux build config as deferred work |
 
 Subtasks:
 
