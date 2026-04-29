@@ -5,9 +5,7 @@
   "description": "Offline-first phishing URL protection. Scans URLs locally using the WASM-based detection engine — no data leaves your browser.",
   "permissions": [
     "storage",
-    "declarativeNetRequest",
-    "contextMenus",
-    "tabs",
+    "activeTab",
     "webNavigation"
   ],
   "host_permissions": [
@@ -28,7 +26,13 @@
   ],
   "action": {
     "default_title": "PhishGuard AI",
-    "default_popup": "popup/index.html"
+    "default_popup": "popup/index.html",
+    "default_icon": {
+      "16": "assets/icons/icon-16.png",
+      "32": "assets/icons/icon-32.png",
+      "48": "assets/icons/icon-48.png",
+      "128": "assets/icons/icon-128.png"
+    }
   },
   "options_page": "settings/index.html",
   "web_accessible_resources": [
@@ -48,6 +52,7 @@
   },
   "icons": {
     "16": "assets/icons/icon-16.png",
+    "32": "assets/icons/icon-32.png",
     "48": "assets/icons/icon-48.png",
     "128": "assets/icons/icon-128.png"
   }

@@ -41,6 +41,15 @@ export default defineConfig({
     alias: {
       '@phishguard/browser-shared': resolve(__dirname, 'packages/browser-shared/src'),
       '@phishguard/ui-shared': resolve(__dirname, 'packages/ui-shared/src'),
+      // wasm-glue points to the wasm-bindgen glue module.
+      // During vitest runs, we use pg_core.mock.js which exports the same
+      // API surface but without WebAssembly dependencies. This allows
+      // tests to validate loading logic, status transitions, and scan flows
+      // without requiring a real WASM binary.
+      'wasm-glue': resolve(__dirname, 'apps/browser-extension/wasm/pg_core.mock.js'),
+
+
     },
   },
+
 });

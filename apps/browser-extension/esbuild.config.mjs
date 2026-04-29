@@ -39,6 +39,8 @@ const sharedOptions = {
   sourcemap: isDev,
   minify: !isDev,
   legalComments: 'none',
+  pure: isDev ? [] : ['console.log', 'console.debug'],
+  drop: isDev ? [] : ['debugger'],
   define: {
     'process.env.NODE_ENV': isDev ? '"development"' : '"production"',
   },
@@ -48,7 +50,7 @@ const sharedOptions = {
 
 async function copyStaticAssets() {
   // 1. Copy HTML files
-  const htmlPages = ['popup', 'warning', 'settings'];
+  const htmlPages = ['popup', 'warning', 'settings', 'onboarding'];
   for (const page of htmlPages) {
     const src = resolve(srcDir, page, 'index.html');
     const dest = resolve(distDir, page, 'index.html');
@@ -65,7 +67,9 @@ async function copyStaticAssets() {
   console.log('  \u2713 dist/warning/warning.html');
 
   // 2. Copy CSS files (popup's CSS is also referenced by settings)
-  const cssFiles = ['popup/license-ui.css'];
+  // S9-T1: Added popup-scanner.css for the popup URL scanner UI
+  // S9-T7: Added settings.css for the settings page UI
+  const cssFiles = ['popup/license-ui.css', 'popup/popup-scanner.css', 'settings/settings.css'];
   for (const file of cssFiles) {
     const src = resolve(srcDir, file);
     const dest = resolve(distDir, file);
@@ -149,6 +153,7 @@ async function main() {
     resolve(srcDir, 'popup/index.ts'),
     resolve(srcDir, 'warning/index.ts'),
     resolve(srcDir, 'settings/index.ts'),
+    resolve(srcDir, 'onboarding/index.ts'),
   ];
 
   const mainCtx = await esbuild.context({
@@ -229,6 +234,7 @@ async function main() {
     console.log('  \u2713 dist/popup/index.js');
     console.log('  \u2713 dist/warning/index.js');
     console.log('  \u2713 dist/settings/index.js');
+    console.log('  \u2713 dist/onboarding/index.js');
     console.log('  \u2713 dist/content/index.js');
 
     // Copy static assets

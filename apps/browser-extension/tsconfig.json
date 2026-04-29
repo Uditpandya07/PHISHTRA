@@ -32,7 +32,9 @@
     "types": ["chrome"],
 
     /* ── Paths (workspace packages) ───────────────────────────────── */
+    "ignoreDeprecations": "6.0",
     "baseUrl": ".",
+
     "paths": {
       "@phishguard/browser-shared": ["../../packages/browser-shared/src"],
       "@phishguard/ui-shared": ["../../packages/ui-shared/src"]
