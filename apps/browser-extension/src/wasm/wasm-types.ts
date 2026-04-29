@@ -183,6 +183,32 @@ export type ScanOutcome =
   | { readonly ok: true; readonly result: ScanResult }
   | { readonly ok: false; readonly error: string; readonly errorType: WasmErrorType };
 
+// ── Batch Scan Types ─────────────────────────────────────────────────────────
+
+/** A single entry in a batch scan request. */
+export interface BatchScanEntry {
+  readonly url: string;
+  readonly context: number;
+}
+
+/** Input to the batch scan API. */
+export interface BatchScanInput {
+  readonly entries: BatchScanEntry[];
+}
+
+/** A single result entry in a batch scan response. */
+export type BatchScanEntryResult =
+  | { readonly ok: true; readonly result: ScanResult }
+  | { readonly ok: false; readonly error: string; readonly errorType: WasmErrorType };
+
+/** Result from a batch scan operation. */
+export interface BatchScanResult {
+  readonly results: BatchScanEntryResult[];
+  readonly total_duration_ms: number;
+  readonly success_count: number;
+  readonly error_count: number;
+}
+
 // ── WASM Module Status ──────────────────────────────────────────────────────
 
 /** Tracks the lifecycle state of the WASM core module. */
@@ -211,17 +237,22 @@ export interface WasmStatus {
  * Numeric scan context values matching the Rust `ScanContext` enum.
  * These are sent as integer `u8` values to the WASM `scanUrl()` function.
  *
- * | Value | Context      | Description                          |
- * |-------|--------------|--------------------------------------|
- * | 0     | Background   | Automatic scan, no direct user action |
- * | 1     | BrowserClick | User clicked a link                   |
- * | 2     | Clipboard    | User pasted a URL                     |
- * | 3     | QrCode       | Scanned from a QR code                |
- * | 4     | Notification | From an OS notification               |
- * | 5     | Sms          | From an SMS/MMS message               |
- * | 6     | Share        | Shared from another app               |
- * | 7     | ManualEntry  | Manually typed/entered URL            |
- * | 255   | Unknown      | Context not specified                 |
+ * | Value | Context          | Description                              |
+ * |-------|------------------|------------------------------------------|
+ * | 0     | Background       | Automatic scan, no direct user action    |
+ * | 1     | BrowserClick     | User clicked a link                      |
+ * | 2     | Clipboard        | User pasted a URL                        |
+ * | 3     | QrCode           | Scanned from a QR code                   |
+ * | 4     | Notification     | From an OS notification                  |
+ * | 5     | Sms              | From an SMS/MMS message                  |
+ * | 6     | Share            | Shared from another app                  |
+ * | 7     | ManualEntry      | Manually typed/entered URL               |
+ * | 8     | ProactiveDomScan | Discovered by proactive DOM observation  |
+ * | 255   | Unknown          | Context not specified                    |
+ * |       |                  |                                          |
+ * | Note: Value 8 (ProactiveDomScan) was added for Sprint 11 proactive     |
+ * |       link shielding — the extension's content script detects URLs in   |
+ * |       rendered DOM (WhatsApp, Gmail, etc.) BEFORE user interaction.     |
  */
 export const SCAN_CONTEXT = {
   BACKGROUND: 0,
@@ -232,5 +263,12 @@ export const SCAN_CONTEXT = {
   SMS: 5,
   SHARE: 6,
   MANUAL_ENTRY: 7,
+  PROACTIVE_DOM_SCAN: 8,
   UNKNOWN: 255,
 } as const;
+
+/**
+ * Numeric union type representing all valid scan context values.
+ * Use this for type-safe passing of context values to scan functions.
+ */
+export type ScanContextValue = (typeof SCAN_CONTEXT)[keyof typeof SCAN_CONTEXT];

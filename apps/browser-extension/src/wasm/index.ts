@@ -19,6 +19,10 @@ export type {
   NormalizedUrl,
   ParsedUrl,
   WasmScanError,
+  BatchScanEntry,
+  BatchScanInput,
+  BatchScanEntryResult,
+  BatchScanResult,
 } from './wasm-types';
 
 export {
@@ -33,8 +37,13 @@ export {
   initWasm,
   resetWasmState,
   scanUrl,
+  batchScanUrl,
   getWasmStatus,
   isWasmReady,
   getWasmVersion,
   getDegradationMessage,
+  loadPackWasm,
+  loadRulesJsonWasm,
 } from './wasm-loader';
+
+

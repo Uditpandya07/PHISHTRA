@@ -56,6 +56,7 @@ import type {
   OverrideTokenRequest,
   OverrideTokenResponse,
 } from '../shared/messages';
+import { announce } from '../shared/a11y-utils';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
@@ -261,6 +262,22 @@ function transitionTo(newState: WarningState): void {
     console.log(`[PhishGuard] State transition: ${oldState} -> ${newState}`);
   }
 
+  // Announce state changes to screen readers
+  const srMessages: Partial<Record<WarningState, string>> = {
+    [WarningState.INTERCEPTED]: 'Loading warning details.',
+    [WarningState.WARNING_SHOWN]: 'Warning displayed. Please review the risk information.',
+    [WarningState.OVERRIDE_CONFIRMATION]: 'Override confirmation required. Complete the steps to proceed.',
+    [WarningState.OVERRIDDEN]: 'Override token generated. Confirm within 30 seconds.',
+    [WarningState.NAVIGATED]: 'Navigating to the requested site.',
+    [WarningState.SAFE_RETURN]: 'Returning to safety.',
+    [WarningState.TIMEOUT]: 'Override token has expired. Please start again.',
+    [WarningState.ERROR]: 'An error occurred.',
+  };
+  const msg = srMessages[newState];
+  if (msg) {
+    announce(msg);
+  }
+
   // Handle side effects of entering specific states
   switch (newState) {
     case WarningState.SAFE_RETURN:
@@ -312,7 +329,7 @@ async function initialize(): Promise<void> {
     // mismatches with the background script's hash.
     const rawSearch = window.location.search;
     const urlMatch = rawSearch.match(/[?&]url=([^&]*)/);
-    const url = urlMatch ? decodeURIComponent(urlMatch[1]) : (params.get('url') ?? '');
+    const url = (urlMatch && urlMatch[1]) ? decodeURIComponent(urlMatch[1]) : (params.get('url') ?? '');
     
     const riskLevel = params.get('risk') ?? 'Unknown';
     const tabIdStr = params.get('tabId') ?? '0';
@@ -360,6 +377,7 @@ async function initialize(): Promise<void> {
     const data = response as WarningPageQueryResponse;
 
     if (!data || !data.success || !data.url) {
+      announce('Warning details unavailable. The warning may have expired.');
       renderNoData(
         data?.error ?? 'Unable to retrieve warning details. The warning may have expired.',
       );
@@ -376,6 +394,27 @@ async function initialize(): Promise<void> {
 }
 
 // ── Rendering ──────────────────────────────────────────────────────────────
+
+/**
+ * Update the browser tab favicon based on risk level.
+ */
+function updateFavicon(riskLevel: string, color: string): void {
+  let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'icon';
+    document.head.appendChild(link);
+  }
+  
+  const isWarning = riskLevel === 'Medium' || riskLevel === 'High' || riskLevel === 'Critical';
+  const innerIcon = isWarning
+    ? `<line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>`
+    : `<polyline points="9 12 11 14 15 10"></polyline>`;
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="${color}40"></path>${innerIcon}</svg>`;
+  
+  link.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+}
 
 /**
  * Render the warning page with the intercepted navigation data.
@@ -463,7 +502,30 @@ function renderWarning(data: WarningPageQueryResponse): void {
     ? `warning-header ${_state?.riskLevel === 'Critical' ? 'warning-header--critical' : 'warning-header--high'}`
     : 'warning-header';
 
-  const iconBlocked = isSevere ? '<span class="icon-blocked" aria-hidden="true">&#x26A0;&#xFE0F;</span>' : '';
+  const isWarning = data.riskLevel === 'Medium' || data.riskLevel === 'High' || data.riskLevel === 'Critical';
+  const innerIcon = isWarning
+    ? `<line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>`
+    : `<polyline points="9 12 11 14 15 10"></polyline>`;
+
+  const shieldSvg = `
+    <svg class="shield-icon" viewBox="0 0 24 24" fill="none" stroke="${riskColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="${riskColor}20"></path>
+      ${innerIcon}
+    </svg>
+  `;
+
+  // Update background gradient
+  const bgColors: Record<string, string> = {
+    Safe: 'linear-gradient(135deg, #e6f4ea 0%, #f5f5f7 100%)',
+    Low: 'linear-gradient(135deg, #e0ebe8 0%, #f5f5f7 100%)',
+    Medium: 'linear-gradient(135deg, #fef0d9 0%, #f5f5f7 100%)',
+    High: 'linear-gradient(135deg, #fce8e6 0%, #f5f5f7 100%)',
+    Critical: 'linear-gradient(135deg, #f5dcd9 0%, #f5f5f7 100%)',
+  };
+  document.body.style.background = bgColors[data.riskLevel ?? ''] ?? '#f5f5f7';
+
+  // Update favicon
+  updateFavicon(data.riskLevel ?? '', riskColor);
 
   // Build container class
   const containerClass = isSevere && _state?.riskLevel === 'Critical'
@@ -482,10 +544,10 @@ function renderWarning(data: WarningPageQueryResponse): void {
   }
 
   app.innerHTML = `
-    <div class="${containerClass}" style="border-top-color: ${riskColor};">
+    <div class="${containerClass}" style="border-top-color: ${riskColor};" role="alert">
       <!-- Header -->
       <div class="${headingClass}">
-        ${iconBlocked}
+        ${shieldSvg}
         <div class="risk-badge" style="background-color: ${riskColor};" id="risk-badge">
           ${escapeHtml(riskLabel)}
         </div>
@@ -533,10 +595,11 @@ function renderWarning(data: WarningPageQueryResponse): void {
       <!-- Actions -->
       ${actionsHtml}
 
-      <!-- S8-T7: User Rule Actions -->
+      <!-- S8-T7: User Rule Actions
+           S9-T7: Added aria-label, aria-describedby for screen reader context -->
       <div class="user-rule-actions" role="group" aria-label="Always allow or block this domain" style="margin-top: 1.5rem; display: flex; justify-content: space-between; gap: 1rem; border-top: 1px solid #ddd; padding-top: 1rem;">
-        <button id="btn-always-allow" class="btn btn-outline" style="font-size: 0.85rem; padding: 0.5rem 1rem;">Always allow this domain</button>
-        <button id="btn-always-block" class="btn btn-outline" style="font-size: 0.85rem; padding: 0.5rem 1rem;">Always block this domain</button>
+        <button id="btn-always-allow" class="btn btn-outline" style="font-size: 0.85rem; padding: 0.5rem 1rem;" aria-describedby="display-host">Always allow this domain</button>
+        <button id="btn-always-block" class="btn btn-outline" style="font-size: 0.85rem; padding: 0.5rem 1rem;" aria-describedby="display-host">Always block this domain</button>
       </div>
 
       <!-- Description for screen readers -->
@@ -742,16 +805,30 @@ function renderNoData(message: string): void {
 function attachButtonHandlers(isSevere: boolean): void {
   // Go Back button
   const btnGoBack = getButton('btn-go-back');
-  btnGoBack.addEventListener('click', handleGoBack);
+  btnGoBack.addEventListener('click', () => {
+    handleGoBack();
+  });
+
+
 
   // S8-T7: Always allow / block buttons
   const btnAlwaysAllow = getButton('btn-always-allow');
   const btnAlwaysBlock = getButton('btn-always-block');
   
-  btnAlwaysAllow.addEventListener('click', () => handleAddUserRule('allow'));
-  btnAlwaysBlock.addEventListener('click', () => handleAddUserRule('block'));
+  btnAlwaysAllow.addEventListener('click', () => {
+    handleAddUserRule('allow').catch((err: unknown) => {
+      console.warn('[PhishGuard] handleAddUserRule(allow) failed:', err);
+    });
+  });
+  btnAlwaysBlock.addEventListener('click', () => {
+    handleAddUserRule('block').catch((err: unknown) => {
+      console.warn('[PhishGuard] handleAddUserRule(block) failed:', err);
+    });
+  });
+
 
   if (isSevere) {
+
     // For severe risks, set up the checkbox, text input, and cooldown
     const chkUnderstand = getInput('chk-understand');
     const txtConfirm = document.getElementById('txt-confirm') as HTMLInputElement | null;
@@ -777,11 +854,20 @@ function attachButtonHandlers(isSevere: boolean): void {
     startCooldown(cooldownCount);
 
     // S8-T5: Continue button handler now requests a token first
-    btnContinue.addEventListener('click', handleRequestToken);
+    btnContinue.addEventListener('click', () => {
+      handleRequestToken().catch((err: unknown) => {
+        console.warn('[PhishGuard] Token request failed:', err);
+      });
+    });
   } else {
     // For medium risk, simple single-click continue
     const btnContinue = getButton('btn-continue');
-    btnContinue.addEventListener('click', handleContinue);
+    btnContinue.addEventListener('click', () => {
+      handleContinue().catch((err: unknown) => {
+        console.warn('[PhishGuard] Continue handler failed:', err);
+      });
+    });
+
   }
 }
 
@@ -821,12 +907,13 @@ async function handleAddUserRule(action: 'allow' | 'block'): Promise<void> {
     if (action === 'allow') {
       await handleContinue();
     } else {
-      await handleGoBack();
+      handleGoBack();
     }
   } catch (err) {
     console.error('[PhishGuard] Error adding user rule:', err);
     reEnableButtons();
   }
+
 }
 
 /**
@@ -954,7 +1041,7 @@ async function handleRequestToken(): Promise<void> {
     if (!response || !response.tokenId || response.error) {
       // Token request failed — show error and re-enable the confirmation UI
       console.warn('[PhishGuard] Token request failed:', response?.error ?? 'No token received');
-      showTokenRequestError(response?.error ?? 'Failed to obtain override token. Please try again.');
+      showTokenRequestError(response?.error ?? 'Failed to obtain override token.');
       return;
     }
 
@@ -1041,8 +1128,11 @@ function startTokenPhase(): void {
 
   btnConfirmOverride.addEventListener('click', () => {
     // Send the override with the token
-    handleContinue();
+    handleContinue().catch((err: unknown) => {
+      console.warn('[PhishGuard] Continue handler failed:', err);
+    });
   });
+
 
   // Start the 30-second token countdown
   startTokenCountdown();
@@ -1076,13 +1166,13 @@ function startTokenCountdown(): void {
       const pct = (remaining / TOKEN_LIFETIME_MS) * 100;
       barEl.style.width = `${Math.max(0, pct)}%`;
 
-      // Change bar color as time runs low
+      // Change bar color based on remaining time
       if (pct < 25) {
-        barEl.style.backgroundColor = '#B42318';
+        barEl.style.backgroundColor = '#B42318';  // Critical: red
       } else if (pct < 50) {
-        barEl.style.backgroundColor = '#9A6700';
+        barEl.style.backgroundColor = '#9A6700';  // Warning: amber
       } else {
-        barEl.style.backgroundColor = '#b42318';
+        barEl.style.backgroundColor = '#52796F';  // Safe: muted green
       }
     }
 
@@ -1119,8 +1209,13 @@ function handleTokenExpiry(): void {
   const btnGoBack = getButton('btn-go-back');
   const btnRetry = getButton('btn-retry-override');
 
-  btnGoBack.addEventListener('click', handleGoBack);
-  btnRetry.addEventListener('click', resetToConfirmationPhase);
+  btnGoBack.addEventListener('click', () => {
+    handleGoBack();
+  });
+  btnRetry.addEventListener('click', () => {
+    resetToConfirmationPhase();
+  });
+
 }
 
 /**
@@ -1210,7 +1305,12 @@ function resetToConfirmationPhase(): void {
     // Remove old listeners and add new one
     const newBtn = btnContinue.cloneNode(true) as HTMLButtonElement;
     btnContinue.parentNode?.replaceChild(newBtn, btnContinue);
-    newBtn.addEventListener('click', handleRequestToken);
+    newBtn.addEventListener('click', () => {
+      handleRequestToken().catch((err: unknown) => {
+        console.warn('[PhishGuard] Token request failed in retry:', err);
+      });
+    });
+
   } catch {
     // Element may not exist
   }
@@ -1581,9 +1681,25 @@ function simpleHash(str: string): string {
 
 // ── Start ──────────────────────────────────────────────────────────────────
 
-// Execute initialization when the DOM is ready
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initialize);
-} else {
-  initialize();
+/**
+ * Top-level initialization with proper error catching.
+ * S10-T6: Ensure initialize() rejection is caught to prevent unhandled
+ * promise rejections.
+ */
+function bootWarningPage(): void {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      initialize().catch((err) => {
+        console.warn('[PhishGuard] Warning page init failed:', err);
+        renderNoData('An error occurred while loading the warning page.');
+      });
+    });
+  } else {
+    initialize().catch((err) => {
+      console.warn('[PhishGuard] Warning page init failed:', err);
+      renderNoData('An error occurred while loading the warning page.');
+    });
+  }
 }
+
+bootWarningPage();

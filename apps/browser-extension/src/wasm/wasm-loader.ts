@@ -38,6 +38,7 @@ import type {
   ScanResult,
   ScanOutcome,
   WasmStatus,
+  BatchScanResult,
 } from './wasm-types';
 import { WasmModuleStatus, WasmErrorType } from './wasm-types';
 import wasmInit, * as wasmExports from 'wasm-glue';
@@ -48,7 +49,7 @@ import wasmInit, * as wasmExports from 'wasm-glue';
 const WASM_BINARY_PATH = 'wasm/pg_core_bg.wasm';
 
 /** Path to the wasm-bindgen JS glue module relative to the extension's dist/. */
-const WASM_GLUE_PATH = 'wasm/pg_core.js';
+
 
 /** How long to wait for WASM initialisation before timing out (ms). */
 const WASM_INIT_TIMEOUT_MS = 15_000;
@@ -65,9 +66,16 @@ interface WasmModuleExports {
   init_scanner: () => string | null;
   /** Scan a URL. Takes (input: string, context: number) and returns a JSON string. */
   scan_url: (input: string, context: number) => string;
+  /** Scan multiple URLs in a single WASM call. Takes a JSON BatchScanInput string, returns a JSON BatchScanResult string. */
+  scan_batch_wasm: (batch_json: string) => string;
+  /** Load a rule pack into the scanner. Returns null on success, error string on failure. */
+  load_pack: (pack_json: string) => string | null;
+  /** Load a raw rules JSON (RulePack format) into the scanner. Returns null on success, error string on failure. */
+  load_rules_json: (rules_json: string) => string | null;
   /** Return the pg-core API version as a semver string. */
   pg_version: () => string;
 }
+
 
 /**
  * Internal mutable state for the WASM module.
@@ -104,6 +112,9 @@ function extractExports(): WasmModuleExports | null {
   const pgVersionFn = wasmExports.pg_version;
   const initPanicHookFn = wasmExports.init_panic_hook;
   const initScannerFn = wasmExports.init_scanner;
+  const loadPackFn = (wasmExports as Record<string, unknown>).load_pack as ((json: string) => void) | undefined;
+  const loadRulesJsonFn = (wasmExports as Record<string, unknown>).load_rules_json as ((json: string) => void) | undefined;
+  const scanBatchFn = (wasmExports as Record<string, unknown>).scan_batch_wasm as ((json: string) => string) | undefined;
 
   if (typeof scanUrlFn !== 'function' || typeof pgVersionFn !== 'function') {
     return null;
@@ -143,6 +154,44 @@ function extractExports(): WasmModuleExports | null {
         });
       }
     },
+    scan_batch_wasm: (batch_json: string): string => {
+      try {
+        if (typeof scanBatchFn === 'function') {
+          return String(scanBatchFn(batch_json));
+        }
+        return JSON.stringify({
+          error: 'scan_batch_wasm function not found in WASM module',
+          error_type: 'Internal',
+        });
+      } catch (err) {
+        return JSON.stringify({
+          error: err instanceof Error ? err.message : 'Unknown batch scan error',
+          error_type: 'Internal',
+        });
+      }
+    },
+    load_pack: (pack_json: string): string | null => {
+      try {
+        if (typeof loadPackFn === 'function') {
+          loadPackFn(pack_json);
+          return null;
+        }
+        return 'load_pack function not found in WASM module';
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+      }
+    },
+    load_rules_json: (rules_json: string): string | null => {
+      try {
+        if (typeof loadRulesJsonFn === 'function') {
+          loadRulesJsonFn(rules_json);
+          return null;
+        }
+        return 'load_rules_json function not found in WASM module';
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+      }
+    },
     pg_version: (): string => {
       try {
         return String(pgVersionFn());
@@ -151,6 +200,7 @@ function extractExports(): WasmModuleExports | null {
       }
     },
   };
+
 }
 
 // ── Initialisation ──────────────────────────────────────────────────────────
@@ -193,7 +243,8 @@ export async function initWasm(): Promise<boolean> {
       // In MV3 Service Worker, we must fetch the WASM binary and pass it to init.
       try {
         const wasmUrl = chrome.runtime.getURL(WASM_BINARY_PATH);
-        const response = await fetch(wasmUrl);
+        // Append a cache-busting timestamp to ensure Chrome loads the latest WASM binary
+        const response = await fetch(`${wasmUrl}?t=${Date.now()}`);
         const wasmBytes = await response.arrayBuffer();
         await wasmInit({ module_or_path: wasmBytes });
       } catch (initErr) {
@@ -387,7 +438,60 @@ export async function scanUrl(
   }
 }
 
+
+
+/**
+ * Load a rule pack into the WASM detection core.
+ *
+ * @param packJson - The raw JSON string of the rule pack.
+ * @returns true if successful, throws an Error if failed.
+ */
+export function loadPackWasm(packJson: string): boolean {
+  if (_moduleStatus !== WasmModuleStatus.Ready || !_moduleExports) {
+    throw new Error('WASM core is not ready to load packs');
+  }
+
+  const error = _moduleExports.load_pack(packJson);
+  if (error !== null) {
+    throw new Error(error);
+  }
+
+  return true;
+}
+
+/**
+ * Load a raw rules JSON (RulePack format) into the WASM detection core.
+ *
+ * This is the preferred method for loading rules. It accepts the RulePack
+ * JSON format directly (without the signed manifest wrapper):
+ *
+ * ```json
+ * {
+ *   "pack_id": "sample-rules",
+ *   "version": "1.0.0",
+ *   "schema_version": "1.0.0",
+ *   "rules": [...]
+ * }
+ * ```
+ *
+ * @param rulesJson - The raw JSON string of the rule pack in RulePack format.
+ * @returns true if successful, throws an Error if failed.
+ */
+export function loadRulesJsonWasm(rulesJson: string): boolean {
+  if (_moduleStatus !== WasmModuleStatus.Ready || !_moduleExports) {
+    throw new Error('WASM core is not ready to load rules');
+  }
+
+  const error = _moduleExports.load_rules_json(rulesJson);
+  if (error !== null) {
+    throw new Error(error);
+  }
+
+  return true;
+}
+
 // ── Status API ──────────────────────────────────────────────────────────────
+
 
 /**
  * Get the current status of the WASM detection core.
@@ -443,4 +547,152 @@ export function getDegradationMessage(): string {
   }
 
   return 'PhishGuard scanner is not initialised. URL protection is inactive.';
+}
+
+// ── Batch Scan API ──────────────────────────────────────────────────────────
+
+/**
+ * Batch scan multiple URLs in a single WASM call.
+ *
+ * Scans each URL independently and returns results for all entries.
+ * A failure on one URL does NOT abort the batch — remaining URLs are still
+ * scanned.
+ *
+ * This is the primary API for proactive link shielding (S11-T2),
+ * enabling the extension to scan 20+ links in a single WASM call
+ * with minimal overhead.
+ *
+ * @param entries - Array of { url: string, context: number } scan entries.
+ * @returns A BatchScanResult with results for each entry, timing info,
+ *          and success/error counts.
+ */
+export async function batchScanUrl(
+  entries: { url: string; context: number }[],
+): Promise<BatchScanResult> {
+  // Guard: empty input
+  if (!entries || entries.length === 0) {
+    return {
+      results: [],
+      total_duration_ms: 0,
+      success_count: 0,
+      error_count: 0,
+    };
+  }
+
+  // Guard: WASM not loaded
+  if (_moduleStatus !== WasmModuleStatus.Ready || !_moduleExports) {
+    // If still loading, wait for init
+    if (_moduleStatus === WasmModuleStatus.Loading && _initPromise) {
+      try {
+        const loaded = await Promise.race([
+          _initPromise,
+          new Promise<boolean>((_, reject) =>
+            setTimeout(
+              () => reject(new Error('WASM init timed out')),
+              WASM_INIT_TIMEOUT_MS,
+            ),
+          ),
+        ]);
+        if (!loaded || !_moduleExports) {
+          return {
+            results: entries.map(() => ({
+              ok: false as const,
+              error: 'WASM module initialisation timed out',
+              errorType: WasmErrorType.Internal,
+            })),
+            total_duration_ms: 0,
+            success_count: 0,
+            error_count: entries.length,
+          };
+        }
+      } catch (err) {
+        return {
+          results: entries.map(() => ({
+            ok: false as const,
+            error: err instanceof Error ? err.message : 'WASM init failed',
+            errorType: WasmErrorType.Internal,
+          })),
+          total_duration_ms: 0,
+          success_count: 0,
+          error_count: entries.length,
+        };
+      }
+    } else {
+      return {
+        results: entries.map(() => ({
+          ok: false as const,
+          error: _moduleError ?? 'WASM detection core is not available',
+          errorType: WasmErrorType.Internal,
+        })),
+        total_duration_ms: 0,
+        success_count: 0,
+        error_count: entries.length,
+      };
+    }
+  }
+
+  const wasmExports: WasmModuleExports = _moduleExports!;
+
+  // Validate and sanitise entries — reject URLs that are too long
+  const validatedEntries: { url: string; context: number }[] = [];
+  for (const entry of entries) {
+    if (!entry.url || entry.url.trim().length === 0) {
+      // Skip empty URLs silently — they will not be included in results
+      continue;
+    }
+    if (entry.url.length > 8192) {
+      // Skip URLs that exceed max length — they will not be included in results
+      continue;
+    }
+    validatedEntries.push({
+      url: entry.url,
+      context: entry.context ?? 1,
+    });
+  }
+
+  // If all entries were filtered out, return empty results
+  if (validatedEntries.length === 0) {
+    return {
+      results: [],
+      total_duration_ms: 0,
+      success_count: 0,
+      error_count: 0,
+    };
+  }
+
+  try {
+    const batchInput = { entries: validatedEntries };
+    const jsonResult = wasmExports.scan_batch_wasm(JSON.stringify(batchInput));
+    const parsed = JSON.parse(jsonResult) as Record<string, unknown>;
+
+    // Check for error response
+    if (parsed.error && typeof parsed.error === 'string') {
+      return {
+        results: validatedEntries.map(() => ({
+          ok: false as const,
+          error: parsed.error as string,
+          errorType: (parsed.error_type as WasmErrorType) ?? WasmErrorType.Internal,
+        })),
+        total_duration_ms: 0,
+        success_count: 0,
+        error_count: validatedEntries.length,
+      };
+    }
+
+    return parsed as unknown as BatchScanResult;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[PhishGuard] batchScanUrl error:', message);
+
+    return {
+      results: validatedEntries.map(() => ({
+        ok: false as const,
+        error: message,
+        errorType: WasmErrorType.Internal,
+      })),
+      total_duration_ms: 0,
+      success_count: 0,
+      error_count: validatedEntries.length,
+    };
+  }
 }

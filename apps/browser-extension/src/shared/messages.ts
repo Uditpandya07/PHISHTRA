@@ -79,6 +79,55 @@ export interface ScannerUnavailableMessage extends BrowserMessage {
   readonly degradationMessage: string;
 }
 
+// ── S11-T3: Link Shield Messages ────────────────────────────────────────────
+
+/**
+ * S11-T3: Link Shield — Batch scan result broadcast.
+ *
+ * The background service worker sends this message to a content script
+ * tab after batch scanning completes, so the LinkShield can update badges
+ * from pending (gray) to their final colour.
+ */
+export interface LinkShieldResultsMessage extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.LINK_SHIELD_RESULTS;
+  readonly version: '1.0';
+  /** The tab ID that should receive these results. */
+  readonly tabId: number;
+  /** Array of scan result entries for badge colouring. */
+  readonly results: ReadonlyArray<{
+    readonly url: string;
+    readonly riskLevel: string;
+    readonly numericScore: number;
+    readonly explanation: string;
+    readonly matchedSignalNames: ReadonlyArray<string>;
+    readonly normalizedHost: string;
+    readonly registrableDomain: string | null;
+  }>;
+}
+
+/**
+ * S11-T3: Link Shield — Individual badge result notification.
+ *
+ * Alternative to the batch message: sent for a single URL scan completion
+ * so the badge can be updated immediately without waiting for a batch.
+ */
+export interface LinkShieldResultSingleMessage extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.LINK_SHIELD_RESULT_SINGLE;
+  readonly version: '1.0';
+  /** The tab ID that should receive this result. */
+  readonly tabId: number;
+  /** The scan result entry for badge colouring. */
+  readonly result: {
+    readonly url: string;
+    readonly riskLevel: string;
+    readonly numericScore: number;
+    readonly explanation: string;
+    readonly matchedSignalNames: ReadonlyArray<string>;
+    readonly normalizedHost: string;
+    readonly registrableDomain: string | null;
+  };
+}
+
 // ── Navigation Interception Messages ────────────────────────────────────────
 
 /** Request to check if navigation to a URL should be allowed. */
@@ -194,6 +243,98 @@ export interface ClearHistoryResponse extends BrowserMessage {
   readonly type: typeof SCAN_MESSAGE_TYPES.CLEAR_HISTORY_RESULT;
   readonly version: '1.0';
   readonly success: boolean;
+  readonly error: string | null;
+}
+
+// ── S9-T2: History Stats Messages ────────────────────────────────────────────
+
+/**
+ * Request to get scan history statistics for the settings page.
+ * Returns counts broken down by risk category without exposing full URLs.
+ */
+export interface GetHistoryStatsRequest extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.GET_HISTORY_STATS;
+  readonly version: '1.0';
+}
+
+/**
+ * Response with scan history statistics.
+ * Contains aggregated counts only — no full URL data.
+ */
+export interface GetHistoryStatsResponse extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.GET_HISTORY_STATS_RESULT;
+  readonly version: '1.0';
+  readonly success: boolean;
+  readonly totalEntries: number;
+  readonly todayEntries: number;
+  readonly blockedEntries: number;
+  readonly warnedEntries: number;
+  readonly safeEntries: number;
+  readonly errorEntries: number;
+  readonly error: string | null;
+}
+
+// ── S9-T4: Paginated History View Messages ────────────────────────────────────
+
+/**
+ * Request to get a page of scan history entries for the settings page.
+ * Supports pagination, URL truncation/redaction, and includes risk
+ * level, timestamp, and matched signals summary per entry.
+ */
+export interface GetHistoryPageRequest extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.GET_HISTORY_PAGE;
+  readonly version: '1.0';
+  /** Zero-based page index. */
+  readonly page: number;
+  /** Number of entries per page (default 20). */
+  readonly pageSize: number;
+}
+
+/**
+ * A single scan history entry for display in the settings page history view.
+ * URLs are truncated/redacted for display — the full URL is never exposed
+ * to the settings page unnecessarily.
+ */
+export interface HistoryPageEntry {
+  /** Unique entry identifier. */
+  readonly id: string;
+  /** URL truncated for display (max ~80 chars with ellipsis). */
+  readonly displayUrl: string;
+  /** Normalized host extracted from the URL. */
+  readonly normalizedHost: string;
+  /** The risk level string (e.g. "Safe", "Low", "Medium", "High", "Critical"). */
+  readonly riskLevel: string;
+  /** ISO 8601 timestamp of when the scan was performed. */
+  readonly scannedAt: string;
+  /** Duration of the scan in milliseconds. */
+  readonly scanDurationMs: number;
+  /** Whether the scan completed successfully. */
+  readonly success: boolean;
+  /** Error message if the scan failed (null on success). */
+  readonly error: string | null;
+  /** Summary of matched signal names (for display in collapsed view). */
+  readonly matchedSignalsSummary: ReadonlyArray<string>;
+  /** Full explanation string (shown in expanded details). */
+  readonly explanation: string | null;
+  /** Number of matched rules (shown in expanded details). */
+  readonly matchedRuleCount: number;
+}
+
+/**
+ * Response with a page of scan history entries.
+ */
+export interface GetHistoryPageResponse extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.GET_HISTORY_PAGE_RESULT;
+  readonly version: '1.0';
+  readonly success: boolean;
+  /** The entries for this page (ordered newest-first). */
+  readonly entries: ReadonlyArray<HistoryPageEntry>;
+  /** Total number of entries across all pages. */
+  readonly totalCount: number;
+  /** Current page number. */
+  readonly page: number;
+  /** Total number of pages. */
+  readonly totalPages: number;
   readonly error: string | null;
 }
 
@@ -321,6 +462,175 @@ export interface WarningAddUserRuleResponse extends BrowserMessage {
   readonly error: string | null;
 }
 
+// ── S9-T6: Pack Import Messages (Dev-Only) ────────────────────────────────────
+
+/**
+ * Request from settings page to import a signed pack file.
+ * Carries the raw JSON content of a `.signed.pack` file selected
+ * by the user via a file picker. This is a dev-only feature.
+ *
+ * The background worker verifies the pack signature and activates it
+ * if verification succeeds.
+ */
+export interface PackImportRequest extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.PACK_IMPORT;
+  readonly version: '1.0';
+  /** The raw JSON string content of the .signed.pack file. */
+  readonly rawJson: string;
+  /** Optional human-readable source identifier (defaults to 'manual-import'). */
+  readonly source?: string;
+}
+
+/**
+ * Response from the background after importing a signed pack.
+ * Contains the verification report and pack metadata if successful.
+ */
+export interface PackImportResponse extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.PACK_IMPORT_RESULT;
+  readonly version: '1.0';
+  readonly success: boolean;
+  /** Pack metadata displayed to the user after successful import. */
+  readonly packMetadata: PackImportMetadata | null;
+  /** Human-readable list of verification step outcomes. */
+  readonly verificationSteps: ReadonlyArray<{
+    readonly check: string;
+    readonly passed: boolean;
+    readonly detail: string | null;
+  }>;
+  readonly error: string | null;
+}
+
+/**
+ * Pack metadata displayed in the import UI after successful verification.
+ * Excludes sensitive fields like raw_data and signature.
+ */
+export interface PackImportMetadata {
+  /** Unique pack identifier. */
+  readonly pack_id: string;
+  /** Human-readable pack name (from manifest.author). */
+  readonly author: string;
+  /** Semantic version of the pack. */
+  readonly version: string;
+  /** Pack type (rule, model, policy, localization). */
+  readonly pack_type: string;
+  /** ISO-8601 timestamp from the manifest. */
+  readonly created_at: string;
+  /** Human-readable description of the pack. */
+  readonly description: string | null;
+  /** Source identifier (e.g., 'manual-import', file name). */
+  readonly source: string;
+}
+
+// ── S9-T3: User Rules (Allowlist/Blocklist) Management Messages ──────────────
+
+/**
+ * Request to get all user rules (allowlist + blocklist entries).
+ * Used by the settings page to display and manage user rules.
+ */
+export interface GetUserRulesRequest extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.GET_USER_RULES;
+  readonly version: '1.0';
+}
+
+/**
+ * Response with all current user rules.
+ */
+export interface GetUserRulesResponse extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.GET_USER_RULES_RESULT;
+  readonly version: '1.0';
+  readonly success: boolean;
+  readonly rules: ReadonlyArray<{
+    readonly domain: string;
+    readonly action: 'allow' | 'block';
+    readonly createdAt: string;
+  }>;
+  readonly error: string | null;
+}
+
+/**
+ * Request to add a user rule for a domain.
+ * Used by the settings page to manually add domains to allowlist/blocklist.
+ */
+export interface AddUserRuleRequest extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.ADD_USER_RULE;
+  readonly version: '1.0';
+  readonly domain: string;
+  readonly action: 'allow' | 'block';
+}
+
+/**
+ * Response after adding a user rule.
+ */
+export interface AddUserRuleResponse extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.ADD_USER_RULE_RESULT;
+  readonly version: '1.0';
+  readonly success: boolean;
+  readonly error: string | null;
+}
+
+/**
+ * Request to remove a user rule for a domain.
+ * Used by the settings page to remove domains from allowlist/blocklist.
+ */
+export interface RemoveUserRuleRequest extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.REMOVE_USER_RULE;
+  readonly version: '1.0';
+  readonly domain: string;
+}
+
+/**
+ * Response after removing a user rule.
+ */
+export interface RemoveUserRuleResponse extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.REMOVE_USER_RULE_RESULT;
+  readonly version: '1.0';
+  readonly success: boolean;
+  readonly error: string | null;
+}
+
+/**
+ * Request to clear all user rules.
+ * Used by the settings page to reset allowlist + blocklist.
+ */
+export interface ClearUserRulesRequest extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.CLEAR_USER_RULES;
+  readonly version: '1.0';
+}
+
+/**
+ * Response after clearing all user rules.
+ */
+export interface ClearUserRulesResponse extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.CLEAR_USER_RULES_RESULT;
+  readonly version: '1.0';
+  readonly success: boolean;
+  readonly error: string | null;
+}
+
+/**
+ * Request to validate a domain format before adding to allowlist/blocklist.
+ * Used by the settings page to validate the "Add domain" text input.
+ */
+export interface ValidateDomainRequest extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.VALIDATE_DOMAIN;
+  readonly version: '1.0';
+  readonly domain: string;
+}
+
+/**
+ * Response after domain validation.
+ */
+export interface ValidateDomainResponse extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.VALIDATE_DOMAIN_RESULT;
+  readonly version: '1.0';
+  readonly valid: boolean;
+  readonly error: string | null;
+  /** Whether this domain already exists in either list. */
+  readonly exists: boolean;
+  /** The existing rule action if domain already exists, or null. */
+  readonly existingAction: 'allow' | 'block' | null;
+}
+
 // ── S8-T5: Override Token Messages ──────────────────────────────────────────
 
 /**
@@ -378,6 +688,13 @@ export const SCAN_MESSAGE_TYPES = {
   PACK_STATUS: 'pack:status',
   /** S7-T4: Load packs — Pack status response */
   PACK_STATUS_RESULT: 'pack:status-result',
+  // ═══════════════════════════════════════════════════════════════════
+  // S9-T6: Pack import messages (dev-only)
+  // ═══════════════════════════════════════════════════════════════════
+  /** Settings → Background: import a signed pack from raw JSON */
+  PACK_IMPORT: 'pack:import',
+  /** Background → Settings: pack import result */
+  PACK_IMPORT_RESULT: 'pack:import-result',
   /** S7-T5: Scanner config — Get config */
   GET_CONFIG: 'config:get',
   /** S7-T5: Scanner config — Get config result */
@@ -394,6 +711,17 @@ export const SCAN_MESSAGE_TYPES = {
   CLEAR_HISTORY: 'history:clear',
   /** S7-T5: Scan history — Clear history result */
   CLEAR_HISTORY_RESULT: 'history:clear-result',
+  /** S9-T2: History stats — Get history statistics */
+  GET_HISTORY_STATS: 'history:stats',
+  /** S9-T2: History stats — Get history statistics result */
+  GET_HISTORY_STATS_RESULT: 'history:stats-result',
+  // ═══════════════════════════════════════════════════════════════════
+  // S9-T4: Paginated history view messages
+  // ═══════════════════════════════════════════════════════════════════
+  /** Settings → Background: get paginated scan history entries */
+  GET_HISTORY_PAGE: 'history:get-page',
+  /** Background → Settings: paginated scan history entries result */
+  GET_HISTORY_PAGE_RESULT: 'history:get-page-result',
   /** S7-T6: Content script → Background: get tab ID for the sender */
   GET_TAB_ID: '__phishguard_get_tab_id__',
   /** Background → Content script: tab ID result */
@@ -420,9 +748,55 @@ export const SCAN_MESSAGE_TYPES = {
   OVERRIDE_TOKEN_REQUEST: 'override:token-request',
   /** Background → Warning page: override token response */
   OVERRIDE_TOKEN_RESPONSE: 'override:token-response',
+  // ═══════════════════════════════════════════════════════════════════
+  // S9-T3: User rules (Allowlist/Blocklist) management messages
+  // ═══════════════════════════════════════════════════════════════════
+  /** Settings → Background: get all user rules */
+  GET_USER_RULES: 'user-rules:get',
+  /** Background → Settings: get all user rules result */
+  GET_USER_RULES_RESULT: 'user-rules:get-result',
+  /** Settings → Background: add a user rule */
+  ADD_USER_RULE: 'user-rules:add',
+  /** Background → Settings: add a user rule result */
+  ADD_USER_RULE_RESULT: 'user-rules:add-result',
+  /** Settings → Background: remove a user rule */
+  REMOVE_USER_RULE: 'user-rules:remove',
+  /** Background → Settings: remove a user rule result */
+  REMOVE_USER_RULE_RESULT: 'user-rules:remove-result',
+  /** Settings → Background: clear all user rules */
+  CLEAR_USER_RULES: 'user-rules:clear',
+  /** Background → Settings: clear all user rules result */
+  CLEAR_USER_RULES_RESULT: 'user-rules:clear-result',
+  /** Settings → Background: validate a domain format */
+  VALIDATE_DOMAIN: 'user-rules:validate-domain',
+  /** Background → Settings: validate domain result */
+  VALIDATE_DOMAIN_RESULT: 'user-rules:validate-domain-result',
+  // ═══════════════════════════════════════════════════════════════════
+  // S11-T3: Link Shield messages
+  // ═══════════════════════════════════════════════════════════════════
+  /** Background → Content script: batch scan results for badge colour update */
+  LINK_SHIELD_RESULTS: 'link-shield:results',
+  /** Background → Content script: single scan result for badge colour update */
+  LINK_SHIELD_RESULT_SINGLE: 'link-shield:result-single',
 } as const;
 
+// ── Risk Level Constants ──────────────────────────────────────────────────────
 
+/**
+ * S11-T3: Risk level string constants used by Link Shield and elsewhere.
+ *
+ * These are plain string values that correspond to the RiskLevel enum in
+ * the Rust core (pg-core::RiskLevel), mapped through WASM glue.
+ */
+export const RISK_LEVEL = {
+  SAFE: 'safe',
+  LOW: 'low',
+  MEDIUM: 'medium',
+  HIGH: 'high',
+  CRITICAL: 'critical',
+} as const;
+
+export type RiskLevelValue = (typeof RISK_LEVEL)[keyof typeof RISK_LEVEL];
 
 // ── Message Type Union ──────────────────────────────────────────────────────
 
@@ -448,6 +822,12 @@ export type ExtensionMessage =
   | GetHistoryResponse
   | ClearHistoryRequest
   | ClearHistoryResponse
+  // S9-T2: History stats messages
+  | GetHistoryStatsRequest
+  | GetHistoryStatsResponse
+  // S9-T4: Paginated history view messages
+  | GetHistoryPageRequest
+  | GetHistoryPageResponse
   // S7-T7: Warning page messages
   | WarningPageQueryRequest
   | WarningPageQueryResponse
@@ -457,7 +837,24 @@ export type ExtensionMessage =
   | WarningAddUserRuleResponse
   // S8-T5: Override token messages
   | OverrideTokenRequest
-  | OverrideTokenResponse;
+  | OverrideTokenResponse
+  // S9-T3: User rules (Allowlist/Blocklist) management messages
+  | GetUserRulesRequest
+  | GetUserRulesResponse
+  | AddUserRuleRequest
+  | AddUserRuleResponse
+  | RemoveUserRuleRequest
+  | RemoveUserRuleResponse
+  | ClearUserRulesRequest
+  | ClearUserRulesResponse
+  | ValidateDomainRequest
+  | ValidateDomainResponse
+  // S9-T6: Pack import messages (dev-only)
+  | PackImportRequest
+  | PackImportResponse
+  // S11-T3: Link Shield messages
+  | LinkShieldResultsMessage
+  | LinkShieldResultSingleMessage;
 
 
 // ── Message Type Version Map ────────────────────────────────────────────────
@@ -485,6 +882,12 @@ export const MESSAGE_TYPE_VERSIONS: Record<string, string> = {
   [SCAN_MESSAGE_TYPES.GET_HISTORY_RESULT]: '1.0',
   [SCAN_MESSAGE_TYPES.CLEAR_HISTORY]: '1.0',
   [SCAN_MESSAGE_TYPES.CLEAR_HISTORY_RESULT]: '1.0',
+  // S9-T2: History stats
+  [SCAN_MESSAGE_TYPES.GET_HISTORY_STATS]: '1.0',
+  [SCAN_MESSAGE_TYPES.GET_HISTORY_STATS_RESULT]: '1.0',
+  // S9-T4: Paginated history view
+  [SCAN_MESSAGE_TYPES.GET_HISTORY_PAGE]: '1.0',
+  [SCAN_MESSAGE_TYPES.GET_HISTORY_PAGE_RESULT]: '1.0',
   // S7-T6: Tab ID ping (no version — ad-hoc content script discovery)
   [SCAN_MESSAGE_TYPES.GET_TAB_ID]: '1.0',
   [SCAN_MESSAGE_TYPES.GET_TAB_ID_RESULT]: '1.0',
@@ -498,5 +901,21 @@ export const MESSAGE_TYPE_VERSIONS: Record<string, string> = {
   // S8-T5: Override token messages
   [SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_REQUEST]: '1.0',
   [SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_RESPONSE]: '1.0',
+  // S9-T3: User rules (Allowlist/Blocklist) management messages
+  [SCAN_MESSAGE_TYPES.GET_USER_RULES]: '1.0',
+  [SCAN_MESSAGE_TYPES.GET_USER_RULES_RESULT]: '1.0',
+  [SCAN_MESSAGE_TYPES.ADD_USER_RULE]: '1.0',
+  [SCAN_MESSAGE_TYPES.ADD_USER_RULE_RESULT]: '1.0',
+  [SCAN_MESSAGE_TYPES.REMOVE_USER_RULE]: '1.0',
+  [SCAN_MESSAGE_TYPES.REMOVE_USER_RULE_RESULT]: '1.0',
+  [SCAN_MESSAGE_TYPES.CLEAR_USER_RULES]: '1.0',
+  [SCAN_MESSAGE_TYPES.CLEAR_USER_RULES_RESULT]: '1.0',
+  [SCAN_MESSAGE_TYPES.VALIDATE_DOMAIN]: '1.0',
+  [SCAN_MESSAGE_TYPES.VALIDATE_DOMAIN_RESULT]: '1.0',
+  // S9-T6: Pack import messages (dev-only)
+  [SCAN_MESSAGE_TYPES.PACK_IMPORT]: '1.0',
+  [SCAN_MESSAGE_TYPES.PACK_IMPORT_RESULT]: '1.0',
+  // S11-T3: Link Shield messages
+  [SCAN_MESSAGE_TYPES.LINK_SHIELD_RESULTS]: '1.0',
+  [SCAN_MESSAGE_TYPES.LINK_SHIELD_RESULT_SINGLE]: '1.0',
 } as const;
-
