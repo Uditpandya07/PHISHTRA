@@ -7,6 +7,10 @@
  * All messages use the typed contracts from `shared/messages.ts` and pass
  * URLs as `ScannedUrlPayload` objects (no raw untyped URL strings).
  *
+ * S11-T3: Link Shield — Listens for batch scan results from the background
+ * service worker and forwards them to the LinkShield instance for badge
+ * colour updates.
+ *
  * # Privacy
  *
  * - URLs travel only as `ScannedUrlPayload` typed objects.
@@ -21,8 +25,49 @@ import { SCAN_MESSAGE_TYPES } from '../shared/messages';
 import type {
   ScanUrlRequest,
   ScanUrlResponse,
+  LinkShieldResultsMessage,
 } from '../shared/messages';
 import type { ExtractedUrlInfo } from './url-extractor';
+import type { LinkShieldResultEntry } from './link-shield-types';
+
+// ── Link Shield Callback Type ───────────────────────────────────────────────
+
+/**
+ * Callback invoked when batch scan results arrive for Link Shield badges.
+ *
+ * The content script's main entry point (index.ts) registers this callback
+ * so the LinkShield instance can update badge colours.
+ */
+export type LinkShieldResultCallback = (
+  results: readonly LinkShieldResultEntry[],
+) => void;
+
+/**
+ * The currently registered Link Shield result callback, or null.
+ * Registered by the content script entry point.
+ */
+let linkShieldCallback: LinkShieldResultCallback | null = null;
+
+/**
+ * Register the Link Shield result callback.
+ *
+ * The content script's main entry point calls this once during initialisation
+ * so the messenger can forward batch scan results to the LinkShield instance.
+ *
+ * @param callback - Function that receives LinkShieldResultEntry[].
+ */
+export function registerLinkShieldCallback(
+  callback: LinkShieldResultCallback,
+): void {
+  linkShieldCallback = callback;
+}
+
+/**
+ * Unregister the Link Shield result callback (e.g., during teardown).
+ */
+export function unregisterLinkShieldCallback(): void {
+  linkShieldCallback = null;
+}
 
 // ── Send Batch Scan Request ────────────────────────────────────────────────
 
@@ -63,6 +108,58 @@ export function sendUrlsForScanning(
       // Silently handle — extension context may be invalidated
     });
   }
+}
+
+// ── Runtime Message Listener (for incoming messages from background) ────────
+
+/**
+ * Listen for messages from the background service worker.
+ *
+ * Handles Link Shield batch result messages and any other background-to-content
+ * messages that need processing within the content script.
+ *
+ * This is called once from the content script's main initialisation point.
+ *
+ * @returns A cleanup function that removes the listener.
+ */
+export function startBackgroundMessageListener(): () => void {
+  const handler = (
+    message: unknown,
+    _sender: chrome.runtime.MessageSender,
+    _sendResponse: (response?: unknown) => void,
+  ): void => {
+    const msg = message as Record<string, unknown>;
+
+    // ── Link Shield: Batch Scan Results ────────────────────────────
+    if (msg.type === SCAN_MESSAGE_TYPES.LINK_SHIELD_RESULTS) {
+      const linkShieldMsg = message as LinkShieldResultsMessage;
+
+      if (linkShieldCallback && linkShieldMsg.results.length > 0) {
+        // Convert the wire-format results to LinkShieldResultEntry[]
+        const entries: LinkShieldResultEntry[] = linkShieldMsg.results.map(
+          (r) => ({
+            url: r.url,
+            riskLevel: r.riskLevel,
+            numericScore: r.numericScore,
+            explanation: r.explanation,
+            matchedSignalNames: [...r.matchedSignalNames],
+            normalizedHost: r.normalizedHost,
+            registrableDomain: r.registrableDomain ?? null,
+          }),
+        );
+
+        linkShieldCallback(entries);
+      }
+      return;
+    }
+  };
+
+  chrome.runtime.onMessage.addListener(handler);
+
+  // Return a cleanup function
+  return () => {
+    chrome.runtime.onMessage.removeListener(handler);
+  };
 }
 
 // ── Low-Level Message Sender ───────────────────────────────────────────────
