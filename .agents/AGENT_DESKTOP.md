@@ -59,8 +59,7 @@ apps/desktop/
 [User input: typed URL / tray action / clipboard event (opt-in) / native messaging from browser]
         ↓
 [Tauri command or background Rust service]
-        ↓
-[pg-core.scan_url(url, ScanContext)]  (linked statically)
+       [pg-core.scan_batch(urls, ScanContext)]  (High-speed batch evaluation)
         ↓
 [RiskDecision]
         ↓

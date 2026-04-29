@@ -60,13 +60,12 @@ apps/android/
   ├── ManualScannerActivity   (user types/pastes URL)
   ├── ShareTargetActivity     (Android share sheet)
   ├── QRScannerActivity       (camera QR decode → URL)
-  └── NotificationListenerService (notification URL extraction)
+  └── NotificationListenerService (Proactive URL extraction from incoming messages)
         ↓
-[JNI → pg-core.scan_url(url, ScanContext)]
+[JNI → [pg-core.scan_batch(urls, ScanContext)]  (High-speed proactive matching)
+[RiskDecision Batch Result]
         ↓
-[RiskDecision]
-        ↓
-[Result/Warning UI or Warning Notification]
+[Proactive Warning Notifications]
         ↓
 [Local storage: scan decision log (no raw URL storage by default)]
 ```

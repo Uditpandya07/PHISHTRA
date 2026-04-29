@@ -21,7 +21,7 @@ packages/ui-shared/         (leads this; other frontend agents may read but not 
 | Directory | Responsibility |
 |---|---|
 | `apps/browser-extension/src/background/` | Service worker, scan orchestration, message routing |
-| `apps/browser-extension/src/content/` | Content scripts, URL extraction from page context |
+| `apps/browser-extension/src/content/` | Content scripts, Proactive DOM observation, URL extraction, Link Shield badge injection |
 | `apps/browser-extension/src/popup/` | Extension popup scanner UI |
 | `apps/browser-extension/src/warning/` | Warning interstitial page |
 | `apps/browser-extension/src/settings/` | Settings page |
@@ -65,10 +65,20 @@ packages/ui-shared/         (leads this; other frontend agents may read but not 
                                         ↓
                               [RiskDecision]
                                         ↓
+                    ┌──────────────────────────────────────────┐
+                    │  [Proactive Path]                        │
+                    │  DOM Mutation → Batch Scan → Link Shield │
+                    └──────────────────────────────────────────┘
+                                ↓
                     ┌──────────────────────────────┐
-                    │  safe → allow                │
-                    │  medium → warn-with-continue │
-                    │  high/critical → block       │
+                    │  [Reactive Path]             │
+                    │  Navigation → Scan → Block   │
+                    └──────────────────────────────┘
+                                ↓
+                    ┌──────────────────────────────┐
+                    │  safe → allow / Green Badge  │
+                    │  medium → warn / Yellow Icon │
+                    │  high/critical → block / Red │
                     └──────────────────────────────┘
                                         ↓
                               [warning page / popup UI]

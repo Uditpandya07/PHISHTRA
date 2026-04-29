@@ -22,10 +22,10 @@ This agent owns **everything inside `crates/`** EXCEPT:
 | `pg-model` | Offline ML model abstraction (`ModelScoreProvider` trait); internal logic delegated to AI/ML agent |
 | `pg-policy` | Risk decision thresholds, precedence, override metadata |
 | `pg-explain` | Reason mapping, warning text templates |
-| `pg-core` | Orchestration API: `scan_url()`, `ScanContext`, `RiskDecision` |
+| `pg-core` | Orchestration API: `scan_url()`, `scan_batch()`, `ScanContext`, `RiskDecision` |
 | `pg-update` | Signed manifest verification, pack staging, activation, rollback |
 | `pg-storage` | Storage interfaces, local data models, retention |
-| `pg-ffi` | WASM and native FFI bindings |
+| `pg-ffi` | WASM and native FFI bindings (supporting batch exports) |
 
 ### Out of Scope
 
@@ -85,6 +85,7 @@ crates/<crate-name>/
 | Sprint 4 | Implement `pg-policy`, `pg-explain`, `pg-core.scan_url()`, golden corpus harness, benchmarks |
 | Sprint 5 | Implement `pg-update`: Ed25519 verification, pack staging, activation, rollback |
 | Sprint 6 | Implement `pg-storage`, stabilize `pg-core` API, WASM prototype, native FFI design |
+| Sprint 11 | Implement `batch_scan` in `pg-core` and `pg-ffi` for proactive link shielding performance |
 
 ---
 
