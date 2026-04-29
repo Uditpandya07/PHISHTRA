@@ -208,6 +208,23 @@ impl PolicyEngine {
             ));
         }
 
+        // S11-T1: Suspicious obfuscation signal (LeetSpeak, digit/symbol substitution)
+        // Detected by the LeetNormalizer in pg-features. Captures obfuscation that
+        // bypasses traditional homograph detection (e.g., p@ypal.com, g00gle.com).
+        // This is separate from homograph_attack because it covers ASCII-level
+        // character substitutions rather than Unicode script confusion.
+        if features.homograph.suspicious_obfuscation {
+            signals.push(self.scoring.create_signal(
+                decision::SignalSource::Homograph,
+                "suspicious_obfuscation",
+                0.75,
+                features.homograph.is_potential_homograph,
+                Some(features.homograph.leet_normalized_host.clone()),
+                "Domain uses LeetSpeak or visually obfuscated characters to impersonate a known brand",
+            ));
+        }
+
+
         // Phase 2: Evaluate precedence on rule matches
         let (precedence_entries, highest_severity, is_blocking) = match self.precedence.evaluate(rule_matches) {
             Ok(result) => result,

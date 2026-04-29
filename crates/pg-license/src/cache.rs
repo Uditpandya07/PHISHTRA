@@ -88,6 +88,7 @@ impl LicenseCache {
     /// # Example
     ///
     /// ```rust
+    /// use std::time::Duration;
     /// use web_time::Instant;
     /// use pg_license::cache::LicenseCache;
     ///
