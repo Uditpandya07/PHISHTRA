@@ -1,0 +1,156 @@
+{
+  "pack_id": "sample-rules",
+  "version": "1.0.0",
+  "schema_version": "1.0.0",
+  "description": "Sample rule pack for PhishGuard detection engine",
+  "author": "PhishGuard Engineering",
+  "rules": [
+    {
+      "id": "block-evil-phishing",
+      "type": "exact_domain",
+      "category": "official_block",
+      "severity": "critical",
+      "description": "Block known phishing domain",
+      "domain": "evil-phishing.com"
+    },
+    {
+      "id": "block-malware-host",
+      "type": "exact_domain",
+      "category": "malware_download",
+      "severity": "critical",
+      "description": "Block known malware hosting domain",
+      "domain": "malware-download.test"
+    },
+    {
+      "id": "block-free-hosting",
+      "type": "suffix_domain",
+      "category": "official_block",
+      "severity": "high",
+      "description": "Block free hosting domains often abused by phishers",
+      "suffix_domain": ".freehosting.test"
+    },
+    {
+      "id": "brand-paypal",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "critical",
+      "description": "Detect PayPal impersonation using LeetSpeak and homograph attacks",
+      "brand_name": "PayPal",
+      "keywords": ["paypal", "pay-pal", "paypall", "paypaI", "p@yp@l"],
+      "official_domains": ["paypal.com", "www.paypal.com"]
+    },
+    {
+      "id": "brand-google",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Google impersonation including LeetSpeak variants",
+      "brand_name": "Google",
+      "keywords": ["google", "g00gle", "googie", "go0gle", "goggle"],
+      "official_domains": ["google.com", "www.google.com"]
+    },
+    {
+      "id": "brand-microsoft",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Microsoft impersonation",
+      "brand_name": "Microsoft",
+      "keywords": ["microsoft", "micr0s0ft", "micros0ft"],
+      "official_domains": ["microsoft.com", "www.microsoft.com"]
+    },
+    {
+      "id": "brand-facebook",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Facebook impersonation",
+      "brand_name": "Facebook",
+      "keywords": ["facebook", "faceb00k", "facebo0k"],
+      "official_domains": ["facebook.com", "www.facebook.com"]
+    },
+    {
+      "id": "brand-apple",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Apple impersonation",
+      "brand_name": "Apple",
+      "keywords": ["apple", "appIe", "app1e", "@pple"],
+      "official_domains": ["apple.com", "www.apple.com"]
+    },
+    {
+      "id": "brand-amazon",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Amazon impersonation",
+      "brand_name": "Amazon",
+      "keywords": ["amazon", "amaz0n", "amazOn"],
+      "official_domains": ["amazon.com", "www.amazon.com"]
+    },
+    {
+      "id": "suspicious-login-tokens",
+      "type": "pattern",
+      "category": "suspicious_pattern",
+      "severity": "medium",
+      "description": "Detect suspicious login/verify tokens in hostname",
+      "pattern": "(login|signin|verify|secure|account)",
+      "match_on": "host"
+    },
+    {
+      "id": "detect-bitly-shortener",
+      "type": "pattern",
+      "category": "shortener",
+      "severity": "low",
+      "description": "Bitly URL shortener",
+      "pattern": "bit\\.ly",
+      "match_on": "host"
+    },
+    {
+      "id": "detect-tinyurl",
+      "type": "pattern",
+      "category": "shortener",
+      "severity": "low",
+      "description": "TinyURL shortener domain",
+      "pattern": "tinyurl\\.com",
+      "match_on": "host"
+    },
+    {
+      "id": "detect-t-co",
+      "type": "pattern",
+      "category": "shortener",
+      "severity": "low",
+      "description": "Twitter t.co shortener",
+      "pattern": "t\\.co",
+      "match_on": "host"
+    },
+    {
+      "id": "detect-ow-ly",
+      "type": "pattern",
+      "category": "shortener",
+      "severity": "low",
+      "description": "Ow.ly shortener (Hootsuite)",
+      "pattern": "ow\\.ly",
+      "match_on": "host"
+    },
+    {
+      "id": "leet-paypal-normalized",
+      "type": "pattern",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect LeetSpeak PayPal variants (p@ypal, paypaI, etc.)",
+      "pattern": "p[@@a4][yY][pP][@@a4][l1I]",
+      "match_on": "host"
+    },
+    {
+      "id": "leet-google-normalized",
+      "type": "pattern",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect LeetSpeak Google variants (g00gle, go0gle, etc.)",
+      "pattern": "g[0oO][0oO]g[l1I]e",
+      "match_on": "host"
+    }
+  ]
+}
