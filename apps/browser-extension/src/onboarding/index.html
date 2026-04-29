@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Welcome to PhishGuard AI</title>
+    <style>
+      /* ── Reset & Base ────────────────────────────────────────────────── */
+      *, *::before, *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Oxygen, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+        color: #1a1a2e;
+        background: #f8f9fc;
+      }
+
+      body {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem 1rem;
+      }
+
+      /* ── Utilities ───────────────────────────────────────────────────── */
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      :focus-visible {
+        outline: 3px solid #0b57d0;
+        outline-offset: 2px;
+      }
+
+      /* ── Container ───────────────────────────────────────────────────── */
+      .onboarding-container {
+        max-width: 600px;
+        width: 100%;
+        background: #ffffff;
+        border-radius: 16px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+        overflow: hidden;
+        position: relative;
+      }
+
+      /* ── Screens ─────────────────────────────────────────────────────── */
+      .screen {
+        display: none;
+        padding: 3rem 2.5rem;
+        animation: fade-in 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      .screen.active {
+        display: block;
+      }
+
+      @keyframes fade-in {
+        from { opacity: 0; transform: translateX(10px); }
+        to { opacity: 1; transform: translateX(0); }
+      }
+
+      /* ── Header ──────────────────────────────────────────────────────── */
+      .screen-header {
+        text-align: center;
+        margin-bottom: 2rem;
+      }
+
+      .screen-icon {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+        display: inline-block;
+      }
+
+      .screen-title {
+        font-size: 1.75rem;
+        font-weight: 700;
+        color: #1a1a2e;
+        margin-bottom: 0.5rem;
+      }
+
+      .screen-subtitle {
+        font-size: 1.05rem;
+        color: #4b5563;
+      }
+
+      /* ── Content Blocks ──────────────────────────────────────────────── */
+      .feature-list {
+        list-style: none;
+        margin-bottom: 2rem;
+      }
+
+      .feature-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+      }
+
+      .feature-icon {
+        font-size: 1.5rem;
+        background: #f0fdf4;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+
+      .feature-text h3 {
+        font-size: 1.1rem;
+        font-weight: 600;
+        margin-bottom: 0.25rem;
+        color: #1a1a2e;
+      }
+
+      .feature-text p {
+        font-size: 0.95rem;
+        color: #4b5563;
+      }
+
+      .permission-block {
+        background: #f8f9fc;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 1.25rem;
+        margin-bottom: 1.5rem;
+      }
+
+      .permission-block h3 {
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: #1a1a2e;
+        margin-bottom: 0.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .permission-block p {
+        font-size: 0.95rem;
+        color: #4b5563;
+      }
+
+      /* ── Actions ─────────────────────────────────────────────────────── */
+      .actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 1rem;
+        margin-top: 2rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid #e5e7eb;
+      }
+
+      .btn {
+        padding: 0.75rem 1.5rem;
+        font-size: 1rem;
+        font-weight: 600;
+        border-radius: 8px;
+        border: none;
+        cursor: pointer;
+        transition: background 0.2s, transform 0.1s;
+      }
+
+      .btn:active {
+        transform: scale(0.98);
+      }
+
+      .btn-primary {
+        background: #0b57d0;
+        color: #ffffff;
+      }
+
+      .btn-primary:hover {
+        background: #084298;
+      }
+
+      .btn-secondary {
+        background: #f3f4f6;
+        color: #1a1a2e;
+      }
+
+      .btn-secondary:hover {
+        background: #e5e7eb;
+      }
+
+      /* ── Footer ──────────────────────────────────────────────────────── */
+      .privacy-footer {
+        text-align: center;
+        font-size: 0.85rem;
+        color: #6b7280;
+        margin-top: 1.5rem;
+      }
+
+      .privacy-footer a {
+        color: #0b57d0;
+        text-decoration: none;
+      }
+
+      .privacy-footer a:hover {
+        text-decoration: underline;
+      }
+
+    </style>
+  </head>
+  <body>
+    <div class="onboarding-container" role="main">
+      
+      <!-- Screen 1: Welcome -->
+      <div id="screen-welcome" class="screen active">
+        <div class="screen-header">
+          <div class="screen-icon" aria-hidden="true">🛡️</div>
+          <h1 class="screen-title">Welcome to PhishGuard AI</h1>
+          <p class="screen-subtitle">Your local, privacy-first shield against phishing.</p>
+        </div>
+        
+        <ul class="feature-list">
+          <li class="feature-item">
+            <div class="feature-icon" aria-hidden="true">🔒</div>
+            <div class="feature-text">
+              <h3>100% Local & Private</h3>
+              <p>We analyze URLs directly on your device. Zero browsing data is collected or sent to external servers.</p>
+            </div>
+          </li>
+          <li class="feature-item">
+            <div class="feature-icon" aria-hidden="true">⚡</div>
+            <div class="feature-text">
+              <h3>Blazing Fast Detection</h3>
+              <p>Powered by WebAssembly, PhishGuard intercepts dangerous links instantly, before they load.</p>
+            </div>
+          </li>
+          <li class="feature-item">
+            <div class="feature-icon" aria-hidden="true">🚫</div>
+            <div class="feature-text">
+              <h3>No Surprises</h3>
+              <p>PhishGuard runs completely offline-first. What happens on your browser, stays on your browser.</p>
+            </div>
+          </li>
+        </ul>
+
+        <div class="actions">
+          <button id="btn-next-1" class="btn btn-primary">Continue &rarr;</button>
+        </div>
+      </div>
+
+      <!-- Screen 2: Permissions -->
+      <div id="screen-permissions" class="screen">
+        <div class="screen-header">
+          <div class="screen-icon" aria-hidden="true">🔑</div>
+          <h1 class="screen-title">How It Works</h1>
+          <p class="screen-subtitle">Transparency in the permissions we use.</p>
+        </div>
+
+        <div class="permission-block">
+          <h3><span>🌐</span> URL Scanning & Interception</h3>
+          <p>We require the <code>host permissions</code> across all websites to detect and block phishing attempts immediately when you click a link. We only scan the domain and URL string, and discard it instantly.</p>
+        </div>
+
+        <div class="permission-block">
+          <h3><span>💾</span> Local Storage</h3>
+          <p>We use the <code>storage</code> permission solely to save your local scan history and settings (like Allow/Block rules) directly to your device.</p>
+        </div>
+
+        <div class="actions">
+          <button id="btn-back-2" class="btn btn-secondary">&larr; Back</button>
+          <button id="btn-next-2" class="btn btn-primary">Continue &rarr;</button>
+        </div>
+      </div>
+
+      <!-- Screen 3: Tour -->
+      <div id="screen-tour" class="screen">
+        <div class="screen-header">
+          <div class="screen-icon" aria-hidden="true">🧭</div>
+          <h1 class="screen-title">Feature Tour</h1>
+          <p class="screen-subtitle">Get the most out of PhishGuard AI.</p>
+        </div>
+
+        <ul class="feature-list">
+          <li class="feature-item">
+            <div class="feature-icon" style="background:#fff3cd" aria-hidden="true">🎯</div>
+            <div class="feature-text">
+              <h3>Manual Popup Scanner</h3>
+              <p>Click the extension icon to quickly scan any URL without visiting it.</p>
+            </div>
+          </li>
+          <li class="feature-item">
+            <div class="feature-icon" style="background:#e0f2fe" aria-hidden="true">⚙️</div>
+            <div class="feature-text">
+              <h3>Custom Control</h3>
+              <p>Access Settings to review your scan history or configure domain allowlists and blocklists.</p>
+            </div>
+          </li>
+        </ul>
+
+        <div class="actions">
+          <button id="btn-back-3" class="btn btn-secondary">&larr; Back</button>
+          <button id="btn-finish" class="btn btn-primary">Start Browsing Safely</button>
+        </div>
+
+        <div class="privacy-footer">
+          By continuing, you agree to our <a href="#" id="link-privacy">Privacy Policy</a> (Zero Data Collection).
+        </div>
+      </div>
+
+    </div>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>
