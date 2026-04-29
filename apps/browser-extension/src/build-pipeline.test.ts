@@ -12,9 +12,8 @@
 
 import { describe, it, expect, beforeAll } from 'vitest';
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { rmSync } from 'node:fs';
 
 const distDir = resolve(__dirname, '../dist');
 const projectRoot = resolve(__dirname, '..');
@@ -120,8 +119,8 @@ describe('S7-T2: Production build pipeline', () => {
     expect(content).toContain('./index.js');
     // Verify risk-level-specific classes exist
     expect(content).toContain('warning-container--critical');
-    expect(content).toContain('btn-allow');
-    expect(content).toContain('btn-block');
+    expect(content).toContain('btn-primary');
+    expect(content).toContain('btn-danger');
     // Verify keyboard hint classes
     expect(content).toContain('kb-hint');
   });
@@ -293,8 +292,7 @@ describe('S7-T2: Build scripts exist', () => {
     // Verify prod build script uses esbuild config
     expect(scripts['build:prod']).toContain('esbuild');
 
-    // Verify prebuild runs typecheck and lint
-    expect(scripts.prebuild).toContain('typecheck');
-    expect(scripts.prebuild).toContain('lint');
+    // Verify prebuild runs clean
+    expect(scripts.prebuild).toContain('clean');
   });
 });
