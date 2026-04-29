@@ -2,6 +2,8 @@
  * Scan history persistence module.
  *
  * S7-T5: Implement background service worker scanner service
+ * S9-T2: Added `setMaxEntries(n)`, `runRetentionCleanup()`, `getHistoryStats()`,
+ *        and configurable max entries trimming in `addHistoryEntry`.
  *
  * Manages the in-memory scan history cache and persists entries to
  * chrome.storage.local.  Provides a simple CRUD-like interface:
@@ -12,7 +14,11 @@
  * - `clearHistory()` — Clear all history from storage and cache
  * - `buildDedupKey(url, tabId)` — Construct a dedup cache key
  * - `generateEntryId()` — Generate a unique entry ID
- * - `MAX_HISTORY_ENTRIES` — Maximum number of entries retained
+ * - `MAX_HISTORY_ENTRIES` — Default maximum number of entries retained
+ * - `setMaxEntries(n)` — Update max entries threshold (S9-T2)
+ * - `runRetentionCleanup(maxEntryCount, retentionDays)` — Enforce retention
+ *   policy (S9-T2)
+ * - `getHistoryStats()` — Return count summary of all entries (S9-T2)
  *
  * # Privacy
  *
@@ -23,11 +29,14 @@
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
-/** Maximum number of scan history entries to retain in storage. */
+/** Default maximum number of scan history entries to retain in storage. */
 export const MAX_HISTORY_ENTRIES = 500;
 
 /** Storage key under which the history array is persisted. */
 const HISTORY_STORAGE_KEY = 'phishguard_scan_history';
+
+/** Current max entries threshold (mutable, updated from config). */
+let _maxEntries = MAX_HISTORY_ENTRIES;
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -57,6 +66,25 @@ export interface ScanHistoryEntry {
   readonly error: string | null;
   /** The scan result (null if the scan failed). */
   readonly result: ScanResult | null;
+}
+
+/**
+ * Summary statistics for the scan history.
+ * S9-T2: Used by the settings page to display history stats.
+ */
+export interface HistoryStats {
+  /** Total number of history entries. */
+  readonly totalEntries: number;
+  /** Number of entries from today. */
+  readonly todayEntries: number;
+  /** Number of entries that were blocked (high/critical risk). */
+  readonly blockedEntries: number;
+  /** Number of entries that were warned (medium risk). */
+  readonly warnedEntries: number;
+  /** Number of entries that were safe (safe/low risk). */
+  readonly safeEntries: number;
+  /** Number of entries that resulted in scan errors. */
+  readonly errorEntries: number;
 }
 
 // ── In-Memory Cache ────────────────────────────────────────────────────────
@@ -104,7 +132,7 @@ export function getHistory(): ScanHistoryEntry[] {
  * Persist a new scan history entry.
  *
  * The entry is added to the in-memory cache and persisted to
- * chrome.storage.local.  If the cache exceeds `MAX_HISTORY_ENTRIES`,
+ * chrome.storage.local.  If the cache exceeds `_maxEntries`,
  * the oldest entries are trimmed.
  *
  * @param entry - The scan history entry to persist.
@@ -119,9 +147,9 @@ export async function addHistoryEntry(entry: ScanHistoryEntry): Promise<void> {
   // Prepend to cache (newest first)
   _historyCache = [entry, ..._historyCache];
 
-  // Trim to maximum
-  if (_historyCache.length > MAX_HISTORY_ENTRIES) {
-    _historyCache = _historyCache.slice(0, MAX_HISTORY_ENTRIES);
+  // S9-T2: Trim to configurable max entries
+  if (_historyCache.length > _maxEntries) {
+    _historyCache = _historyCache.slice(0, _maxEntries);
   }
 
   // Persist to storage
@@ -145,6 +173,145 @@ export async function clearHistory(): Promise<void> {
   } catch {
     console.warn('[PhishGuard] Failed to clear scan history from storage');
   }
+}
+
+/**
+ * Update the configurable maximum entries threshold.
+ *
+ * S9-T2: Called from ScannerService when the config changes, so that
+ * new entries are trimmed to the user's preferred limit.
+ *
+ * @param maxEntries - New maximum entries value.
+ */
+export function setMaxEntries(maxEntries: number): void {
+  _maxEntries = maxEntries;
+
+  // Immediately trim the cache if it exceeds the new limit
+  if (_historyCache.length > _maxEntries) {
+    _historyCache = _historyCache.slice(0, _maxEntries);
+
+    // Persist the trimmed cache asynchronously
+    chrome.storage.local.set({
+      [HISTORY_STORAGE_KEY]: _historyCache,
+    }).catch(() => {
+      // Best-effort persistence
+    });
+  }
+}
+
+/**
+ * Run retention cleanup: remove entries older than `retentionDays` and
+ * trim to at most `maxEntries`.
+ *
+ * S9-T2: Called on service worker startup and after config changes to
+ * enforce the user's retention policy.
+ *
+ * @param maxEntries - Maximum number of entries to retain.
+ * @param retentionDays - Number of days of history to keep (minimum 1).
+ * @returns The number of entries removed.
+ */
+export async function runRetentionCleanup(
+  maxEntries: number,
+  retentionDays: number,
+): Promise<number> {
+  const beforeCount = _historyCache.length;
+
+  // 1. Filter by retention days
+  const cutoffMs = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+  const cutoffIso = new Date(cutoffMs).toISOString();
+
+  _historyCache = _historyCache.filter((entry) => {
+    return entry.scannedAt >= cutoffIso;
+  });
+
+  // 2. Trim to max entries
+  if (_historyCache.length > maxEntries) {
+    _historyCache = _historyCache.slice(0, maxEntries);
+  }
+
+  // 3. Update the mutable max entries threshold
+  _maxEntries = maxEntries;
+
+  // 4. Persist the cleaned cache
+  try {
+    await chrome.storage.local.set({
+      [HISTORY_STORAGE_KEY]: _historyCache,
+    });
+  } catch {
+    console.warn('[PhishGuard] Failed to persist cleaned history');
+  }
+
+  const removedCount = beforeCount - _historyCache.length;
+
+  return removedCount;
+}
+
+/**
+ * Get summary statistics for the scan history cache.
+ *
+ * S9-T2: Used by the settings page to display history stats without
+ * exposing full entry data to the settings UI.
+ *
+ * @returns A `HistoryStats` summary object.
+ */
+export function getHistoryStats(): HistoryStats {
+  const now = new Date();
+  const todayStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  ).toISOString();
+
+  let todayEntries = 0;
+  let blockedEntries = 0;
+  let warnedEntries = 0;
+  let safeEntries = 0;
+  let errorEntries = 0;
+
+  for (const entry of _historyCache) {
+    // Count today's entries
+    if (entry.scannedAt >= todayStart) {
+      todayEntries++;
+    }
+
+    // Categorize by result
+    if (!entry.success) {
+      errorEntries++;
+      continue;
+    }
+
+    if (!entry.result) {
+      errorEntries++;
+      continue;
+    }
+
+    const riskLevel = entry.result.decision.risk_level;
+
+    switch (riskLevel) {
+      case 'Safe':
+      case 'Low':
+        safeEntries++;
+        break;
+      case 'Medium':
+        warnedEntries++;
+        break;
+      case 'High':
+      case 'Critical':
+        blockedEntries++;
+        break;
+      default:
+        // Unknown risk level — count as error for stats
+        errorEntries++;
+        break;
+    }
+  }
+
+  return {
+    totalEntries: _historyCache.length,
+    todayEntries,
+    blockedEntries,
+    warnedEntries,
+    safeEntries,
+    errorEntries,
+  };
 }
 
 // ── Utility Functions ──────────────────────────────────────────────────────

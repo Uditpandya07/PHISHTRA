@@ -32,12 +32,29 @@
  *
  * All public methods are safe to call concurrently.  Internal state
  * mutations are serialized via async/await patterns.
+ *
+ * S9-T2: Added respect for `recordHistory` config to skip history logging
+ * when disabled. Added `runRetentionCleanup()` to enforce retention days
+ * and max history entries settings.
+ *
+ * S9-T5: Implement history retention controls — automatic cleanup on
+ * extension startup and after each scan. Diagnostically logs the number
+ * of purged entries for monitoring retention behavior.
  */
-import { initWasm, scanUrl, isWasmReady, getDegradationMessage } from '../wasm/index';
-import type { ScanOutcome } from '../wasm/wasm-types';
+import { initWasm, scanUrl, batchScanUrl, isWasmReady, getDegradationMessage, loadPackWasm, loadRulesJsonWasm } from '../wasm/index';
+
+import type { ScanOutcome, BatchScanResult, BatchScanEntry } from '../wasm/wasm-types';
 import { WasmErrorType, RiskLevel } from '../wasm/wasm-types';
 import type { ScannerConfig } from './scanner-config';
-import { DEFAULT_SCANNER_CONFIG, SCANNER_CONFIG_STORAGE_KEY, SCANNER_CONFIG_UPDATED_KEY } from './scanner-config';
+import {
+  DEFAULT_SCANNER_CONFIG,
+  SCANNER_CONFIG_STORAGE_KEY,
+  SCANNER_CONFIG_UPDATED_KEY,
+  
+  
+  
+  
+} from './scanner-config';
 import type { ScanHistoryEntry } from './scan-history';
 import * as scanHistory from './scan-history';
 
@@ -72,6 +89,13 @@ export class ScannerService {
 
   /** Promise for pending initialization (prevents concurrent re-init). */
   private _initPromise: Promise<boolean> | null = null;
+
+  /**
+   * Whether rule packs have been loaded into the WASM engine.
+   * S9-T7: Tracked separately from WASM init to fix "Empty Brain" bug.
+   * WASM may be ready but packs not yet loaded on first scan attempt.
+   */
+  private _packsLoaded = false;
 
   // ── Singleton ──────────────────────────────────────────────────────────
 
@@ -124,6 +148,14 @@ export class ScannerService {
 
         // 2. Preload the scan history into the in-memory cache
         await scanHistory.loadHistory();
+
+        // S9-T5: Run retention cleanup on startup to enforce retention policy.
+        // This removes entries older than `historyRetentionDays` and trims
+        // to `maxHistoryEntries` before any scans occur.  Fire-and-forget
+        // so initialization is not blocked by a potentially large cleanup.
+        this._runRetentionCleanup().catch((err: unknown) => {
+          console.warn('[PhishGuard] Startup retention cleanup failed:', err);
+        });
 
         // 3. Start listening for tab update events (for auto-scanning)
         this._startTabListeners();
@@ -225,6 +257,63 @@ export class ScannerService {
       }
     }
 
+    // ── Ensure rule packs are loaded into WASM engine ────────────────────
+    // This runs EVERY time on first scan after WASM init (tracked by _packsLoaded).
+    // S9-T7: Moved pack loading OUT of the !isWasmReady() guard so it always runs
+    // after WASM is confirmed ready. Previously, pack loading was inside the guard,
+    // meaning it only ran when WASM had JUST been initialized. On subsequent calls
+    // (where WASM was already ready), pack loading was skipped entirely, leaving
+    // the rule matcher empty ("Empty Brain" bug).
+    //
+    // S11-T1: Now loads BOTH the signed pack (for verification/compatibility)
+    // AND the comprehensive sample-rules.json (16 rules with brand impersonation,
+    // LeetSpeak patterns, shorteners, etc.) into the WASM engine via loadRulesJsonWasm.
+    // This solves the "Empty Brain" issue where only 1 rule existed in the runtime.
+    if (!this._packsLoaded) {
+      try {
+        // 1. Load verified signed packs via the pack management subsystem
+        const { loadBundledPacks, getPackById } = await import('../packs/index');
+        const status = await loadBundledPacks(false);
+        let packCount = status.activePackCount;
+        for (const meta of status.activePacks) {
+          const pack = await getPackById(meta.pack_id);
+          if (pack) {
+            loadPackWasm(pack.raw_data);
+          }
+        }
+
+        // 2. Also load the comprehensive sample-rules.json into WASM engine.
+        //    This JSON has 16 rules covering exact_domain, brand_impersonation,
+        //    suffix_domain, pattern (LeetSpeak variants, shorteners, etc.).
+        //    It uses loadRulesJsonWasm() which calls the Rust load_rules_json()
+        //    that accepts the raw RulePack JSON format directly.
+        try {
+          const rulesUrl = chrome.runtime.getURL('assets/packs/sample-rules.json');
+          const response = await fetch(rulesUrl);
+          if (response.ok) {
+            const rulesJson = await response.text();
+            loadRulesJsonWasm(rulesJson);
+            packCount += 1;
+            if (this._config.debugMode) {
+              console.log('[PhishGuard] Loaded comprehensive sample-rules.json into WASM engine');
+            }
+          } else {
+            console.warn(`[PhishGuard] Failed to fetch sample-rules.json: HTTP ${response.status}`);
+          }
+        } catch (rulesErr) {
+          console.warn('[PhishGuard] Failed to load sample-rules.json:', rulesErr);
+        }
+
+        this._packsLoaded = true;
+        if (this._config.debugMode) {
+          console.log(`[PhishGuard] Loaded ${packCount} packs into WASM engine`);
+        }
+      } catch (err) {
+        console.error('[PhishGuard] Failed to load packs into WASM engine:', err);
+      }
+    }
+
+
     // ── Perform the scan ────────────────────────────────────────────────
     const startTime = performance.now();
     const outcome = await scanUrl(url, context);
@@ -239,26 +328,41 @@ export class ScannerService {
       });
     }
 
-    // ── Record in history ────────────────────────────────────────────────
-    const historyEntry: ScanHistoryEntry = {
-      id: scanHistory.generateEntryId(),
-      inputUrl: url,
-      normalizedHost: outcome.ok
-        ? outcome.result.decision.normalized_host
-        : new URL(url).hostname,
-      tabId,
-      dedupKey,
-      scannedAt: new Date().toISOString(),
-      scanDurationMs,
-      success: outcome.ok,
-      error: outcome.ok ? null : outcome.error,
-      result: outcome.ok ? outcome.result : null,
-    };
+    // ── Record in history (S9-T2: respect recordHistory config) ──────────
+    if (this._config.recordHistory || tabId === 0) {
+      const historyEntry: ScanHistoryEntry = {
+        id: scanHistory.generateEntryId(),
+        inputUrl: url,
+        normalizedHost: outcome.ok
+          ? outcome.result.decision.normalized_host
+          : new URL(url).hostname,
+        tabId,
+        dedupKey,
+        scannedAt: new Date().toISOString(),
+        scanDurationMs,
+        success: outcome.ok,
+        error: outcome.ok ? null : outcome.error,
+        result: outcome.ok ? outcome.result : null,
+      };
 
-    // Fire-and-forget — persist history; don't block the response.
-    scanHistory.addHistoryEntry(historyEntry).catch((err: unknown) => {
-      console.warn('[PhishGuard] Failed to persist scan history:', err);
-    });
+      // Fire-and-forget — persist history; don't block the response.
+      scanHistory.addHistoryEntry(historyEntry).catch((err: unknown) => {
+        console.warn('[PhishGuard] Failed to persist scan history:', err);
+      });
+
+      // S9-T5: Run retention cleanup after each scan to enforce the
+      // configured retention policy.  This removes entries older than
+      // `historyRetentionDays` and trims to `maxHistoryEntries` so
+      // storage usage remains bounded.  Fire-and-forget to avoid
+      // delaying the scan response.
+      this._runRetentionCleanup().catch((err: unknown) => {
+        console.warn('[PhishGuard] Post-scan retention cleanup failed:', err);
+      });
+    } else if (this._config.debugMode) {
+      console.log(
+        '[PhishGuard] History recording is disabled — skipping history entry',
+      );
+    }
 
     if (this._config.debugMode) {
       const risk = outcome.ok
@@ -272,6 +376,201 @@ export class ScannerService {
     }
 
     return outcome;
+  }
+
+  // ── Batch Scan ──────────────────────────────────────────────────────────
+
+  /**
+   * Scan multiple URLs in a single WASM batch call.
+   *
+   * This is the primary API for proactive link shielding (S11-T2),
+   * enabling the extension to scan 20+ links in a single WASM call
+   * with minimal overhead (<150ms for typical batches).
+   *
+   * Batch scanning uses the WASM `scan_batch_wasm` function which
+   * processes all URLs in a single WASM FFI call, dramatically reducing
+   * overhead compared to calling `scanUrl()` N times individually.
+   *
+   * Each URL is scanned independently — a failure on one URL does NOT
+   * abort the batch. Results are returned for all entries.
+   *
+   * The dedup cache is NOT consulted for batch scans, since the batch
+   * is typically used for proactive DOM scanning where many URLs are
+   * discovered simultaneously and none have been scanned before.
+   *
+   * History recording respects the `recordHistory` config flag.
+   *
+   * @param entries - Array of { url: string, context: number } entries
+   *                   to scan in the batch.
+   * @returns A BatchScanResult with individual results, timing info,
+   *          and aggregate success/error counts.
+   */
+  public async scanBatch(
+    entries: BatchScanEntry[],
+  ): Promise<BatchScanResult> {
+    // Guard: scanning disabled
+    if (!this._config.scanEnabled) {
+      return {
+        results: entries.map(() => ({
+          ok: false as const,
+          error: 'URL scanning is disabled in PhishGuard settings',
+          errorType: WasmErrorType.Policy,
+        })),
+        total_duration_ms: 0,
+        success_count: 0,
+        error_count: entries.length,
+      };
+    }
+
+    // Guard: empty input
+    if (!entries || entries.length === 0) {
+      return {
+        results: [],
+        total_duration_ms: 0,
+        success_count: 0,
+        error_count: 0,
+      };
+    }
+
+    // ── Wait for WASM ──────────────────────────────────────────────────
+    if (!isWasmReady()) {
+      const wasmLoaded = await initWasm();
+      if (!wasmLoaded) {
+        return {
+          results: entries.map(() => ({
+            ok: false as const,
+            error: getDegradationMessage(),
+            errorType: WasmErrorType.Internal,
+          })),
+          total_duration_ms: 0,
+          success_count: 0,
+          error_count: entries.length,
+        };
+      }
+    }
+
+    // ── Ensure rule packs are loaded into WASM engine ──────────────────
+    if (!this._packsLoaded) {
+      try {
+        const { loadBundledPacks, getPackById } = await import('../packs/index');
+        const status = await loadBundledPacks(false);
+        let packCount = status.activePackCount;
+        for (const meta of status.activePacks) {
+          const pack = await getPackById(meta.pack_id);
+          if (pack) {
+            loadPackWasm(pack.raw_data);
+          }
+        }
+
+        try {
+          const rulesUrl = chrome.runtime.getURL('assets/packs/sample-rules.json');
+          const response = await fetch(rulesUrl);
+          if (response.ok) {
+            const rulesJson = await response.text();
+            loadRulesJsonWasm(rulesJson);
+            packCount += 1;
+          }
+        } catch {
+          // Non-fatal — sample rules may not be available
+        }
+
+        this._packsLoaded = true;
+      } catch (err) {
+        console.error('[PhishGuard] Failed to load packs for batch scan:', err);
+      }
+    }
+
+    // ── Perform the batch scan ─────────────────────────────────────────
+    const startTime = performance.now();
+    const result = await batchScanUrl(entries);
+    const totalDurationMs = Math.round(performance.now() - startTime);
+
+    // ── Record results in history (if enabled) ─────────────────────────
+    if (this._config.recordHistory) {
+      for (let i = 0; i < result.results.length && i < entries.length; i++) {
+        const entryResult = result.results[i]!;
+        const entry = entries[i]!;
+
+        // Build a dedup key for each result using the tab context
+        const dedupKey = scanHistory.buildDedupKey(entry.url, 0);
+
+        let normalizedHost: string;
+        let success: boolean;
+        let error: string | null;
+        if (entryResult.ok) {
+          normalizedHost = entryResult.result.decision.normalized_host;
+          success = true;
+          error = null;
+        } else {
+          normalizedHost = new URL(entry.url).hostname;
+          success = false;
+          error = entryResult.error;
+        }
+
+        const historyEntry: ScanHistoryEntry = {
+          id: scanHistory.generateEntryId(),
+          inputUrl: entry.url,
+          normalizedHost,
+          tabId: 0,
+          dedupKey,
+          scannedAt: new Date().toISOString(),
+          scanDurationMs: totalDurationMs, // Approximate per-entry time
+          success,
+          error,
+          result: entryResult.ok ? entryResult.result : null,
+        };
+
+        // Fire-and-forget persistence
+        scanHistory.addHistoryEntry(historyEntry).catch(() => {
+          // Non-fatal
+        });
+      }
+    }
+
+    if (this._config.debugMode) {
+      console.log(
+        `[PhishGuard] Batch scan: ${result.results.length} URLs, ` +
+        `${result.success_count} success, ${result.error_count} errors, ` +
+        `${result.total_duration_ms}ms WASM, ${totalDurationMs}ms total`,
+      );
+    }
+
+    // Return the result with total wall-clock duration
+    return {
+      ...result,
+      total_duration_ms: totalDurationMs,
+    };
+  }
+
+  // ── Batch Scan (sync convenience, no dedup, minimal overhead) ────────
+
+  /**
+   * Quick batch scan that skips dedup and pack checks.
+   *
+   * This is a lower-overhead variant intended for content scripts that
+   * have already verified WASM readiness and pack loading. It calls
+   * directly into the WASM batch API without re-checking packs or
+   * validating config — the caller is responsible for those guards.
+   *
+   * Used internally by the proactive DOM scanner (S11-T1) for
+   * re-scanning links after DOM mutations.
+   *
+   * @param entries - Array of { url: string, context: number } entries.
+   * @returns A BatchScanResult.
+   */
+  public async scanBatchFast(
+    entries: BatchScanEntry[],
+  ): Promise<BatchScanResult> {
+    if (!entries || entries.length === 0) {
+      return {
+        results: [],
+        total_duration_ms: 0,
+        success_count: 0,
+        error_count: 0,
+      };
+    }
+
+    return batchScanUrl(entries);
   }
 
   // ── Load Pack ──────────────────────────────────────────────────────────
@@ -315,6 +614,20 @@ export class ScannerService {
       console.log(
         `[PhishGuard] Pack loaded via ScannerService: ${pack.pack_id}@${pack.version}`,
       );
+    }
+    
+    // Pass the pack to WASM
+    try {
+      if (isWasmReady()) {
+        loadPackWasm(packData);
+        if (this._config.debugMode) {
+          console.log(`[PhishGuard] Pack loaded into WASM engine`);
+        }
+      } else {
+        console.warn(`[PhishGuard] WASM not ready, could not load pack into engine`);
+      }
+    } catch (err) {
+      console.error(`[PhishGuard] Failed to load pack into WASM:`, err);
     }
   }
 
@@ -471,5 +784,42 @@ export class ScannerService {
     } catch {
       // Storage read failed — use defaults silently
     }
+  }
+
+  // ── S9-T5: History Retention Cleanup ──────────────────────────────────
+
+  /**
+   * Run retention cleanup against the history cache using the current
+   * scanner configuration.
+   *
+   * Enforces two policies:
+   * 1. **Time-based retention**: Entries older than `historyRetentionDays`
+   *    are removed.
+   * 2. **Count-based retention**: If total entries exceed `maxHistoryEntries`,
+   *    the oldest entries are trimmed to stay within the limit.
+   *
+   * This method is called:
+   * - On extension startup (fire-and-forget from `initialize()`)
+   * - After each scan (fire-and-forget from `scanUrl()`)
+   *
+   * The number of purged entries is logged at info level so operators and
+   * developers can monitor retention behaviour.
+   *
+   * @returns The number of entries removed by the cleanup.
+   */
+  private async _runRetentionCleanup(): Promise<number> {
+    const removedCount = await scanHistory.runRetentionCleanup(
+      this._config.maxHistoryEntries,
+      this._config.historyRetentionDays,
+    );
+
+    if (removedCount > 0 || this._config.debugMode) {
+      console.log(
+        `[PhishGuard] History retention cleanup: ${removedCount} entr${removedCount === 1 ? 'y' : 'ies'} purged ` +
+        `(maxAge=${this._config.historyRetentionDays}d, maxEntries=${this._config.maxHistoryEntries})`,
+      );
+    }
+
+    return removedCount;
   }
 }

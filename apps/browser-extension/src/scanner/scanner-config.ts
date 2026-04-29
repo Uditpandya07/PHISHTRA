@@ -2,6 +2,8 @@
  * Scanner configuration types, defaults, and storage keys.
  *
  * S7-T5: Implement background service worker scanner service
+ * S9-T2: Extended with settings page fields — recordHistory, enableNotifications,
+ *        enableContentScript, historyRetentionDays, maxHistoryEntries.
  *
  * Defines the shape of the `ScannerConfig` object that controls how the
  * scanner behaves (auto-scan, thresholds, debugging, deduplication).
@@ -12,6 +14,26 @@
  * - No configuration data is transmitted to any external server.
  */
 import { RiskLevel } from '../wasm/wasm-types';
+
+// ── Constants ──────────────────────────────────────────────────────────────
+
+/** Minimum allowed history retention days. */
+export const MIN_RETENTION_DAYS = 1;
+
+/** Maximum allowed history retention days. */
+export const MAX_RETENTION_DAYS = 90;
+
+/** Default history retention days. */
+export const DEFAULT_RETENTION_DAYS = 30;
+
+/** Minimum allowed max history entries. */
+export const MIN_HISTORY_ENTRIES = 10;
+
+/** Maximum allowed max history entries. */
+export const MAX_HISTORY_ENTRIES = 2000;
+
+/** Default max history entries. */
+export const DEFAULT_MAX_HISTORY_ENTRIES = 500;
 
 // ── ScannerConfig ──────────────────────────────────────────────────────────
 
@@ -27,6 +49,25 @@ export interface ScannerConfig {
 
   /** Automatically scan links discovered on pages via content script. */
   readonly autoScanLinks: boolean;
+
+  /**
+   * Whether to record scan results in the local history log.
+   * S9-T2: Settings page toggle.
+   */
+  readonly recordHistory: boolean;
+
+  /**
+   * Whether to show browser notifications for risky scan results.
+   * S9-T2: Settings page toggle.
+   */
+  readonly enableNotifications: boolean;
+
+  /**
+   * Whether content scripts should extract and send URLs from pages
+   * for automatic scanning.
+   * S9-T2: Settings page toggle.
+   */
+  readonly enableContentScript: boolean;
 
   /**
    * The risk level at which the scanner should block navigation.
@@ -50,6 +91,22 @@ export interface ScannerConfig {
 
   /** Enable verbose debug console logging. */
   readonly debugMode: boolean;
+
+  /**
+   * Number of days to retain scan history entries.
+   * Entries older than this are cleaned up on startup and after each scan.
+   * Valid range: MIN_RETENTION_DAYS (1) to MAX_RETENTION_DAYS (90).
+   * S9-T2: Settings page slider.
+   */
+  readonly historyRetentionDays: number;
+
+  /**
+   * Maximum number of scan history entries to retain.
+   * When exceeded, oldest entries are removed first.
+   * Valid range: MIN_HISTORY_ENTRIES (10) to MAX_HISTORY_ENTRIES (2000).
+   * S9-T2: Settings page dropdown.
+   */
+  readonly maxHistoryEntries: number;
 }
 
 // ── Default Configuration ──────────────────────────────────────────────────
@@ -58,11 +115,16 @@ export const DEFAULT_SCANNER_CONFIG: ScannerConfig = {
   scanEnabled: true,
   autoScanPages: true,
   autoScanLinks: true,
+  recordHistory: true,
+  enableNotifications: false,
+  enableContentScript: true,
   blockThreshold: RiskLevel.High,
   warnOnMedium: true,
   allowOverride: true,
   dedupIntervalMs: 30_000, // 30 seconds
   debugMode: false,
+  historyRetentionDays: DEFAULT_RETENTION_DAYS,
+  maxHistoryEntries: DEFAULT_MAX_HISTORY_ENTRIES,
 };
 
 // ── Storage Keys ───────────────────────────────────────────────────────────

@@ -30,6 +30,41 @@ export interface UserRule {
 
 let _rulesCache: UserRule[] | null = null;
 
+// ── Storage Sync ───────────────────────────────────────────────────────────
+// S10-T6: Listen for storage changes to keep in-memory cache in sync.
+// Without this, rules added via the popup are invisible to the background
+// script until the service worker restarts.
+
+/**
+ * Initialize the chrome.storage.onChanged listener that synchronises the
+ * in-memory rule cache with external writes (e.g. from the popup).
+ *
+ * Safe to call multiple times — the listener registration is idempotent
+ * (Chrome deduplicates identical listeners).
+ */
+let _syncInitialized = false;
+
+export function initUserRulesSync(): void {
+  if (_syncInitialized) return;
+  _syncInitialized = true;
+
+  chrome.storage.onChanged.addListener(
+    (
+      changes: Record<string, chrome.storage.StorageChange>,
+      areaName: 'sync' | 'local' | 'managed' | 'session',
+    ) => {
+      if (areaName !== 'local') return;
+
+      const change = changes[USER_RULES_STORAGE_KEY];
+      if (!change) return;
+
+      // Update the in-memory cache from the new stored value
+      const newValue = change.newValue as UserRule[] | undefined;
+      _rulesCache = Array.isArray(newValue) ? newValue : [];
+    },
+  );
+}
+
 // ── Public API ─────────────────────────────────────────────────────────────
 
 /**
