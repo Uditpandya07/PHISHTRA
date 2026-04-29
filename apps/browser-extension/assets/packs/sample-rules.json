@@ -1,0 +1,73 @@
+{
+  "pack_id": "phishguard-rules-v1-builtin-flat",
+  "version": "1.0.0",
+  "schema_version": "1.0.0",
+  "description": "Built-in PhishGuard detection rules (flat JSON)",
+  "rules": [
+    {
+      "id": "block-test-phish",
+      "type": "exact_domain",
+      "category": "malware_download",
+      "severity": "critical",
+      "description": "Test phishing domain for verification",
+      "domain": "test-phish.com"
+    },
+    {
+      "id": "brand-paypal",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect PayPal brand impersonation",
+      "brand_name": "PayPal",
+      "keywords": ["paypal", "pay-pal", "paypall", "paypai", "paypa1"],
+      "official_domains": ["paypal.com", "paypal.me", "paypal-mktg.com"]
+    },
+    {
+      "id": "brand-google",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Google brand impersonation",
+      "brand_name": "Google",
+      "keywords": ["google", "g00gle", "googie", "go0gle"],
+      "official_domains": ["google.com", "googleapis.com", "google-analytics.com", "googletagmanager.com"]
+    },
+    {
+      "id": "brand-microsoft",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Microsoft brand impersonation",
+      "brand_name": "Microsoft",
+      "keywords": ["microsoft", "ms", "office365", "outlook", "m365"],
+      "official_domains": ["microsoft.com", "office.com", "office365.com", "live.com", "outlook.com"]
+    },
+    {
+      "id": "suspicious-login-path",
+      "type": "pattern",
+      "category": "suspicious_pattern",
+      "severity": "medium",
+      "description": "Path contains common login/verify/secure keywords",
+      "pattern": "(login|signin|verify|authenticate|secure|account|update|confirm|password)",
+      "match_on": "path"
+    },
+    {
+      "id": "suspicious-urgent-path",
+      "type": "pattern",
+      "category": "suspicious_pattern",
+      "severity": "medium",
+      "description": "Path contains urgency or scare-tactic keywords",
+      "pattern": "(urgent|suspended|limited|restricted|unusual|unauthorized|securityalert)",
+      "match_on": "path"
+    },
+    {
+      "id": "suspicious-download-exe",
+      "type": "pattern",
+      "category": "malware_download",
+      "severity": "high",
+      "description": "Path ends with executable file extension",
+      "pattern": "\\.(exe|msi|bat|cmd|vbs|ps1|scr|com)$",
+      "match_on": "path"
+    }
+  ]
+}
