@@ -47,7 +47,7 @@ use wasm_bindgen::prelude::*;
 
 use pg_core::context::ScanContext;
 use pg_core::errors::ScanError;
-use pg_core::models::ScannerConfig;
+use pg_core::models::{BatchScanInput, ScannerConfig};
 use pg_core::scanner::Scanner;
 use pg_model::NoModelScoreProvider;
 use pg_policy::{PolicyConfig, PolicyEngine};
@@ -104,6 +104,89 @@ pub fn init_scanner() -> Result<(), JsValue> {
 
     Ok(())
 }
+
+/// Load a signed rule pack into the scanner.
+///
+/// Compiles the provided JSON pack data and re-initialises the scanner
+/// to use the new rule set.
+///
+/// Accepts the internal `RulePack` format:
+/// ```json
+/// {
+///   "pack_id": "sample-rules",
+///   "version": "1.0.0",
+///   "schema_version": "1.0.0",
+///   "rules": [...]
+/// }
+/// ```
+#[wasm_bindgen]
+pub fn load_pack(pack_json: &str) -> Result<(), JsValue> {
+    match pg_rules::compile_rules(pack_json) {
+        Ok(ruleset) => {
+            let config = ScannerConfig::default();
+            let policy = PolicyEngine::new(PolicyConfig::default());
+            let mut rule_matcher = pg_rules::RuleMatcher::new();
+            rule_matcher.activate(ruleset);
+            let scanner = Scanner::new(config, policy, Some(rule_matcher), NoModelScoreProvider);
+            
+            unsafe {
+                SCANNER = Some(scanner);
+            }
+            Ok(())
+        }
+        Err(e) => {
+            let error_json = format!(
+                r#"{{"error":"failed to compile pack: {}","error_type":"Internal"}}"#,
+                e
+            );
+            Err(JsValue::from_str(&error_json))
+        }
+    }
+}
+
+/// Load a raw rules JSON array into the scanner.
+///
+/// This function accepts a JSON object in the `RulePack` format directly
+/// without requiring the signed manifest wrapper. This is used by the
+/// extension to pass rule content after it has been extracted from the
+/// signed pack storage format.
+///
+/// Accepts:
+/// ```json
+/// {
+///   "pack_id": "sample-rules",
+///   "version": "1.0.0",
+///   "schema_version": "1.0.0",
+///   "rules": [
+///     {"id": "block-evil", "type": "exact_domain", "category": "official_block", ...}
+///   ]
+/// }
+/// ```
+#[wasm_bindgen]
+pub fn load_rules_json(rules_json: &str) -> Result<(), JsValue> {
+    match pg_rules::compile_rules(rules_json) {
+        Ok(ruleset) => {
+            let config = ScannerConfig::default();
+            let policy = PolicyEngine::new(PolicyConfig::default());
+            let mut rule_matcher = pg_rules::RuleMatcher::new();
+            rule_matcher.activate(ruleset);
+            let scanner = Scanner::new(config, policy, Some(rule_matcher), NoModelScoreProvider);
+            
+            unsafe {
+                SCANNER = Some(scanner);
+            }
+            Ok(())
+        }
+        Err(e) => {
+            let error_json = format!(
+                r#"{{"error":"failed to compile rules: {}","error_type":"Internal"}}"#,
+                e
+            );
+            Err(JsValue::from_str(&error_json))
+        }
+    }
+}
+
 
 /// Scan a URL and return the result as a JSON string.
 ///
@@ -193,6 +276,84 @@ pub fn scan_url(input: &str, context: u8) -> JsValue {
             });
             JsValue::from_str(&error_json.to_string())
         }
+    }
+}
+
+/// Scan multiple URLs in a single WASM call (batch mode).
+///
+/// Accepts a JSON-encoded `BatchScanInput`:
+///
+/// ```json
+/// {
+///   "entries": [
+///     {"url": "https://example.com", "context": 1},
+///     {"url": "https://phish.test", "context": 1}
+///   ]
+/// }
+/// ```
+///
+/// Returns a JSON-encoded `BatchScanResult`:
+///
+/// ```json
+/// {
+///   "results": [
+///     {"ok": true, "result": { ... }},
+///     {"ok": false, "error": "..."}
+///   ],
+///   "total_duration_ms": 42,
+///   "success_count": 1,
+///   "error_count": 1
+/// }
+/// ```
+///
+/// Each URL is scanned independently. A failure on one URL does NOT
+/// abort the batch — the remaining URLs are still scanned.
+///
+/// This is the primary API for proactive link shielding (S11-T2),
+/// enabling the extension to scan 20+ links in a single WASM call
+/// with minimal overhead.
+#[wasm_bindgen]
+#[allow(static_mut_refs)]
+pub fn scan_batch_wasm(batch_json: &str) -> JsValue {
+    let scanner = unsafe { SCANNER.as_ref() };
+
+    let result = match scanner {
+        Some(s) => {
+            // Parse the batch input JSON
+            match serde_json::from_str::<BatchScanInput>(batch_json) {
+                Ok(batch) => {
+                    let batch_result = s.scan_batch(&batch);
+                    Ok(batch_result)
+                }
+                Err(e) => {
+                    let error_json = format!(
+                        r#"{{"error":"invalid batch JSON: {}","error_type":"InputInvalid"}}"#,
+                        e
+                    );
+                    return JsValue::from_str(&error_json);
+                }
+            }
+        }
+        None => {
+            let error_json = r#"{"error":"scanner not initialised","error_type":"Internal"}"#;
+            return JsValue::from_str(error_json);
+        }
+    };
+
+    match result {
+        Ok(batch_result) => {
+            match serde_json::to_string(&batch_result) {
+                Ok(json) => JsValue::from_str(&json),
+                Err(e) => {
+                    let error_json = format!(
+                        r#"{{"error":"serialization failed: {}","error_type":"Internal"}}"#,
+                        e
+                    );
+                    JsValue::from_str(&error_json)
+                }
+            }
+        }
+        Err(json) => JsValue::from_str(&json),
     }
 }
 

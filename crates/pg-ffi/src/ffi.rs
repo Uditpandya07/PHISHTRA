@@ -15,7 +15,8 @@
 //!
 //! # Memory Ownership
 //!
-//! - `pg_scan_url` and `pg_version` allocate memory for the returned string.
+//! - `pg_scan_url`, `pg_scan_batch`, and `pg_version` allocate memory for the
+//!   returned string.
 //! - The caller MUST call `pg_free_string` to release this memory.
 //! - All other functions do not allocate heap memory.
 //! - Input string pointers are not retained after the function returns.
@@ -49,6 +50,14 @@
 //!     printf("Result: %s\n", scan_result);
 //!     pg_free_string(scan_result);
 //!
+//!     // Batch scan multiple URLs (S11-T2)
+//!     char* batch_result = pg_scan_batch(
+//!         "[{\"url\":\"https://example.com\",\"context\":1},"
+//!         "{\"url\":\"https://phish.test\",\"context\":1}]"
+//!     );
+//!     printf("Batch Result: %s\n", batch_result);
+//!     pg_free_string(batch_result);
+//!
 //!     return 0;
 //! }
 //! ```
@@ -59,7 +68,7 @@ use std::sync::Mutex;
 
 use pg_core::context::ScanContext;
 use pg_core::errors::ScanError;
-use pg_core::models::ScannerConfig;
+use pg_core::models::{BatchScanInput, ScannerConfig};
 use pg_core::scanner::Scanner;
 use pg_model::NoModelScoreProvider;
 use pg_policy::{PolicyConfig, PolicyEngine};
@@ -80,9 +89,9 @@ static SCANNER: Mutex<Option<Scanner<NoModelScoreProvider>>> = Mutex::new(None);
 
 /// Initialise the scanner with default configuration.
 ///
-/// Must be called once before any `pg_scan_url` or `pg_load_pack` calls.
-/// This function is idempotent — calling it multiple times is safe and
-/// re-initialises the scanner.
+/// Must be called once before any `pg_scan_url`, `pg_scan_batch`, or
+/// `pg_load_pack` calls. This function is idempotent — calling it multiple
+/// times is safe and re-initialises the scanner.
 ///
 /// # Returns
 ///
@@ -167,11 +176,105 @@ pub extern "C" fn pg_scan_url(input: *const c_char, context: u8) -> *mut c_char 
     }
 }
 
-/// Free a string previously allocated by `pg_scan_url` or `pg_version`.
+/// Scan multiple URLs in a single batch call (S11-T2).
+///
+/// Accepts a JSON-encoded array of batch entries:
+///
+/// ```json
+/// [
+///   {"url": "https://example.com", "context": 1},
+///   {"url": "https://phish.test", "context": 1}
+/// ]
+/// ```
+///
+/// Returns a JSON-encoded `BatchScanResult`:
+///
+/// ```json
+/// {
+///   "results": [
+///     {"ok": true, "result": {...}},
+///     {"ok": false, "error": "..."}
+///   ],
+///   "total_duration_ms": 42,
+///   "success_count": 1,
+///   "error_count": 1
+/// }
+/// ```
+///
+/// Each URL is scanned independently. A failure on one URL does NOT abort
+/// the batch — the remaining URLs are still scanned. Results are returned
+/// in the same order as the input entries.
+///
+/// The caller must free the returned string via `pg_free_string`.
+///
+/// # Parameters
+///
+/// * `batch_json` — Null-terminated UTF-8 JSON string containing a
+///   `BatchScanInput` payload (`{"entries": [...]}`).
+///
+/// # Returns
+///
+/// A null-terminated UTF-8 JSON string containing the `BatchScanResult`.
+/// On error, returns a JSON object with `"error"` and `"error_type"` fields.
+///
+/// Returns a null pointer if the scanner is not initialised or if
+/// memory allocation fails.
+#[no_mangle]
+pub extern "C" fn pg_scan_batch(batch_json: *const c_char) -> *mut c_char {
+    if batch_json.is_null() {
+        return error_string_to_ptr("Batch JSON pointer is null", "InputInvalid");
+    }
+
+    // Convert C string to Rust &str
+    let batch_str = match unsafe { CStr::from_ptr(batch_json) }.to_str() {
+        Ok(s) => s,
+        Err(_) => {
+            return error_string_to_ptr("Batch JSON is not valid UTF-8", "InputInvalid");
+        }
+    };
+
+    // Acquire the scanner lock
+    let scanner_guard = match SCANNER.lock() {
+        Ok(guard) => guard,
+        Err(_) => {
+            return error_string_to_ptr("Internal mutex lock error", "Internal");
+        }
+    };
+
+    let scanner = match scanner_guard.as_ref() {
+        Some(s) => s,
+        None => return error_string_to_ptr("Scanner not initialised", "Internal"),
+    };
+
+    // Parse the batch input JSON
+    let batch: BatchScanInput = match serde_json::from_str(batch_str) {
+        Ok(b) => b,
+        Err(e) => {
+            let error_msg = format!("Invalid batch JSON: {}", e);
+            return error_string_to_ptr(&error_msg, "InputInvalid");
+        }
+    };
+
+    // Perform the batch scan
+    let batch_result = scanner.scan_batch(&batch);
+
+    // Release the lock before allocating the result
+    drop(scanner_guard);
+
+    // Serialize the batch result to JSON
+    match serde_json::to_string(&batch_result) {
+        Ok(json) => string_to_ptr(&json),
+        Err(e) => error_string_to_ptr(&format!("Serialisation failed: {}", e), "Internal"),
+    }
+}
+
+/// Free a string previously allocated by `pg_scan_url`, `pg_scan_batch`,
+/// or `pg_version`.
 ///
 /// # Safety
 ///
-/// - `ptr` must be a pointer returned by `pg_scan_url` or `pg_version`.
+/// - `ptr` must be a pointer returned by `pg_scan_url`, `pg_scan_batch`,
+///   or `pg_version`.
 /// - `ptr` must not be freed more than once.
 /// - Passing null pointers is safe (no-op).
 #[no_mangle]
@@ -278,6 +381,7 @@ fn error_string_to_ptr(message: &str, error_type: &str) -> *mut c_char {
 mod tests {
     use super::*;
     use std::ffi::CString;
+    use serde_json;
 
     #[test]
     fn test_pg_init_scanner() {
@@ -330,6 +434,215 @@ mod tests {
 
         let result_str = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap();
         assert!(result_str.contains("error"), "Should contain error field");
+
+        pg_free_string(ptr);
+    }
+
+    #[test]
+    fn test_pg_scan_batch_valid() {
+        pg_init_scanner();
+
+        let batch_input = r#"{"entries":[
+            {"url":"https://example.com","context":1},
+            {"url":"https://www.google.com","context":1},
+            {"url":"https://github.com","context":1}
+        ]}"#;
+        let c_batch = CString::new(batch_input).unwrap();
+        let ptr = pg_scan_batch(c_batch.as_ptr());
+
+        assert!(!ptr.is_null(), "Batch result pointer should not be null");
+
+        let result_str = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap();
+        assert!(!result_str.is_empty(), "Batch result should not be empty");
+
+        // Verify it parses as a BatchScanResult
+        let parsed: serde_json::Value = serde_json::from_str(result_str)
+            .expect("Batch result should be valid JSON");
+        assert!(
+            parsed.get("results").is_some(),
+            "Batch result should contain 'results' field"
+        );
+        assert_eq!(
+            parsed["success_count"], 3,
+            "All 3 URLs should succeed"
+        );
+        assert_eq!(
+            parsed["error_count"], 0,
+            "Should have 0 errors"
+        );
+        assert!(
+            parsed["total_duration_ms"].as_u64().unwrap_or(0) > 0,
+            "total_duration_ms should be > 0"
+        );
+
+        // Verify each entry has a result
+        let results = parsed["results"].as_array().unwrap();
+        assert_eq!(results.len(), 3, "Should have 3 results");
+        for (i, item) in results.iter().enumerate() {
+            assert!(item["ok"].as_bool().unwrap(), "Entry {} should be ok", i);
+            assert!(
+                item["result"].is_object(),
+                "Entry {} should have a result object", i
+            );
+        }
+
+        pg_free_string(ptr);
+    }
+
+    #[test]
+    fn test_pg_scan_batch_empty() {
+        pg_init_scanner();
+
+        let batch_input = r#"{"entries":[]}"#;
+        let c_batch = CString::new(batch_input).unwrap();
+        let ptr = pg_scan_batch(c_batch.as_ptr());
+
+        assert!(!ptr.is_null(), "Batch result pointer should not be null");
+
+        let result_str = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(result_str)
+            .expect("Batch result should be valid JSON");
+        assert_eq!(parsed["results"].as_array().unwrap().len(), 0, "Empty batch should have zero results");
+        assert_eq!(parsed["success_count"], 0);
+        assert_eq!(parsed["error_count"], 0);
+        assert_eq!(parsed["total_duration_ms"], 0);
+
+        pg_free_string(ptr);
+    }
+
+    #[test]
+    fn test_pg_scan_batch_mixed_safe_and_phishing() {
+        pg_init_scanner();
+
+        let batch_input = r#"{"entries":[
+            {"url":"https://example.com","context":1},
+            {"url":"https://secure-paypal-login.attacker.test/verify/password","context":1},
+            {"url":"https://www.github.com","context":1}
+        ]}"#;
+        let c_batch = CString::new(batch_input).unwrap();
+        let ptr = pg_scan_batch(c_batch.as_ptr());
+
+        assert!(!ptr.is_null(), "Batch result pointer should not be null");
+
+        let result_str = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(result_str)
+            .expect("Batch result should be valid JSON");
+
+        assert_eq!(parsed["success_count"], 3, "All 3 should succeed");
+        assert_eq!(parsed["error_count"], 0);
+
+        let results = parsed["results"].as_array().unwrap();
+        // First: example.com — safe
+        assert!(results[0]["ok"].as_bool().unwrap());
+        let risk0 = results[0]["result"]["decision"]["risk_level"].as_str().unwrap();
+        assert_eq!(risk0, "Safe", "example.com should be safe");
+
+        // Second: phishing — should be Medium or higher
+        assert!(results[1]["ok"].as_bool().unwrap());
+        let risk1 = results[1]["result"]["decision"]["risk_level"].as_str().unwrap();
+        assert!(
+            risk1 == "Medium" || risk1 == "High" || risk1 == "Critical",
+            "Phishing URL should be Medium+, got: {}",
+            risk1
+        );
+
+        // Third: github.com — safe
+        assert!(results[2]["ok"].as_bool().unwrap());
+        let risk2 = results[2]["result"]["decision"]["risk_level"].as_str().unwrap();
+        assert_eq!(risk2, "Safe", "github.com should be safe");
+
+        pg_free_string(ptr);
+    }
+
+    #[test]
+    fn test_pg_scan_batch_with_errors_independently() {
+        pg_init_scanner();
+
+        let batch_input = r#"{"entries":[
+            {"url":"https://example.com","context":1},
+            {"url":"","context":1},
+            {"url":"https://github.com","context":1}
+        ]}"#;
+        let c_batch = CString::new(batch_input).unwrap();
+        let ptr = pg_scan_batch(c_batch.as_ptr());
+
+        assert!(!ptr.is_null(), "Batch result pointer should not be null");
+
+        let result_str = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(result_str)
+            .expect("Batch result should be valid JSON");
+
+        assert_eq!(parsed["success_count"], 2, "2 URLs should succeed");
+        assert_eq!(parsed["error_count"], 1, "1 URL should fail");
+        assert_eq!(parsed["results"].as_array().unwrap().len(), 3);
+
+        // First: ok
+        assert!(parsed["results"][0]["ok"].as_bool().unwrap());
+        // Second: error (empty URL)
+        assert!(!parsed["results"][1]["ok"].as_bool().unwrap(), "Empty URL should fail");
+        assert!(parsed["results"][1]["error"].is_string(), "Should have error message");
+        // Third: ok (unaffected by second entry's failure)
+        assert!(parsed["results"][2]["ok"].as_bool().unwrap());
+
+        pg_free_string(ptr);
+    }
+
+    #[test]
+    fn test_pg_scan_batch_null_input() {
+        pg_init_scanner();
+
+        let ptr = pg_scan_batch(std::ptr::null());
+        assert!(!ptr.is_null(), "Error result should not be null");
+
+        let result_str = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap();
+        assert!(result_str.contains("error"), "Should contain error field");
+
+        pg_free_string(ptr);
+    }
+
+    #[test]
+    fn test_pg_scan_batch_invalid_json() {
+        pg_init_scanner();
+
+        let invalid_input = CString::new("not valid json at all").unwrap();
+        let ptr = pg_scan_batch(invalid_input.as_ptr());
+        assert!(!ptr.is_null(), "Error result should not be null");
+
+        let result_str = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap();
+        assert!(result_str.contains("error"), "Should contain error field");
+        assert!(result_str.contains("Invalid batch JSON"), "Should mention invalid JSON");
+
+        pg_free_string(ptr);
+    }
+
+    #[test]
+    fn test_pg_scan_batch_preserves_input_order() {
+        pg_init_scanner();
+
+        let batch_input = r#"{"entries":[
+            {"url":"https://a.com","context":0},
+            {"url":"https://b.com","context":1},
+            {"url":"https://c.com","context":2}
+        ]}"#;
+        let c_batch = CString::new(batch_input).unwrap();
+        let ptr = pg_scan_batch(c_batch.as_ptr());
+
+        assert!(!ptr.is_null(), "Batch result pointer should not be null");
+
+        let result_str = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(result_str)
+            .expect("Batch result should be valid JSON");
+
+        let results = parsed["results"].as_array().unwrap();
+        // Verify order is preserved
+        for (i, expected_host) in ["a.com", "b.com", "c.com"].iter().enumerate() {
+            let host = results[i]["result"]["normalized_url"]["normalized_host"].as_str().unwrap();
+            assert_eq!(
+                host, *expected_host,
+                "Entry {} should have host {}",
+                i, expected_host
+            );
+        }
 
         pg_free_string(ptr);
     }

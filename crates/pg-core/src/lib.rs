@@ -91,7 +91,9 @@ pub mod scanner;
 // ────────────────────────────────────────────────────────────────────────────
 
 // Core scan types
-pub use models::{ScanResult, ScannerConfig, MAX_URL_LENGTH};
+pub use models::{
+    BatchScanInput, BatchScanItemResult, BatchScanResult, ScanResult, ScannerConfig, MAX_URL_LENGTH,
+};
 pub use scanner::Scanner;
 
 // Error types

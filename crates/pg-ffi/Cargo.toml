@@ -13,6 +13,7 @@ crate-type = ["lib", "cdylib", "staticlib"]
 pg-core = { path = "../pg-core" }
 pg-model = { path = "../pg-model" }
 pg-policy = { path = "../pg-policy" }
+pg-rules = { path = "../pg-rules" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
@@ -29,3 +30,6 @@ cbindgen = { version = "0.26", optional = true }
 default = []
 wasm = ["wasm-bindgen", "console_error_panic_hook"]
 ffi-header = ["cbindgen"]
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false

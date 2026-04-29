@@ -14,6 +14,70 @@ use pg_url::models::{NormalizedUrl, ParsedUrl};
 /// Matches pg-url's MAX_URL_LENGTH to avoid double-definition.
 pub const MAX_URL_LENGTH: usize = pg_url::MAX_URL_LENGTH;
 
+// ── Batch scanning types (S11-T2) ───────────────────────────────────────────
+
+/// Input for a single URL to be scanned in a batch.
+///
+/// Each entry specifies the URL to scan and the context in which it was
+/// encountered. Used with [`Scanner::scan_batch()`] for efficient batch
+/// scanning of multiple URLs in a single WASM/FFI call, reducing overhead
+/// from repeated FFI boundary crossings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatchScanEntry {
+    /// The URL string to scan.
+    pub url: String,
+    /// Numeric scan context (see `ScanContext` constants).
+    /// Defaults to `1` (BrowserClick) if not specified.
+    #[serde(default = "default_batch_context")]
+    pub context: u8,
+}
+
+fn default_batch_context() -> u8 {
+    1 // BrowserClick
+}
+
+/// Input batch for parallel URL scanning.
+///
+/// Wraps a list of `BatchScanEntry` items to be scanned in one call.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatchScanInput {
+    /// The list of URLs to scan.
+    pub entries: Vec<BatchScanEntry>,
+}
+
+/// The result of scanning a single URL in a batch.
+///
+/// Uses a tagged union pattern: `ok` indicates success, `error` indicates
+/// a per-URL failure (which does NOT abort the entire batch).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatchScanItemResult {
+    /// Whether this individual URL scan succeeded.
+    pub ok: bool,
+    /// The scan result (present when `ok` is true).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub result: Option<ScanResult>,
+    /// The error message (present when `ok` is false).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// The complete result of a batch scan operation.
+///
+/// Contains one `BatchScanItemResult` per input entry, preserving the
+/// order of the input. Each item is independent — one URL's failure does
+/// not affect the others.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatchScanResult {
+    /// Per-entry scan results in the same order as the input entries.
+    pub results: Vec<BatchScanItemResult>,
+    /// Total batch scan duration in milliseconds.
+    pub total_duration_ms: u64,
+    /// Number of successfully scanned URLs.
+    pub success_count: usize,
+    /// Number of URLs that failed to scan.
+    pub error_count: usize,
+}
+
 /// The complete result of scanning a URL through the shared detection core.
 ///
 /// Wraps the `RiskDecision` from the policy engine with additional metadata
