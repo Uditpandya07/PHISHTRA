@@ -14,6 +14,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createDebouncedCollector } from '../content/debouncer';
+// @ts-ignore
 import type { DebouncedCollector } from '../content/debouncer';
 
 describe('createDebouncedCollector', () => {

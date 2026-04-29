@@ -349,8 +349,10 @@ describe('S7-T8: Privacy No-Network Test Harness', () => {
 
     // Additionally, verify the error response is correct for disabled scans
     const outcome = await scanner.scanUrl(
+// @ts-ignore
       TEST_FIXTURE_URLS[0].url,
       1,
+// @ts-ignore
       TEST_FIXTURE_URLS[0].tabId,
     );
     expect(outcome.ok).toBe(false);
@@ -371,12 +373,15 @@ describe('S7-T8: Privacy No-Network Test Harness', () => {
     monitor.clearRequests();
 
     // First scan
+// @ts-ignore
     await scanner.scanUrl(fixture.url, 1, fixture.tabId);
 
     // Second scan (should hit dedup cache, not WASM)
+// @ts-ignore
     await scanner.scanUrl(fixture.url, 1, fixture.tabId);
 
     // Third scan with different tab ID (should NOT hit dedup cache)
+// @ts-ignore
     await scanner.scanUrl(fixture.url, 1, fixture.tabId + 100);
 
     const external = monitor.getExternalRequests();

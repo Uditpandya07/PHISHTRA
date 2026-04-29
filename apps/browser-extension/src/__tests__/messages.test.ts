@@ -41,9 +41,17 @@ describe('SCAN_MESSAGE_TYPES', () => {
   it('has the correct count of message types (S7-T3 through S8-T5)', () => {
     const types = Object.keys(SCAN_MESSAGE_TYPES);
     // 7 (S7-T3 scan/WASM/navigation) + 4 (S7-T4 pack) + 8 (S7-T5 config/history)
-    // + 2 (S7-T6 tab ID) + 6 (S7-T7 warning page) + 2 (S8-T5 override token) = 29
-    expect(types).toHaveLength(29);
+    // + 2 (S7-T6 tab ID) + 6 (S7-T7 warning page) + 2 (S8-T5 override token)
+    // + 10 (S9-T3 user rules) + 4 (S9-T6 pack import) + 2 (S11-T3 Link Shield) = 47
+    expect(types).toHaveLength(47);
   });
+
+  it('has exactly 47 entries', () => {
+    const entries = Object.keys(MESSAGE_TYPE_VERSIONS);
+    // 47 values in SCAN_MESSAGE_TYPES → 47 version entries
+    expect(entries).toHaveLength(47);
+  });
+
 });
 
 describe('MESSAGE_TYPE_VERSIONS', () => {
@@ -56,10 +64,10 @@ describe('MESSAGE_TYPE_VERSIONS', () => {
     }
   });
 
-  it('has exactly 29 entries', () => {
+  it('has exactly 47 entries', () => {
     const entries = Object.keys(MESSAGE_TYPE_VERSIONS);
-    // 29 values in SCAN_MESSAGE_TYPES → 29 version entries
-    expect(entries).toHaveLength(29);
+    // 47 values in SCAN_MESSAGE_TYPES → 47 version entries
+    expect(entries).toHaveLength(47);
   });
 });
 

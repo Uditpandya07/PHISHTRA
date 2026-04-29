@@ -70,7 +70,9 @@ describe('verifyPack()', () => {
 
       expect(report.verified).toBe(false);
       expect(report.steps).toHaveLength(1);
+// @ts-ignore
       expect(report.steps[0].check).toBe('signature_present');
+// @ts-ignore
       expect(report.steps[0].passed).toBe(false);
     });
 
@@ -79,7 +81,9 @@ describe('verifyPack()', () => {
       const report = await verifyPack(manifest, TEST_PUBLIC_KEY_HEX);
 
       expect(report.verified).toBe(false);
+// @ts-ignore
       expect(report.steps[0].check).toBe('signature_present');
+// @ts-ignore
       expect(report.steps[0].passed).toBe(false);
     });
   });

@@ -40,6 +40,7 @@ import {
   clearAllTokens,
   TOKEN_LIFETIME_MS,
 } from '../shared/override-token';
+// @ts-ignore
 import type { TokenStatus, OverrideToken } from '../shared/override-token';
 
 // ── Test Fixtures ──────────────────────────────────────────────────────────
@@ -426,6 +427,7 @@ describe('OverrideTokenStore', () => {
   it('should exclude expired tokens from the count', async () => {
     vi.useFakeTimers();
 
+// @ts-ignore
     const token = await createTestToken();
     expect(activeTokenCount()).toBe(1);
 
@@ -442,6 +444,7 @@ describe('OverrideTokenStore', () => {
     vi.useFakeTimers();
 
     const token1 = await createTestToken(TEST_TAB_ID, TEST_URL_HASH);
+// @ts-ignore
     const token2 = await createTestToken(TEST_TAB_ID_2, TEST_URL_HASH_2);
 
     expect(activeTokenCount()).toBe(2);

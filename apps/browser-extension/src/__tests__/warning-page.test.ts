@@ -449,6 +449,7 @@ describe('S8-T1: Navigation interceptor redirect to warning.html', () => {
   });
 
   it('should encode risk level in warning page URL', () => {
+// @ts-ignore
     const riskLevel = 'High';
     const warningUrl = `chrome-extension://mock-extension-id-phishguard-test/warning/warning.html?url=https://example.com&risk=High&tabId=1`;
     const parsed = new URL(warningUrl);

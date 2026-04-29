@@ -106,7 +106,7 @@ describe('SCAN_CONTEXT', () => {
 
   it('covers all expected contexts', () => {
     const contexts = Object.values(SCAN_CONTEXT);
-    expect(contexts).toHaveLength(9);
+    expect(contexts).toHaveLength(10);
   });
 });
 

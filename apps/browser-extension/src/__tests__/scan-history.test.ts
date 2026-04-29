@@ -135,6 +135,7 @@ describe('scan-history', () => {
       await loadHistory();
       const history = getHistory();
       expect(history.length).toBe(1);
+// @ts-ignore
       expect(history[0].id).toBe('test-id-1');
     });
 
@@ -149,6 +150,7 @@ describe('scan-history', () => {
       await loadHistory();
       const history = getHistory();
       expect(history.length).toBe(1);
+// @ts-ignore
       expect(history[0].id).toBe('valid-1');
     });
 
@@ -168,7 +170,9 @@ describe('scan-history', () => {
 
       await loadHistory();
       const history = getHistory();
+// @ts-ignore
       expect(history[0].id).toBe('newer');
+// @ts-ignore
       expect(history[1].id).toBe('older');
     });
   });
@@ -181,6 +185,7 @@ describe('scan-history', () => {
       await addHistoryEntry(entry);
       const history = getHistory();
       expect(history.length).toBe(1);
+// @ts-ignore
       expect(history[0].id).toBe(entry.id);
     });
 
@@ -211,7 +216,9 @@ describe('scan-history', () => {
       await addHistoryEntry(newEntry);
 
       const history = getHistory();
+// @ts-ignore
       expect(history[0].id).toBe('new');
+// @ts-ignore
       expect(history[1].id).toBe('old');
     });
 

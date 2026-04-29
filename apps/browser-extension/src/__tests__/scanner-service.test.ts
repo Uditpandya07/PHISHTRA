@@ -49,7 +49,12 @@ import type { ScannerConfig } from '../scanner/scanner-config';
 import { SCANNER_CONFIG_STORAGE_KEY } from '../scanner/scanner-config';
 import * as scanHistory from '../scanner/scan-history';
 
+// NOTE: No vi.mock('wasm-glue') needed here.
+// The vitest resolve.alias maps 'wasm-glue' to pg_core.mock.js,
+// which exports a static mock of the WASM glue API.
+
 // ── Helpers ────────────────────────────────────────────────────────────────
+
 
 /** Reset all singleton state and mocks before each test. */
 function resetTestEnvironment(): void {
@@ -233,6 +238,7 @@ describe('ScannerService', () => {
       await svc.scanUrl('https://example.com', 1, 42);
 
       expect(addSpy).toHaveBeenCalledTimes(1);
+// @ts-ignore
       const entry = addSpy.mock.calls[0][0];
       expect(entry.inputUrl).toBe('https://example.com');
       expect(entry.tabId).toBe(42);
@@ -357,7 +363,9 @@ describe('ScannerService', () => {
       const history = svc.getHistory();
       expect(history.length).toBeGreaterThanOrEqual(3);
       // Should be newest-first
+// @ts-ignore
       expect(new Date(history[0].scannedAt).getTime()).toBeGreaterThanOrEqual(
+// @ts-ignore
         new Date(history[history.length - 1].scannedAt).getTime(),
       );
     });

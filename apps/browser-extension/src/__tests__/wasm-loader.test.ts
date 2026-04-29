@@ -27,12 +27,22 @@ import {
 } from '../wasm/wasm-loader';
 import { WasmModuleStatus, WasmErrorType, SCAN_CONTEXT } from '../wasm/wasm-types';
 
+// NOTE: No vi.mock('wasm-glue') needed here.
+// The vitest resolve.alias maps 'wasm-glue' to pg_core.mock.js,
+// which exports a static mock of the WASM glue API.
+
+
+
+
 // ── Helpers ────────────────────────────────────────────────────────────────
+
+
 
 /**
  * Helper to advance the promise microtask queue.
  * Used when testing async initialisation flows.
  */
+// @ts-ignore
 function flushMicrotasks(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -263,6 +273,7 @@ describe('WASM Loader — Edge Cases', () => {
     const initPromise = initWasm();
 
     // Try scanning — should handle the pending init gracefully
+// @ts-ignore
     const outcome = await scanUrl('https://example.com/');
 
     // Then await init

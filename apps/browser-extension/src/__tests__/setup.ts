@@ -27,6 +27,7 @@ vi.stubGlobal('chrome', {
   runtime: {
     id: mockId,
     getURL: vi.fn((path: string) => `chrome-extension://${mockId}/${path}`),
+    sendMessage: vi.fn(() => Promise.resolve({})),
     onMessage: {
       addListener: vi.fn(),
       removeListener: vi.fn(),
@@ -109,76 +110,24 @@ vi.stubGlobal('chrome', {
   },
 });
 
-// ── WASM Dynamic Import Stub ──────────────────────────────────────────────
+// ── WASM Mock ─────────────────────────────────────────────────────────────
+// NOTE: The 'wasm-glue' mock is NOT defined globally in setup.ts.
+// Each test file that needs it defines its own vi.mock('wasm-glue') call.
+// This avoids vitest's "Cannot mock a module multiple times" restriction,
+// since only one vi.mock per module can exist across all files in a run.
+// The resolve.alias in vitest.config.ts ensures the bare specifier resolves.
 
-/**
- * Stub for the wasm-bindgen JS glue module.
- *
- * In production, the WASM glue module is dynamically imported via
- * `import(chrome.runtime.getURL('wasm/pg_core.js'))`. In unit tests, we
- * mock this import to return a fake WASM module that simulates the
- * real API contract without loading actual WASM.
- */
-vi.mock('chrome-extension://mock-extension-id-phishguard-test/wasm/pg_core.js', () => ({
-  default: vi.fn(async () => {
-    // Simulate wasm-bindgen init — resolves successfully
-    return Promise.resolve();
-  }),
-  init_panic_hook: vi.fn(),
-  init_scanner: vi.fn(() => {
-    // Return undefined (success) — wasm-bindgen convention
-    return undefined;
-  }),
-  scan_url: vi.fn((_input: string, _context: number): string => {
-    // Return a mock scan result as JSON
-    return JSON.stringify({
-      decision: {
-        input_url: 'https://example.com/test',
-        normalized_host: 'example.com',
-        registrable_domain: 'example.com',
-        risk_level: 'Safe',
-        numeric_score: 0.02,
-        action: 'Allow',
-        reasons: [],
-        matched_signals: [],
-        override_requirement: null,
-        policy_version: '1.0.0',
-        pack_versions: ['builtin-rules@1.0.0'],
-      },
-      normalized_url: {
-        original: 'https://example.com/test',
-        scheme: 'https',
-        normalized_host: 'example.com',
-        display_host: 'example.com',
-        port: null,
-        normalized_path: '/test',
-        original_path: '/test',
-        normalized_query: null,
-        original_query: null,
-        fragment: null,
-        is_https: true,
-        has_credentials: false,
-        unicode_host: null,
-      },
-      parsed_url: {
-        original: 'https://example.com/test',
-        scheme: 'https',
-        username: null,
-        has_password: false,
-        host: 'example.com',
-        port: null,
-        path: '/test',
-        query: null,
-        fragment: null,
-      },
-      rule_match_count: 0,
-      scan_duration_ms: 2,
-    });
-  }),
-  pg_version: vi.fn(() => '0.1.0-test'),
-}));
 
-// ── Performance API ───────────────────────────────────────────────────────
+// ── Fetch Stub ──────────────────────────────────────────────────────────────
+
+(globalThis as any).fetch = vi.fn(async () => {
+  return Promise.resolve({
+    arrayBuffer: async () => new ArrayBuffer(0),
+    json: async () => ({}),
+    ok: true,
+  });
+});
+
 
 if (typeof performance === 'undefined') {
   vi.stubGlobal('performance', {

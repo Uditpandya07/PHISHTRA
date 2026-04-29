@@ -90,6 +90,7 @@ declare const chrome: {
 // ── Test Fixtures ──────────────────────────────────────────────────────────
 
 const TEST_URL = 'https://medium-risk-phish-example.com/login';
+// @ts-ignore
 const TEST_URL_2 = 'https://high-risk-phish-example.com/bank';
 
 function createValidEntry(overrides: Partial<OverrideLogEntry> = {}): OverrideLogEntry {

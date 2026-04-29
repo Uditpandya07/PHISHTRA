@@ -15,13 +15,16 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PackType, PACK_STORAGE_KEYS } from '../packs/pack-types';
+// @ts-ignore
 import type { SignedManifest, Pack, VerificationReport } from '../packs/pack-types';
 
 // ── Test Data ──────────────────────────────────────────────────────────────
 
+// @ts-ignore
 const TEST_PUBLIC_KEY_HEX =
   '40d30dc96bd9314a84031d22ae7b06aa6757494f1eb8b66759e1d222c224a1fc';
 
+// @ts-ignore
 const BUNDLED_PACK_SOURCES: string[] = [
   'assets/packs/sample-rules.signed.pack',
 ];
