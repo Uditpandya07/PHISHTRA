@@ -12,14 +12,12 @@
  * S7-T7: Navigation interception decision flow (delegates to Sprint 8 for UI).
  */
 
-import {
-  checkScanAllowed,
-  activateLicense,
-  regenerateLicense,
-  validateLicense,
-  LICENSE_MESSAGE_TYPES,
-} from '../shared/license-client';
+import { checkScanAllowed, activateLicense, regenerateLicense, validateLicense, LICENSE_MESSAGE_TYPES } from '../shared/license-client';
 import { LicenseState } from '../shared/license-constants';
+import { initDiagnostics } from '../shared/diagnostics';
+
+// Initialize diagnostics early to catch startup errors
+initDiagnostics('background');
 
 // S7-T3: WASM detection core
 import {
@@ -66,7 +64,7 @@ import {
 } from '../shared/override-token';
 import type { OverrideTokenRequest, OverrideTokenResponse } from '../shared/messages';
 
-import { addUserRule } from '../storage/user-rules';
+import { addUserRule, initUserRulesSync } from '../storage/user-rules';
 import type { WarningAddUserRuleRequest, WarningAddUserRuleResponse } from '../shared/messages';
 
 
@@ -79,36 +77,38 @@ import type { WarningAddUserRuleRequest, WarningAddUserRuleResponse } from '../s
 async function initializeExtension(): Promise<void> {
   console.log('[PhishGuard] Background service worker starting...');
 
+  // S10-T6: Initialize user rules storage sync listener so that rules
+  // added via the popup are immediately visible to the background script.
+  initUserRulesSync();
+
   // S7-T3: Initialize WASM detection core
-  // Fire-and-forget — the scan message handler will wait for WASM if needed.
-  initWasm().then((success) => {
-    if (success) {
-      console.log('[PhishGuard] WASM detection core initialized');
-    } else {
-      console.warn(
-        '[PhishGuard] WASM detection core failed to initialize —',
-        getDegradationMessage(),
-      );
-    }
-  });
+  // S11-T1: Eagerly pre-warm WASM — await so packs load immediately after.
+  const wasmReady = await initWasm();
+  if (wasmReady) {
+    console.log('[PhishGuard] WASM detection core initialized');
+  } else {
+    console.warn(
+      '[PhishGuard] WASM detection core failed to initialize —',
+      getDegradationMessage(),
+    );
+  }
 
   // S7-T4: Load signed sample packs from extension storage
-  // Fire-and-forget — packs load asynchronously in the background.
-  loadBundledPacks()
-    .then((status) => {
-      if (status.loaded && status.activePackCount > 0) {
-        console.log(
-          `[PhishGuard] Loaded ${status.activePackCount} pack(s)`,
-          status.activePacks.map((p) => `${p.pack_id}@${p.version}`).join(', '),
-        );
-      }
-      if (status.error) {
-        console.warn('[PhishGuard] Pack loading warnings:', status.error);
-      }
-    })
-    .catch((err) => {
-      console.warn('[PhishGuard] Pack loading failed:', err);
-    });
+  // S11-T1: Eagerly load packs so they're ready before first navigation.
+  try {
+    const status = await loadBundledPacks();
+    if (status.loaded && status.activePackCount > 0) {
+      console.log(
+        `[PhishGuard] Loaded ${status.activePackCount} pack(s) [eager]`,
+        status.activePacks.map((p) => `${p.pack_id}@${p.version}`).join(', '),
+      );
+    }
+    if (status.error) {
+      console.warn('[PhishGuard] Pack loading warnings:', status.error);
+    }
+  } catch (err) {
+    console.warn('[PhishGuard] Pack loading failed:', err);
+  }
 
   // S7-T5: Initialize ScannerService (loads config + history from storage)
   const scannerService = ScannerService.getInstance();
@@ -119,10 +119,36 @@ async function initializeExtension(): Promise<void> {
   initTokenStore();
 
   // S7-T7: Start navigation interception
-
   const interceptor = NavigationInterceptor.getInstance();
+
+  // S11-T1: Pre-warm fast-path cache with known-safe brand domains
+  // These are the official brand domains in the rule pack. Pre-warming
+  // ensures that legitimate navigations to these domains bypass WASM
+  // scanning entirely — a zero-ms fast-path hit.
+  const KNOWN_SAFE_DOMAINS: string[] = [
+    'google.com', 'gmail.com', 'youtube.com', 'drive.google.com',
+    'paypal.com', 'paypal.me',
+    'facebook.com', 'instagram.com', 'whatsapp.com',
+    'microsoft.com', 'live.com', 'outlook.com', 'office.com',
+    'apple.com', 'icloud.com',
+    'amazon.com', 'amazon.co.uk',
+    'twitter.com', 'x.com',
+    'linkedin.com',
+    'github.com',
+    'dropbox.com',
+    'netflix.com',
+    'spotify.com',
+    'reddit.com',
+  ];
+  for (const domain of KNOWN_SAFE_DOMAINS) {
+    interceptor.prewarmCache(domain);
+  }
+  console.log(`[PhishGuard] Pre-warmed ${KNOWN_SAFE_DOMAINS.length} safe domains in fast-path cache`);
+
   interceptor.start();
 }
+
+
 
 // Run initialization
 initializeExtension();
@@ -647,5 +673,10 @@ chrome.runtime.onInstalled.addListener((details) => {
         status.loaded ? `${status.activePackCount} pack(s)` : 'failed',
       );
     });
+  }
+
+  // S10-T4: Show onboarding screen on fresh install
+  if (details.reason === 'install') {
+    chrome.tabs.create({ url: chrome.runtime.getURL('onboarding/index.html') });
   }
 });

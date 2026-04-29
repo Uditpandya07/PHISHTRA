@@ -54,14 +54,13 @@
 
 import { ScannerService } from '../scanner/index';
 
-import { RiskLevel } from '../wasm/wasm-types';
+import { RiskLevel, RiskAction, SignalSource } from '../wasm/wasm-types';
 import { isWasmReady } from '../wasm/index';
 import { getUserRuleForDomain } from '../storage/user-rules';
 import {
   storePendingNavigation,
   removePendingNavigation,
   peekPendingNavigation,
-  hasPendingNavigation,
 } from '../shared/navigation-storage';
 
 import type { PendingNavigation, WarningReason, MatchedSignalSummary } from '../shared/navigation-storage';
@@ -135,6 +134,14 @@ export class NavigationInterceptor {
 
   /** Set of tab IDs currently being intercepted (to prevent re-entry). */
   private readonly _inFlightInterceptions = new Set<number>();
+
+  /**
+   * Set of domain hostnames pre-warmed as safe on startup.
+   * Legitimate navigations to these famous brand domains bypass WASM scanning
+   * entirely — a zero-ms fast-path hit. Populated by the background init.
+   * S11-T1: Domain-aware cache pre-warming.
+   */
+  private readonly _prewarmedSafeDomains = new Set<string>();
 
   /**
    * Set of tab IDs for which we have already shown a warning page.
@@ -214,6 +221,7 @@ export class NavigationInterceptor {
     );
 
     this._inFlightInterceptions.clear();
+    this._prewarmedSafeDomains.clear();
     this._warnedTabs.clear();
     this._started = false;
 
@@ -229,7 +237,21 @@ export class NavigationInterceptor {
     return this._started;
   }
 
+  /**
+   * Pre-warm the fast-path cache with a known-safe domain.
+   * Called on startup for official brand domains to ensure
+   * legitimate navigations bypass scanning entirely.
+   *
+   * S11-T1: Domain-aware cache pre-warming.
+   *
+   * @param hostname - The domain hostname to cache as safe.
+   */
+  public prewarmCache(hostname: string): void {
+    this._prewarmedSafeDomains.add(hostname);
+  }
+
   // ── Public API ─────────────────────────────────────────────────────────
+
 
   /**
    * Make a navigation decision for a URL.
@@ -255,47 +277,53 @@ export class NavigationInterceptor {
     // ── TEST MODE TRIGGER ────────────────────────────────────────────────
     // This allows manual verification of the warning page flow without
     // needing a live phishing URL or a working rules pack.
-    if (url.includes('test-phish.com')) {
-      console.log('[PhishGuard] TEST MODE: Mocking High Risk for test-phish.com');
-      
-      const mockResult: import('../wasm/wasm-types').ScanResult = {
-        decision: {
-          input_url: url,
-          normalized_host: 'test-phish.com',
-          registrable_domain: 'test-phish.com',
-          risk_level: 'High',
-          numeric_score: 0.95,
-          action: 'Warn',
-          reasons: [
-            {
-              reason_code: 'MOCK_PHISH',
-              description: 'This is a simulated phishing detection for testing the PhishGuard warning flow.',
-              severity: 'High',
-              category: 'General',
-            }
-          ],
-          matched_signals: [
-            {
-              signal_id: 'MOCK_SIGNAL',
-              signal_name: 'Test Phishing Signal',
-              confidence: 1.0,
-              is_high_confidence: true,
-              description: 'Simulated high-confidence signal for testing purposes.',
-              matched_value: url,
-            }
-          ],
-        },
-        rule_match_count: 1,
-        scan_duration_ms: 1,
-      };
+    // Removed from production builds via esbuild dead-code elimination.
+    if (process.env.NODE_ENV !== 'production') {
+      if (url.includes('test-phish.com')) {
+        console.log('[PhishGuard] TEST MODE: Mocking High Risk for test-phish.com');
+        
+        const mockResult: import('../wasm/wasm-types').ScanResult = {
+          decision: {
+            input_url: url,
+            normalized_host: 'test-phish.com',
+            registrable_domain: 'test-phish.com',
+            risk_level: RiskLevel.High,
+            numeric_score: 0.95,
+            action: RiskAction.BlockWithOverride,
+            reasons: [
+              {
+                reason_code: 'MOCK_PHISH',
+                description: 'This is a simulated phishing detection for testing the PhishGuard warning flow.',
+                severity: RiskLevel.High,
+                category: 'General',
+                matched_field: null,
+              }
+            ],
+            matched_signals: [
+              {
+                signal_id: 'MOCK_SIGNAL',
+                signal_name: 'Test Phishing Signal',
+                source: SignalSource.Rule,
+                confidence: 1.0,
+                is_high_confidence: true,
+                description: 'Simulated high-confidence signal for testing purposes.',
+                matched_value: url,
+              }
+            ],
+            override_requirement: null,
+            policy_version: '1.0.0',
+            pack_versions: [],
+          },
+        } as unknown as import('../wasm/wasm-types').ScanResult;
 
-      storePendingNavigation(tabId, this._buildPendingNavigation(mockResult));
-      return {
-        shouldProceed: false,
-        riskLevel: 'High',
-        error: null,
-        wasmAvailable: true,
-      };
+        storePendingNavigation(tabId, this._buildPendingNavigation(mockResult));
+        return {
+          shouldProceed: false,
+          riskLevel: 'High',
+          error: null,
+          wasmAvailable: true,
+        };
+      }
     }
     // ─────────────────────────────────────────────────────────────────────
 
@@ -404,72 +432,74 @@ export class NavigationInterceptor {
 
     if (isSevere) {
       // S8-T6: Check if the user just allowed this domain.
-      // If it's in the allowlist, we can bypass the token requirement.
+      // If it's in the allowlist, we can bypass the token requirement entirely.
       const domain = pendingNav?.registrableDomain ?? null;
+      let isUserAllowed = false;
       if (domain) {
         const userRule = await getUserRuleForDomain(domain);
         if (userRule === 'allow') {
+          isUserAllowed = true;
           if (this._debugMode) {
             console.log(`[PhishGuard] Bypassing token for user-allowed domain: ${domain}`);
           }
-          // Proceed without token
-        } else if (!overrideTokenId) {
+        }
+      }
+
+      if (!isUserAllowed) {
+        // Token is required for non-user-allowed severe risk navigations
+        if (!overrideTokenId) {
           const error = 'Override token is required for high/critical risk navigation.';
           this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
           return { success: false, error };
         }
-      } else if (!overrideTokenId) {
-        const error = 'Override token is required for high/critical risk navigation.';
-        this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
-        return { success: false, error };
-      }
 
-      // Hash the URL for token validation
-      const urlHash = await hashUrl(url);
-      
-      const token = getOverrideToken(overrideTokenId);
-      if (token) {
-        tokenExpiry = token.expiresAt;
-      }
-      
-      const tokenStatus: TokenStatus = validateOverrideToken(overrideTokenId, tabId, urlHash);
+        // Hash the URL for token validation
+        const urlHash = (await hashUrl(url)) ?? '';
+        
+        const token = getOverrideToken(overrideTokenId);
+        if (token) {
+          tokenExpiry = token.expiresAt;
+        }
+        
+        const tokenStatus: TokenStatus = validateOverrideToken(overrideTokenId, tabId, urlHash);
 
-      switch (tokenStatus) {
-        case 'valid': {
-          // Token is valid — consume it (single-use enforcement)
-          consumeOverrideToken(overrideTokenId);
-          if (this._debugMode) {
-            console.log(
-              `[PhishGuard] Override token validated and consumed: ${overrideTokenId.slice(0, 8)}..., tab=${tabId}`,
-            );
+        switch (tokenStatus) {
+          case 'valid': {
+            // Token is valid — consume it (single-use enforcement)
+            consumeOverrideToken(overrideTokenId);
+            if (this._debugMode) {
+              console.log(
+                `[PhishGuard] Override token validated and consumed: ${overrideTokenId.slice(0, 8)}..., tab=${tabId}`,
+              );
+            }
+            break;
           }
-          break;
-        }
-        case 'expired': {
-          const error = 'Override token has expired. Please complete the confirmation flow again.';
-          this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
-          return { success: false, error };
-        }
-        case 'used': {
-          const error = 'Override token has already been used. Please complete the confirmation flow again.';
-          this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
-          return { success: false, error };
-        }
-        case 'not_found': {
-          const error = 'Override token not found. Please complete the confirmation flow again.';
-          this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
-          return { success: false, error };
-        }
-        case 'tab_mismatch': {
-          const error = 'Override token tab mismatch. Please complete the confirmation flow again.';
-          this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
-          return { success: false, error };
-        }
-        case 'url_mismatch': {
-          const error = 'Override token URL mismatch. Please complete the confirmation flow again.';
-          console.warn(`[PhishGuard] Token URL mismatch: expected hash for "${url}", status: ${tokenStatus}`);
-          this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
-          return { success: false, error };
+          case 'expired': {
+            const error = 'Override token has expired. Please complete the confirmation flow again.';
+            this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+            return { success: false, error };
+          }
+          case 'used': {
+            const error = 'Override token has already been used. Please complete the confirmation flow again.';
+            this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+            return { success: false, error };
+          }
+          case 'not_found': {
+            const error = 'Override token not found. Please complete the confirmation flow again.';
+            this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+            return { success: false, error };
+          }
+          case 'tab_mismatch': {
+            const error = 'Override token tab mismatch. Please complete the confirmation flow again.';
+            this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+            return { success: false, error };
+          }
+          case 'url_mismatch': {
+            const error = 'Override token URL mismatch. Please complete the confirmation flow again.';
+            console.warn(`[PhishGuard] Token URL mismatch: expected hash for "${url}", status: ${tokenStatus}`);
+            this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+            return { success: false, error };
+          }
         }
       }
     }
@@ -589,6 +619,30 @@ export class NavigationInterceptor {
 
     // [RULE 3] Skip non-http protocols
     if (!url.startsWith('http:') && !url.startsWith('https:')) return;
+
+    /**
+     * [RULE 3.5] S11-T1: Fast-path — skip scanning for pre-warmed safe brands.
+     * Extracts the hostname from the URL and checks against the pre-warmed
+     * safe domain set. This ensures legitimate navigations to major brand
+     * domains (google.com, paypal.com, etc.) bypass WASM scanning entirely.
+     */
+    try {
+      const hostname = new URL(url).hostname;
+      // Check exact match and subdomain match
+      if (this._prewarmedSafeDomains.has(hostname)) {
+        return; // Skip scanning — known safe brand
+      }
+      // Check parent domain for subdomains (e.g., drive.google.com → google.com)
+      const parts = hostname.split('.');
+      if (parts.length > 2) {
+        const parent = parts.slice(-2).join('.');
+        if (this._prewarmedSafeDomains.has(parent)) {
+          return; // Subdomain of a pre-warmed safe brand
+        }
+      }
+    } catch {
+      // URL parsing failed — continue with normal interception
+    }
 
     // [RULE 4] Skip tabs that already have a pending/warning state
     if (this._inFlightInterceptions.has(tabId)) return;
