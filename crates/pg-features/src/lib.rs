@@ -24,6 +24,7 @@
 pub mod context;
 pub mod domain;
 pub mod homograph;
+pub mod leet_normalizer;
 pub mod lexical;
 pub mod models;
 pub mod redirect;

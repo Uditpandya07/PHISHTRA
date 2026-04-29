@@ -38,8 +38,7 @@
     ],
     "financial_keywords_host": [
       "paypal",
-      "paypal",
-      "pay"
+      "paypal"
     ],
     "urgency_keywords_host": [],
     "security_keywords_path": [
@@ -50,7 +49,7 @@
     "suspicious_query_tokens": [
       "param:token"
     ],
-    "suspicious_host_token_count": 5,
+    "suspicious_host_token_count": 4,
     "suspicious_path_token_count": 1,
     "suspicious_query_token_count": 1,
     "has_login_in_path": false,

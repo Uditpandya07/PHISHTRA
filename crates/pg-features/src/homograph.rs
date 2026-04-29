@@ -7,10 +7,16 @@
 //! Homograph attacks use visually similar characters from different scripts
 //! to trick users into believing they are on a legitimate domain.
 //! For example, Cyrillic 'а' (U+0430) looks identical to Latin 'a' (U+0061).
+//!
+//! S9-T7: Added LeetSpeak normalization and visual obfuscation detection.
+//! Uses `LeetNormalizer` to detect domains that use character substitutions
+//! (@→a, 0→o, 1→l, etc.) to visually mimic official brand domains.
 
+use crate::leet_normalizer::LeetNormalizer;
 use crate::models::HomographFeatures;
 use pg_url::idn::{is_potential_homograph, has_display_domain_mismatch, process_idn};
 use pg_url::models::NormalizedUrl;
+
 
 /// Sets of confusable characters: Unicode characters that look similar to
 /// ASCII characters. Maps confusable Unicode chars to their ASCII equivalents.
@@ -115,6 +121,28 @@ pub fn extract_homograph_features(url: &NormalizedUrl) -> HomographFeatures {
         .filter(|l| l.is_punycode)
         .count();
 
+    // ── S9-T7: LeetSpeak normalization and obfuscation detection ─────────
+    let normalizer = LeetNormalizer::new();
+    let lower_host = host.to_lowercase();
+    let leet_normalized = normalizer.normalize(&lower_host);
+
+    // LeetSpeak obfuscation is detected if normalization changed the domain
+    // (i.e., some characters were substituted). Even for pure ASCII domains,
+    // digit/symbol substitutions like p@ypal → paypal are detected here.
+    let has_leet_obfuscation = leet_normalized != lower_host;
+
+    // Build visually_similar_brands - this is a placeholder that gets populated
+    // by the rule engine (pg-rules matcher) which has access to brand lists.
+    // At the feature extraction level, we just flag that obfuscation was detected.
+    let visually_similar_brands: Vec<String> = if has_leet_obfuscation {
+        // We can't determine which brands without the brand list from the rule pack.
+        // The rule engine will populate this during matching.
+        // For now, we just flag that the domain used LeetSpeak substitutions.
+        vec!["potential_leet_obfuscation".to_string()]
+    } else {
+        vec![]
+    };
+
     HomographFeatures {
         has_punycode,
         detected_script,
@@ -126,7 +154,11 @@ pub fn extract_homograph_features(url: &NormalizedUrl) -> HomographFeatures {
         unicode_form: idn_result.unicode_form,
         punycode_label_count,
         scripts_found,
+        suspicious_obfuscation: has_leet_obfuscation || potential_homograph,
+        leet_normalized_host: leet_normalized,
+        visually_similar_brands,
     }
+
 }
 
 /// Detect confusable characters in a domain string.

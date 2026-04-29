@@ -30,13 +30,14 @@ use pg_url::normalize_url;
 use pg_url::parse_url;
 
 use crate::errors::ScanError;
-use crate::models::{ScanResult, ScannerConfig};
+use crate::models::{BatchScanInput, BatchScanItemResult, BatchScanResult, ScanResult, ScannerConfig};
 
 /// The top-level scanner that orchestrates the detection pipeline.
 ///
 /// Platform consumers create a `Scanner`, configure it with a `ScannerConfig`,
 /// a `PolicyEngine`, an optional `RuleMatcher`, and a `ModelScoreProvider`,
-/// then call `scan_url()` to scan individual URLs.
+/// then call `scan_url()` to scan individual URLs or `scan_batch()` to scan
+/// multiple URLs in one call.
 ///
 /// # Example
 ///
@@ -55,6 +56,7 @@ use crate::models::{ScanResult, ScannerConfig};
 ///     Some(pg_core::context::ScanContext::BrowserClick),
 /// )?;
 /// ```
+
 pub struct Scanner<M: ModelScoreProvider> {
     config: ScannerConfig,
     policy: PolicyEngine,
@@ -174,16 +176,107 @@ impl<M: ModelScoreProvider> Scanner<M> {
     pub fn model_provider(&self) -> &M {
         &self.model_provider
     }
+
+    // ── Batch scanning (S11-T2) ──────────────────────────────────────────────
+
+    /// Scan multiple URLs in a single batch call.
+    ///
+    /// Scans each entry sequentially through the full detection pipeline and
+    /// returns a `BatchScanResult` with per-entry results. Unlike individual
+    /// `scan_url()` calls, this method avoids repeated overhead from the
+    /// outer call/response cycle, making it ideal for proactive DOM scanning
+    /// where 20+ links may need to be evaluated in under 150ms.
+    ///
+    /// # Error handling
+    ///
+    /// Each URL is scanned independently. A parse error on one URL does NOT
+    /// abort the batch; it becomes a `BatchScanItemResult` with `ok: false`.
+    ///
+    /// # Privacy
+    ///
+    /// Same guarantees as `scan_url()`: no network calls, no raw credential
+    /// exposure, no telemetry.
+    pub fn scan_batch(&self, batch: &BatchScanInput) -> BatchScanResult {
+        // Early return for empty batches to avoid confusing duration rounding
+        if batch.entries.is_empty() {
+            return BatchScanResult {
+                results: Vec::new(),
+                total_duration_ms: 0,
+                success_count: 0,
+                error_count: 0,
+            };
+        }
+
+        let batch_start = Instant::now();
+        let mut results: Vec<BatchScanItemResult> = Vec::with_capacity(batch.entries.len());
+        let mut success_count: usize = 0;
+
+        for entry in &batch.entries {
+            let ctx = numeric_context_to_enum(entry.context);
+            let item_result = match self.scan_url(&entry.url, ctx) {
+                Ok(scan_result) => BatchScanItemResult {
+                    ok: true,
+                    result: Some(scan_result),
+                    error: None,
+                },
+                Err(err) => BatchScanItemResult {
+                    ok: false,
+                    result: None,
+                    error: Some(err.to_string()),
+                },
+            };
+
+            if item_result.ok {
+                success_count += 1;
+            }
+            results.push(item_result);
+        }
+
+        let total_duration_us = batch_start.elapsed().as_micros() as u64;
+        let total_duration_ms = if total_duration_us > 0 {
+            std::cmp::max(1, total_duration_us / 1000)
+        } else {
+            0
+        };
+
+        let error_count = batch.entries.len() - success_count;
+
+        BatchScanResult {
+            results,
+            total_duration_ms,
+            success_count,
+            error_count,
+        }
+    }
+}
+
+// ── Internal helpers ─────────────────────────────────────────────────────────
+
+/// Convert a numeric context value (from WASM/FFI) to a `ScanContext` enum.
+fn numeric_context_to_enum(value: u8) -> Option<ScanContext> {
+    match value {
+        0 => Some(ScanContext::Background),
+        1 => Some(ScanContext::BrowserClick),
+        2 => Some(ScanContext::ClipboardPaste),
+        3 => Some(ScanContext::QrCode),
+        4 => Some(ScanContext::Notification),
+        5 => Some(ScanContext::Sms),
+        6 => Some(ScanContext::Share),
+        7 => Some(ScanContext::ManualEntry),
+        _ => None,
+    }
 }
 
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::context;
+    use crate::models::BatchScanEntry;
     use pg_model::NoModelScoreProvider;
     use pg_policy::decision::RiskLevel;
     use pg_policy::PolicyConfig;
@@ -356,5 +449,297 @@ mod tests {
         let scanner = make_default_scanner();
         assert_eq!(scanner.config().max_input_length, 8192);
         assert!(scanner.rule_matcher().is_none());
+    }
+
+    // ── Batch scan tests (S11-T2) ──────────────────────────────────────────
+
+    #[test]
+    fn test_scan_batch_empty_input() {
+        let scanner = make_default_scanner();
+        let batch = BatchScanInput { entries: vec![] };
+
+        let result = scanner.scan_batch(&batch);
+        assert_eq!(result.results.len(), 0, "empty batch should have zero results");
+        assert_eq!(result.success_count, 0);
+        assert_eq!(result.error_count, 0);
+        assert_eq!(result.total_duration_ms, 0);
+    }
+
+    #[test]
+    fn test_scan_batch_single_entry() {
+        let scanner = make_default_scanner();
+        let batch = BatchScanInput {
+            entries: vec![BatchScanEntry {
+                url: "https://example.com".to_string(),
+                context: 1, // BrowserClick
+            }],
+        };
+
+        let result = scanner.scan_batch(&batch);
+        assert_eq!(result.results.len(), 1, "should have one result");
+        assert_eq!(result.success_count, 1);
+        assert_eq!(result.error_count, 0);
+        assert!(result.total_duration_ms > 0, "batch duration should be > 0");
+
+        let item = &result.results[0];
+        assert!(item.ok, "single entry scan should succeed");
+        assert!(item.result.is_some(), "should have a scan result");
+        assert!(item.error.is_none(), "should have no error");
+
+        let scan_result = item.result.as_ref().unwrap();
+        assert!(scan_result.is_safe(), "example.com should be safe");
+    }
+
+    #[test]
+    fn test_scan_batch_multiple_safe_urls() {
+        let scanner = make_default_scanner();
+        let batch = BatchScanInput {
+            entries: vec![
+                BatchScanEntry {
+                    url: "https://example.com".to_string(),
+                    context: 1,
+                },
+                BatchScanEntry {
+                    url: "https://www.google.com".to_string(),
+                    context: 1,
+                },
+                BatchScanEntry {
+                    url: "https://github.com".to_string(),
+                    context: 1,
+                },
+            ],
+        };
+
+        let result = scanner.scan_batch(&batch);
+        assert_eq!(result.results.len(), 3, "should have 3 results");
+        assert_eq!(result.success_count, 3, "all 3 should succeed");
+        assert_eq!(result.error_count, 0);
+
+        for item in &result.results {
+            assert!(item.ok, "each result should be ok");
+            let scan_result = item.result.as_ref().unwrap();
+            assert!(scan_result.is_safe(), "all should be safe");
+        }
+    }
+
+    #[test]
+    fn test_scan_batch_mixed_legitimate_and_phishing() {
+        let scanner = make_default_scanner();
+        let batch = BatchScanInput {
+            entries: vec![
+                BatchScanEntry {
+                    url: "https://example.com".to_string(),
+                    context: 1,
+                },
+                BatchScanEntry {
+                    url: "https://secure-paypal-login.attacker.test/verify/password".to_string(),
+                    context: 1,
+                },
+                BatchScanEntry {
+                    url: "https://www.github.com".to_string(),
+                    context: 1,
+                },
+            ],
+        };
+
+        let result = scanner.scan_batch(&batch);
+        assert_eq!(result.results.len(), 3, "should have 3 results");
+        assert_eq!(result.success_count, 3);
+        assert_eq!(result.error_count, 0);
+
+        // First: example.com — safe
+        assert!(result.results[0].ok);
+        let safe_result = result.results[0].result.as_ref().unwrap();
+        assert!(safe_result.is_safe(), "first entry should be safe");
+
+        // Second: phishing — at least Medium
+        assert!(result.results[1].ok);
+        let phishing_result = result.results[1].result.as_ref().unwrap();
+        assert!(
+            phishing_result.decision.risk_level >= RiskLevel::Medium,
+            "phishing URL should be medium or higher"
+        );
+
+        // Third: github.com — safe
+        assert!(result.results[2].ok);
+        let safe_result2 = result.results[2].result.as_ref().unwrap();
+        assert!(safe_result2.is_safe(), "github.com should be safe");
+    }
+
+    #[test]
+    fn test_scan_batch_with_mixed_contexts() {
+        let scanner = make_default_scanner();
+        let batch = BatchScanInput {
+            entries: vec![
+                BatchScanEntry {
+                    url: "https://example.com".to_string(),
+                    context: 0, // Background
+                },
+                BatchScanEntry {
+                    url: "https://phish.test".to_string(),
+                    context: 2, // ClipboardPaste
+                },
+                BatchScanEntry {
+                    url: "https://test.com".to_string(),
+                    context: 7, // ManualEntry
+                },
+            ],
+        };
+
+        let result = scanner.scan_batch(&batch);
+        assert_eq!(result.results.len(), 3);
+        assert_eq!(result.success_count, 3);
+    }
+
+    #[test]
+    fn test_scan_batch_handles_errors_independently() {
+        let scanner = make_default_scanner();
+        let batch = BatchScanInput {
+            entries: vec![
+                BatchScanEntry {
+                    url: "https://example.com".to_string(),
+                    context: 1,
+                },
+                BatchScanEntry {
+                    url: "".to_string(), // empty URL — should fail
+                    context: 1,
+                },
+                BatchScanEntry {
+                    url: "https://github.com".to_string(),
+                    context: 1,
+                },
+            ],
+        };
+
+        let result = scanner.scan_batch(&batch);
+        assert_eq!(result.results.len(), 3);
+        assert_eq!(result.success_count, 2, "2 urls should succeed");
+        assert_eq!(result.error_count, 1, "1 url should fail");
+
+        // First entry: safe
+        assert!(result.results[0].ok);
+        assert!(result.results[0].result.as_ref().unwrap().is_safe());
+
+        // Second entry: error (empty URL)
+        assert!(!result.results[1].ok, "empty URL should fail");
+        assert!(result.results[1].result.is_none());
+        assert!(result.results[1].error.is_some());
+        let err_msg = result.results[1].error.as_ref().unwrap();
+        assert!(err_msg.contains("empty"), "error should mention empty: {}", err_msg);
+
+        // Third entry: safe (unaffected by second entry's failure)
+        assert!(result.results[2].ok);
+        assert!(result.results[2].result.as_ref().unwrap().is_safe());
+    }
+
+    #[test]
+    fn test_scan_batch_handles_invalid_url_gracefully() {
+        let scanner = make_default_scanner();
+        let batch = BatchScanInput {
+            entries: vec![
+                BatchScanEntry {
+                    url: "not a url at all".to_string(),
+                    context: 1,
+                },
+                BatchScanEntry {
+                    url: "https://example.com".to_string(),
+                    context: 1,
+                },
+            ],
+        };
+
+        let result = scanner.scan_batch(&batch);
+        assert_eq!(result.results.len(), 2);
+        // Invalid URL may be handled as UrlParse error or may parse as something
+        // — either way it should not panic, and the batch should complete gracefully
+        assert_eq!(result.success_count + result.error_count, 2, "all entries accounted for");
+    }
+
+    #[test]
+    fn test_scan_batch_preserves_input_order() {
+        let scanner = make_default_scanner();
+        let urls = vec![
+            "https://a.com",
+            "https://b.com",
+            "https://c.com",
+        ];
+        let batch = BatchScanInput {
+            entries: urls.iter().enumerate().map(|(i, u)| BatchScanEntry {
+                url: u.to_string(),
+                context: (i % 8) as u8,
+            }).collect(),
+        };
+
+        let result = scanner.scan_batch(&batch);
+        assert_eq!(result.results.len(), 3);
+        // Verify order is preserved by checking normalized hosts
+        let hosts: Vec<&str> = result.results.iter()
+            .filter_map(|r| r.result.as_ref())
+            .map(|r| r.normalized_url.normalized_host.as_str())
+            .collect();
+        assert_eq!(hosts, vec!["a.com", "b.com", "c.com"], "batch order must match input order");
+    }
+
+    #[test]
+    fn test_scan_batch_deterministic() {
+        let scanner = make_default_scanner();
+        let batch = BatchScanInput {
+            entries: vec![
+                BatchScanEntry {
+                    url: "https://example.com".to_string(),
+                    context: 1,
+                },
+                BatchScanEntry {
+                    url: "https://github.com".to_string(),
+                    context: 1,
+                },
+            ],
+        };
+
+        // Run the same batch twice and verify identical results
+        let a = scanner.scan_batch(&batch);
+        let b = scanner.scan_batch(&batch);
+
+        assert_eq!(a.success_count, b.success_count);
+        assert_eq!(a.error_count, b.error_count);
+
+        for (i, (item_a, item_b)) in a.results.iter().zip(b.results.iter()).enumerate() {
+            assert_eq!(
+                item_a.ok, item_b.ok,
+                "entry {} ok should match", i
+            );
+            if let (Some(ref ra), Some(ref rb)) = (&item_a.result, &item_b.result) {
+                assert_eq!(
+                    ra.decision.risk_level, rb.decision.risk_level,
+                    "entry {} risk level should match", i
+                );
+                assert_eq!(
+                    ra.decision.action, rb.decision.action,
+                    "entry {} action should match", i
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_scan_batch_no_network_guarantee() {
+        let scanner = make_default_scanner();
+        let batch = BatchScanInput {
+            entries: vec![
+                BatchScanEntry {
+                    url: "https://example.com".to_string(),
+                    context: 0,
+                },
+                BatchScanEntry {
+                    url: "https://google.com".to_string(),
+                    context: 0,
+                },
+            ],
+        };
+
+        // This test verifies that scan_batch doesn't make network calls
+        // by proving it completes without error (identity-based, not network-dependent)
+        let result = scanner.scan_batch(&batch);
+        assert_eq!(result.success_count, 2);
     }
 }

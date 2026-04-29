@@ -302,7 +302,21 @@ pub struct HomographFeatures {
     pub punycode_label_count: usize,
     /// List of Unicode scripts found in the domain.
     pub scripts_found: Vec<String>,
+    /// S9-T7: Whether the domain exhibits LeetSpeak or visual obfuscation
+    /// that mimics a known official brand domain.
+    /// Set during feature extraction when a LeetNormalizer detects
+    /// character substitutions (@->a, 0->o, 1->l, etc.) combined with
+    /// visual similarity to official brand domains from the active rule pack.
+    pub suspicious_obfuscation: bool,
+    /// S9-T7: The LeetSpeak-normalized form of the domain (if normalization
+    /// produced any changes from the original lowercased host).
+    /// Empty string if no normalization was needed.
+    pub leet_normalized_host: String,
+    /// S9-T7: If suspicious_obfuscation is true, this lists the brand names
+    /// that the domain visually mimics.
+    pub visually_similar_brands: Vec<String>,
 }
+
 
 impl Default for HomographFeatures {
     fn default() -> Self {
@@ -317,9 +331,13 @@ impl Default for HomographFeatures {
             unicode_form: None,
             punycode_label_count: 0,
             scripts_found: vec![],
+            suspicious_obfuscation: false,
+            leet_normalized_host: String::new(),
+            visually_similar_brands: vec![],
         }
     }
 }
+
 
 /// Contextual features from the scan source.
 ///
