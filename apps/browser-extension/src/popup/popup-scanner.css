@@ -1,0 +1,538 @@
+/**
+ * Popup URL scanner UI styles.
+ *
+ * S9-T1: Implement popup URL scanner
+ *
+ * Styles for the scanner input area, scan results display (risk level
+ * color-coded badges, matched signals, explanation text), loading spinner,
+ * error states, and action buttons (allow/block domain).
+ *
+ * # Accessibility (S9-T7)
+ *
+ * - All interactive elements use aria-labels
+ * - Focus ring styles are visible
+ * - Color is never the sole indicator of risk level
+ * - Keyboard navigation: Enter to submit, Escape to close modals,
+ *   Tab to cycle through focusable elements
+ * - `.sr-only` class for screen-reader-only text
+ * - `prefers-reduced-motion` support disables animations
+ * - Large text mode support via `large-text` class on body
+ */
+
+/* ════════════════════════════════════════════════════════════════════════════════
+   S9-T7: Shared Accessibility Helpers
+   ════════════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * Screen-reader-only class.
+ * Visually hides content while keeping it accessible to screen readers.
+ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/**
+ * Reduced motion support.
+ * Disables animations for users who prefer reduced motion.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/**
+ * Large text mode.
+ * When the user applies the `.large-text` class to `<body>`,
+ * all font sizes scale up by 25% for better readability.
+ */
+body.large-text {
+  font-size: 115%;
+}
+
+body.large-text .popup-scanner__input {
+  font-size: 15px;
+}
+
+body.large-text .popup-scanner__scan-btn {
+  font-size: 15px;
+}
+
+body.large-text .popup-scanner__risk-badge {
+  font-size: 14px;
+}
+
+body.large-text .popup-scanner__loading-text,
+body.large-text .popup-scanner__signal-item,
+body.large-text .popup-scanner__signal-desc,
+body.large-text .popup-scanner__explanation,
+body.large-text .popup-scanner__action-btn {
+  font-size: 14px;
+}
+
+/* ── URL Input Area ────────────────────────────────────────────────────────── */
+
+.popup-scanner__input-area {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.popup-scanner__input-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.popup-scanner__input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.popup-scanner__input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.popup-scanner__input--error {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);
+}
+
+.popup-scanner__input--error:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2);
+}
+
+.popup-scanner__input-error {
+  color: #b91c1c;
+  font-size: 11px;
+  line-height: 1.4;
+  margin: 0;
+  min-height: 16px;
+}
+
+.popup-scanner__scan-btn {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.1s ease;
+  white-space: nowrap;
+  min-width: 60px;
+}
+
+.popup-scanner__scan-btn:hover:not(:disabled) {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+.popup-scanner__scan-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.popup-scanner__scan-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.popup-scanner__scan-btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* ── Loading Spinner ───────────────────────────────────────────────────────── */
+
+.popup-scanner__loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 16px;
+}
+
+.popup-scanner__spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid #e5e7eb;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: popupScannerSpin 0.7s linear infinite;
+}
+
+@keyframes popupScannerSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.popup-scanner__loading-text {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 0;
+}
+
+/* ── Result Display ────────────────────────────────────────────────────────── */
+
+.popup-scanner__result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0;
+  animation: popupScannerFadeIn 0.25s ease-out;
+}
+
+@keyframes popupScannerFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Risk level header */
+.popup-scanner__result-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid;
+}
+
+.popup-scanner__risk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.popup-scanner__risk-badge--safe {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.popup-scanner__risk-badge--low {
+  background: #e2f0ea;
+  color: #2d6a4f;
+}
+
+.popup-scanner__risk-badge--medium {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.popup-scanner__risk-badge--high {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.popup-scanner__risk-badge--critical {
+  background: #fce4ec;
+  color: #7a271a;
+}
+
+.popup-scanner__risk-score {
+  font-size: 12px;
+  color: #4b5563;
+  font-weight: 500;
+}
+
+.popup-scanner__risk-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* Matched signals section */
+.popup-scanner__signals-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.popup-scanner__signals-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+  margin: 0;
+}
+
+.popup-scanner__signals-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.popup-scanner__signal-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: #f9fafb;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #374151;
+  line-height: 1.4;
+}
+
+.popup-scanner__signal-high-confidence {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  background: #fef3c7;
+  color: #92400e;
+  flex-shrink: 0;
+}
+
+.popup-scanner__signal-name {
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.popup-scanner__signal-desc {
+  color: #4b5563;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Explanation text */
+.popup-scanner__explanation {
+  padding: 10px 12px;
+  background: #f0fdf4;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #374151;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.popup-scanner__explanation--warning {
+  background: #fffbeb;
+}
+
+.popup-scanner__explanation--danger {
+  background: #fef2f2;
+}
+
+/* Action buttons */
+.popup-scanner__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.popup-scanner__action-btn {
+  flex: 1;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.1s ease;
+  min-width: 80px;
+  text-align: center;
+}
+
+.popup-scanner__action-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.popup-scanner__action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.popup-scanner__action-btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.popup-scanner__action-btn--allow {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.popup-scanner__action-btn--allow:hover:not(:disabled) {
+  background: #bbf7d0;
+}
+
+.popup-scanner__action-btn--block {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.popup-scanner__action-btn--block:hover:not(:disabled) {
+  background: #fecaca;
+}
+
+.popup-scanner__action-btn--allow-remove {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.popup-scanner__action-btn--allow-remove:hover:not(:disabled) {
+  background: #d1d5db;
+}
+
+.popup-scanner__action-btn--block-remove {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.popup-scanner__action-btn--block-remove:hover:not(:disabled) {
+  background: #fecaca;
+}
+
+.popup-scanner__action-feedback {
+  font-size: 11px;
+  color: #15803d;
+  padding: 4px 0;
+  animation: popupScannerFadeIn 0.2s ease-out;
+}
+
+.popup-scanner__action-feedback--error {
+  color: #b91c1c;
+}
+
+/* ── Error State ────────────────────────────────────────────────────────────── */
+
+.popup-scanner__error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 16px;
+  text-align: center;
+}
+
+.popup-scanner__error-icon {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.popup-scanner__error-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #991b1b;
+}
+
+.popup-scanner__error-message {
+  margin: 0;
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+.popup-scanner__error-retry-btn {
+  margin-top: 4px;
+  padding: 6px 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.popup-scanner__error-retry-btn:hover {
+  background: #f9fafb;
+}
+
+.popup-scanner__error-retry-btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* ── Scan Again Button ─────────────────────────────────────────────────────── */
+
+.popup-scanner__scan-again-btn {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  color: #374151;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.popup-scanner__scan-again-btn:hover {
+  background: #f9fafb;
+}
+
+.popup-scanner__scan-again-btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* ── Safe Result Special Styling ────────────────────────────────────────────── */
+
+.popup-scanner__result-header--safe {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.popup-scanner__result-header--low {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.popup-scanner__result-header--medium {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.popup-scanner__result-header--high {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.popup-scanner__result-header--critical {
+  background: #fce4ec;
+  border-color: #f5b7b1;
+}

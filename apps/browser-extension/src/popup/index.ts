@@ -3,6 +3,10 @@
  *
  * S6_75-T5, T6, T7, T8: License enforcement gate, activation UI,
  * regeneration flow, license state badge, and warning banner on expiry.
+ *
+ * S9-T1: Implement popup URL scanner — Integrates the PopupScanner
+ * component for manual URL entry, scanning, result display, and
+ * allow/block actions.
  */
 
 import { LicenseState } from '../shared/license-constants';
@@ -15,6 +19,8 @@ import {
   renderRegenerationScreen,
   renderScannerLockedOverlay,
 } from './license-ui';
+import { PopupScanner } from './popup-scanner';
+import { announce, moveFocus } from '../shared/a11y-utils';
 
 // ── DOM refs ───────────────────────────────────────────────────────────────
 
@@ -33,6 +39,9 @@ const state: PopupState = {
   canScan: false,
   currentView: 'scanner',
 };
+
+/** The PopupScanner instance, created once the license gate passes. */
+let popupScanner: PopupScanner | null = null;
 
 // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -57,14 +66,27 @@ function renderLicensePopup(): void {
 
   // Default: scanner view
   if (!state.canScan) {
+    // S9-T7: Add role alertdialog for screen reader announcement
+    appEl.setAttribute('role', 'alert');
     renderScannerLockedOverlay(appEl, state.licenseResult);
+
+    // S9-T7: Announce scanner locked state to screen readers
+    const headingText =
+      state.licenseResult.state === LicenseState.TrialExpired
+        ? 'Free trial ended. Scanner is locked.'
+        : state.licenseResult.state === LicenseState.Expired
+          ? 'License expired. Scanner is locked.'
+          : 'Scanner locked. Please activate your license.';
+    announce(headingText, 'assertive');
 
     // Add an "Activate" action button for locked states
     const activateBtn = document.createElement('button');
     activateBtn.className = 'scanner-locked__activate-btn';
     activateBtn.textContent = 'Activate License';
+    activateBtn.setAttribute('aria-label', 'Activate your PhishGuard license to start scanning');
     activateBtn.addEventListener('click', () => {
       state.currentView = 'activation';
+      announce('Opening activation screen', 'polite');
       renderLicensePopup();
     });
     appEl.appendChild(activateBtn);
@@ -77,16 +99,20 @@ function renderLicensePopup(): void {
       const buyBtn = document.createElement('button');
       buyBtn.className = 'scanner-locked__buy-btn';
       buyBtn.textContent = 'Buy License';
+      buyBtn.setAttribute('aria-label', 'Purchase a PhishGuard license. Opens pricing page in a new tab.');
       buyBtn.addEventListener('click', () => {
         window.open('https://phishguard.dev/pricing', '_blank');
       });
       appEl.appendChild(buyBtn);
     }
 
+    // Move focus to the first button
+    moveFocus(appEl.querySelector('button') as HTMLElement);
+
     return;
   }
 
-  // ── S6_75-T8: Scanner is active — show scan UI with badge & warning banner ──
+  // ── S9-T1: Scanner is active — use PopupScanner ──────────────────────────
   appEl.innerHTML = '';
   appEl.className = 'scanner-active';
 
@@ -131,27 +157,14 @@ function renderLicensePopup(): void {
     );
   }
 
-  // Scan input area (placeholder for future Sprint 9 scanner UI)
-  const scanSection = document.createElement('div');
-  scanSection.className = 'scanner-active__input-area';
+  // ── S9-T1: PopupScanner — Scanner input, scan, and result display ────────
+  const scannerContainer = document.createElement('div');
+  scannerContainer.id = 'popup-scanner';
+  appEl.appendChild(scannerContainer);
 
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.placeholder = 'Enter a URL to scan…';
-  input.className = 'scanner-active__input';
-  scanSection.appendChild(input);
-
-  const scanBtn = document.createElement('button');
-  scanBtn.className = 'scanner-active__scan-btn';
-  scanBtn.textContent = 'Scan';
-  scanBtn.disabled = true;
-  scanSection.appendChild(scanBtn);
-  appEl.appendChild(scanSection);
-
-  // Enable scan button when input is non-empty
-  input.addEventListener('input', () => {
-    scanBtn.disabled = !input.value.trim();
-  });
+  // Initialize and render the PopupScanner
+  popupScanner = new PopupScanner(scannerContainer);
+  popupScanner.render();
 
   // License info footer
   const footer = document.createElement('div');
@@ -160,6 +173,7 @@ function renderLicensePopup(): void {
   const licenseLink = document.createElement('button');
   licenseLink.className = 'scanner-active__license-link';
   licenseLink.textContent = 'Manage License';
+  licenseLink.setAttribute('aria-label', 'Open PhishGuard settings page to manage your license');
   licenseLink.addEventListener('click', () => {
     chrome.runtime.openOptionsPage();
   });

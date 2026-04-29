@@ -8,6 +8,7 @@
 import { LicenseState } from '../shared/license-constants';
 import type { LicenseValidationResult } from '../shared/license-constants';
 import { LICENSE_MESSAGE_TYPES } from '../shared/license-client';
+import { announce, moveFocus } from '../shared/a11y-utils';
 
 // ── Render helpers ─────────────────────────────────────────────────────────
 
@@ -55,6 +56,8 @@ export function renderLicenseBadge(
   const state = result.state;
   const badge = el('span', {
     class: `license-badge license-badge--${LicenseState.badgeClass(state)}`,
+    role: 'status',
+    'aria-label': `License status: ${LicenseState.label(state)}. ${result.days_remaining > 0 ? result.days_remaining + ' days remaining.' : ''}`,
   });
 
   const labelSpan = el('span', { class: 'license-badge__label' });
@@ -120,12 +123,14 @@ export function renderLicenseWarningBanner(
     if (isTrial && onActivate) {
       const actionBtn = el('button', {
         class: 'license-warning-banner__action',
+        'aria-label': isTrial ? 'Activate license' : 'Buy license to continue using PhishGuard',
       }, 'Activate');
       actionBtn.addEventListener('click', onActivate);
       banner.appendChild(actionBtn);
     } else if (!isTrial && onBuy) {
       const actionBtn = el('button', {
         class: 'license-warning-banner__action',
+        'aria-label': 'Buy a license to continue using PhishGuard',
       }, 'Buy License');
       actionBtn.addEventListener('click', onBuy);
       banner.appendChild(actionBtn);
@@ -134,6 +139,7 @@ export function renderLicenseWarningBanner(
     if (onActivate) {
       const settingsBtn = el('button', {
         class: 'license-warning-banner__action license-warning-banner__action--secondary',
+        'aria-label': 'Enter an existing license key to activate',
       }, 'Enter Key');
       settingsBtn.addEventListener('click', onActivate);
       banner.appendChild(settingsBtn);
@@ -178,6 +184,7 @@ export function renderLicenseWarningBanner(
     if (onBuy) {
       const actionBtn = el('button', {
         class: 'license-warning-banner__action',
+        'aria-label': 'Renew your PhishGuard license to avoid interruption',
       }, 'Renew');
       actionBtn.addEventListener('click', onBuy);
       banner.appendChild(actionBtn);
@@ -227,10 +234,11 @@ export function renderActivationScreen(
   msg.textContent = result.message;
   container.appendChild(msg);
 
-  // Show Buy option for trial-expired / unlicensed / expired
+  // S9-T7: Add aria-labels and keyboard navigation to activation buttons
   if (isUnlicensed || isTrialExpired || isExpired) {
     const buyBtn = el('button', {
       class: 'license-activation__btn license-activation__btn--primary',
+      'aria-label': 'Purchase a PhishGuard license. Opens pricing page in a new tab.',
     }, 'Buy License');
     buyBtn.addEventListener('click', () => {
       window.open('https://phishguard.dev/pricing', '_blank');
@@ -246,16 +254,31 @@ export function renderActivationScreen(
       type: 'text',
       class: 'license-activation__input',
       placeholder: 'Enter your license key',
+      'aria-label': 'License key input. Enter your license key to activate PhishGuard.',
+      autocomplete: 'off',
     }) as HTMLInputElement;
 
     const activateBtn = el('button', {
       class: 'license-activation__btn license-activation__btn--secondary',
       disabled: 'true',
+      'aria-label': 'Activate PhishGuard with the entered license key',
     }, 'Activate');
 
     // Enable button only when input has content
     input.addEventListener('input', () => {
-      activateBtn.removeAttribute('disabled');
+      if (input.value.trim().length > 0) {
+        activateBtn.removeAttribute('disabled');
+      } else {
+        activateBtn.setAttribute('disabled', 'true');
+      }
+    });
+
+    // Allow Enter key to submit from input
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !activateBtn.disabled) {
+        e.preventDefault();
+        activateBtn.click();
+      }
     });
 
     activateBtn.addEventListener('click', async () => {
@@ -263,6 +286,7 @@ export function renderActivationScreen(
       if (!key) return;
       activateBtn.disabled = true;
       activateBtn.textContent = 'Activating…';
+      announce('Activating license...', 'assertive');
       try {
         onActivate(key);
       } catch {
@@ -279,6 +303,7 @@ export function renderActivationScreen(
   // Regenerate link
   const regenerateLink = el('button', {
     class: 'license-activation__link',
+    'aria-label': 'Regenerate a lost license key using your email address',
   }, 'Forgot your key? Regenerate it');
   regenerateLink.addEventListener('click', () => onRegenerate());
   container.appendChild(regenerateLink);
@@ -286,6 +311,7 @@ export function renderActivationScreen(
   // Settings link
   const settingsLink = el('button', {
     class: 'license-activation__link',
+    'aria-label': 'Open PhishGuard settings page',
   }, 'Open Settings');
   settingsLink.addEventListener('click', () => {
     chrome.runtime.openOptionsPage();
@@ -320,11 +346,14 @@ export function renderRegenerationScreen(
     type: 'email',
     class: 'license-regeneration__input',
     placeholder: 'your@email.com',
+    'aria-label': 'Email address used during purchase. Required to regenerate license key.',
+    autocomplete: 'email',
   }) as HTMLInputElement;
 
   const submitBtn = el('button', {
     class: 'license-regeneration__btn',
     disabled: 'true',
+    'aria-label': 'Request license key regeneration via email',
   }, 'Regenerate');
 
   emailInput.addEventListener('input', () => {
@@ -335,11 +364,20 @@ export function renderRegenerationScreen(
     }
   });
 
+  // Allow Enter to submit from email input
+  emailInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !submitBtn.disabled) {
+      e.preventDefault();
+      submitBtn.click();
+    }
+  });
+
   submitBtn.addEventListener('click', async () => {
     const email = emailInput.value.trim();
     if (!email) return;
     submitBtn.disabled = true;
     submitBtn.textContent = 'Requesting…';
+    announce('Requesting license regeneration...', 'polite');
 
     try {
       const response = await chrome.runtime.sendMessage({
@@ -353,25 +391,33 @@ export function renderRegenerationScreen(
         const successMsg = el('p', { class: 'license-regeneration__success' });
         successMsg.textContent = response.message || 'Your new license key has been issued. It has been saved automatically.';
         container.appendChild(successMsg);
+        announce('License regenerated successfully', 'assertive');
 
         const backBtn = el('button', {
           class: 'license-activation__btn license-activation__btn--primary',
+          'aria-label': 'Return to scanner after license regeneration',
         }, 'Back to Scanner');
-        backBtn.addEventListener('click', () => onBack());
+        backBtn.addEventListener('click', () => {
+          onBack();
+          moveFocus(container);
+        });
         container.appendChild(backBtn);
+        moveFocus(backBtn);
       } else {
         submitBtn.disabled = false;
         submitBtn.textContent = 'Regenerate';
-        const errMsg = el('p', { class: 'license-regeneration__error' });
+        const errMsg = el('p', { class: 'license-regeneration__error', role: 'alert' });
         errMsg.textContent = response?.message || 'Regeneration failed. Please try again.';
         container.appendChild(errMsg);
+        announce('Regeneration failed. Please try again.', 'assertive');
       }
     } catch (err) {
       submitBtn.disabled = false;
       submitBtn.textContent = 'Regenerate';
-      const errMsg = el('p', { class: 'license-regeneration__error' });
+      const errMsg = el('p', { class: 'license-regeneration__error', role: 'alert' });
       errMsg.textContent = 'Could not contact licensing service. Please check your connection.';
       container.appendChild(errMsg);
+      announce('Could not contact licensing service.', 'assertive');
     }
   });
 
@@ -380,7 +426,10 @@ export function renderRegenerationScreen(
   container.appendChild(form);
 
   // Back link
-  const backLink = el('button', { class: 'license-activation__link' }, 'Back');
+  const backLink = el('button', {
+    class: 'license-activation__link',
+    'aria-label': 'Go back to the activation screen',
+  }, 'Back');
   backLink.addEventListener('click', () => onBack());
   container.appendChild(backLink);
 }

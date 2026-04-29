@@ -4,6 +4,74 @@
  * S6_75-T8: License state badge and indicator styling.
  */
 
+/* ── S9-T7: Focus visible ring ──────────────────────────────────────────── */
+:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* ── S9-T7: Large text mode ─────────────────────────────────────────────── */
+body.large-text {
+  font-size: 115%;
+}
+
+body.large-text .scanner-locked__heading {
+  font-size: 20px;
+}
+
+body.large-text .license-activation__heading {
+  font-size: 20px;
+}
+
+body.large-text .license-regeneration__heading {
+  font-size: 18px;
+}
+
+body.large-text .license-activation__input,
+body.large-text .license-regeneration__input {
+  font-size: 15px;
+}
+
+body.large-text .license-activation__btn,
+body.large-text .license-regeneration__btn,
+body.large-text .scanner-locked__activate-btn,
+body.large-text .scanner-locked__buy-btn,
+body.large-text .license-warning-banner__action {
+  font-size: 15px;
+}
+
+body.large-text .license-warning-banner {
+  font-size: 14px;
+}
+
+body.large-text .license-status__detail {
+  font-size: 15px;
+}
+
+body.large-text .license-status__badge {
+  font-size: 14px;
+}
+
+body.large-text .scanner-active__header h1 {
+  font-size: 22px;
+}
+
+body.large-text .scanner-active__license-link {
+  font-size: 13px;
+}
+
+/* ── S9-T7: Reduced motion support ───────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* ── License Badge ─────────────────────────────────────────────────────────── */
 
 .license-badge {
