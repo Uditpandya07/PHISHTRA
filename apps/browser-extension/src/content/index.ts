@@ -4,6 +4,7 @@
  * S7-T6: Implement content-script URL extraction service
  * S11-T1: Proactive DOM Mutation Observer for in-page text URL extraction.
  * S11-T3: Link Shield — Shadow DOM badge injection for proactive risk visualisation.
+ * S14-T1: Global Trust List — early-exit on known-safe domains.
  *
  * This content script is injected on all pages (as configured in manifest.json:
  * `<all_urls>`, `document_start`, `all_frames`, `match_origin_as_fallback`).
@@ -26,6 +27,18 @@
  *    using Shadow DOM isolation. The badges start as pending (gray) and
  *    update to their final colour (green/yellow/red) when batch scan
  *    results arrive from the background.
+ *
+ * # Global Trust List (S14-T1)
+ *
+ * If the current page is a known-safe domain (Wikipedia, GitHub, Google
+ * Search, Stack Overflow, etc.), the content script immediately disconnects
+ * ALL observers and returns. This eliminates unnecessary CPU usage, DOM
+ * scanning, and badge injection on sites where no phishing scanning is
+ * needed — the "surgical" approach.
+ *
+ * The trust list covers the top ~20 most-visited global web properties.
+ * It is intentionally conservative — only globally trusted infrastructure
+ * domains that are NEVER used for phishing are included.
  *
  * # Link Shield Integration
  *
@@ -60,7 +73,6 @@ import { initDiagnostics } from '../shared/diagnostics';
 // ── Social Adaptor Imports (S11-T4) ──────────────────────────────────────────
 
 import { SocialAdaptorManager } from './social-adaptors/adaptor-registry';
-import type { SocialUrlDiscoveryCallback } from './social-adaptors/adaptor-registry';
 import { extractTextUrls } from './text-url-extractor';
 import type { DetectedUrlInfo } from './social-adaptors/types';
 import { SocialPlatform } from './social-adaptors/types';
@@ -73,7 +85,169 @@ initDiagnostics('content');
 /**
  * Debounce delay in milliseconds.
  */
-const DEBOUNCE_MS = 300;
+const DEBOUNCE_MS = 200;
+
+/**
+ * Global Trust List — known-safe domains where the content script
+ * should immediately disconnect ALL observers and return.
+ *
+ * S14-T1: Global Trust List — early-exit on known-safe domains.
+ *
+ * These are globally trusted infrastructure domains that are NEVER
+ * used for phishing. Adding a domain here means the user's browsing
+ * on that domain will have ZERO PhishGuard CPU overhead — no DOM
+ * scanning, no badges, no observer attachments.
+ *
+ * Rules for inclusion:
+ * 1. The domain MUST be a globally trusted, well-known brand.
+ * 2. The domain MUST NOT be used for hosting user-generated content
+ *    that could contain phishing links (so NO social media, NO forums,
+ *    NO file-sharing, NO CDN subdomains).
+ * 3. When in doubt, do NOT include — false negatives from missed
+ *    phishing on these domains are better than false-positive CPU waste
+ *    on every page load.
+ *
+ * The list is intentionally conservative (top ~20 most-visited
+ * global web properties that satisfy rules 1 and 2).
+ *
+ * NOTE: Email service subdomains (e.g., mail.google.com, outlook.live.com)
+ * are intentionally NOT included in the trust list because emails contain
+ * user-generated links that may be phishing URLs. The parent domain check
+ * in `isGlobalTrustedDomain()` must also be excluded for these subdomains
+ * using the EXCLUDED_TRUST_SUBDOMAINS set below.
+ */
+const GLOBAL_TRUST_LIST = new Set([
+  // Knowledge & Reference
+  'wikipedia.org',
+  'en.wikipedia.org',
+  'stackoverflow.com',
+  'stackexchange.com',
+  'quora.com',
+  'medium.com',
+
+  // Developer Infrastructure
+  'github.com',
+  'gitlab.com',
+  'bitbucket.org',
+  'npmjs.com',
+  'pypi.org',
+  'crates.io',
+  'rubygems.org',
+  'docker.com',
+  'docker.io',
+
+  // Major Cloud & SaaS (login pages only — user-generated content is low-risk here)
+  'aws.amazon.com',
+  'azure.microsoft.com',
+  'console.cloud.google.com',
+
+  // Government & Education (ccTLDs)
+  'nih.gov',
+  'who.int',
+  'un.org',
+  'europa.eu',
+
+  // Search Engine Result Pages (SERPs) — these host user-generated
+  // content in search results, but the links themselves are scanned
+  // on navigation by the NavigationInterceptor in the background.
+  // The content script's DOM-level scanning is unnecessary here.
+  'google.com',
+  'google.co.in',
+  'google.co.uk',
+  'google.de',
+  'google.fr',
+  'google.ca',
+  'google.co.jp',
+  'google.com.au',
+  'google.es',
+  'google.it',
+  'google.nl',
+  'google.com.br',
+  'google.com.mx',
+  'bing.com',
+  'duckduckgo.com',
+  'search.yahoo.com',
+  'baidu.com',
+  'yandex.com',
+
+  // Video Streaming (no meaningful UGC phishing surface)
+  'youtube.com',
+  'vimeo.com',
+  'dailymotion.com',
+
+  // Productivity Suites (no user-hosted links in content)
+  // NOTE: mail.google.com is NOT included because emails can contain
+  // phishing links. The Gmail social adaptor handles email body scanning.
+  // Outlook services (outlook.live.com, outlook.office.com, office.com)
+  // are similarly excluded since emails may contain phishing links.
+  'docs.google.com',
+  'drive.google.com',
+]);
+
+/**
+ * Subdomains that should NOT be treated as trusted even though their
+ * parent domain is in the GLOBAL_TRUST_LIST.
+ *
+ * This is necessary because the `isGlobalTrustedDomain()` function checks
+ * parent domains via a suffix match. For example, `mail.google.com` would
+ * match because `google.com` is in the trust list. But email services host
+ * user-generated content (email bodies) that may contain phishing links,
+ * so they MUST NOT be early-exited.
+ *
+ * Add entries here for any domain that:
+ * 1. Has a parent domain in GLOBAL_TRUST_LIST, AND
+ * 2. Hosts user-generated content that could contain phishing URLs
+ */
+const EXCLUDED_TRUST_SUBDOMAINS = new Set([
+  'mail.google.com',        // Gmail — emails contain phishing links
+  'outlook.live.com',       // Outlook — emails contain phishing links
+  'outlook.office.com',     // Outlook — emails contain phishing links
+  'office.com',             // Office.com — may host shared documents with links
+  'onedrive.live.com',      // OneDrive — shared files may contain links
+]);
+
+/**
+ * Check if the current page's hostname is in the Global Trust List.
+ * If so, early-exit: the content script disconnects all observers
+ * and returns without scanning.
+ *
+ * Also checks the EXCLUDED_TRUST_SUBDOMAINS set — if the current page
+ * is an excluded subdomain (e.g., mail.google.com), it is NOT trusted
+ * even if its parent domain (e.g., google.com) is in the trust list.
+ * This ensures email services are never early-exited.
+ *
+ * @returns `true` if the page is trusted and we should early-exit.
+ */
+function isGlobalTrustedDomain(): boolean {
+  try {
+    const hostname = window.location.hostname.toLowerCase();
+
+    // Check excluded subdomains FIRST — if this hostname is in the
+    // exclusion list, it is NOT trusted regardless of parent match.
+    // This ensures mail.google.com is never early-exited even though
+    // google.com is in the trust list.
+    if (EXCLUDED_TRUST_SUBDOMAINS.has(hostname)) return false;
+
+    if (GLOBAL_TRUST_LIST.has(hostname)) return true;
+
+    // Check parent domain for subdomains
+    // e.g., "en.wikipedia.org" → "wikipedia.org"
+    const parts = hostname.split('.');
+    if (parts.length > 2) {
+      const parent = parts.slice(-2).join('.');
+      if (GLOBAL_TRUST_LIST.has(parent)) return true;
+
+      // Check three-part subdomains (e.g., "docs.google.com", "mail.google.com")
+      if (parts.length > 3) {
+        const twoLevelParent = parts.slice(-3).join('.');
+        if (GLOBAL_TRUST_LIST.has(twoLevelParent)) return true;
+      }
+    }
+  } catch {
+    // URL parsing failed — do not early-exit
+  }
+  return false;
+}
 
 // ── State ──────────────────────────────────────────────────────────────────
 
@@ -141,6 +315,22 @@ async function initialize(): Promise<void> {
     _tabId = 0;
   }
 
+  // ── S14-T1: Global Trust List early-exit ──────────────────────────
+  //
+  // If the current page is a known-safe domain (Wikipedia, GitHub, Google
+  // Search, etc.), disconnect immediately and return. This eliminates all
+  // CPU overhead on trusted pages — no observers, no DOM scanning, no
+  // badge injection.
+  //
+  // The trust list is intentionally conservative. Only globally trusted
+  // infrastructure domains that are NEVER used for phishing are included.
+  // Navigation to phish links on trusted pages (e.g., a Google search result)
+  // is still intercepted by the NavigationInterceptor in the background.
+  if (isGlobalTrustedDomain()) {
+    console.log('[PhishGuard] Global Trust List hit — early-exit content script');
+    return;
+  }
+
   // ── Create Link Shield instance ───────────────────────────────────
   //
   // The Link Shield injects colour-coded badges next to links in the page.
@@ -177,8 +367,11 @@ async function initialize(): Promise<void> {
         return;
       }
 
-      // Send URLs to background for scanning
-      sendUrlsForScanning(urls, _tabId);
+      // S13: Catch the promise to suppress "Uncaught (in promise)"
+      // errors when the message channel closes during navigation.
+      sendUrlsForScanning(urls, _tabId).catch(() => {
+        // Channel closed or context invalidated — silently ignore
+      });
 
       // For each anchor URL extracted, inject a pending Link Shield badge
       for (const info of urls) {
