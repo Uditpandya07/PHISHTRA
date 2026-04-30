@@ -317,43 +317,41 @@ pub fn scan_url(input: &str, context: u8) -> JsValue {
 pub fn scan_batch_wasm(batch_json: &str) -> JsValue {
     let scanner = unsafe { SCANNER.as_ref() };
 
-    let result = match scanner {
-        Some(s) => {
-            // Parse the batch input JSON
-            match serde_json::from_str::<BatchScanInput>(batch_json) {
-                Ok(batch) => {
-                    let batch_result = s.scan_batch(&batch);
-                    Ok(batch_result)
-                }
-                Err(e) => {
-                    let error_json = format!(
-                        r#"{{"error":"invalid batch JSON: {}","error_type":"InputInvalid"}}"#,
-                        e
-                    );
-                    return JsValue::from_str(&error_json);
-                }
-            }
-        }
+    // Guard: scanner not initialised
+    let s = match scanner {
+        Some(s) => s,
         None => {
-            let error_json = r#"{"error":"scanner not initialised","error_type":"Internal"}"#;
-            return JsValue::from_str(error_json);
+            return JsValue::from_str(
+                r#"{"error":"scanner not initialised","error_type":"Internal"}"#,
+            );
         }
     };
 
-    match result {
-        Ok(batch_result) => {
-            match serde_json::to_string(&batch_result) {
-                Ok(json) => JsValue::from_str(&json),
-                Err(e) => {
-                    let error_json = format!(
-                        r#"{{"error":"serialization failed: {}","error_type":"Internal"}}"#,
-                        e
-                    );
-                    JsValue::from_str(&error_json)
-                }
-            }
+    // Parse the batch input JSON
+    let batch: BatchScanInput = match serde_json::from_str(batch_json) {
+        Ok(b) => b,
+        Err(e) => {
+            let error_json = format!(
+                r#"{{"error":"invalid batch JSON: {}","error_type":"InputInvalid"}}"#,
+                e
+            );
+            return JsValue::from_str(&error_json);
         }
-        Err(json) => JsValue::from_str(&json),
+    };
+
+    // Execute the batch scan
+    let batch_result = s.scan_batch(&batch);
+
+    // Serialise the result
+    match serde_json::to_string(&batch_result) {
+        Ok(json) => JsValue::from_str(&json),
+        Err(e) => {
+            let error_json = format!(
+                r#"{{"error":"serialization failed: {}","error_type":"Internal"}}"#,
+                e
+            );
+            JsValue::from_str(&error_json)
+        }
     }
 }
 
