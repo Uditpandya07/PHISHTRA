@@ -111,9 +111,9 @@ async function buildWasm() {
       '--features', 'wasm',
     ];
 
-    if (!isDebug) {
-      buildArgs.push('--features', 'wasm');
-    }
+    // NOTE: '--features wasm' is already passed to cargo after '--' above.
+    // This is the only place it should be specified for the cargo build.
+    // wasm-pack itself does not have a --features flag.
 
     p(`Running: ${buildArgs.join(' ')}`);
     execSync(buildArgs.join(' '), {

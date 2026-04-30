@@ -20,7 +20,7 @@
       "description": "Detect PayPal brand impersonation",
       "brand_name": "PayPal",
       "keywords": ["paypal", "pay-pal", "paypall", "paypai", "paypa1"],
-      "official_domains": ["paypal.com", "paypal.me", "paypal-mktg.com"]
+      "official_domains": ["paypal.com", "paypal.me", "paypal-mktg.com", "paypal.it", "paypal.fr", "paypal.de", "paypal.co.uk", "paypal.com.au", "paypal.jp", "paypal.be", "paypal.nl", "paypal.es", "paypal.ch", "paypal.at", "paypal.se", "paypal.dk", "paypal.no", "paypal.fi", "paypal.ie", "paypal.pl", "paypal.cz", "paypal.pt", "paypal.hu", "paypal.ro", "paypal.gr", "paypal.lu", "paypal.sk", "paypal.si", "paypal.hr", "paypal.lt", "paypal.lv", "paypal.ee", "paypal.com.mx", "paypal.com.br", "paypal.com.ar", "paypal.cl", "paypal.co", "paypal.com.co", "paypal.com.pe", "paypal.com.uy", "paypal.com.ec", "paypal.com.ve", "paypal.com.do", "paypal.com.pa", "paypal.com.ni", "paypal.com.sv", "paypal.com.hn", "paypal.com.gt", "paypal.com.cr", "paypal.com.bn", "paypal.com.my", "paypal.com.ph", "paypal.com.sg", "paypal.com.tw", "paypal.com.hk", "paypal.com.cn", "paypal.co.in", "paypal.co.nz", "paypal.co.za", "paypal.co.il", "paypal.co.id", "paypal.co.th", "paypal.co.kr", "paypal.co.jp", "paypal.co.ve", "paypal.com.tr", "paypal.com.ua", "paypal.com.vn", "paypal.com.eg", "paypal.com.ng"]
     },
     {
       "id": "brand-google",
@@ -30,7 +30,7 @@
       "description": "Detect Google brand impersonation",
       "brand_name": "Google",
       "keywords": ["google", "g00gle", "googie", "go0gle"],
-      "official_domains": ["google.com", "googleapis.com", "google-analytics.com", "googletagmanager.com"]
+      "official_domains": ["google.com", "googleapis.com", "google-analytics.com", "googletagmanager.com", "googleusercontent.com", "gstatic.com", "google.ad", "google.ae", "google.al", "google.am", "google.as", "google.at", "google.az", "google.ba", "google.be", "google.bf", "google.bg", "google.bi", "google.bj", "google.bs", "google.bt", "google.by", "google.ca", "google.cat", "google.cd", "google.cf", "google.cg", "google.ch", "google.ci", "google.cl", "google.cm", "google.cn", "google.co.ao", "google.co.bw", "google.co.ck", "google.co.cr", "google.co.id", "google.co.il", "google.co.in", "google.co.jp", "google.co.ke", "google.co.kr", "google.co.ls", "google.co.ma", "google.co.mz", "google.co.nz", "google.co.th", "google.co.tz", "google.co.ug", "google.co.uk", "google.co.uz", "google.co.ve", "google.co.vi", "google.co.za", "google.co.zm", "google.co.zw", "google.com", "google.com.af", "google.com.ag", "google.com.ai", "google.com.ar", "google.com.au", "google.com.bd", "google.com.bh", "google.com.bn", "google.com.bo", "google.com.br", "google.com.bz", "google.com.co", "google.com.cu", "google.com.cy", "google.com.do", "google.com.ec", "google.com.eg", "google.com.et", "google.com.fj", "google.com.gh", "google.com.gi", "google.com.gt", "google.com.hk", "google.com.jm", "google.com.jo", "google.com.kh", "google.com.kw", "google.com.lb", "google.com.lc", "google.com.ly", "google.com.mm", "google.com.mt", "google.com.mx", "google.com.my", "google.com.na", "google.com.ng", "google.com.ni", "google.com.np", "google.com.om", "google.com.pa", "google.com.pe", "google.com.pg", "google.com.ph", "google.com.pk", "google.com.pr", "google.com.py", "google.com.qa", "google.com.sa", "google.com.sb", "google.com.sg", "google.com.sl", "google.com.sv", "google.com.tj", "google.com.tr", "google.com.tw", "google.com.ua", "google.com.uy", "google.com.vc", "google.com.vn", "google.cv", "google.cz", "google.de", "google.dj", "google.dk", "google.dm", "google.dz", "google.ee", "google.es", "google.fi", "google.fm", "google.fr", "google.ga", "google.ge", "google.gg", "google.gl", "google.gm", "google.gp", "google.gr", "google.gy", "google.hn", "google.hr", "google.ht", "google.hu", "google.ie", "google.im", "google.iq", "google.is", "google.it", "google.je", "google.jo", "google.kg", "google.ki", "google.kz", "google.la", "google.li", "google.lk", "google.lt", "google.lu", "google.lv", "google.md", "google.me", "google.mg", "google.mk", "google.ml", "google.mn", "google.ms", "google.mu", "google.mv", "google.mw", "google.ne", "google.ne.jp", "google.net", "google.nl", "google.no", "google.nr", "google.nu", "google.pl", "google.pn", "google.ps", "google.pt", "google.ro", "google.rs", "google.ru", "google.rw", "google.sc", "google.se", "google.sh", "google.si", "google.sk", "google.sm", "google.sn", "google.so", "google.sr", "google.st", "google.td", "google.tg", "google.tk", "google.tl", "google.tm", "google.tn", "google.to", "google.tt", "google.vg", "google.vu", "google.ws"]
     },
     {
       "id": "brand-microsoft",
@@ -40,14 +40,14 @@
       "description": "Detect Microsoft brand impersonation",
       "brand_name": "Microsoft",
       "keywords": ["microsoft", "ms", "office365", "outlook", "m365"],
-      "official_domains": ["microsoft.com", "office.com", "office365.com", "live.com", "outlook.com"]
+      "official_domains": ["microsoft.com", "office.com", "office365.com", "live.com", "outlook.com", "microsoftonline.com", "visualstudio.com", "microsoft.de", "microsoft.co.uk", "microsoft.fr", "microsoft.ca", "microsoft.co.in", "microsoft.co.jp", "microsoft.com.au", "microsoft.com.br", "microsoft.com.mx", "microsoft.es", "microsoft.it", "microsoft.nl", "microsoft.se", "microsoft.dk", "microsoft.no", "microsoft.fi", "microsoft.pl", "microsoft.at", "microsoft.ch", "microsoft.be", "microsoft.ie", "microsoft.pt", "microsoft.gr", "microsoft.cz", "microsoft.sk", "microsoft.hu", "microsoft.ro", "microsoft.bg", "microsoft.rs", "microsoft.hr", "microsoft.si", "microsoft.lt", "microsoft.lv", "microsoft.ee", "microsoft.com.tr", "microsoft.co.za", "microsoft.co.nz", "microsoft.com.sg", "microsoft.com.my", "microsoft.co.th", "microsoft.co.id", "microsoft.com.ph", "microsoft.com.vn", "microsoft.com.hk", "microsoft.com.tw", "microsoft.co.kr", "microsoft.com.cn", "microsoft.co.il", "microsoft.com.eg", "microsoft.com.ng"]
     },
     {
       "id": "suspicious-login-path",
       "type": "pattern",
       "category": "suspicious_pattern",
-      "severity": "medium",
-      "description": "Path contains common login/verify/secure keywords",
+      "severity": "low",
+      "description": "Path contains common login/verify/secure keywords — informational only, no blocking unless combined with other signals",
       "pattern": "(login|signin|verify|authenticate|secure|account|update|confirm|password)",
       "match_on": "path"
     },
@@ -66,7 +66,7 @@
       "category": "malware_download",
       "severity": "high",
       "description": "Path ends with executable file extension",
-      "pattern": "\\.(exe|msi|bat|cmd|vbs|ps1|scr|com)$",
+      "pattern": "\\.(exe|msi|bat|cmd|vbs|ps1|scr)$",
       "match_on": "path"
     }
   ]

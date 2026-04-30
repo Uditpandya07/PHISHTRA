@@ -37,7 +37,10 @@ const sharedOptions = {
   bundle: true,
   target: 'es2020',
   sourcemap: isDev,
-  minify: !isDev,
+  // S13: Stability — ALWAYS disable minification for background/content scripts.
+  // Minification mangles WASM glue code and internal service names (e.g., 'lf'),
+  // causing silent crashes in the Service Worker and 'Message Channel Closed' errors.
+  minify: false,
   legalComments: 'none',
   pure: isDev ? [] : ['console.log', 'console.debug'],
   drop: isDev ? [] : ['debugger'],

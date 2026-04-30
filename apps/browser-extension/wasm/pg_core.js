@@ -129,6 +129,50 @@ export function pg_version() {
 }
 
 /**
+ * Scan multiple URLs in a single WASM call (batch mode).
+ *
+ * Accepts a JSON-encoded `BatchScanInput`:
+ *
+ * ```json
+ * {
+ *   "entries": [
+ *     {"url": "https://example.com", "context": 1},
+ *     {"url": "https://phish.test", "context": 1}
+ *   ]
+ * }
+ * ```
+ *
+ * Returns a JSON-encoded `BatchScanResult`:
+ *
+ * ```json
+ * {
+ *   "results": [
+ *     {"ok": true, "result": { ... }},
+ *     {"ok": false, "error": "..."}
+ *   ],
+ *   "total_duration_ms": 42,
+ *   "success_count": 1,
+ *   "error_count": 1
+ * }
+ * ```
+ *
+ * Each URL is scanned independently. A failure on one URL does NOT
+ * abort the batch — the remaining URLs are still scanned.
+ *
+ * This is the primary API for proactive link shielding (S11-T2),
+ * enabling the extension to scan 20+ links in a single WASM call
+ * with minimal overhead.
+ * @param {string} batch_json
+ * @returns {any}
+ */
+export function scan_batch_wasm(batch_json) {
+    const ptr0 = passStringToWasm0(batch_json, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.scan_batch_wasm(ptr0, len0);
+    return takeObject(ret);
+}
+
+/**
  * Scan a URL and return the result as a JSON string.
  *
  * # Arguments
