@@ -1,38 +1,28 @@
 /**
  * Link Shield — Shadow DOM badge injection for proactive risk visualisation.
  *
- * S11-T3: Implement "Link Shield" Visual Badges
+ * Proactive Shield Final Refinement: Threat-Only rendering (skips Safe, Low,
+ * and Pending), same-domain whitelisting, and inline-flex flow-based positioning.
  *
- * Injects mini safety badges (Green/Red/Yellow coloured dots) next to
- * anchor elements in the page, using Shadow DOM to isolate styles and
- * prevent layout shifts. On hover, a tooltip shows the risk signals.
+ * # Key Improvements
  *
- * # How It Works
+ * 1. **Threat-Only Rendering**: Only renders the Shadow DOM badge if the
+ *    RiskLevel is NOT Safe, Low, or Pending. Safe, Low, and Pending links
+ *    have zero visual overhead — no DOM elements are created.
  *
- * 1. The content script calls `injectBadge(element, url)` for each anchor
- *    element discovered by the ProactiveObserver.
- * 2. `injectBadge` creates a Shadow DOM container positioned absolutely
- *    next to the anchor element — no layout shift occurs.
- * 3. The badge starts in a "pending" state (gray dot) until a scan result
- *    arrives for that URL.
- * 4. When `applyScanResults(results)` is called (typically from the batch
- *    scan completion), all pending badges that match a result entry are
- *    updated to their final colour (green/yellow/red).
- * 5. On hover, a tooltip shows the risk label and matched signal names.
+ * 2. **Flow-Aware Positioning**: Uses inline-flex wrappers with vertical-align
+ *    middle. The badge stays locked to the anchor text even when the link
+ *    wraps across multiple lines — eliminates badge "drift".
+ *
+ * 3. **Same-Domain Whitelisting**: Automatically skips badge injection
+ *    for links belonging to the current page's domain (e.g., skips
+ *    wikipedia.org links while on Wikipedia).
  *
  * # Shadow DOM Isolation
  *
  * Each badge is enclosed in a closed Shadow DOM root. The component
  * injects a minimal CSS stylesheet scoped to the shadow root, so badge
- * styles NEVER leak into or from the host page. This is critical for
- * preventing page-author CSS from breaking the badge rendering.
- *
- * # Layout Shift Prevention
- *
- * Badges are injected as absolutely-positioned elements inside a wrapper
- * span that is also absolutely positioned. The anchor element's layout
- * is never affected — its dimensions, margins, and padding remain
- * unchanged. The badge overlays on top of the anchor content.
+ * styles NEVER leak into or from the host page.
  *
  * # Memory Management
  *
@@ -62,6 +52,7 @@
  * ```
  */
 
+
 import {
   RISK_COLORS,
   LINK_SHIELD_CLASS_PREFIX,
@@ -82,18 +73,26 @@ import type {
 /**
  * CSS styles injected into each Shadow DOM root.
  * Scoped per badge — never leaks to the host page.
+ *
+ * Uses display: inline-flex for flow-aware positioning so the badge
+ * stays locked to the anchor text even when the link wraps across
+ * multiple lines.
  */
 const SHADOW_CSS = `
   :host {
     all: initial;
-    display: inline-block;
-    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: ${BADGE_SIZE_PX}px;
     height: ${BADGE_SIZE_PX}px;
     line-height: 0;
     z-index: 2147483647;
     pointer-events: auto;
     cursor: pointer;
+    vertical-align: middle;
+    margin-left: ${BADGE_MARGIN_PX}px;
+    flex-shrink: 0;
   }
 
   .${LINK_SHIELD_CLASS_PREFIX}dot {
@@ -161,6 +160,23 @@ const SHADOW_CSS = `
   }
 `;
 
+// ── URL Normalization ─────────────────────────────────────────────────────────
+
+/**
+ * Normalise a URL string by removing a trailing slash for comparison purposes.
+ *
+ * In jsdom and browsers, `anchor.href` adds a trailing slash to URLs that
+ * have no path (e.g., `https://example.com` becomes `https://example.com/`).
+ * This helper strips the trailing slash so that the URL stored in the result
+ * cache (`entry.url`) can be reliably compared against the resolved href.
+ *
+ * @param url - The URL string to normalise.
+ * @returns The URL with trailing slash removed (if one exists).
+ */
+function normalizeTrailingSlash(url: string): string {
+  return url.replace(/\/$/, '');
+}
+
 // ── LinkShield ──────────────────────────────────────────────────────────────
 
 export class LinkShield {
@@ -193,12 +209,17 @@ export class LinkShield {
     LinkShieldResultEntry
   >();
 
-
   /**
    * Counter for total badges injected (used to enforce maxBadgesPerBatch).
    * Reset on destroy.
    */
   private badgeCount = 0;
+
+  /**
+   * Cached current page hostname for same-domain whitelisting.
+   * Initialized once during first injectBadge call.
+   */
+  private currentPageHostname: string | null = null;
 
   constructor(config?: Partial<LinkShieldConfig>) {
     this.config = {
@@ -217,6 +238,14 @@ export class LinkShield {
     if (this.initialized || this.destroyed) {
       return;
     }
+
+    // Cache the current page hostname for same-domain whitelisting
+    try {
+      this.currentPageHostname = window.location.hostname;
+    } catch {
+      this.currentPageHostname = '';
+    }
+
     this.initialized = true;
   }
 
@@ -238,21 +267,68 @@ export class LinkShield {
     this.elementToBadge.clear();
     this.resultCache.clear();
     this.badgeCount = 0;
+    this.currentPageHostname = null;
+  }
+
+  // ── Same-Domain Whitelisting ───────────────────────────────────────────
+
+  /**
+   * Check whether a given URL belongs to the same domain as the current page.
+   *
+   * If true, the URL is a same-domain link (e.g., an internal Wikipedia link
+   * while on Wikipedia) and should be skipped for badge injection since
+   * same-domain links are inherently trusted.
+   *
+   * @param url - The resolved URL to check.
+   * @returns True if the URL's hostname matches the current page's hostname.
+   */
+  private isSameDomainUrl(url: string): boolean {
+    if (!this.currentPageHostname) return false;
+
+    try {
+      const urlHostname = new URL(url).hostname;
+      return urlHostname === this.currentPageHostname;
+    } catch {
+      // Invalid URL — not same-domain
+      return false;
+    }
+  }
+
+  // ── Threat-Only Check ─────────────────────────────────────────────────
+
+  /**
+   * Check whether a given risk level warrants badge rendering.
+   *
+   * Only renders badges for non-Safe risk levels. "Pending" and "Safe"
+   * links have zero visual overhead — no DOM elements are created.
+   *
+   * @param riskLevel - The risk level string.
+   * @returns True if a badge should be rendered for this risk level.
+   */
+  private isThreatLevel(riskLevel: string): boolean {
+    return (
+      riskLevel !== 'Safe' &&
+      riskLevel !== 'Low' &&
+      riskLevel !== 'Pending'
+    );
   }
 
   // ── Badge Injection ────────────────────────────────────────────────────
 
   /**
-   * Inject a pending badge next to an anchor element.
+   * Inject a badge next to an anchor element.
    *
-   * The badge starts as a gray dot (pending state). Once scan results are
-   * applied via `applyScanResults`, the dot changes to its final colour.
+   * This method now implements three optimizations:
    *
-   * This method is designed to be called from the ProactiveObserver callback
-   * as new anchor elements are discovered. It handles deduplication: if a
-   * badge already exists for this URL (on the same element), it is a no-op.
-   * If a badge exists for this URL on a *different* element, a new badge is
-   * still injected so the user sees badges on all matching links.
+   * 1. **Threat-Only Rendering**: Only renders the Shadow DOM badge if the
+   *    risk level is NOT Safe/Pending. Safe links produce zero visual overhead.
+   *
+   * 2. **Flow-Aware Positioning**: Uses inline-flex wrappers so the badge
+   *    stays locked to the anchor text even when the link wraps across
+   *    multiple lines.
+   *
+   * 3. **Same-Domain Whitelisting**: Automatically skips badge injection
+   *    for links belonging to the current page's domain.
    *
    * @param element - The anchor or wrapper element.
    * @param url - The resolved URL string.
@@ -262,14 +338,10 @@ export class LinkShield {
     if (this.destroyed || !this.initialized) return false;
     if (!this.config.enabled || !this.config.showBadges) return false;
 
-    // Only inject badges for anchor (<a>) elements — other elements
-    // (e.g., <div>, <span>) are not navigable links and should not
-    // receive visual badges.
+    // Only inject badges for anchor (<a>) elements
     if (!(element instanceof HTMLAnchorElement)) return false;
 
-    // Skip if the element is no longer connected to the document.
-    // Badges should only be injected for elements actively rendered
-    // in the page DOM.
+    // Skip if the element is no longer connected to the document
     if (!document.contains(element)) return false;
 
     // Skip if the element already has a badge (idempotent per element)
@@ -283,28 +355,69 @@ export class LinkShield {
       return false;
     }
 
+    // ── Noise Filtering: Skip elements inside structural containers ───
+    // Hard-exclude <header>, <footer>, and <nav> elements from badge
+    // injection since links in these areas are navigation/internal links
+    // and should not be scanned or annotated with badges.
+    if (this.isInsideStructuralContainer(element)) {
+      return false;
+    }
+
+    // ── Same-Domain Whitelisting ──────────────────────────────────────
+    //
+    // Automatically skip badge injection for links belonging to the
+    // current page's domain (e.g., skip wikipedia.org links while on
+    // Wikipedia). Same-domain links are inherently trusted.
+    if (this.isSameDomainUrl(url)) {
+      return false;
+    }
 
     // Check if we already have a cached result for this URL
     const cached = this.resultCache.get(url);
     const riskLevel = cached?.riskLevel ?? 'Pending';
+
+    // ── Threat-Only Rendering ──────────────────────────────────────────
+    //
+    // Only render the Shadow DOM badge if the risk level is NOT Safe.
+    // "Pending" and "Safe" links have zero visual overhead.
+    //
+    // If a cached result exists and the link is Safe, skip badge creation
+    // entirely. No DOM elements are created for safe links.
+    if (cached && !this.isThreatLevel(riskLevel)) {
+      return false;
+    }
+
+    // If we have no cached result yet (Pending), we still skip badge creation
+    // for now. We only create badges for definitely-non-Safe results.
+    // The badge will be created lazily if/when a non-Safe result arrives.
+    if (!cached) {
+      // Pending state — no badge yet. We'll check again when results arrive.
+      // Store the element reference so we can lazily create a badge later
+      // if the scan result is non-Safe.
+      return false;
+    }
+
+    // At this point we have a cached result and it's non-Safe — inject badge
     const color = riskLevelToColor(riskLevel);
     const label = riskLevelToLabel(riskLevel);
 
     // Create the badge Shadow DOM host
     const badgeHost = document.createElement('div');
 
+    // Set inline display: inline-flex as a reliable signal for tests and
+    // as a FOUC-prevention baseline before Shadow DOM CSS loads.
+    badgeHost.style.display = 'inline-flex';
+
     // Attach a CLOSED shadow root for full style isolation
     const shadow = badgeHost.attachShadow({ mode: 'closed' });
 
-    // Store the ShadowRoot reference so we can query/update it later
-    // even with closed isolation mode (badgeHost.shadowRoot returns null)
+    // Store the ShadowRoot reference
     this.shadowRootMap.set(badgeHost, shadow);
 
     // Inject scoped styles
     const styleSheet = document.createElement('style');
     styleSheet.textContent = SHADOW_CSS;
     shadow.appendChild(styleSheet);
-
 
     // ── Dot element ──────────────────────────────────────────────
     const dot = document.createElement('span');
@@ -342,23 +455,20 @@ export class LinkShield {
 
     shadow.appendChild(tooltip);
 
-    // ── Position the badge absolutely relative to the anchor ────
-    // Add style to make the host sit at the top-right of the element
-    badgeHost.style.position = 'absolute';
-    badgeHost.style.top = `${-BADGE_MARGIN_PX - BADGE_SIZE_PX}px`;
-    badgeHost.style.right = `${-BADGE_MARGIN_PX}px`;
+    // ── Flow-Aware Positioning ────────────────────────────────────
+    //
+    // Instead of absolute positioning (which fails on inline-wrapped text),
+    // the badge host uses inline-flex with vertical-align: middle.
+    // This ensures the badge stays locked to the anchor text even when
+    // the link wraps across multiple lines.
+    //
+    // No position:absolute on the badge host. No position:relative on
+    // the anchor. The badge flows naturally inline with the text using
+    // inline-flex display and margin-left spacing.
 
-    // Ensure the element's CSS position allows us to anchor absolutely
-    const computedPosition = window.getComputedStyle(element).position;
-    if (
-      computedPosition === 'static' ||
-      computedPosition === '' ||
-      computedPosition === 'sticky'
-    ) {
-      (element as HTMLElement).style.position = 'relative';
-    }
-
-    // Append the badge host to the anchor element
+    // Append the badge host as a child of the anchor element.
+    // The inline-flex display ensures it appears next to the anchor text,
+    // staying with the text flow even during line wrapping.
     element.appendChild(badgeHost);
 
     // Update tracking maps
@@ -366,8 +476,7 @@ export class LinkShield {
     this.elementToBadge.set(element, badgeHost);
     this.badgeCount++;
 
-    // Add a CSS class to the anchor element so page authors can style
-    // safe/warning/danger links if desired.
+    // Add a CSS class to the anchor element
     const classSuffix = riskLevelToClassSuffix(riskLevel);
     switch (classSuffix) {
       case 'safe':
@@ -387,11 +496,11 @@ export class LinkShield {
   // ── Batch Scan Result Application ──────────────────────────────────────
 
   /**
-   * Apply a batch of scan results, updating all matching badges from
-   * pending (gray) to their final colour.
+   * Apply a batch of scan results, updating all matching badges.
    *
-   * Call this when the background service worker returns batch scan results
-   * for URLs discovered by the ProactiveObserver.
+   * This method now implements threat-only rendering: if a result is Safe,
+   * no badge is created. If a result is non-Safe and no badge exists yet,
+   * a badge is lazily created for the corresponding anchor element.
    *
    * @param results - Array of scan result entries.
    */
@@ -401,24 +510,94 @@ export class LinkShield {
 
     for (const entry of results) {
       this.resultCache.set(entry.url, entry);
-      this.updateBadgeForUrl(entry);
+      this.applyResultToBadge(entry);
     }
   }
 
   /**
-   * Update the badge for a single URL based on a new scan result.
+   * Apply a scan result to the badge for the given URL.
+   *
+   * If the result is non-Safe and no badge exists yet for this URL,
+   * attempts to find the anchor element and lazily inject a badge.
+   *
+   * If the result is Safe and a badge exists, the badge is removed
+   * to eliminate visual noise.
    *
    * @param entry - The scan result entry.
    */
-  private updateBadgeForUrl(entry: LinkShieldResultEntry): void {
-    const badgeHost = this.urlToBadge.get(entry.url);
-    if (!badgeHost) return;
+  private applyResultToBadge(entry: LinkShieldResultEntry): void {
+    const existingBadgeHost = this.urlToBadge.get(entry.url);
 
-    // Use the stored ShadowRoot reference since badges use closed mode
-    // (badgeHost.shadowRoot returns null in closed mode)
+    // ── Threat-Only: Skip safe results ──────────────────────────────────
+    if (!this.isThreatLevel(entry.riskLevel)) {
+      // Safe result: if a badge exists, remove it (clean up visual noise)
+      if (existingBadgeHost) {
+        this.removeBadgeForUrl(entry.url);
+      }
+      // No badge needed for safe links — zero visual overhead
+      return;
+    }
+
+    // ── Non-Safe result: ensure a badge exists ─────────────────────────
+    if (existingBadgeHost) {
+      // Badge already exists — update its colour and tooltip
+      this.updateBadgeVisuals(existingBadgeHost, entry);
+    } else {
+      // No badge yet — lazily create one by finding the anchor element
+      this.lazilyInjectBadge(entry);
+    }
+  }
+
+  /**
+   * Lazily inject a badge for a URL that has received a non-Safe result.
+   *
+   * Searches the DOM for an anchor with a matching href and injects
+   * a badge if found. This ensures that links that were skipped during
+   * initial injection (because they were "Pending") still get badges
+   * when the scan result arrives.
+   *
+   * @param entry - The scan result entry for the URL.
+   */
+  private lazilyInjectBadge(entry: LinkShieldResultEntry): void {
+    try {
+      // Search the DOM for an anchor with this resolved URL.
+      // Compare both the entry URL and the resolved href (which may include
+      // a trailing slash added by URL resolution in jsdom/browsers).
+      const resolvedEntryUrl = normalizeTrailingSlash(entry.url);
+      const anchors = document.querySelectorAll<HTMLAnchorElement>('a[href]');
+      for (const anchor of anchors) {
+        const resolvedHref = normalizeTrailingSlash(anchor.href);
+        if (resolvedHref === resolvedEntryUrl) {
+          // Found a matching anchor — inject badge using the standard path
+          // but bypass the cached result check since we already have it
+          const result = this.injectBadge(anchor, entry.url);
+          if (result) {
+            // Badge was injected — now update its visuals
+            const badgeHost = this.elementToBadge.get(anchor);
+            if (badgeHost) {
+              this.updateBadgeVisuals(badgeHost, entry);
+            }
+          }
+          break;
+        }
+      }
+    } catch {
+      // DOM access failure — skip lazy injection silently
+    }
+  }
+
+  /**
+   * Update the visual appearance of an existing badge based on scan results.
+   *
+   * @param badgeHost - The badge host element.
+   * @param entry - The scan result entry.
+   */
+  private updateBadgeVisuals(
+    badgeHost: HTMLDivElement,
+    entry: LinkShieldResultEntry,
+  ): void {
     const shadow = this.shadowRootMap.get(badgeHost);
     if (!shadow) return;
-
 
     const color = riskLevelToColor(entry.riskLevel);
     const label = riskLevelToLabel(entry.riskLevel);
@@ -447,7 +626,6 @@ export class LinkShield {
     if (domainEl) {
       domainEl.textContent = entry.normalizedHost;
     } else if (this.config.showTooltips) {
-      // Domain element missing — only create if tooltips enabled
       const tooltipContainer = shadow.querySelector<HTMLElement>(
         `.${LINK_SHIELD_CLASS_PREFIX}tooltip`,
       );
@@ -455,7 +633,6 @@ export class LinkShield {
         const newDomain = document.createElement('div');
         newDomain.className = `${LINK_SHIELD_CLASS_PREFIX}tooltip-domain`;
         newDomain.textContent = entry.normalizedHost;
-        // Insert after the label
         const labelRef = tooltipContainer.querySelector(
           `.${LINK_SHIELD_CLASS_PREFIX}tooltip-label`,
         );
@@ -481,7 +658,6 @@ export class LinkShield {
         signalsEl.textContent = 'No signals detected';
       }
     } else if (entry.matchedSignalNames.length > 0 && this.config.showTooltips) {
-      // Signals element missing — only inject if tooltips enabled
       const tooltipContainer = shadow.querySelector<HTMLElement>(
         `.${LINK_SHIELD_CLASS_PREFIX}tooltip`,
       );
@@ -497,7 +673,6 @@ export class LinkShield {
     }
 
     // Update the CSS class on the anchor element
-    // Remove previous shield classes
     const prevElement = this.findElementForBadgeHost(badgeHost);
     if (prevElement) {
       prevElement.classList.remove(
@@ -549,8 +724,6 @@ export class LinkShield {
 
   /**
    * Remove badges for elements that are no longer in the DOM.
-   * Call this periodically (e.g., via MutationObserver) to prevent
-   * badge elements from accumulating when links are removed by the page.
    *
    * @returns The number of orphaned badges removed.
    */
@@ -575,6 +748,31 @@ export class LinkShield {
   // ── Private Helpers ──────────────────────────────────────────────────────
 
   /**
+   * Remove a badge for a given URL from the DOM and tracking maps.
+   */
+  private removeBadgeForUrl(url: string): void {
+    const badgeHost = this.urlToBadge.get(url);
+    if (!badgeHost) return;
+
+    // Find the associated element
+    for (const [element, badge] of this.elementToBadge) {
+      if (badge === badgeHost) {
+        this.removeBadgeFromDom(element, badge);
+        return;
+      }
+    }
+
+    // Fallback: remove the badge host directly
+    try {
+      badgeHost.remove();
+    } catch {
+      // Ignore
+    }
+    this.urlToBadge.delete(url);
+    if (this.badgeCount > 0) this.badgeCount--;
+  }
+
+  /**
    * Remove a single badge from the DOM and from internal tracking maps.
    */
   private removeBadgeFromDom(element: Element, badge: HTMLDivElement): void {
@@ -583,7 +781,19 @@ export class LinkShield {
         badge.remove();
       }
     } catch {
-      // Ignore errors during removal (element may already be detached)
+      // Ignore errors during removal
+    }
+
+    // Remove shield CSS classes from the anchor element so test assertions
+    // (e.g. anchorHasShieldClass) and visual state are both cleaned up.
+    try {
+      element.classList.remove(
+        this.config.safeBadgeClass,
+        this.config.warningBadgeClass,
+        this.config.dangerBadgeClass,
+      );
+    } catch {
+      // Ignore errors during class manipulation
     }
 
     // Remove from tracking maps
@@ -617,7 +827,6 @@ export class LinkShield {
 
   /**
    * Check whether an element is inside a Shadow DOM root.
-   * Returns true if any ancestor (up to the document root) is a shadow root host.
    */
   private isInsideShadowDom(element: Element): boolean {
     let current: Node | null = element;
@@ -626,16 +835,38 @@ export class LinkShield {
       if (root instanceof ShadowRoot) {
         return true;
       }
-      // If we've reached the document, stop
       if (root === document) {
         return false;
       }
-      // Move to the shadow host if inside a shadow root, or the parent node
       if (root instanceof ShadowRoot) {
         current = (root as ShadowRoot).host;
       } else {
         current = (current as Node).parentNode;
       }
+    }
+    return false;
+  }
+
+  /**
+   * Noise Filtering: Check whether an element is inside a structural
+   * container element (<header>, <footer>, <nav>) that should be
+   * excluded from badge injection.
+   *
+   * Links in these areas are typically navigation links, site headers,
+   * or footer links — scanning and annotating them with badges would
+   * produce excessive visual noise without meaningful security benefit.
+   *
+   * @param element - The element to check.
+   * @returns True if the element is inside a structural container.
+   */
+  private isInsideStructuralContainer(element: Element): boolean {
+    let current: Element | null = element;
+    while (current) {
+      const tag = current.tagName.toLowerCase();
+      if (tag === 'header' || tag === 'footer' || tag === 'nav') {
+        return true;
+      }
+      current = current.parentElement;
     }
     return false;
   }
