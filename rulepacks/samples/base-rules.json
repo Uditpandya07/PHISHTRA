@@ -237,7 +237,7 @@
       "category": "malware_download",
       "severity": "high",
       "description": "Path ends with executable file extension (potential malware download)",
-      "pattern": "\\.(exe|msi|bat|cmd|vbs|ps1|scr|com)$",
+      "pattern": "\\.(exe|msi|bat|cmd|vbs|ps1|scr)$",
       "match_on": "path"
     },
     {
