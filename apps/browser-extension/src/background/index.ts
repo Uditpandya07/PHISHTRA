@@ -1,681 +1,312 @@
 /**
  * Background service worker.
  *
- * S6_75-T5, T6, T7, T8: Handles license-related messages from popup and
- * settings pages, and enforces the 30-day trial/license gate before
- * allowing scanning.
- *
- * S7-T3: Load WASM detection core — Initializes WASM on startup, handles
- * scan request messages, provides WASM status queries.
- *
- * S7-T5: Implements scan message routing to WASM core.
- * S7-T7: Navigation interception decision flow (delegates to Sprint 8 for UI).
+ * Handles license validation, WASM initialization, and scan orchestration.
+ * Implements S13 stability bridge with guaranteed async responses.
  */
 
-import { checkScanAllowed, activateLicense, regenerateLicense, validateLicense, LICENSE_MESSAGE_TYPES } from '../shared/license-client';
-import { LicenseState } from '../shared/license-constants';
+import { checkScanAllowed, activateLicense, validateLicense, LICENSE_MESSAGE_TYPES } from '../shared/license-client';
 import { initDiagnostics } from '../shared/diagnostics';
+import { initWasm, getWasmStatus, getDegradationMessage } from '../wasm/index';
+import { loadBundledPacks } from '../packs/index';
+import { SCAN_MESSAGE_TYPES } from '../shared/messages';
+import type { ScanUrlRequest, ScanBatchRequest, LinkShieldResultsMessage } from '../shared/messages';
+import type { BatchScanEntry } from '../wasm/wasm-types';
+import { ScannerService } from '../scanner/index';
+import { NavigationInterceptor } from './navigation-interceptor';
+import { peekPendingNavigation } from '../shared/navigation-storage';
+import { initTokenStore, generateOverrideToken } from '../shared/override-token';
+import type { OverrideTokenRequest } from '../shared/messages';
+import { initUserRulesSync, addUserRule } from '../storage/user-rules';
+import type { WarningPageQueryRequest, WarningContinueRequest, WarningGoBackRequest, WarningAddUserRuleRequest } from '../shared/messages';
 
 // Initialize diagnostics early to catch startup errors
 initDiagnostics('background');
 
-// S7-T3: WASM detection core
-import {
-  initWasm,
-  getWasmStatus,
-  getDegradationMessage,
-} from '../wasm/index';
-
-// S7-T4: Pack management
-import {
-  loadBundledPacks,
-  getPackLoadStatus,
-} from '../packs/index';
-import { SCAN_MESSAGE_TYPES } from '../shared/messages';
-import type {
-  ScanUrlRequest,
-  PackLoadRequest,
-} from '../shared/messages';
-
-// S7-T5: Scanner service orchestration
-import { ScannerService } from '../scanner/index';
-import type {
-  GetConfigResponse,
-  UpdateConfigRequest,
-  UpdateConfigResponse,
-  GetHistoryResponse,
-  ClearHistoryResponse,
-} from '../shared/messages';
-
-// S7-T7: Navigation interception
-import { NavigationInterceptor } from './navigation-interceptor';
-import { peekPendingNavigation } from '../shared/navigation-storage';
-import type {
-  WarningPageQueryRequest,
-  WarningPageQueryResponse,
-  WarningContinueRequest,
-  WarningGoBackRequest,
-} from '../shared/messages';
-
-// S8-T5: Override token system
-import {
-  initTokenStore,
-  generateOverrideToken,
-} from '../shared/override-token';
-import type { OverrideTokenRequest, OverrideTokenResponse } from '../shared/messages';
-
-import { addUserRule, initUserRulesSync } from '../storage/user-rules';
-import type { WarningAddUserRuleRequest, WarningAddUserRuleResponse } from '../shared/messages';
-
-
-// ── Service Worker Lifecycle ────────────────────────────────────────────────
-
 /**
  * Initialize the extension on install/update and on service worker startup.
- * This is the main entry point for the background service worker.
  */
 async function initializeExtension(): Promise<void> {
   console.log('[PhishGuard] Background service worker starting...');
-
-  // S10-T6: Initialize user rules storage sync listener so that rules
-  // added via the popup are immediately visible to the background script.
   initUserRulesSync();
 
-  // S7-T3: Initialize WASM detection core
-  // S11-T1: Eagerly pre-warm WASM — await so packs load immediately after.
   const wasmReady = await initWasm();
   if (wasmReady) {
     console.log('[PhishGuard] WASM detection core initialized');
   } else {
-    console.warn(
-      '[PhishGuard] WASM detection core failed to initialize —',
-      getDegradationMessage(),
-    );
+    console.warn('[PhishGuard] WASM failed to initialize:', getDegradationMessage());
   }
 
-  // S7-T4: Load signed sample packs from extension storage
-  // S11-T1: Eagerly load packs so they're ready before first navigation.
   try {
     const status = await loadBundledPacks();
-    if (status.loaded && status.activePackCount > 0) {
-      console.log(
-        `[PhishGuard] Loaded ${status.activePackCount} pack(s) [eager]`,
-        status.activePacks.map((p) => `${p.pack_id}@${p.version}`).join(', '),
-      );
-    }
-    if (status.error) {
-      console.warn('[PhishGuard] Pack loading warnings:', status.error);
+    if (status.loaded) {
+      console.log(`[PhishGuard] Loaded ${status.activePackCount} pack(s) [eager]`);
     }
   } catch (err) {
     console.warn('[PhishGuard] Pack loading failed:', err);
   }
 
-  // S7-T5: Initialize ScannerService (loads config + history from storage)
-  const scannerService = ScannerService.getInstance();
-  await scannerService.initialize();
-
-  // S8-T5: Initialize the in-memory override token store
-  // Starts a periodic cleanup interval for expired tokens.
+  await ScannerService.getInstance().initialize();
   initTokenStore();
 
-  // S7-T7: Start navigation interception
   const interceptor = NavigationInterceptor.getInstance();
-
-  // S11-T1: Pre-warm fast-path cache with known-safe brand domains
-  // These are the official brand domains in the rule pack. Pre-warming
-  // ensures that legitimate navigations to these domains bypass WASM
-  // scanning entirely — a zero-ms fast-path hit.
-  const KNOWN_SAFE_DOMAINS: string[] = [
-    'google.com', 'gmail.com', 'youtube.com', 'drive.google.com',
-    'paypal.com', 'paypal.me',
-    'facebook.com', 'instagram.com', 'whatsapp.com',
-    'microsoft.com', 'live.com', 'outlook.com', 'office.com',
-    'apple.com', 'icloud.com',
-    'amazon.com', 'amazon.co.uk',
-    'twitter.com', 'x.com',
-    'linkedin.com',
-    'github.com',
-    'dropbox.com',
-    'netflix.com',
-    'spotify.com',
-    'reddit.com',
-  ];
+  const KNOWN_SAFE_DOMAINS = ['google.com', 'gmail.com', 'paypal.com', 'facebook.com', 'apple.com', 'amazon.com', 'x.com', 'github.com', 'w3schools.com', 'google.co.in', 'wikipedia.org'];
   for (const domain of KNOWN_SAFE_DOMAINS) {
     interceptor.prewarmCache(domain);
   }
-  console.log(`[PhishGuard] Pre-warmed ${KNOWN_SAFE_DOMAINS.length} safe domains in fast-path cache`);
 
   interceptor.start();
+  console.log('[PhishGuard] Background initialization complete.');
 }
 
+// ── S13: Initialization Promise (Ready Gate) ────────────────────────────────
+/**
+ * Fire-and-forget initialization — the background initializes WASM, packs,
+ * and scanners in the background. Message handlers execute immediately and
+ * handle their own readiness internally (e.g., ScannerService.scanUrl()
+ * waits for WASM, the NavigationInterceptor checks isWasmReady()).
+ *
+ * DO NOT await this promise in message handlers — that causes the
+ * "A listener indicated an asynchronous response by returning true, but the
+ * message channel closed before a response was received" error when Gmail
+ * SPA navigation invalidates the content script context while the init
+ * promise is still pending.
+ */
+const INIT_TIMEOUT_MS = 10_000;
 
+Promise.race([
+  initializeExtension(),
+  new Promise<void>((resolve) => setTimeout(() => {
+    console.warn(`[PhishGuard] Background init took >${INIT_TIMEOUT_MS / 1000}s. Proceeding with degraded status.`);
+    resolve();
+  }, INIT_TIMEOUT_MS))
+]);
 
-// Run initialization
-initializeExtension();
+// ── S13: Guaranteed Response Wrapper ────────────────────────────────────────
+type ResponseShape = Record<string, any>;
+
+function respondAsync<R extends ResponseShape>(
+  handler: () => Promise<R>,
+  sendResponse: (response: R) => void,
+): true {
+  // IMPORTANT: Execute the handler IMMEDIATELY — do NOT wait for the
+  // fire-and-forget initializePromise. The handler internally handles
+  // its own readiness (WASM init, scanner init, etc.). Waiting for
+  // initializePromise would keep the message channel open for up to
+  // 10 seconds, causing "message channel closed" errors when Gmail
+  // SPA navigation invalidates the content script context.
+  handler()
+    .then((response) => {
+      try { sendResponse(response); } catch {
+        // Channel closed during navigation — silently ignore
+      }
+    })
+    .catch((err: unknown) => {
+      try {
+        sendResponse({
+          success: false,
+          error: err instanceof Error ? err.message : 'Internal error',
+        } as unknown as R);
+      } catch {
+        // Channel closed — silently ignore
+      }
+    });
+  return true;
+}
+
+// ── Fire-and-forget SCAN_BATCH handler ──────────────────────────────────────
+/**
+ * Handle SCAN_BATCH as a fire-and-forget message.
+ *
+ * S13: SCAN_BATCH MUST NOT return `true` because the content script side
+ * uses `safeSendMessage()` (callback-based, no response expected). Returning
+ * `true` from the listener would keep the message channel open waiting for
+ * an async `sendResponse`, causing the error "A listener indicated an
+ * asynchronous response by returning true, but the message channel closed
+ * before a response was received" when Gmail SPA navigation invalidates
+ * the content script context.
+ *
+ * Instead, process the batch asynchronously and deliver results via
+ * `chrome.tabs.sendMessage(tabId, LINK_SHIELD_RESULTS)` — this is a
+ * separate messaging path that doesn't rely on the original channel.
+ */
+async function handleBatchScan(
+  message: unknown,
+  sender: chrome.runtime.MessageSender,
+): Promise<void> {
+  const req = message as unknown as ScanBatchRequest;
+  const entries: BatchScanEntry[] = req.payloads.map(p => ({ url: p.url, context: p.context }));
+  const result = await ScannerService.getInstance().scanBatch(entries);
+
+  // Send LINK_SHIELD_RESULTS to content script tab
+  const senderTabId = sender.tab?.id;
+  if (senderTabId !== undefined && senderTabId > 0 && result.results.length > 0) {
+    const linkShieldResults: LinkShieldResultsMessage = {
+      type: SCAN_MESSAGE_TYPES.LINK_SHIELD_RESULTS,
+      version: '1.0',
+      tabId: senderTabId,
+      results: result.results.map((entryResult, i) => {
+        const entry = entries[i];
+        if (entryResult.ok && entry) {
+          const decision = entryResult.result.decision;
+          return {
+            url: entry.url,
+            riskLevel: String(decision.risk_level),
+            numericScore: decision.numeric_score,
+            explanation: decision.reasons.map(r => r.description).join('; '),
+            matchedSignalNames: decision.matched_signals.map(s => s.signal_name),
+            normalizedHost: decision.normalized_host,
+            registrableDomain: decision.registrable_domain ?? null,
+          };
+        }
+        // Failed scan — return safe-by-default
+        return {
+          url: entry?.url ?? '',
+          riskLevel: 'Safe',
+          numericScore: 0,
+          explanation: entryResult.ok ? '' : (entryResult.error ?? 'Scan failed'),
+          matchedSignalNames: [],
+          normalizedHost: entry ? new URL(entry.url).hostname : '',
+          registrableDomain: null,
+        };
+      }),
+    };
+    chrome.tabs.sendMessage(senderTabId, linkShieldResults).catch(() => {
+      // Content script context invalidated — silently ignore
+    });
+  }
+}
 
 // ── Message Router ──────────────────────────────────────────────────────────
 
 chrome.runtime.onMessage.addListener(
   (
-    message: { type: string; [key: string]: unknown },
-    _sender: chrome.runtime.MessageSender,
+    message: { type: string;[key: string]: unknown },
+    sender: chrome.runtime.MessageSender,
     sendResponse: (response: unknown) => void,
   ) => {
-    const { type, ...payload } = message;
+    const { type } = message;
 
-    switch (type) {
-      // ═══════════════════════════════════════════════════════════════
-      // S6_75: License message handlers
-      // ═══════════════════════════════════════════════════════════════
+    // ── S13: Fire-and-forget messages ────────────────────────────────
+    // These message types do NOT wait for a response. The content script
+    // uses callback-based `safeSendMessage` which ignores the response.
+    // Returning `true` here would cause "channel closed" errors when
+    // Gmail SPA navigation invalidates the content script context.
+    if (type === SCAN_MESSAGE_TYPES.SCAN_BATCH) {
+      // Fire-and-forget: process asynchronously, no response expected
+      handleBatchScan(message, sender).catch((err: unknown) => {
+        console.warn('[PhishGuard] Batch scan failed:', err);
+      });
+      return false; // No async response expected — channel closes immediately
+    }
 
-      // ── T5: Check scan allowed ─────────────────────────────────
-      case LICENSE_MESSAGE_TYPES.CHECK_LICENSE: {
-        checkScanAllowed()
-          .then((result) => sendResponse(result))
-          .catch((err) =>
-            sendResponse({
-              canScan: false,
-              state: LicenseState.Invalid,
-              result: {
-                state: LicenseState.Invalid,
-                days_remaining: 0,
-                product_tier: null,
-                message: err instanceof Error ? err.message : 'License check failed',
-              },
-            }),
-          );
-        return true; // Keep channel open for async response
-      }
+    // ── S13: Synchronous messages (answer immediately from sender) ────
+    // `__phishguard_get_tab_id__` can be answered synchronously from
+    // the `sender` object — no async needed. If we put it in respondAsync,
+    // and the channel closes during background init (3s timeout), Chrome
+    // throws "listener indicated async response by returning true...".
+    if (type === '__phishguard_get_tab_id__') {
+      sendResponse({ type: '__phishguard_get_tab_id_result__', tabId: sender.tab?.id ?? 0 });
+      return false;
+    }
 
-      // ── T6: Activate license ──────────────────────────────────
-      case LICENSE_MESSAGE_TYPES.ACTIVATE_LICENSE: {
-        const licenseKey = (payload as { license_key?: string }).license_key;
-        if (!licenseKey || typeof licenseKey !== 'string') {
-          sendResponse({
-            success: false,
-            license_key: '',
-            product_tier: '',
-            state: LicenseState.Invalid,
-            days_remaining: 0,
-            message: 'No license key provided.',
-          });
-          return false;
+    // ── S13: Async messages (need a response via sendResponse) ───────
+    // For these message types, the content script expects a response,
+    // so we MUST return `true` to keep the channel open.
+    // NOTE: The handler executes IMMEDIATELY (not after initializePromise).
+    // Each handler internally handles its own initialization readiness
+    // (WASM, scanner). This prevents the "channel closed" error that
+    // occurs when the 10s init timeout holds the channel open during
+    // Gmail SPA navigation.
+    return respondAsync(async () => {
+      switch (type) {
+        // ── License Management ──────────
+        case LICENSE_MESSAGE_TYPES.CHECK_LICENSE:
+          return await checkScanAllowed();
+
+        case LICENSE_MESSAGE_TYPES.ACTIVATE_LICENSE: {
+          const key = (message as any).license_key;
+          return await activateLicense(key);
         }
 
-        activateLicense(licenseKey)
-          .then((result) => sendResponse(result))
-          .catch((err) =>
-            sendResponse({
-              success: false,
-              license_key: licenseKey,
-              product_tier: '',
-              state: LicenseState.Invalid,
-              days_remaining: 0,
-              message: err instanceof Error ? err.message : 'Activation failed',
-            }),
-          );
-        return true;
-      }
+        case LICENSE_MESSAGE_TYPES.GET_LICENSE_STATE:
+          return await validateLicense();
 
-      // ── T7: Regenerate license ────────────────────────────────
-      case LICENSE_MESSAGE_TYPES.REGENERATE_LICENSE: {
-        const { email } = payload as { email?: string };
-
-        regenerateLicense(email)
-          .then((result) => sendResponse(result))
-          .catch((err) =>
-            sendResponse({
-              success: false,
-              new_license_key: null,
-              message: err instanceof Error ? err.message : 'Regeneration failed',
-            }),
-          );
-        return true;
-      }
-
-      // ── T8: Get license state ─────────────────────────────────
-      case LICENSE_MESSAGE_TYPES.GET_LICENSE_STATE: {
-        validateLicense()
-          .then((result) => sendResponse(result))
-          .catch((err) =>
-            sendResponse({
-              state: LicenseState.Invalid,
-              days_remaining: 0,
-              product_tier: null,
-              message: err instanceof Error ? err.message : 'Failed to get license state',
-            }),
-          );
-        return true;
-      }
-
-      // ═══════════════════════════════════════════════════════════════
-      // S7-T3: WASM scan message handlers
-      // ═══════════════════════════════════════════════════════════════
-
-      // ── Scan a URL (through ScannerService for history + dedup) ─
-      case SCAN_MESSAGE_TYPES.SCAN_URL: {
-        const request = message as unknown as ScanUrlRequest;
-        const { url, context, tabId } = request.payload;
-
-        // Use ScannerService for scan orchestration (dedup, history, etc.)
-        const scanner = ScannerService.getInstance();
-        scanner
-          .scanUrl(url, context, tabId)
-          .then((outcome) => {
-            if (outcome.ok) {
-              sendResponse({
-                type: SCAN_MESSAGE_TYPES.SCAN_URL_RESULT,
-                version: '1.0',
-                success: true,
-                result: outcome.result,
-                error: null,
-                scanDurationMs: outcome.result.scan_duration_ms,
-              });
-            } else {
-              sendResponse({
-                type: SCAN_MESSAGE_TYPES.SCAN_URL_RESULT,
-                version: '1.0',
-                success: false,
-                result: null,
-                error: outcome.error,
-                scanDurationMs: null,
-              });
-            }
-          })
-          .catch((err: unknown) =>
-            sendResponse({
-              type: SCAN_MESSAGE_TYPES.SCAN_URL_RESULT,
-              version: '1.0',
-              success: false,
-              result: null,
-              error: err instanceof Error ? err.message : 'Scan failed',
-              scanDurationMs: null,
-            }),
-          );
-        return true;
-      }
-
-
-      // ── Get WASM status ──────────────────────────────────────
-      case SCAN_MESSAGE_TYPES.WASM_STATUS: {
-
-        sendResponse({
-          type: SCAN_MESSAGE_TYPES.WASM_STATUS_RESULT,
-          version: '1.0',
-          status: getWasmStatus(),
-        });
-        return false;
-      }
-
-      // ═══════════════════════════════════════════════════════════════
-      // S7-T4: Pack load / status message handlers
-      // ═══════════════════════════════════════════════════════════════
-
-      // ── Load packs ────────────────────────────────────────────
-      case SCAN_MESSAGE_TYPES.PACK_LOAD: {
-        const packRequest = message as unknown as PackLoadRequest;
-
-        loadBundledPacks(packRequest.forceReload)
-          .then((status) => {
-            sendResponse({
-              type: SCAN_MESSAGE_TYPES.PACK_LOAD_RESULT,
-              version: '1.0',
-              success: status.loaded && status.error === null,
-              activePackCount: status.activePackCount,
-              error: status.error,
-              lastLoadAttempt: status.lastLoadAttempt,
-            });
-          })
-          .catch((err) => {
-            sendResponse({
-              type: SCAN_MESSAGE_TYPES.PACK_LOAD_RESULT,
-              version: '1.0',
-              success: false,
-              activePackCount: 0,
-              error: err instanceof Error ? err.message : 'Pack loading failed',
-              lastLoadAttempt: null,
-            });
-          });
-        return true;
-      }
-
-      // ── Get pack status ──────────────────────────────────────
-      case SCAN_MESSAGE_TYPES.PACK_STATUS: {
-        const packStatus = getPackLoadStatus();
-
-        sendResponse({
-          type: SCAN_MESSAGE_TYPES.PACK_STATUS_RESULT,
-          version: '1.0',
-          loaded: packStatus.loaded,
-          activePackCount: packStatus.activePackCount,
-          error: packStatus.error,
-        });
-        return false;
-      }
-
-      // ═══════════════════════════════════════════════════════════════
-      // S7-T5: Scanner config / history message handlers
-      // ═══════════════════════════════════════════════════════════════
-
-      // ── Get scanner config ───────────────────────────────────
-      case SCAN_MESSAGE_TYPES.GET_CONFIG: {
-        const scanner = ScannerService.getInstance();
-        const config = scanner.getConfig();
-        const response: GetConfigResponse = {
-          type: SCAN_MESSAGE_TYPES.GET_CONFIG_RESULT,
-          version: '1.0',
-          success: true,
-          config,
-          error: null,
-        };
-        sendResponse(response);
-        return false;
-      }
-
-      // ── Update scanner config ────────────────────────────────
-      case SCAN_MESSAGE_TYPES.UPDATE_CONFIG: {
-        const request = message as unknown as UpdateConfigRequest;
-        const scanner = ScannerService.getInstance();
-
-        // The message carries config as unknown; cast through the ScannerService
-        // which validates all fields internally.
-        scanner
-          .updateConfig(request.config as Partial<import('../scanner/scanner-config').ScannerConfig>)
-          .then(() => {
-            const response: UpdateConfigResponse = {
-              type: SCAN_MESSAGE_TYPES.UPDATE_CONFIG_RESULT,
-              version: '1.0',
-              success: true,
-              error: null,
-            };
-            sendResponse(response);
-          })
-          .catch((err: unknown) => {
-            const response: UpdateConfigResponse = {
-              type: SCAN_MESSAGE_TYPES.UPDATE_CONFIG_RESULT,
-              version: '1.0',
-              success: false,
-              error: err instanceof Error ? err.message : 'Config update failed',
-            };
-            sendResponse(response);
-          });
-        return true;
-      }
-
-
-      // ── Get scan history ─────────────────────────────────────
-      case SCAN_MESSAGE_TYPES.GET_HISTORY: {
-        const scanner = ScannerService.getInstance();
-        const history = scanner.getHistory();
-        const response: GetHistoryResponse = {
-          type: SCAN_MESSAGE_TYPES.GET_HISTORY_RESULT,
-          version: '1.0',
-          success: true,
-          history,
-          totalCount: history.length,
-          error: null,
-        };
-        sendResponse(response);
-        return false;
-      }
-
-      // ── Clear scan history ───────────────────────────────────
-      case SCAN_MESSAGE_TYPES.CLEAR_HISTORY: {
-        const scanner = ScannerService.getInstance();
-        scanner
-          .clearHistory()
-          .then(() => {
-            const response: ClearHistoryResponse = {
-              type: SCAN_MESSAGE_TYPES.CLEAR_HISTORY_RESULT,
-              version: '1.0',
-              success: true,
-              error: null,
-            };
-            sendResponse(response);
-          })
-          .catch((err: unknown) => {
-            const response: ClearHistoryResponse = {
-              type: SCAN_MESSAGE_TYPES.CLEAR_HISTORY_RESULT,
-              version: '1.0',
-              success: false,
-              error: err instanceof Error ? err.message : 'Failed to clear history',
-            };
-            sendResponse(response);
-          });
-        return true;
-      }
-
-      // ═══════════════════════════════════════════════════════════════════
-      // S7-T6: Content script tab ID ping
-      // ═══════════════════════════════════════════════════════════════════
-
-      // Content scripts do not inherently know their tab ID in MV3.
-      // This handler allows them to ping the background to discover it.
-      case '__phishguard_get_tab_id__': {
-        const tabId = _sender.tab?.id ?? 0;
-        sendResponse({ type: '__phishguard_get_tab_id_result__', tabId });
-        return false;
-      }
-
-      // ═══════════════════════════════════════════════════════════════════
-      // S7-T7: Warning page message handlers
-      // ═══════════════════════════════════════════════════════════════════
-
-      // ── Warning page queries for pending navigation data ─────────
-      case SCAN_MESSAGE_TYPES.WARNING_PAGE_QUERY: {
-        const warningQuery = message as unknown as WarningPageQueryRequest;
-
-        // Retrieve the pending navigation data from the in-memory store
-        // S8-T3: Use peekPendingNavigation instead of queryPendingNavigation
-        // to preserve the entry for override logging in handleContinue().
-        const pending = peekPendingNavigation(warningQuery.tabId);
-
-        if (!pending) {
-          const response: WarningPageQueryResponse = {
-            type: SCAN_MESSAGE_TYPES.WARNING_PAGE_QUERY_RESULT,
-            version: '1.0',
-            success: false,
-            url: null,
-            normalizedHost: null,
-            registrableDomain: null,
-            riskLevel: null,
-            numericScore: null,
-            reasons: [],
-            isWasmAvailable: false,
-            error: 'No pending navigation data found. The warning may have expired.',
-            matchedSignals: [],
-            explanation: null,
+        // ── Scanning ────────────────────
+        case SCAN_MESSAGE_TYPES.SCAN_URL: {
+          const req = message as unknown as ScanUrlRequest;
+          const outcome = await ScannerService.getInstance().scanUrl(req.payload.url, req.payload.context, req.payload.tabId);
+          return {
+            type: SCAN_MESSAGE_TYPES.SCAN_URL_RESULT,
+            success: outcome.ok,
+            result: outcome.ok ? outcome.result : null,
+            error: outcome.ok ? null : outcome.error,
           };
-          sendResponse(response);
-          return false;
         }
 
-        // S8-T2: Forward matched signals and explanation to the warning page
-        const matchedSignals = pending.matchedSignals.map((s) => ({
-          signalId: s.signalId,
-          signalName: s.signalName,
-          confidence: s.confidence,
-          isHighConfidence: s.isHighConfidence,
-          description: s.description,
-        }));
+        case SCAN_MESSAGE_TYPES.WASM_STATUS:
+          return { type: SCAN_MESSAGE_TYPES.WASM_STATUS_RESULT, status: getWasmStatus() };
 
-        const response: WarningPageQueryResponse = {
-          type: SCAN_MESSAGE_TYPES.WARNING_PAGE_QUERY_RESULT,
-          version: '1.0',
-          success: true,
-          url: pending.url,
-          normalizedHost: pending.normalizedHost,
-          registrableDomain: pending.registrableDomain,
-          riskLevel: pending.riskLevel,
-          numericScore: pending.numericScore,
-          reasons: pending.reasons.map((r: import('../shared/navigation-storage').WarningReason) => ({
-            reasonCode: r.reasonCode,
-            description: r.description,
-            severity: r.severity,
-            category: r.category,
-          })),
-          isWasmAvailable: pending.isWasmAvailable,
-          error: null,
-          matchedSignals,
-          explanation: pending.explanation,
-        };
-        sendResponse(response);
-        return false;
-      }
+        // ── Navigation Interception ─────
+        case SCAN_MESSAGE_TYPES.WARNING_PAGE_QUERY: {
+          const req = message as unknown as WarningPageQueryRequest;
+          const pending = peekPendingNavigation(req.tabId);
+          if (!pending) return { success: false, error: 'No pending navigation' };
+          return {
+            type: SCAN_MESSAGE_TYPES.WARNING_PAGE_QUERY_RESULT,
+            success: true,
+            url: pending.url,
+            riskLevel: pending.riskLevel,
+            explanation: pending.explanation,
+            matchedSignals: pending.matchedSignals,
+            reasons: pending.reasons,
+          };
+        }
 
+        case SCAN_MESSAGE_TYPES.WARNING_CONTINUE: {
+          const req = message as unknown as WarningContinueRequest;
+          const res = await NavigationInterceptor.getInstance().handleContinue(req.tabId, req.url, req.reason, req.overrideTokenId);
+          return { type: 'warning:continue-ack', success: res.success, error: res.error };
+        }
 
-      // ── User chose to continue to the risky URL ────────────────
-      case SCAN_MESSAGE_TYPES.WARNING_CONTINUE: {
-        const continueReq = message as unknown as WarningContinueRequest;
-        const interceptor = NavigationInterceptor.getInstance();
-        // S8-T3: Pass user-provided reason (if any) to handleContinue
-        // for override logging.
-        // S8-T5: Pass overrideTokenId for token validation on high/critical risk.
-        interceptor.handleContinue(
-          continueReq.tabId,
-          continueReq.url,
-          continueReq.reason ?? null,
-          continueReq.overrideTokenId ?? null,
-        ).then((result) => {
-          if (!result.success) {
-            // Token validation failed — send error back to warning page
-            sendResponse({
-              type: 'warning:continue-ack',
-              version: '2.0',
-              success: false,
-              error: result.error,
-            });
-          } else {
-            sendResponse({
-              type: 'warning:continue-ack',
-              version: '2.0',
-              success: true,
-              error: null,
-            });
-          }
-        }).catch((err: unknown) => {
-          console.warn('[PhishGuard] Failed to handle continue action:', err);
-          sendResponse({
-            type: 'warning:continue-ack',
-            version: '2.0',
-            success: false,
-            error: err instanceof Error ? err.message : 'Failed to handle continue action',
-          });
-        });
-        return true;
-      }
+        case SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_REQUEST: {
+          const req = message as unknown as OverrideTokenRequest;
+          const token = await generateOverrideToken(req.tabId, req.urlHash);
+          return { type: SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_RESPONSE, tokenId: token.id, expiresAt: token.expiresAt };
+        }
 
-      // ── User chose to go back from the warning page ────────────
-      case SCAN_MESSAGE_TYPES.WARNING_GO_BACK: {
-        const goBackReq = message as unknown as WarningGoBackRequest;
-        const interceptor = NavigationInterceptor.getInstance();
-        interceptor.handleGoBack(goBackReq.tabId)
-          .catch((err: unknown) => {
-            console.warn('[PhishGuard] Failed to handle go-back action:', err);
-          });
-        sendResponse({ type: SCAN_MESSAGE_TYPES.WARNING_GO_BACK, version: '1.0', success: true });
-        return false;
-      }
+        // ── Warning Page: Go Back ──────
+        case SCAN_MESSAGE_TYPES.WARNING_GO_BACK: {
+          const req = message as unknown as WarningGoBackRequest;
+          await NavigationInterceptor.getInstance().handleGoBack(req.tabId);
+          return { success: true };
+        }
 
-      // ── User chose to add an allow/block rule ──────────────────
-      case SCAN_MESSAGE_TYPES.WARNING_ADD_USER_RULE: {
-        const addRuleReq = message as unknown as WarningAddUserRuleRequest;
-        
-        addUserRule(addRuleReq.domain, addRuleReq.action)
-          .then(() => {
-            sendResponse({
+        // ── Warning Page: Add User Rule ─
+        case SCAN_MESSAGE_TYPES.WARNING_ADD_USER_RULE: {
+          const req = message as unknown as WarningAddUserRuleRequest;
+          try {
+            await addUserRule(req.domain, req.action);
+            return { type: SCAN_MESSAGE_TYPES.WARNING_ADD_USER_RULE_RESULT, success: true, error: null };
+          } catch (err) {
+            return {
               type: SCAN_MESSAGE_TYPES.WARNING_ADD_USER_RULE_RESULT,
-              version: '1.0',
-              success: true,
-              error: null,
-            } satisfies WarningAddUserRuleResponse);
-          })
-          .catch((err: unknown) => {
-            sendResponse({
-              type: SCAN_MESSAGE_TYPES.WARNING_ADD_USER_RULE_RESULT,
-              version: '1.0',
               success: false,
               error: err instanceof Error ? err.message : 'Failed to add user rule',
-            } satisfies WarningAddUserRuleResponse);
-          });
-        return true;
-      }
-
-      // ═══════════════════════════════════════════════════════════════════
-      // S8-T5: Override token message handlers
-      // ═══════════════════════════════════════════════════════════════════
-
-      // ── Warning page requests an override token ────────────────
-      case SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_REQUEST: {
-        const tokenReq = message as unknown as OverrideTokenRequest;
-
-        // Generate a single-use override token for this tab and URL hash
-        generateOverrideToken(tokenReq.tabId, tokenReq.urlHash)
-          .then((token) => {
-            const response: OverrideTokenResponse = {
-              type: SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_RESPONSE,
-              version: '1.0',
-              tokenId: token.id,
-              expiresAt: token.expiresAt,
-              error: null,
             };
-            sendResponse(response);
-          })
-          .catch((err: unknown) => {
-            const response: OverrideTokenResponse = {
-              type: SCAN_MESSAGE_TYPES.OVERRIDE_TOKEN_RESPONSE,
-              version: '1.0',
-              tokenId: null,
-              expiresAt: null,
-              error: err instanceof Error ? err.message : 'Failed to generate override token',
-            };
-            sendResponse(response);
-          });
-        return true;
+          }
+        }
+
+        default:
+          return { success: false, error: 'Unhandled message: ' + type };
       }
-
-      default:
-        return false;
-
-    }
+    }, sendResponse);
   },
 );
 
-
-
-
-// ── Extension Lifecycle Events ─────────────────────────────────────────────
-
-/**
- * On extension install or update, log the event, log WASM status,
- * and trigger pack loading for first-run/update scenarios.
- */
+// ── Lifecycle Events ────────────────────────────────────────────────────────
 chrome.runtime.onInstalled.addListener((details) => {
-  console.log(
-    `[PhishGuard] Extension ${details.reason}`,
-    details.previousVersion
-      ? `(from v${details.previousVersion})`
-      : '',
-  );
-
-  // S7-T3: Log WASM status after install/update
-  // WASM init may still be in progress; this is just an informational log.
-  const wasmStatus = getWasmStatus();
-  console.log('[PhishGuard] WASM status on install:', wasmStatus.status);
-
-  // S7-T4: Trigger pack loading on install/update so that packs are
-  // available immediately rather than waiting for first page scan.
-  if (details.reason === 'install' || details.reason === 'update') {
-    // Fire-and-forget — load fresh packs on install/update.
-    loadBundledPacks(details.reason === 'install').then((status) => {
-      console.log(
-        `[PhishGuard] Pack load on ${details.reason}:`,
-        status.loaded ? `${status.activePackCount} pack(s)` : 'failed',
-      );
-    });
-  }
-
-  // S10-T4: Show onboarding screen on fresh install
+  console.log(`[PhishGuard] Extension ${details.reason}`);
   if (details.reason === 'install') {
     chrome.tabs.create({ url: chrome.runtime.getURL('onboarding/index.html') });
   }

@@ -55,8 +55,9 @@
 import { ScannerService } from '../scanner/index';
 
 import { RiskLevel, RiskAction, SignalSource } from '../wasm/wasm-types';
+import type { ScanOutcome } from '../wasm/wasm-types';
 import { isWasmReady } from '../wasm/index';
-import { getUserRuleForDomain } from '../storage/user-rules';
+
 import {
   storePendingNavigation,
   removePendingNavigation,
@@ -72,6 +73,7 @@ import {
   generateOverrideEntryId,
 } from '../storage/override-log';
 import type { OverrideLogSignal } from '../storage/override-log';
+import { loadUserRules, getUserRuleForDomain } from '../storage/user-rules';
 
 // S8-T5: Override token system
 import {
@@ -81,8 +83,18 @@ import {
   getOverrideToken,
 } from '../shared/override-token';
 import type { TokenStatus } from '../shared/override-token';
+import { unwrapRedirectorUrl } from '../shared/url-utils';
 
-
+// ── Environment Declaration ─────────────────────────────────────────────────
+// Declare `process.env.NODE_ENV` for the test mode trigger below.
+// At build time, esbuild replaces `process.env.NODE_ENV` with the literal
+// string "development" or "production" via its `define` configuration,
+// so `process` is never accessed at runtime in the extension context.
+declare const process: {
+  env: {
+    NODE_ENV: string;
+  };
+};
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
@@ -140,8 +152,25 @@ export class NavigationInterceptor {
    * Legitimate navigations to these famous brand domains bypass WASM scanning
    * entirely — a zero-ms fast-path hit. Populated by the background init.
    * S11-T1: Domain-aware cache pre-warming.
+   * S13: Hardcoded global safety list for critical infrastructure.
    */
-  private readonly _prewarmedSafeDomains = new Set<string>();
+  private readonly _prewarmedSafeDomains = new Set<string>([
+    'google.com',
+    'bing.com',
+    'duckduckgo.com',
+    'wikipedia.org',
+    'github.com',
+    'microsoft.com',
+    'apple.com',
+    'amazon.com',
+    'netflix.com',
+    'youtube.com',
+    'twitter.com',
+    'facebook.com',
+    'linkedin.com',
+    'w3schools.com',
+    'google.co.in',
+  ]);
 
   /**
    * Set of tab IDs for which we have already shown a warning page.
@@ -274,6 +303,24 @@ export class NavigationInterceptor {
   ): Promise<NavigationDecision> {
     const scanner = ScannerService.getInstance();
 
+    // ── S15-T3: Fail-Open Safety ────────────────────────────────────────
+    // If WASM is not ready (not loaded/failed/loading), allow navigation
+    // immediately. This prevents the "Background Death" (lf error in sw.js)
+    // that causes the extension to "Panic Block" sites like W3Schools.
+    // The scanner would fail anyway if WASM is unavailable; this check
+    // short-circuits before any scan attempt and returns a safe default.
+    if (!isWasmReady()) {
+      this._logDebug(
+        `[PhishGuard] WASM not ready — allowing navigation to ${url.slice(0, 80)} (fail-open)`,
+      );
+      return {
+        shouldProceed: true,
+        riskLevel: null,
+        error: 'WASM detection core is not available',
+        wasmAvailable: false,
+      };
+    }
+
     // ── TEST MODE TRIGGER ────────────────────────────────────────────────
     // This allows manual verification of the warning page flow without
     // needing a live phishing URL or a working rules pack.
@@ -281,7 +328,7 @@ export class NavigationInterceptor {
     if (process.env.NODE_ENV !== 'production') {
       if (url.includes('test-phish.com')) {
         console.log('[PhishGuard] TEST MODE: Mocking High Risk for test-phish.com');
-        
+
         const mockResult: import('../wasm/wasm-types').ScanResult = {
           decision: {
             input_url: url,
@@ -327,10 +374,36 @@ export class NavigationInterceptor {
     }
     // ─────────────────────────────────────────────────────────────────────
 
-    // Perform the scan (context=0 for automatic/background scan)
-    const outcome = await scanner.scanUrl(url, 0, tabId);
+    // S15-T3: Fail-Open Timeout — if the scan takes more than 1000ms,
+    // allow navigation by default. This prevents a slow/crashed WASM
+    // scan from blocking the user experience entirely.
+    const SCAN_TIMEOUT_MS = 1000;
+    const outcome = await Promise.race<ScanOutcome | null>([
 
-    // If the scan failed, allow navigation with an error notice
+      scanner.scanUrl(url, 0, tabId),
+      new Promise<null>((resolve) => {
+        setTimeout(() => {
+          this._logDebug(
+            `[PhishGuard] Scan TIMEOUT for ${url.slice(0, 80)} — allowing navigation (fail-open)`,
+          );
+          resolve(null);
+        }, SCAN_TIMEOUT_MS);
+      }),
+    ]);
+
+    // If the scan failed or timed out, allow navigation with an error notice
+    if (!outcome) {
+      this._logDebug(
+        `[PhishGuard] Scan timed out (>${SCAN_TIMEOUT_MS}ms) for ${url.slice(0, 80)} — allowing navigation (fail-open)`,
+      );
+      return {
+        shouldProceed: true,
+        riskLevel: null,
+        error: 'Scan timed out',
+        wasmAvailable: isWasmReady(),
+      };
+    }
+
     if (!outcome.ok) {
       this._logDebug(
         `[PhishGuard] Scan failed for ${url.slice(0, 80)}: ${outcome.error}`,
@@ -343,10 +416,12 @@ export class NavigationInterceptor {
       };
     }
 
+
     const decision = outcome.result.decision;
     const riskLevel = decision.risk_level;
     const config = scanner.getConfig();
 
+    await loadUserRules();
     const userRule = await getUserRuleForDomain(decision.normalized_host);
 
     let shouldIntercept = false;
@@ -455,12 +530,12 @@ export class NavigationInterceptor {
 
         // Hash the URL for token validation
         const urlHash = (await hashUrl(url)) ?? '';
-        
+
         const token = getOverrideToken(overrideTokenId);
         if (token) {
           tokenExpiry = token.expiresAt;
         }
-        
+
         const tokenStatus: TokenStatus = validateOverrideToken(overrideTokenId, tabId, urlHash);
 
         switch (tokenStatus) {
@@ -608,7 +683,18 @@ export class NavigationInterceptor {
   private _onBeforeNavigateHandler = async (
     details: chrome.webNavigation.WebNavigationParentedCallbackDetails,
   ): Promise<void> => {
-    const { tabId, url, frameId } = details;
+    let { url } = details;
+    const { tabId, frameId } = details;
+
+    // S11-T4: Unwrap redirectors (Gmail, Outlook, etc.) to reveal the actual target.
+    // This prevents "google.com" from acting as a bypass cloak for phishing links.
+    const unwrappedUrl = unwrapRedirectorUrl(url);
+    if (unwrappedUrl !== url) {
+      if (this._debugMode) {
+        console.log(`[PhishGuard] Unwrapped redirector: ${url.slice(0, 50)}... -> ${unwrappedUrl.slice(0, 50)}...`);
+      }
+      url = unwrappedUrl;
+    }
 
     // [RULE 1] Skip non-tab navigations (e.g., iframe/subframe navigations
     // that are not top-level). Only intercept top-frame navigations.
