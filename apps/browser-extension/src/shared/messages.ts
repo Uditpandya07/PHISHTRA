@@ -59,6 +59,41 @@ export interface ScanUrlResponse extends BrowserMessage {
   readonly scanDurationMs: number | null;
 }
 
+/**
+ * S13: Message Channel Stability — Batch scan request.
+ *
+ * Sends multiple URLs in a single message to reduce messaging overhead
+ * by up to 98% on large pages (e.g. Gmail with 50+ links).
+ */
+export interface ScanBatchRequest extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.SCAN_BATCH;
+  readonly version: '1.0';
+  /** Array of URL payloads to scan in one batch. */
+  readonly payloads: readonly ScannedUrlPayload[];
+}
+
+/**
+ * S13: Message Channel Stability — Batch scan response.
+ *
+ * Summarises the batch outcome. Individual scan errors are handled
+ * internally; the overall `success` flag is true unless the batch
+ * itself failed (e.g. WASM unavailable).
+ */
+export interface ScanBatchResponse extends BrowserMessage {
+  readonly type: typeof SCAN_MESSAGE_TYPES.SCAN_BATCH_RESULT;
+  readonly version: '1.0';
+  /** True if the batch was processed (even if individual URLs failed). */
+  readonly success: boolean;
+  /** Total wall-clock time for the batch scan in milliseconds. */
+  readonly totalDurationMs: number;
+  /** Number of URLs that scanned successfully. */
+  readonly successCount: number;
+  /** Number of URLs that failed to scan. */
+  readonly errorCount: number;
+  /** Error message if the entire batch failed (null on success). */
+  readonly error: string | null;
+}
+
 /** Request to get the WASM module status. */
 export interface WasmStatusRequest extends BrowserMessage {
   readonly type: typeof SCAN_MESSAGE_TYPES.WASM_STATUS;
@@ -670,6 +705,14 @@ export const SCAN_MESSAGE_TYPES = {
   SCAN_URL: 'scan:url',
   /** Background → Content script: scan result */
   SCAN_URL_RESULT: 'scan:url-result',
+  /**
+   * S13: Message Channel Stability — Batch scan request.
+   * Content script → Background: scan multiple URLs in a single message.
+   */
+  SCAN_BATCH: 'scan:batch',
+  /** S13: Background → Content script: batch scan result */
+  SCAN_BATCH_RESULT: 'scan:batch-result',
+
   /** Popup/Settings → Background: get WASM status */
   WASM_STATUS: 'wasm:status',
   /** Background → Popup/Settings: WASM status result */
@@ -803,6 +846,10 @@ export type RiskLevelValue = (typeof RISK_LEVEL)[keyof typeof RISK_LEVEL];
 export type ExtensionMessage =
   | ScanUrlRequest
   | ScanUrlResponse
+  // S13: Message Channel Stability — Batch scan messages
+  | ScanBatchRequest
+  | ScanBatchResponse
+
   | WasmStatusRequest
   | WasmStatusResponse
   | ScannerUnavailableMessage
@@ -863,6 +910,10 @@ export type ExtensionMessage =
 export const MESSAGE_TYPE_VERSIONS: Record<string, string> = {
   [SCAN_MESSAGE_TYPES.SCAN_URL]: '1.0',
   [SCAN_MESSAGE_TYPES.SCAN_URL_RESULT]: '1.0',
+  // S13: Message Channel Stability — Batch scan messages
+  [SCAN_MESSAGE_TYPES.SCAN_BATCH]: '1.0',
+  [SCAN_MESSAGE_TYPES.SCAN_BATCH_RESULT]: '1.0',
+
   [SCAN_MESSAGE_TYPES.WASM_STATUS]: '1.0',
   [SCAN_MESSAGE_TYPES.WASM_STATUS_RESULT]: '1.0',
   [SCAN_MESSAGE_TYPES.SCANNER_UNAVAILABLE]: '1.0',
