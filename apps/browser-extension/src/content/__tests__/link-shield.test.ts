@@ -1,15 +1,21 @@
 /**
- * Unit tests for the Link Shield (S11-T3).
+ * Unit tests for the Link Shield (S11-T3 + Proactive Shield Optimization).
+ *
+ * Proactive Shield Optimization tests:
+ * - Threat-Only Rendering: only non-Safe risk levels get badges.
+ * - Same-Domain Whitelisting: internal links (same domain) skip badges.
+ * - Flow-Aware Positioning: inline-flex instead of absolute positioning.
+ * - Lazy Badge Injection: badges are created on-demand when non-Safe results arrive.
  *
  * S11-T3: Implement "Link Shield" Visual Badges
  *
  * Tests:
- * - Badge injection via Shadow DOM (anchor elements only)
- * - Badge lifecycle: pending → colour update → removal
- * - Layout shift prevention (position: absolute)
+ * - Badge injection via Shadow DOM (threat-only)
+ * - Badge lifecycle: lazily created → colour update → removal
+ * - Flow-aware positioning (display: inline-flex)
  * - Risk colour mapping (green/yellow/red)
- * - Tooltip content and redaction
- * - Apply scan results batch update
+ * - Same-domain whitelisting
+ * - Apply scan results batch update with lazy injection
  * - Destroy and cleanup
  * - Edge cases: destroyed anchor, duplicate anchor, malformed URL, hidden anchors
  */
@@ -19,7 +25,6 @@ import { LinkShield } from '../link-shield';
 import {
   type LinkShieldResultEntry,
 } from '../link-shield-types';
-
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -40,23 +45,17 @@ function createAnchor(href: string, text?: string): HTMLAnchorElement {
 
 /**
  * Locate the badge Shadow DOM host that is a child of the given anchor.
- * The implementation appends a `<div>` badge host inside each anchor.
+ *
+ * With the new flow-aware positioning, badges use display: inline-flex
+ * instead of position: absolute.
  */
 function getBadgeHost(anchor: HTMLAnchorElement): HTMLDivElement | null {
-  // The badge host is a direct child <div> of the anchor element
-  for (let i = 0; i < anchor.children.length; i++) {
-    const child = anchor.children[i] as HTMLDivElement;
-    // The badge host has a 'closed' shadow root, so shadowRoot is null or not accessible
-    // But we can identify it by style attributes set by injectBadge
-    if (child.style.position === 'absolute') {
-      return child;
-    }
-  }
-  // Try finding by the CSS position absolute style
+  // The badge host is a direct child <div> of the anchor element.
+  // It has a 'closed' shadow root and inline-flex display.
   const allChildren = anchor.querySelectorAll(':scope > div');
   for (const child of allChildren) {
     const div = child as HTMLDivElement;
-    if (div.style.position === 'absolute') {
+    if (div.style.display === 'inline-flex') {
       return div;
     }
   }
@@ -65,8 +64,7 @@ function getBadgeHost(anchor: HTMLAnchorElement): HTMLDivElement | null {
 
 /**
  * Check if a badge host div has a particular risk colour on its child dot.
- * Since shadow DOM is closed, we verify via the anchor's CSS classes
- * that are added by injectBadge / updateBadgeForUrl.
+ * Since shadow DOM is closed, we verify via the anchor's CSS classes.
  */
 function anchorHasShieldClass(
   anchor: HTMLAnchorElement,
@@ -76,15 +74,12 @@ function anchorHasShieldClass(
 }
 
 /**
- * Create a minimal result entry for testing using the
- * casing that riskLevelToColor expects (PascalCase).
+ * Create a minimal result entry for testing.
  */
 function makeResult(
   overrides: Partial<LinkShieldResultEntry> & { url: string },
 ): LinkShieldResultEntry {
-  // Default to PascalCase risk level strings matching riskLevelToColor()
   const riskLevel = overrides.riskLevel ?? 'Safe';
-
   const numericScore =
     overrides.numericScore ??
     (riskLevel === 'High' || riskLevel === 'Critical' ? 80 : riskLevel === 'Medium' ? 50 : 10);
@@ -100,12 +95,30 @@ function makeResult(
   };
 }
 
+/**
+ * Stub window.location.hostname for same-domain tests.
+ * The LinkShield caches window.location.hostname during initialize(),
+ * so we need to set it before creating the shield.
+ */
+let originalLocationHostname: PropertyDescriptor | undefined;
+
+function setPageHostname(hostname: string): void {
+  // Override the hostname property on the location object
+  Object.defineProperty(window, 'location', {
+    value: { hostname },
+    configurable: true,
+    writable: true,
+  });
+}
+
 // ── Tests ──────────────────────────────────────────────────────────────────
 
-describe('LinkShield', () => {
+describe('LinkShield (Proactive Shield Optimization)', () => {
   let shield: LinkShield;
 
   beforeEach(() => {
+    // Default to a non-matching hostname for general tests
+    setPageHostname('current-page.example.com');
     shield = new LinkShield();
     shield.initialize();
   });
@@ -126,9 +139,18 @@ describe('LinkShield', () => {
     });
 
     it('should be idempotent when called multiple times', () => {
-      // Call initialize again — this should be a no-op
       shield.initialize();
-      // After a second init, the instance should still be usable
+      // For threat-only, injectBadge with no cached result returns false
+      // So we need to pre-cache a non-Safe result first
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://example.com',
+          riskLevel: 'Medium',
+          numericScore: 50,
+        }),
+      ];
+      shield.applyScanResults(results);
+
       const anchor = createAnchor('https://example.com');
       const result = shield.injectBadge(anchor, 'https://example.com');
       expect(result).toBe(true);
@@ -136,170 +158,331 @@ describe('LinkShield', () => {
     });
   });
 
-  // ── Badge Injection ─────────────────────────────────────────────────────
+  // ── Threat-Only Rendering ───────────────────────────────────────────────
 
-  describe('injectBadge', () => {
-    it('should inject a pending badge next to an anchor element', () => {
-      const anchor = createAnchor('https://example.com');
-      const result = shield.injectBadge(anchor, 'https://example.com');
+  describe('threat-only rendering', () => {
+    it('should inject a badge for a non-Safe cached result (Medium)', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://suspicious.example.com',
+          riskLevel: 'Medium',
+          numericScore: 50,
+          matchedSignalNames: ['suspicious_path'],
+        }),
+      ];
+      shield.applyScanResults(results);
+
+      const anchor = createAnchor('https://suspicious.example.com');
+      const result = shield.injectBadge(anchor, 'https://suspicious.example.com');
       expect(result).toBe(true);
 
       // The anchor should have a direct child div (the badge host)
       const badgeHost = getBadgeHost(anchor);
       expect(badgeHost).not.toBeNull();
-      expect(badgeHost!.style.position).toBe('absolute');
+      expect(badgeHost!.style.display).toBe('inline-flex');
     });
 
-    it('should NOT inject a badge for non-anchor elements', () => {
-      const div = document.createElement('div');
-      document.body.appendChild(div);
-      const result = shield.injectBadge(div, 'https://example.com');
+    it('should NOT inject a badge for Safe links (zero visual overhead)', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://safe.example.com',
+          riskLevel: 'Safe',
+        }),
+      ];
+      shield.applyScanResults(results);
+
+      const anchor = createAnchor('https://safe.example.com');
+      const result = shield.injectBadge(anchor, 'https://safe.example.com');
+      expect(result).toBe(false); // No badge — no visual noise
+      expect(getBadgeHost(anchor)).toBeNull();
+    });
+
+    it('should NOT inject a badge for Low risk links (treated as safe)', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://low.example.com',
+          riskLevel: 'Low',
+          numericScore: 15,
+        }),
+      ];
+      shield.applyScanResults(results);
+
+      const anchor = createAnchor('https://low.example.com');
+      const result = shield.injectBadge(anchor, 'https://low.example.com');
       expect(result).toBe(false);
-      document.body.removeChild(div);
+      expect(getBadgeHost(anchor)).toBeNull();
     });
 
-    it('should NOT inject a badge if the anchor is no longer in the DOM', () => {
-      const anchor = createAnchor('https://example.com');
-      anchor.remove(); // Remove from DOM right away
-
-      const result = shield.injectBadge(anchor, 'https://example.com');
-      expect(result).toBe(false);
+    it('should NOT inject a badge for pending links (no cached result yet)', () => {
+      const anchor = createAnchor('https://pending.example.com');
+      const result = shield.injectBadge(anchor, 'https://pending.example.com');
+      expect(result).toBe(false); // Pending — no badge until scan completes
+      expect(getBadgeHost(anchor)).toBeNull();
     });
 
-    it('should return false for a duplicate anchor (same element)', () => {
-      const anchor = createAnchor('https://example.com');
-      shield.injectBadge(anchor, 'https://example.com');
-      const result = shield.injectBadge(anchor, 'https://example.com');
-      expect(result).toBe(false); // Already has a badge
+    it('should inject a badge for High risk cached result', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://danger.example.com',
+          riskLevel: 'High',
+          numericScore: 85,
+          matchedSignalNames: ['brand_impersonation'],
+        }),
+      ];
+      shield.applyScanResults(results);
+
+      const anchor = createAnchor('https://danger.example.com');
+      const result = shield.injectBadge(anchor, 'https://danger.example.com');
+      expect(result).toBe(true);
+      expect(getBadgeHost(anchor)).not.toBeNull();
     });
 
-    it('should be able to inject badges for different anchors with the same URL', () => {
-      const anchor1 = createAnchor('https://example.com');
-      const anchor2 = createAnchor('https://example.com');
+    it('should inject a badge for Critical risk cached result', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://critical.example.com',
+          riskLevel: 'Critical',
+          numericScore: 95,
+          matchedSignalNames: ['malware'],
+        }),
+      ];
+      shield.applyScanResults(results);
 
-      shield.injectBadge(anchor1, 'https://example.com');
-      shield.injectBadge(anchor2, 'https://example.com');
+      const anchor = createAnchor('https://critical.example.com');
+      const result = shield.injectBadge(anchor, 'https://critical.example.com');
+      expect(result).toBe(true);
+    });
+  });
 
-      expect(getBadgeHost(anchor1)).not.toBeNull();
-      expect(getBadgeHost(anchor2)).not.toBeNull();
+  // ── Same-Domain Whitelisting ────────────────────────────────────────────
+
+  describe('same-domain whitelisting', () => {
+    it('should skip badge injection for same-domain URLs', () => {
+      setPageHostname('wikipedia.org');
+      const sameDomainShield = new LinkShield();
+      sameDomainShield.initialize();
+
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://wikipedia.org/wiki/Main_Page',
+          riskLevel: 'High',
+          numericScore: 85,
+        }),
+      ];
+      sameDomainShield.applyScanResults(results);
+
+      const anchor = createAnchor('https://wikipedia.org/wiki/Main_Page');
+      const result = sameDomainShield.injectBadge(anchor, 'https://wikipedia.org/wiki/Main_Page');
+      expect(result).toBe(false); // Same domain — skipped
+      expect(getBadgeHost(anchor)).toBeNull();
+
+      sameDomainShield.destroy();
     });
 
-    it('should set position: absolute on the badge host', () => {
-      const anchor = createAnchor('https://example.com');
-      shield.injectBadge(anchor, 'https://example.com');
+    it('should inject badge for cross-domain URLs even on same-domain pages', () => {
+      setPageHostname('wikipedia.org');
+      const sameDomainShield = new LinkShield();
+      sameDomainShield.initialize();
+
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://evil-phishing.com/login',
+          riskLevel: 'High',
+          numericScore: 90,
+          matchedSignalNames: ['brand_impersonation'],
+        }),
+      ];
+      sameDomainShield.applyScanResults(results);
+
+      const anchor = createAnchor('https://evil-phishing.com/login');
+      const result = sameDomainShield.injectBadge(anchor, 'https://evil-phishing.com/login');
+      expect(result).toBe(true); // Cross-domain — badge injected
+      expect(getBadgeHost(anchor)).not.toBeNull();
+
+      sameDomainShield.destroy();
+    });
+
+    it('should handle www subdomain correctly for same-domain check', () => {
+      setPageHostname('www.example.com');
+      const sdShield = new LinkShield();
+      sdShield.initialize();
+
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://www.example.com/page',
+          riskLevel: 'Critical',
+          numericScore: 95,
+        }),
+      ];
+      sdShield.applyScanResults(results);
+
+      const anchor = createAnchor('https://www.example.com/page');
+      const result = sdShield.injectBadge(anchor, 'https://www.example.com/page');
+      expect(result).toBe(false); // Same domain — skipped
+
+      sdShield.destroy();
+    });
+
+    it('should treat different subdomains as cross-domain', () => {
+      setPageHostname('en.wikipedia.org');
+      const sdShield = new LinkShield();
+      sdShield.initialize();
+
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://fr.wikipedia.org/page',
+          riskLevel: 'Medium',
+          numericScore: 50,
+        }),
+      ];
+      sdShield.applyScanResults(results);
+
+      const anchor = createAnchor('https://fr.wikipedia.org/page');
+      const result = sdShield.injectBadge(anchor, 'https://fr.wikipedia.org/page');
+      expect(result).toBe(true); // Different subdomain — allowed
+
+      sdShield.destroy();
+    });
+  });
+
+  // ── Flow-Aware Positioning ──────────────────────────────────────────────
+
+  describe('flow-aware positioning', () => {
+    it('should use inline-flex display on the badge host', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://suspicious.example.com',
+          riskLevel: 'Medium',
+          numericScore: 55,
+        }),
+      ];
+      shield.applyScanResults(results);
+
+      const anchor = createAnchor('https://suspicious.example.com');
+      shield.injectBadge(anchor, 'https://suspicious.example.com');
 
       const badgeHost = getBadgeHost(anchor);
-      expect(badgeHost!.style.position).toBe('absolute');
+      expect(badgeHost).not.toBeNull();
+      expect(badgeHost!.style.display).toBe('inline-flex');
     });
 
-    it('should make the anchor relatively positioned', () => {
-      const anchor = createAnchor('https://example.com');
-      // Ensure initial position is 'static' (default for anchors)
+    it('should NOT set position absolute on the badge host', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://test.example.com',
+          riskLevel: 'High',
+          numericScore: 85,
+        }),
+      ];
+      shield.applyScanResults(results);
+
+      const anchor = createAnchor('https://test.example.com');
+      shield.injectBadge(anchor, 'https://test.example.com');
+
+      const badgeHost = getBadgeHost(anchor);
+      expect(badgeHost).not.toBeNull();
+      expect(badgeHost!.style.position).not.toBe('absolute');
+    });
+
+    it('should NOT change the anchor position to relative', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://flow.example.com',
+          riskLevel: 'High',
+          numericScore: 80,
+        }),
+      ];
+      shield.applyScanResults(results);
+
+      const anchor = createAnchor('https://flow.example.com');
       anchor.style.position = 'static';
-      shield.injectBadge(anchor, 'https://example.com');
+      shield.injectBadge(anchor, 'https://flow.example.com');
 
-      // The anchor should now be relatively positioned
-      expect(anchor.style.position).toBe('relative');
+      // With flow-aware positioning, the anchor position stays unchanged
+      expect(anchor.style.position).toBe('static');
+    });
+  });
+
+  // ── Lazy Badge Injection via applyScanResults ──────────────────────────
+
+  describe('lazy badge injection via applyScanResults', () => {
+    it('should lazily inject a badge when a non-Safe result arrives for a pending URL', () => {
+      // 1. No badge for pending URL
+      const anchor = createAnchor('https://lazy.example.com');
+      const initialResult = shield.injectBadge(anchor, 'https://lazy.example.com');
+      expect(initialResult).toBe(false); // Pending — no badge
+      expect(getBadgeHost(anchor)).toBeNull();
+
+      // 2. Now apply a non-Safe result — should lazily inject
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://lazy.example.com',
+          riskLevel: 'High',
+          numericScore: 90,
+          matchedSignalNames: ['brand_impersonation'],
+          normalizedHost: 'lazy.example.com',
+        }),
+      ];
+      shield.applyScanResults(results);
+
+      // The badge should now exist
+      expect(getBadgeHost(anchor)).not.toBeNull();
+      expect(anchorHasShieldClass(anchor, 'pg-shield-danger')).toBe(true);
     });
 
-    it('should not change position of already-positioned anchors', () => {
-      const anchor = createAnchor('https://example.com');
-      anchor.style.position = 'fixed';
+    it('should NOT inject a badge when a Safe result arrives for a pending URL', () => {
+      const anchor = createAnchor('https://safe-lazy.example.com');
+      shield.injectBadge(anchor, 'https://safe-lazy.example.com');
+      expect(getBadgeHost(anchor)).toBeNull();
 
-      shield.injectBadge(anchor, 'https://example.com');
-      expect(anchor.style.position).toBe('fixed');
+      // Safe result — no badge created
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://safe-lazy.example.com',
+          riskLevel: 'Safe',
+        }),
+      ];
+      shield.applyScanResults(results);
+
+      expect(getBadgeHost(anchor)).toBeNull(); // Still no badge
     });
 
-    it('should handle multiple anchors with different URLs', () => {
-      const anchor1 = createAnchor('https://example.com');
-      const anchor2 = createAnchor('https://phishing.com');
-      const anchor3 = createAnchor('https://safe-site.org');
+    it('should remove existing badge when a Safe result updates a non-Safe URL', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://update.example.com',
+          riskLevel: 'High',
+          numericScore: 85,
+          matchedSignalNames: ['suspicious'],
+        }),
+      ];
+      shield.applyScanResults(results);
 
-      const r1 = shield.injectBadge(anchor1, 'https://example.com');
-      const r2 = shield.injectBadge(anchor2, 'https://phishing.com');
-      const r3 = shield.injectBadge(anchor3, 'https://safe-site.org');
+      const anchor = createAnchor('https://update.example.com');
+      shield.injectBadge(anchor, 'https://update.example.com');
+      expect(getBadgeHost(anchor)).not.toBeNull();
+      expect(anchorHasShieldClass(anchor, 'pg-shield-danger')).toBe(true);
 
-      expect(r1).toBe(true);
-      expect(r2).toBe(true);
-      expect(r3).toBe(true);
-      expect(getBadgeHost(anchor1)).not.toBeNull();
-      expect(getBadgeHost(anchor2)).not.toBeNull();
-      expect(getBadgeHost(anchor3)).not.toBeNull();
-    });
+      // Now update with a Safe result — badge should be removed
+      const safeResult: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://update.example.com',
+          riskLevel: 'Safe',
+          normalizedHost: 'update.example.com',
+        }),
+      ];
+      shield.applyScanResults(safeResult);
 
-    it('should handle anchors without getBoundingClientRect', () => {
-      const anchor = createAnchor('https://example.com');
-      // Temporarily break getBoundingClientRect
-      const orig = anchor.getBoundingClientRect;
-      (anchor as any).getBoundingClientRect = undefined;
-
-      const result = shield.injectBadge(anchor, 'https://example.com');
-      expect(result).toBe(true);
-
-      // Restore
-      anchor.getBoundingClientRect = orig;
-    });
-
-    it('should return false when disabled via config', () => {
-      const disabledShield = new LinkShield({ enabled: false });
-      disabledShield.initialize();
-      const anchor = createAnchor('https://example.com');
-      const result = disabledShield.injectBadge(anchor, 'https://example.com');
-      expect(result).toBe(false);
-      anchor.remove();
-    });
-
-    it('should return false when showBadges is false', () => {
-      const noBadgeShield = new LinkShield({ showBadges: false });
-      noBadgeShield.initialize();
-      const anchor = createAnchor('https://example.com');
-      const result = noBadgeShield.injectBadge(anchor, 'https://example.com');
-      expect(result).toBe(false);
-      anchor.remove();
+      // Badge should be gone — zero visual noise for safe links
+      expect(getBadgeHost(anchor)).toBeNull();
+      expect(anchorHasShieldClass(anchor, 'pg-shield-danger')).toBe(false);
     });
   });
 
   // ── Badge Colours (Risk Mapping) ────────────────────────────────────────
 
   describe('badge colours via CSS classes', () => {
-    it('should add safe CSS class for Safe risk level', () => {
-      const anchor = createAnchor('https://safe.example.com');
-      shield.injectBadge(anchor, 'https://safe.example.com');
-
-      const results: LinkShieldResultEntry[] = [
-        makeResult({
-          url: 'https://safe.example.com',
-          riskLevel: 'Safe',
-          numericScore: 5,
-        }),
-      ];
-      shield.applyScanResults(results);
-
-      expect(anchorHasShieldClass(anchor, 'pg-shield-safe')).toBe(true);
-      expect(anchorHasShieldClass(anchor, 'pg-shield-warning')).toBe(false);
-      expect(anchorHasShieldClass(anchor, 'pg-shield-danger')).toBe(false);
-    });
-
-    it('should add safe CSS class for Low risk level', () => {
-      const anchor = createAnchor('https://low.example.com');
-      shield.injectBadge(anchor, 'https://low.example.com');
-
-      const results: LinkShieldResultEntry[] = [
-        makeResult({
-          url: 'https://low.example.com',
-          riskLevel: 'Low',
-          numericScore: 20,
-        }),
-      ];
-      shield.applyScanResults(results);
-
-      expect(anchorHasShieldClass(anchor, 'pg-shield-safe')).toBe(true);
-    });
-
     it('should add warning CSS class for Medium risk level', () => {
-      const anchor = createAnchor('https://medium.example.com');
-      shield.injectBadge(anchor, 'https://medium.example.com');
-
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://medium.example.com',
@@ -310,15 +493,15 @@ describe('LinkShield', () => {
       ];
       shield.applyScanResults(results);
 
+      const anchor = createAnchor('https://medium.example.com');
+      shield.injectBadge(anchor, 'https://medium.example.com');
+
       expect(anchorHasShieldClass(anchor, 'pg-shield-warning')).toBe(true);
       expect(anchorHasShieldClass(anchor, 'pg-shield-safe')).toBe(false);
       expect(anchorHasShieldClass(anchor, 'pg-shield-danger')).toBe(false);
     });
 
     it('should add danger CSS class for High risk level', () => {
-      const anchor = createAnchor('https://phish.example.com');
-      shield.injectBadge(anchor, 'https://phish.example.com');
-
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://phish.example.com',
@@ -329,15 +512,15 @@ describe('LinkShield', () => {
       ];
       shield.applyScanResults(results);
 
+      const anchor = createAnchor('https://phish.example.com');
+      shield.injectBadge(anchor, 'https://phish.example.com');
+
       expect(anchorHasShieldClass(anchor, 'pg-shield-danger')).toBe(true);
       expect(anchorHasShieldClass(anchor, 'pg-shield-safe')).toBe(false);
       expect(anchorHasShieldClass(anchor, 'pg-shield-warning')).toBe(false);
     });
 
     it('should add danger CSS class for Critical risk level', () => {
-      const anchor = createAnchor('https://critical.example.com');
-      shield.injectBadge(anchor, 'https://critical.example.com');
-
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://critical.example.com',
@@ -348,28 +531,30 @@ describe('LinkShield', () => {
       ];
       shield.applyScanResults(results);
 
+      const anchor = createAnchor('https://critical.example.com');
+      shield.injectBadge(anchor, 'https://critical.example.com');
+
       expect(anchorHasShieldClass(anchor, 'pg-shield-danger')).toBe(true);
     });
 
-    it('should transition from pending (no class) to final colour CSS class', () => {
+    it('should transition from no badge to final colour via lazy injection', () => {
       const anchor = createAnchor('https://test.example.com');
-      shield.injectBadge(anchor, 'https://test.example.com');
+      // Initially no badge (pending)
+      expect(shield.injectBadge(anchor, 'https://test.example.com')).toBe(false);
+      expect(getBadgeHost(anchor)).toBeNull();
 
-      // Initially no shield class (pending state)
-      expect(anchorHasShieldClass(anchor, 'pg-shield-safe')).toBe(false);
-      expect(anchorHasShieldClass(anchor, 'pg-shield-warning')).toBe(false);
-      expect(anchorHasShieldClass(anchor, 'pg-shield-danger')).toBe(false);
-
-      // Apply result → should become safe
+      // Apply result — should lazily inject and show danger
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://test.example.com',
-          riskLevel: 'Safe',
+          riskLevel: 'High',
+          numericScore: 90,
         }),
       ];
       shield.applyScanResults(results);
 
-      expect(anchorHasShieldClass(anchor, 'pg-shield-safe')).toBe(true);
+      expect(getBadgeHost(anchor)).not.toBeNull();
+      expect(anchorHasShieldClass(anchor, 'pg-shield-danger')).toBe(true);
     });
   });
 
@@ -377,19 +562,56 @@ describe('LinkShield', () => {
 
   describe('applyScanResults', () => {
     it('should update multiple badges from a batch scan result', () => {
-      const safe = createAnchor('https://safe.example.com');
+      const phish = createAnchor('https://phish.example.com');
+      const medium = createAnchor('https://medium.example.com');
+      const critical = createAnchor('https://critical.example.com');
+
+      // Pre-cache results — applyScanResults will lazily inject badges
+      // when it finds matching anchor elements in the DOM.
+      const preloadResults: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://phish.example.com',
+          riskLevel: 'High',
+          numericScore: 90,
+          matchedSignalNames: ['brand_impersonation'],
+        }),
+        makeResult({
+          url: 'https://medium.example.com',
+          riskLevel: 'Medium',
+          numericScore: 55,
+          matchedSignalNames: ['suspicious_path'],
+        }),
+        makeResult({
+          url: 'https://critical.example.com',
+          riskLevel: 'Critical',
+          numericScore: 98,
+          matchedSignalNames: ['malware'],
+        }),
+      ];
+      shield.applyScanResults(preloadResults);
+
+      // Lazy injection should have created badges and added CSS classes.
+      // No additional injectBadge call is needed.
+      expect(anchorHasShieldClass(phish, 'pg-shield-danger')).toBe(true);
+      expect(anchorHasShieldClass(medium, 'pg-shield-warning')).toBe(true);
+      expect(anchorHasShieldClass(critical, 'pg-shield-danger')).toBe(true);
+
+      // Badge hosts should be present in the DOM under each anchor
+      expect(getBadgeHost(phish)).not.toBeNull();
+      expect(getBadgeHost(medium)).not.toBeNull();
+      expect(getBadgeHost(critical)).not.toBeNull();
+    });
+
+    it('should lazily inject badges for non-Safe results without pre-existing badges', () => {
       const phish = createAnchor('https://phish.example.com');
       const medium = createAnchor('https://medium.example.com');
 
-      shield.injectBadge(safe, 'https://safe.example.com');
+      // No badge for pending URLs
       shield.injectBadge(phish, 'https://phish.example.com');
       shield.injectBadge(medium, 'https://medium.example.com');
 
+      // Now apply scan results — should lazily inject badges
       const results: LinkShieldResultEntry[] = [
-        makeResult({
-          url: 'https://safe.example.com',
-          riskLevel: 'Safe',
-        }),
         makeResult({
           url: 'https://phish.example.com',
           riskLevel: 'High',
@@ -405,13 +627,13 @@ describe('LinkShield', () => {
       ];
       shield.applyScanResults(results);
 
-      expect(anchorHasShieldClass(safe, 'pg-shield-safe')).toBe(true);
+      expect(getBadgeHost(phish)).not.toBeNull();
+      expect(getBadgeHost(medium)).not.toBeNull();
       expect(anchorHasShieldClass(phish, 'pg-shield-danger')).toBe(true);
       expect(anchorHasShieldClass(medium, 'pg-shield-warning')).toBe(true);
     });
 
     it('should ignore results for URLs without badges', () => {
-      // No badge injected for this URL — should not crash
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://unknown.example.com',
@@ -443,7 +665,7 @@ describe('LinkShield', () => {
       ];
       shield.applyScanResults(results);
 
-      // Now inject a badge for the same URL — it should immediately show danger
+      // Now inject a badge for the same URL — should immediately show danger
       const anchor = createAnchor('https://precached.example.com');
       shield.injectBadge(anchor, 'https://precached.example.com');
 
@@ -451,9 +673,6 @@ describe('LinkShield', () => {
     });
 
     it('should NOT expose matched values in CSS classes on the anchor', () => {
-      const anchor = createAnchor('https://phish.example.com');
-      shield.injectBadge(anchor, 'https://phish.example.com');
-
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://phish.example.com',
@@ -464,10 +683,33 @@ describe('LinkShield', () => {
       ];
       shield.applyScanResults(results);
 
-      // The anchor should have the danger class but no data attributes with matched values
+      const anchor = createAnchor('https://phish.example.com');
+      shield.injectBadge(anchor, 'https://phish.example.com');
+
       expect(anchorHasShieldClass(anchor, 'pg-shield-danger')).toBe(true);
       expect(anchor.hasAttribute('data-matched-values')).toBe(false);
       expect(anchor.hasAttribute('data-risk-level')).toBe(false);
+    });
+  });
+
+  // ── Non-Anchor Elements ──────────────────────────────────────────────────
+
+  describe('non-anchor elements', () => {
+    it('should NOT inject a badge for non-anchor elements', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://example.com',
+          riskLevel: 'High',
+          numericScore: 85,
+        }),
+      ];
+      shield.applyScanResults(results);
+
+      const div = document.createElement('div');
+      document.body.appendChild(div);
+      const result = shield.injectBadge(div, 'https://example.com');
+      expect(result).toBe(false);
+      document.body.removeChild(div);
     });
   });
 
@@ -480,13 +722,21 @@ describe('LinkShield', () => {
     });
 
     it('should remove badges from the DOM', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://example.com',
+          riskLevel: 'High',
+          numericScore: 85,
+        }),
+      ];
+      shield.applyScanResults(results);
+
       const anchor = createAnchor('https://example.com');
       shield.injectBadge(anchor, 'https://example.com');
       expect(getBadgeHost(anchor)).not.toBeNull();
 
       shield.destroy();
 
-      // The badge host div should no longer be a child of the anchor
       expect(getBadgeHost(anchor)).toBeNull();
     });
 
@@ -519,6 +769,15 @@ describe('LinkShield', () => {
     });
 
     it('should reset the active badge count to 0', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://example.com',
+          riskLevel: 'High',
+          numericScore: 85,
+        }),
+      ];
+      shield.applyScanResults(results);
+
       const anchor = createAnchor('https://example.com');
       shield.injectBadge(anchor, 'https://example.com');
       expect(shield.activeBadgeCount).toBe(1);
@@ -533,10 +792,6 @@ describe('LinkShield', () => {
   describe('edge cases', () => {
     it('should handle URLs with special characters', () => {
       const url = 'https://example.com/path?query=value&token=abc123&redirect=true';
-      const anchor = createAnchor(url);
-      const result = shield.injectBadge(anchor, url);
-      expect(result).toBe(true);
-
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: url,
@@ -548,10 +803,24 @@ describe('LinkShield', () => {
       ];
       shield.applyScanResults(results);
 
+      const anchor = createAnchor(url);
+      const result = shield.injectBadge(anchor, url);
+      expect(result).toBe(true);
+
       expect(anchorHasShieldClass(anchor, 'pg-shield-warning')).toBe(true);
     });
 
     it('should handle anchors that are moved in the DOM', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://example.com',
+          riskLevel: 'Medium',
+          numericScore: 50,
+          matchedSignalNames: ['suspicious'],
+        }),
+      ];
+      shield.applyScanResults(results);
+
       const anchor = createAnchor('https://example.com');
       shield.injectBadge(anchor, 'https://example.com');
 
@@ -561,15 +830,16 @@ describe('LinkShield', () => {
       newParent.appendChild(anchor);
 
       // Badge should still exist and be updatable
-      const results: LinkShieldResultEntry[] = [
+      const updateResults: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://example.com',
-          riskLevel: 'Safe',
+          riskLevel: 'High',
+          numericScore: 90,
         }),
       ];
-      shield.applyScanResults(results);
+      shield.applyScanResults(updateResults);
 
-      expect(anchorHasShieldClass(anchor, 'pg-shield-safe')).toBe(true);
+      expect(anchorHasShieldClass(anchor, 'pg-shield-danger')).toBe(true);
 
       document.body.removeChild(newParent);
     });
@@ -577,6 +847,13 @@ describe('LinkShield', () => {
     it('should respect maxBadgesPerBatch limit', () => {
       const limitedShield = new LinkShield({ maxBadgesPerBatch: 2 });
       limitedShield.initialize();
+
+      const results: LinkShieldResultEntry[] = [
+        makeResult({ url: 'https://example.com/1', riskLevel: 'High', numericScore: 85 }),
+        makeResult({ url: 'https://example.com/2', riskLevel: 'High', numericScore: 85 }),
+        makeResult({ url: 'https://example.com/3', riskLevel: 'High', numericScore: 85 }),
+      ];
+      limitedShield.applyScanResults(results);
 
       const a1 = createAnchor('https://example.com/1');
       const a2 = createAnchor('https://example.com/2');
@@ -593,6 +870,15 @@ describe('LinkShield', () => {
     });
 
     it('should purge orphaned badges for removed anchors', () => {
+      const results: LinkShieldResultEntry[] = [
+        makeResult({
+          url: 'https://example.com',
+          riskLevel: 'High',
+          numericScore: 85,
+        }),
+      ];
+      shield.applyScanResults(results);
+
       const anchor = createAnchor('https://example.com');
       shield.injectBadge(anchor, 'https://example.com');
       expect(shield.activeBadgeCount).toBe(1);

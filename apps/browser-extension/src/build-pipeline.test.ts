@@ -11,9 +11,17 @@
  */
 
 import { describe, it, expect, beforeAll } from 'vitest';
+// @ts-expect-error - Node.js built-in, available at runtime in vitest
 import { execSync } from 'node:child_process';
+// @ts-expect-error - Node.js built-in, available at runtime in vitest
 import { existsSync, readFileSync, rmSync } from 'node:fs';
+// @ts-expect-error - Node.js built-in, available at runtime in vitest
 import { resolve } from 'node:path';
+// @ts-expect-error - Node.js built-in, available at runtime in vitest
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = resolve(__filename, '..');
 
 const distDir = resolve(__dirname, '../dist');
 const projectRoot = resolve(__dirname, '..');
@@ -140,7 +148,7 @@ describe('S7-T2: Production build pipeline', () => {
 
   // ── Production-specific checks ────────────────────────────────────
 
-  it('should minify JavaScript output in production (single-line files)', () => {
+  it('should produce human-readable JavaScript output (non-minified, multi-line)', () => {
     const paths = [
       resolve(distDir, 'background/index.js'),
       resolve(distDir, 'content/index.js'),
@@ -151,12 +159,14 @@ describe('S7-T2: Production build pipeline', () => {
 
     for (const filePath of paths) {
       const content = readFileSync(filePath, 'utf-8');
-      // Minified JS typically has few line breaks
       const lines = content.split('\n');
-      expect(lines.length).toBeLessThan(250);
-
+      // S15-T4: Stability — minify:false ensures human-readable output
+      // without mangled WASM glue code or 'lf' crash errors.
+      // Expect multi-line output (non-minified), typically >500 lines.
+      expect(lines.length).toBeGreaterThan(500);
     }
   });
+
 
   it('should NOT generate source maps in production', () => {
     const sourceMapFiles = [
