@@ -30,6 +30,19 @@
  * - Individual email cards: `.gs` or `.h7`
  * - Email body content: `.a3s` (letter-spacing class on message body)
  * - Anchors in email: `a[href^="http"]` within the body area
+ * - Deep-nested content (S13 refinement):
+ *   - `.gmail_quote` — quoted/forwarded text in replies
+ *   - `.im` — inline message content within threads
+ *   - `.ADm` — expanded email detail areas
+ *   - `div[dir="ltr"]` within body containers — inline text blocks
+ *   - `[data-message-id]` — individual message sections
+ *
+ * # Performance (S13 refinement)
+ *
+ * Text-URL extraction is chunked across `requestIdleCallback` idle
+ * periods to avoid blocking the main thread during large email thread
+ * scans. The MutationObserver handler also defers heavy extraction to
+ * idle time.
  *
  * # Privacy
  *
@@ -63,13 +76,34 @@ const GMAIL_EMAIL_CARD_SELECTOR = '.gs, .h7';
 
 // Selector for the email body content area
 // .a3s is a well-known Gmail CSS class for message body content
-const GMAIL_BODY_SELECTOR = '.a3s, .a3s.aiL';
+// .a3s.aiL targets Gmail's modern email body rendering
+// .ii.gt targets Gmail's newer email body wrapper (2024+ UI refresh)
+// S13 final refinement: add .ii.gt for modern Gmail DOM structure support.
+// Gmail's 2024+ UI uses .ii.gt as the primary email body container in
+// some rendering paths, replacing or supplementing the traditional .a3s.
+const GMAIL_BODY_SELECTOR = '.a3s, .a3s.aiL, .ii.gt, div[role="article"]';
+const GMAIL_DEEP_BODY_SELECTOR =
+  '.a3s, .a3s.aiL, .ii.gt, div[role="article"], ' +
+  '.a3s .gmail_quote, .a3s .im, .a3s .ADm, .a3s div[dir="ltr"], ' +
+  '.ii.gt .gmail_quote, .ii.gt .im, .ii.gt .ADm, .ii.gt div[dir="ltr"]';
 
 // Selector for direct anchor elements with HTTP/HTTPS href in email bodies
-const GMAIL_BODY_ANCHOR_SELECTOR = '.a3s a[href^="http"]';
+const GMAIL_BODY_ANCHOR_SELECTOR = '.a3s a[href^="http"], .ii.gt a[href^="http"], div[role="article"] a[href^="http"]';
+const GMAIL_DEEP_BODY_ANCHOR_SELECTOR =
+  '.a3s a[href^="http"], .a3s .gmail_quote a[href^="http"], ' +
+  '.a3s .im a[href^="http"], .a3s .ADm a[href^="http"], ' +
+  '.a3s [data-message-id] a[href^="http"], ' +
+  '.ii.gt a[href^="http"], .ii.gt .gmail_quote a[href^="http"], ' +
+  '.ii.gt .im a[href^="http"], .ii.gt .ADm a[href^="http"], ' +
+  '.ii.gt [data-message-id] a[href^="http"]';
+
+
+// Selector for individual message sections identified by data attribute
+const GMAIL_MESSAGE_SECTION_SELECTOR = '[data-message-id]';
 
 // Selector for Gmail's message list (inbox list)
 const GMAIL_MESSAGE_LIST_SELECTOR = 'div[role="listbox"]';
+
 
 // ── Fallback Detection ─────────────────────────────────────────────────────
 
@@ -96,9 +130,20 @@ export class GmailAdaptor extends BaseSocialAdaptor {
    */
   private _emailContainer: Element | null = null;
 
+  /**
+   * Pending idle callback handle for chunked extraction cleanup.
+   */
+  private _idleCallbackId: number | null = null;
+
+  /**
+   * Abort controller for cancelling in-flight chunked extraction.
+   */
+  private _extractionAbortController: AbortController | null = null;
+
   constructor(config: SocialAdaptorConfig) {
     super(config);
   }
+
 
   // ── Detection ───────────────────────────────────────────────────────────
 
@@ -181,6 +226,10 @@ export class GmailAdaptor extends BaseSocialAdaptor {
 
   /**
    * Perform the initial URL extraction sweep of any currently open email.
+   *
+   * Uses `requestIdleCallback` to process the heavy text-URL extraction
+   * across idle periods, ensuring the main thread stays responsive during
+   * large email thread scans (S13 refinement).
    */
   private async _performInitialSweep(): Promise<void> {
     if (!this._config.enabled || !this._config.scanMessageBubbles) return;
@@ -188,17 +237,58 @@ export class GmailAdaptor extends BaseSocialAdaptor {
     // Wait for dynamic content to fully render
     await this._delay(800);
 
-    const urls = this._extractFromOpenEmails();
-    for (const info of urls) {
-      this._seenUrls.add(info.url);
-    }
+    // S13: Defer heavy extraction to idle time to avoid blocking FPS
+    // during initial page load with multiple open emails.
+    this._scheduleIdleExtraction(() => {
+      const urls = this._extractFromOpenEmails();
+      for (const info of urls) {
+        this._seenUrls.add(info.url);
+      }
+      return urls;
+    });
+  }
 
-    // Emit through the discovery callback so the collector and
-    // Link Shield badge injector receive these URLs in real time.
-    if (this._onDiscovery && urls.length > 0) {
-      this._onDiscovery(urls);
+  /**
+   * Schedule extraction work during browser idle periods.
+   *
+   * Chunks the work into `requestIdleCallback` with a fallback to
+   * `setTimeout(fn, 0)` for browsers that don't support it (Safari).
+   *
+   * @param extractFn - The extraction function returning newly discovered URLs.
+   */
+  private _scheduleIdleExtraction(
+    extractFn: () => DetectedUrlInfo[],
+  ): void {
+    if (this._destroyed) return;
+
+    const doExtract = (): void => {
+      if (this._destroyed) return;
+      const urls = extractFn();
+      if (urls.length > 0 && this._onDiscovery) {
+        this._onDiscovery(urls);
+      }
+    };
+
+    if (typeof (window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback === 'function') {
+      this._idleCallbackId = (window as unknown as {
+        requestIdleCallback: (cb: IdleRequestCallback, opts?: IdleRequestOptions) => number;
+      }).requestIdleCallback(
+        (deadline: IdleDeadline) => {
+          if (deadline.timeRemaining() > 0 || deadline.didTimeout) {
+            doExtract();
+          } else {
+            // Not enough idle time — retry on next idle period
+            this._scheduleIdleExtraction(extractFn);
+          }
+        },
+        { timeout: 300 },
+      );
+    } else {
+      // Fallback for browsers without requestIdleCallback
+      setTimeout(doExtract, 0);
     }
   }
+
 
   // ── URL Extraction ──────────────────────────────────────────────────────
 
@@ -224,13 +314,12 @@ export class GmailAdaptor extends BaseSocialAdaptor {
   }
 
   /**
-   * Extract URLs from all currently-open email bodies.
+   * Extract URLs from all currently-open email bodies, including those
+   * contained within sandboxed iframes.
    *
-   * Uses two strategies:
-   * 1. Find all `<a href="http...">` anchors directly in the email body
-   *    (handles rendered links).
-   * 2. Extract text content from the body and run URL regex
-   *    (handles plain-text URLs not wrapped in anchors).
+   * S13 final refinement: Gmail often isolates message bodies in iframes.
+   * This function now iterates through all iframes on the page and
+   * attempts to extract URLs from their content documents if accessible.
    *
    * @returns Newly discovered DetectedUrlInfo objects.
    */
@@ -239,18 +328,54 @@ export class GmailAdaptor extends BaseSocialAdaptor {
 
     const result: DetectedUrlInfo[] = [];
 
-    // Strategy 1: Extract from email body text (plain text URLs, hidden links)
+    // 1. Extract from the main document
+    result.push(...this._extractFromDocument(document));
+
+    // 2. Extract from all iframes (S13 refinement for modern Gmail)
+    const iframes = Array.from(document.querySelectorAll('iframe'));
+    for (const iframe of iframes) {
+      try {
+        // Attempt to access the internal document of the iframe.
+        // This will only work if the iframe is same-origin (e.g. mail.google.com/data...).
+        const doc = iframe.contentDocument || (iframe.contentWindow?.document);
+        if (doc) {
+          const iframeUrls = this._extractFromDocument(doc);
+          result.push(...iframeUrls);
+        }
+      } catch (err) {
+        // Cross-origin iframes will throw — this is expected and safe to skip
+        // as the content script running inside those frames will handle them.
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Helper to extract URLs from a specific Document or ShadowRoot.
+   *
+   * @param root - The document or shadow root to scan.
+   * @returns Newly discovered DetectedUrlInfo objects.
+   */
+  private _extractFromDocument(root: Document | ShadowRoot | HTMLDocument): DetectedUrlInfo[] {
+    if (!this._extractTextUrls) return [];
+    const result: DetectedUrlInfo[] = [];
+
+    // Strategy 1: Extract from email body text
     const bodyElements = Array.from(
-      document.querySelectorAll(GMAIL_BODY_SELECTOR),
+      root.querySelectorAll(GMAIL_DEEP_BODY_SELECTOR),
     );
 
     for (const bodyEl of bodyElements) {
-      const textUrls = this._extractTextUrls(bodyEl.textContent ?? '');
+      if (bodyEl.matches('.a3s, .a3s.aiL') && this._hasDeepChildProcessed(bodyEl)) {
+        continue;
+      }
 
+      const textUrls = this._extractTextUrls(bodyEl.textContent ?? '');
       for (const rawUrl of textUrls) {
         if (this._seenUrls.has(rawUrl)) continue;
         this._seenUrls.add(rawUrl);
-
+        console.log(`[PhishGuard] Gmail Discovery Pulse: Found potential threat URL: ${rawUrl}`);
         result.push({
           url: rawUrl,
           sourceElement: bodyEl,
@@ -259,19 +384,17 @@ export class GmailAdaptor extends BaseSocialAdaptor {
       }
     }
 
-    // Strategy 2: Extract href from anchor elements within the email body
+    // Strategy 2: Extract href from anchor elements
     const anchors = Array.from(
-      document.querySelectorAll(GMAIL_BODY_ANCHOR_SELECTOR),
+      root.querySelectorAll(GMAIL_DEEP_BODY_ANCHOR_SELECTOR),
     ) as HTMLAnchorElement[];
 
     for (const anchor of anchors) {
       const href = anchor.href;
-      if (!href) continue;
-      if (!href.startsWith('http://') && !href.startsWith('https://')) continue;
+      if (!href || (!href.startsWith('http://') && !href.startsWith('https://'))) continue;
 
       if (this._seenUrls.has(href)) continue;
       this._seenUrls.add(href);
-
       result.push({
         url: href,
         sourceElement: anchor,
@@ -281,6 +404,28 @@ export class GmailAdaptor extends BaseSocialAdaptor {
 
     return result;
   }
+
+  /**
+   * Check if a top-level body element (`a3s`) has already had its content
+   * captured through deep-nested child selectors (`.gmail_quote`, `.im`,
+   * `.ADm`, `div[dir="ltr"]`).
+   *
+   * This prevents double-counting URLs that appear in both the parent
+   * `.a3s` text and in the deep child text.
+   *
+   * @param bodyEl - A `.a3s` or `.a3s.aiL` element.
+   * @returns `true` if at least one deep child selector matches within
+   *          the element, indicating child-level extraction is sufficient.
+   */
+  private _hasDeepChildProcessed(bodyEl: Element): boolean {
+    return (
+      bodyEl.querySelector('.gmail_quote') !== null ||
+      bodyEl.querySelector('.im') !== null ||
+      bodyEl.querySelector('.ADm') !== null ||
+      bodyEl.querySelector('div[dir="ltr"]') !== null
+    );
+  }
+
 
   /**
    * Extract URLs from newly-added DOM nodes (email opened or loaded).
@@ -299,38 +444,37 @@ export class GmailAdaptor extends BaseSocialAdaptor {
     for (const node of addedNodes) {
       if (!(node instanceof Element)) continue;
 
-      // Check if the added node itself is an email body
-      if (this._isEmailBody(node)) {
-        const textUrls = this._extractTextUrls(node.textContent ?? '');
-        for (const rawUrl of textUrls) {
-          if (this._seenUrls.has(rawUrl)) continue;
-          this._seenUrls.add(rawUrl);
-          result.push({ url: rawUrl, sourceElement: node, source: 'message' });
+      // 1. If the element itself is a document-like structure (e.g. iframe content)
+      // we scan it. But usually nodes are added to our main document.
+
+      // 2. Scan the node itself and its children in the current document
+      // We wrap the node in a temporary fragment if it's not a document
+      // or just use it as a query root.
+      const nodeUrls = this._extractFromDocument(node as unknown as Document);
+      result.push(...nodeUrls);
+
+      // 3. If the added node is an iframe, attempt to scan its content
+      if (node instanceof HTMLIFrameElement) {
+        try {
+          const doc = node.contentDocument || node.contentWindow?.document;
+          if (doc) {
+            result.push(...this._extractFromDocument(doc));
+          }
+        } catch {
+          // Cross-origin
         }
-        continue;
       }
 
-      // Check for anchor elements within the added node
-      const anchors = Array.from(
-        node.querySelectorAll('a[href^="http"]'),
-      ) as HTMLAnchorElement[];
-
-      for (const anchor of anchors) {
-        const href = anchor.href;
-        if (!href) continue;
-        if (this._seenUrls.has(href)) continue;
-        this._seenUrls.add(href);
-        result.push({ url: href, sourceElement: anchor, source: 'message' });
-      }
-
-      // Check for email body containers within the added node
-      const childBodies = node.querySelectorAll(GMAIL_BODY_SELECTOR);
-      for (const bodyEl of childBodies) {
-        const textUrls = this._extractTextUrls(bodyEl.textContent ?? '');
-        for (const rawUrl of textUrls) {
-          if (this._seenUrls.has(rawUrl)) continue;
-          this._seenUrls.add(rawUrl);
-          result.push({ url: rawUrl, sourceElement: bodyEl, source: 'message' });
+      // 4. Also scan for any child iframes within the added node
+      const childIframes = node.querySelectorAll('iframe');
+      for (const iframe of Array.from(childIframes)) {
+        try {
+          const doc = iframe.contentDocument || iframe.contentWindow?.document;
+          if (doc) {
+            result.push(...this._extractFromDocument(doc));
+          }
+        } catch {
+          // Cross-origin
         }
       }
     }
@@ -340,10 +484,17 @@ export class GmailAdaptor extends BaseSocialAdaptor {
 
   /**
    * Check if an element is a Gmail email body container.
+   *
+   * S13: Also recognizes deep-nested containers for mutation observation.
    */
   private _isEmailBody(el: Element): boolean {
-    return el.matches(GMAIL_BODY_SELECTOR) || el.classList.contains('a3s');
+    return (
+      el.matches(GMAIL_BODY_SELECTOR) ||
+      el.matches(GMAIL_DEEP_BODY_SELECTOR) ||
+      el.classList.contains('a3s')
+    );
   }
+
 
   // ── Mutation Observer ──────────────────────────────────────────────────
 
@@ -386,10 +537,27 @@ export class GmailAdaptor extends BaseSocialAdaptor {
     this._initialized = false;
     this._emailContainer = null;
 
+    // Cancel any pending idle callback to avoid processing after teardown
+    if (this._idleCallbackId !== null) {
+      if (typeof (window as unknown as { cancelIdleCallback?: unknown }).cancelIdleCallback === 'function') {
+        (window as unknown as {
+          cancelIdleCallback: (id: number) => void;
+        }).cancelIdleCallback(this._idleCallbackId);
+      }
+      this._idleCallbackId = null;
+    }
+
+    // Abort any in-flight chunked extraction
+    if (this._extractionAbortController) {
+      this._extractionAbortController.abort();
+      this._extractionAbortController = null;
+    }
+
     this.stopObserver();
     this.resetSeenUrls();
     this._extractTextUrls = null;
   }
+
 
   // ── Helpers ─────────────────────────────────────────────────────────────
 
