@@ -80,7 +80,10 @@
     "ascii_form": "bit.ly",
     "unicode_form": null,
     "punycode_label_count": 0,
-    "scripts_found": []
+    "scripts_found": [],
+    "suspicious_obfuscation": false,
+    "leet_normalized_host": "bit.ly",
+    "visually_similar_brands": []
   },
   "context": {
     "source": "Sms",
