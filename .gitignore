@@ -15,7 +15,6 @@ logs/
 /target/
 target-test/
 targetMd6pNS/
-Cargo.lock
 
 # Node/browser
 node_modules/
@@ -24,6 +23,9 @@ build/
 .turbo/
 .vite/
 *.tsbuildinfo
+lint_results.txt
+output.txt
+*.zip
 
 # Python (models/training/eval)
 __pycache__/
@@ -33,6 +35,17 @@ __pycache__/
 .venv/
 venv/
 env/
+.pytest_cache/
+
+# Agents
+.agents/
+
+# Temporary and local progress files
+out.txt
+s0.txt
+task_progress_*.md
+c
+"-p"
 
 # Android
 .gradle/
