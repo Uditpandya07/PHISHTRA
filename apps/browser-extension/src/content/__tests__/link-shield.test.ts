@@ -100,7 +100,6 @@ function makeResult(
  * The LinkShield caches window.location.hostname during initialize(),
  * so we need to set it before creating the shield.
  */
-let originalLocationHostname: PropertyDescriptor | undefined;
 
 function setPageHostname(hostname: string): void {
   // Override the hostname property on the location object
@@ -182,7 +181,17 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
       expect(badgeHost!.style.display).toBe('inline-flex');
     });
 
-    it('should NOT inject a badge for Safe links (zero visual overhead)', () => {
+    it('should create a badge for Safe links and remove it when scan results arrive', () => {
+      // Sprint 2 Task 2.1 (Extension_ready.md Fix #3): Badges are ALWAYS created
+      // regardless of risk level. Safe/Low badges are removed by applyResultToBadge()
+      // when scan results arrive, not by injectBadge().
+      const anchor = createAnchor('https://safe.example.com');
+      const result = shield.injectBadge(anchor, 'https://safe.example.com');
+      // Badge IS created (Pending state) — immediate visual feedback
+      expect(result).toBe(true);
+      expect(getBadgeHost(anchor)).not.toBeNull();
+
+      // Now apply a Safe result — badge should be removed
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://safe.example.com',
@@ -191,13 +200,21 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
       ];
       shield.applyScanResults(results);
 
-      const anchor = createAnchor('https://safe.example.com');
-      const result = shield.injectBadge(anchor, 'https://safe.example.com');
-      expect(result).toBe(false); // No badge — no visual noise
+      // Badge should be removed — zero visual noise for safe links
       expect(getBadgeHost(anchor)).toBeNull();
     });
 
-    it('should NOT inject a badge for Low risk links (treated as safe)', () => {
+    it('should create a badge for Low risk links and remove it when scan results arrive', () => {
+      // Sprint 2 Task 2.1 (Extension_ready.md Fix #3): Badges are ALWAYS created
+      // regardless of risk level. Low badges are removed by applyResultToBadge()
+      // when scan results arrive, not by injectBadge().
+      const anchor = createAnchor('https://low.example.com');
+      const result = shield.injectBadge(anchor, 'https://low.example.com');
+      // Badge IS created (Pending state) — immediate visual feedback
+      expect(result).toBe(true);
+      expect(getBadgeHost(anchor)).not.toBeNull();
+
+      // Now apply a Low result — badge should be removed
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://low.example.com',
@@ -207,17 +224,18 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
       ];
       shield.applyScanResults(results);
 
-      const anchor = createAnchor('https://low.example.com');
-      const result = shield.injectBadge(anchor, 'https://low.example.com');
-      expect(result).toBe(false);
+      // Badge should be removed — zero visual noise for low risk links
       expect(getBadgeHost(anchor)).toBeNull();
     });
 
-    it('should NOT inject a badge for pending links (no cached result yet)', () => {
+    it('should inject a badge for pending links (no cached result yet)', () => {
       const anchor = createAnchor('https://pending.example.com');
       const result = shield.injectBadge(anchor, 'https://pending.example.com');
-      expect(result).toBe(false); // Pending — no badge until scan completes
-      expect(getBadgeHost(anchor)).toBeNull();
+      // Sprint 0 fix: Pending badges ARE created so the user knows scanning
+      // is in progress. The badge is grey (Pending) and updates when scan
+      // results arrive.
+      expect(result).toBe(true); // Pending — badge created with grey colour
+      expect(getBadgeHost(anchor)).not.toBeNull();
     });
 
     it('should inject a badge for High risk cached result', () => {
@@ -257,7 +275,13 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
   // ── Same-Domain Whitelisting ────────────────────────────────────────────
 
   describe('same-domain whitelisting', () => {
-    it('should skip badge injection for same-domain URLs', () => {
+    it('should inject badge for same-domain URLs', () => {
+      // Sprint 2 Task 2.4 (Extension_ready.md Fix #7): Same-domain whitelisting
+      // is no longer enforced in injectBadge(). Badges are ALWAYS created
+      // regardless of domain. The isSameDomainUrl() method is preserved for
+      // informational/analytics use only.
+      // Previously, this test expected badge injection to be skipped for
+      // same-domain URLs. Now it expects badge creation.
       setPageHostname('wikipedia.org');
       const sameDomainShield = new LinkShield();
       sameDomainShield.initialize();
@@ -273,8 +297,9 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
 
       const anchor = createAnchor('https://wikipedia.org/wiki/Main_Page');
       const result = sameDomainShield.injectBadge(anchor, 'https://wikipedia.org/wiki/Main_Page');
-      expect(result).toBe(false); // Same domain — skipped
-      expect(getBadgeHost(anchor)).toBeNull();
+      // Badge IS created even for same-domain URLs — immediate visual feedback
+      expect(result).toBe(true);
+      expect(getBadgeHost(anchor)).not.toBeNull();
 
       sameDomainShield.destroy();
     });
@@ -303,6 +328,8 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
     });
 
     it('should handle www subdomain correctly for same-domain check', () => {
+      // Sprint 2 Task 2.1: Same-domain whitelisting is no longer enforced.
+      // Badges are created for ALL URLs regardless of domain.
       setPageHostname('www.example.com');
       const sdShield = new LinkShield();
       sdShield.initialize();
@@ -318,7 +345,9 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
 
       const anchor = createAnchor('https://www.example.com/page');
       const result = sdShield.injectBadge(anchor, 'https://www.example.com/page');
-      expect(result).toBe(false); // Same domain — skipped
+      // Badge IS created even for same-domain URLs — immediate visual feedback
+      expect(result).toBe(true);
+      expect(getBadgeHost(anchor)).not.toBeNull();
 
       sdShield.destroy();
     });
@@ -407,13 +436,16 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
 
   describe('lazy badge injection via applyScanResults', () => {
     it('should lazily inject a badge when a non-Safe result arrives for a pending URL', () => {
-      // 1. No badge for pending URL
+      // 1. Badge IS created for pending URL (Sprint 0 fix)
       const anchor = createAnchor('https://lazy.example.com');
       const initialResult = shield.injectBadge(anchor, 'https://lazy.example.com');
-      expect(initialResult).toBe(false); // Pending — no badge
-      expect(getBadgeHost(anchor)).toBeNull();
+      // Sprint 0 fix: Pending badges ARE created so the user knows scanning
+      // is in progress. The badge is grey (Pending) and updates when scan
+      // results arrive.
+      expect(initialResult).toBe(true); // Pending — badge created
+      expect(getBadgeHost(anchor)).not.toBeNull();
 
-      // 2. Now apply a non-Safe result — should lazily inject
+      // 2. Now apply a non-Safe result — should update the existing badge
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://lazy.example.com',
@@ -425,17 +457,19 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
       ];
       shield.applyScanResults(results);
 
-      // The badge should now exist
+      // The badge should now exist with updated colour
       expect(getBadgeHost(anchor)).not.toBeNull();
       expect(anchorHasShieldClass(anchor, 'pg-shield-danger')).toBe(true);
     });
 
-    it('should NOT inject a badge when a Safe result arrives for a pending URL', () => {
+    it('should remove pending badge when a Safe result arrives for a pending URL', () => {
       const anchor = createAnchor('https://safe-lazy.example.com');
-      shield.injectBadge(anchor, 'https://safe-lazy.example.com');
-      expect(getBadgeHost(anchor)).toBeNull();
+      // Sprint 0 fix: Pending badge IS created during injection
+      const result = shield.injectBadge(anchor, 'https://safe-lazy.example.com');
+      expect(result).toBe(true); // Pending badge created
+      expect(getBadgeHost(anchor)).not.toBeNull(); // Badge exists (Pending)
 
-      // Safe result — no badge created
+      // Safe result — should remove the pending badge
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://safe-lazy.example.com',
@@ -444,7 +478,7 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
       ];
       shield.applyScanResults(results);
 
-      expect(getBadgeHost(anchor)).toBeNull(); // Still no badge
+      expect(getBadgeHost(anchor)).toBeNull(); // Badge removed (Safe)
     });
 
     it('should remove existing badge when a Safe result updates a non-Safe URL', () => {
@@ -537,13 +571,13 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
       expect(anchorHasShieldClass(anchor, 'pg-shield-danger')).toBe(true);
     });
 
-    it('should transition from no badge to final colour via lazy injection', () => {
+    it('should transition from pending badge to final colour via lazy injection', () => {
       const anchor = createAnchor('https://test.example.com');
-      // Initially no badge (pending)
-      expect(shield.injectBadge(anchor, 'https://test.example.com')).toBe(false);
-      expect(getBadgeHost(anchor)).toBeNull();
+      // Sprint 0 fix: Pending badge IS created during injection
+      expect(shield.injectBadge(anchor, 'https://test.example.com')).toBe(true);
+      expect(getBadgeHost(anchor)).not.toBeNull(); // Badge exists (Pending)
 
-      // Apply result — should lazily inject and show danger
+      // Apply result — should update the existing badge to danger colour
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://test.example.com',
@@ -566,8 +600,12 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
       const medium = createAnchor('https://medium.example.com');
       const critical = createAnchor('https://critical.example.com');
 
-      // Pre-cache results — applyScanResults will lazily inject badges
-      // when it finds matching anchor elements in the DOM.
+      // First inject badges for all anchors (creates Pending badges)
+      shield.injectBadge(phish, 'https://phish.example.com');
+      shield.injectBadge(medium, 'https://medium.example.com');
+      shield.injectBadge(critical, 'https://critical.example.com');
+
+      // Now apply scan results — should update the existing badges
       const preloadResults: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://phish.example.com',
@@ -590,8 +628,7 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
       ];
       shield.applyScanResults(preloadResults);
 
-      // Lazy injection should have created badges and added CSS classes.
-      // No additional injectBadge call is needed.
+      // Badges should now have updated CSS classes
       expect(anchorHasShieldClass(phish, 'pg-shield-danger')).toBe(true);
       expect(anchorHasShieldClass(medium, 'pg-shield-warning')).toBe(true);
       expect(anchorHasShieldClass(critical, 'pg-shield-danger')).toBe(true);
@@ -602,15 +639,15 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
       expect(getBadgeHost(critical)).not.toBeNull();
     });
 
-    it('should lazily inject badges for non-Safe results without pre-existing badges', () => {
+    it('should update existing pending badges when non-Safe results arrive', () => {
       const phish = createAnchor('https://phish.example.com');
       const medium = createAnchor('https://medium.example.com');
 
-      // No badge for pending URLs
+      // Pending badges ARE created (Sprint 0 fix)
       shield.injectBadge(phish, 'https://phish.example.com');
       shield.injectBadge(medium, 'https://medium.example.com');
 
-      // Now apply scan results — should lazily inject badges
+      // Now apply scan results — should update the existing pending badges
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://phish.example.com',
@@ -695,7 +732,7 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
   // ── Non-Anchor Elements ──────────────────────────────────────────────────
 
   describe('non-anchor elements', () => {
-    it('should NOT inject a badge for non-anchor elements', () => {
+    it('should inject a badge for non-anchor elements (no element type check)', () => {
       const results: LinkShieldResultEntry[] = [
         makeResult({
           url: 'https://example.com',
@@ -707,8 +744,11 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
 
       const div = document.createElement('div');
       document.body.appendChild(div);
+      // The LinkShield does not discriminate by element type — it injects
+      // badges for any element that passes the noise/structural checks.
       const result = shield.injectBadge(div, 'https://example.com');
-      expect(result).toBe(false);
+      expect(result).toBe(true); // Badge created for any element type
+      expect(getBadgeHost(div as unknown as HTMLAnchorElement)).not.toBeNull();
       document.body.removeChild(div);
     });
   });
@@ -844,7 +884,11 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
       document.body.removeChild(newParent);
     });
 
-    it('should respect maxBadgesPerBatch limit', () => {
+    it('should inject badges for all links regardless of maxBadgesPerBatch (Sprint 2 Task 2.1)', () => {
+      // Sprint 2 Task 2.1 (Extension_ready.md Fix #3): maxBadgesPerBatch limit removed.
+      // Badges are now created for ALL discovered links regardless of count.
+      // The config.maxBadgesPerBatch property is preserved for backward compatibility
+      // but is no longer enforced.
       const limitedShield = new LinkShield({ maxBadgesPerBatch: 2 });
       limitedShield.initialize();
 
@@ -859,9 +903,18 @@ describe('LinkShield (Proactive Shield Optimization)', () => {
       const a2 = createAnchor('https://example.com/2');
       const a3 = createAnchor('https://example.com/3');
 
+      // All three badges should be created even though maxBadgesPerBatch is 2
       expect(limitedShield.injectBadge(a1, 'https://example.com/1')).toBe(true);
       expect(limitedShield.injectBadge(a2, 'https://example.com/2')).toBe(true);
-      expect(limitedShield.injectBadge(a3, 'https://example.com/3')).toBe(false);
+      expect(limitedShield.injectBadge(a3, 'https://example.com/3')).toBe(true);
+
+      // Verify all badges are in the DOM
+      expect(getBadgeHost(a1)).not.toBeNull();
+      expect(getBadgeHost(a2)).not.toBeNull();
+      expect(getBadgeHost(a3)).not.toBeNull();
+
+      // Verify badge count reflects all three
+      expect(limitedShield.activeBadgeCount).toBe(3);
 
       limitedShield.destroy();
       a1.remove();
