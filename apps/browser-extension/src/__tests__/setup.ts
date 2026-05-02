@@ -124,6 +124,7 @@ vi.stubGlobal('chrome', {
   return Promise.resolve({
     arrayBuffer: async () => new ArrayBuffer(0),
     json: async () => ({}),
+    text: async () => '',
     ok: true,
   });
 });

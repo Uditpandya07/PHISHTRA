@@ -11,13 +11,9 @@
  */
 
 import { describe, it, expect, beforeAll } from 'vitest';
-// @ts-expect-error - Node.js built-in, available at runtime in vitest
 import { execSync } from 'node:child_process';
-// @ts-expect-error - Node.js built-in, available at runtime in vitest
 import { existsSync, readFileSync, rmSync } from 'node:fs';
-// @ts-expect-error - Node.js built-in, available at runtime in vitest
 import { resolve } from 'node:path';
-// @ts-expect-error - Node.js built-in, available at runtime in vitest
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
