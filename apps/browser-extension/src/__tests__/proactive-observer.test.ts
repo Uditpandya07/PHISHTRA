@@ -14,7 +14,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ProactiveObserver } from '../content/proactive-observer';
 import type { ProactiveUrlInfo } from '../content/proactive-observer';
-import { SCAN_CONTEXT } from '../wasm/wasm-types';
+import { DomScanner } from '../content/dom-scanner';
+import { SeenUrlSet } from '../content/seen-url-set';
 
 // ── Mock chrome.storage ──────────────────────────────────────────────────
 
@@ -75,17 +76,19 @@ function setPageUrl(url: string): void {
  * the callback with the observed elements as intersecting.
  */
 function mockIntersectionObserver(): void {
-  class MockIntersectionObserver {
+  class MockIntersectionObserver implements IntersectionObserver {
     readonly callback: IntersectionObserverCallback;
-    readonly options: IntersectionObserverInit;
     readonly elements: Element[] = [];
+    readonly root: Element | Document | null = null;
+    readonly rootMargin: string = '0px';
+    readonly scrollMargin: string = '0px';
+    readonly thresholds: ReadonlyArray<number> = [0];
 
     constructor(
       callback: IntersectionObserverCallback,
-      options?: IntersectionObserverInit,
+      _options?: IntersectionObserverInit,
     ) {
       this.callback = callback;
-      this.options = options ?? {};
     }
 
     observe(element: Element): void {
@@ -101,7 +104,7 @@ function mockIntersectionObserver(): void {
         time: performance.now(),
       };
       // Fire asynchronously to match real observer behavior
-      setTimeout(() => this.callback([entry], this), 0);
+      setTimeout(() => this.callback([entry], this as unknown as IntersectionObserver), 0);
     }
 
     unobserve(element: Element): void {
@@ -147,11 +150,25 @@ describe('ProactiveObserver', () => {
     resetDom();
   });
 
+  // ── Helpers ──────────────────────────────────────────────────────────
+
+  /** Create a mock DomScanner for ProactiveObserver construction. */
+  function createMockDomScanner(): DomScanner {
+    const scanner = new DomScanner();
+    // Initialize with a mock SeenUrlSet
+    Object.defineProperty(scanner, 'seenUrls', {
+      get: () => new SeenUrlSet(),
+      configurable: true,
+    });
+    return scanner;
+  }
+
   // ── Construction & Initialization ─────────────────────────────────────
 
   it('should accept a callback and construct without throwing', () => {
     const callback = vi.fn();
-    const observer = new ProactiveObserver(callback);
+    const scanner = createMockDomScanner();
+    const observer = new ProactiveObserver(scanner, callback);
     expect(observer).toBeInstanceOf(ProactiveObserver);
   });
 
@@ -167,7 +184,8 @@ describe('ProactiveObserver', () => {
       autoScanLinks: true,
     };
 
-    const observer = new ProactiveObserver(callback);
+    const scanner = createMockDomScanner();
+    const observer = new ProactiveObserver(scanner, callback);
     await observer.initialize();
 
     // Wait for any deferred callbacks
@@ -199,7 +217,8 @@ describe('ProactiveObserver', () => {
       autoScanLinks: true,
     };
 
-    const observer = new ProactiveObserver(callback);
+    const scanner = createMockDomScanner();
+    const observer = new ProactiveObserver(scanner, callback);
     await observer.initialize();
 
     await new Promise((r) => setTimeout(r, 50));
@@ -226,7 +245,8 @@ describe('ProactiveObserver', () => {
       autoScanLinks: true,
     };
 
-    const observer = new ProactiveObserver(callback);
+    const scanner = createMockDomScanner();
+    const observer = new ProactiveObserver(scanner, callback);
     await observer.initialize();
 
     await new Promise((r) => setTimeout(r, 50));
@@ -243,7 +263,8 @@ describe('ProactiveObserver', () => {
       autoScanLinks: false,
     };
 
-    const observer = new ProactiveObserver(callback);
+    const scanner = createMockDomScanner();
+    const observer = new ProactiveObserver(scanner, callback);
     await observer.initialize();
 
     await new Promise((r) => setTimeout(r, 50));
@@ -256,7 +277,8 @@ describe('ProactiveObserver', () => {
     setupDom('<div>https://evil.com</div>');
     mockChromeStorage.local.get.mockRejectedValueOnce(new Error('Storage error'));
 
-    const observer = new ProactiveObserver(callback);
+    const scanner = createMockDomScanner();
+    const observer = new ProactiveObserver(scanner, callback);
     await observer.initialize();
 
     await new Promise((r) => setTimeout(r, 50));
@@ -277,7 +299,8 @@ describe('ProactiveObserver', () => {
       autoScanLinks: true,
     };
 
-    const observer = new ProactiveObserver(callback);
+    const scanner = createMockDomScanner();
+    const observer = new ProactiveObserver(scanner, callback);
     await observer.initialize();
 
     await new Promise((r) => setTimeout(r, 50));
@@ -305,7 +328,8 @@ describe('ProactiveObserver', () => {
       autoScanLinks: true,
     };
 
-    const observer = new ProactiveObserver(callback);
+    const scanner = createMockDomScanner();
+    const observer = new ProactiveObserver(scanner, callback);
     await observer.initialize();
 
     await new Promise((r) => setTimeout(r, 50));
@@ -338,7 +362,8 @@ describe('ProactiveObserver', () => {
       autoScanLinks: true,
     };
 
-    const observer = new ProactiveObserver(callback);
+    const scanner = createMockDomScanner();
+    const observer = new ProactiveObserver(scanner, callback);
     await observer.initialize();
     await new Promise((r) => setTimeout(r, 10));
 
@@ -349,7 +374,8 @@ describe('ProactiveObserver', () => {
 
   it('should clean up on destroy without error', () => {
     const callback = vi.fn();
-    const observer = new ProactiveObserver(callback);
+    const scanner = createMockDomScanner();
+    const observer = new ProactiveObserver(scanner, callback);
     expect(() => observer.destroy()).not.toThrow();
   });
 
@@ -362,7 +388,8 @@ describe('ProactiveObserver', () => {
       autoScanLinks: true,
     };
 
-    const observer = new ProactiveObserver(callback);
+    const scanner = createMockDomScanner();
+    const observer = new ProactiveObserver(scanner, callback);
     await observer.initialize();
     await new Promise((r) => setTimeout(r, 10));
 

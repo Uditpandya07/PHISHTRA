@@ -33,6 +33,7 @@ import {
 } from '../shared/navigation-storage';
 import type { PendingNavigation } from '../shared/navigation-storage';
 import { loadUserRules } from '../storage/user-rules';
+import { initWasm, resetWasmState } from '../wasm/wasm-loader';
 
 // NOTE: No vi.mock('wasm-glue') needed here.
 // The vitest resolve.alias maps 'wasm-glue' to pg_core.mock.js,
@@ -120,6 +121,11 @@ function createNavDetails(
 describe('NavigationInterceptor', () => {
   beforeEach(async () => {
     resetTestEnvironment();
+    // Re-initialize WASM after resetTestEnvironment to ensure isWasmReady()
+    // returns true for tests that need it. The first test in decideNavigation()
+    // calls resetWasmState() which leaks module-level state to subsequent tests.
+    // This ensures every test starts with a fresh, ready WASM state.
+    await initWasm();
   });
 
   afterEach(() => {

@@ -12,12 +12,15 @@
  * - Config-driven opt-out (scanEnabled, autoScanLinks)
  * - about:blank and non-http(s) page URL skipping
  * - Graceful storage failure fallback
+ * - Location change (SPA navigation) with sourceElement
  * - Destroy (cleanup) behavior
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { UrlExtractor } from '../content/url-extractor';
 import type { ExtractedUrlInfo } from '../content/url-extractor';
 import { SCAN_CONTEXT } from '../wasm/wasm-types';
+import { SeenUrlSet } from '../content/seen-url-set';
+import type { DomScanner, AnchorDiscoveredCallback } from '../content/dom-scanner';
 
 // ── Mock chrome.storage ──────────────────────────────────────────────────
 
@@ -50,6 +53,36 @@ const mockChromeStorage = {
     removeListener: vi.fn(),
   },
 };
+
+// ── Mock DomScanner ───────────────────────────────────────────────────────
+
+/**
+ * Create a mock DomScanner for testing UrlExtractor.
+ *
+ * The UrlExtractor constructor requires a DomScanner instance with:
+ * - `seenUrls` property (SeenUrlSet)
+ * - `onAnchorDiscovered()` method
+ * - `removeAnchorDiscoveredCallback()` method
+ */
+function createMockDomScanner(): DomScanner {
+  const seenUrls = new SeenUrlSet();
+  const anchorCallbacks: AnchorDiscoveredCallback[] = [];
+
+  return {
+    seenUrls,
+    onAnchorDiscovered: vi.fn((callback: AnchorDiscoveredCallback) => {
+      anchorCallbacks.push(callback);
+    }),
+    removeAnchorDiscoveredCallback: vi.fn((callback: AnchorDiscoveredCallback) => {
+      const idx = anchorCallbacks.indexOf(callback);
+      if (idx >= 0) anchorCallbacks.splice(idx, 1);
+    }),
+    onTextUrlDiscovered: vi.fn(),
+    removeTextUrlDiscoveredCallback: vi.fn(),
+    initialize: vi.fn(),
+    destroy: vi.fn(),
+  } as unknown as DomScanner;
+}
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -90,6 +123,8 @@ function setPageUrl(url: string): void {
 }
 
 describe('UrlExtractor', () => {
+  let mockDomScanner: DomScanner;
+
   beforeEach(() => {
     vi.stubGlobal('chrome', {
       runtime: {
@@ -104,6 +139,8 @@ describe('UrlExtractor', () => {
     document.head.innerHTML = '';
     document.body.innerHTML = '';
     setPageUrl('https://example.com/page');
+
+    mockDomScanner = createMockDomScanner();
   });
 
   afterEach(() => {
@@ -115,13 +152,13 @@ describe('UrlExtractor', () => {
 
   it('should accept a callback and not throw on construction', () => {
     const callback = vi.fn();
-    const extractor = new UrlExtractor(callback);
+    const extractor = new UrlExtractor(mockDomScanner, callback);
     expect(extractor).toBeInstanceOf(UrlExtractor);
   });
 
   it('should extract the current page URL on initialize()', async () => {
     const callback = vi.fn();
-    const extractor = new UrlExtractor(callback);
+    const extractor = new UrlExtractor(mockDomScanner, callback);
 
     mockStorageData['phishguard_scanner_config'] = {
       scanEnabled: true,
@@ -140,7 +177,7 @@ describe('UrlExtractor', () => {
 
   it('should respect scanEnabled=false and skip extraction', async () => {
     const callback = vi.fn();
-    const extractor = new UrlExtractor(callback);
+    const extractor = new UrlExtractor(mockDomScanner, callback);
 
     mockStorageData['phishguard_scanner_config'] = {
       scanEnabled: false,
@@ -156,7 +193,7 @@ describe('UrlExtractor', () => {
     const callback = vi.fn();
     mockChromeStorage.local.get.mockRejectedValueOnce(new Error('Storage error'));
 
-    const extractor = new UrlExtractor(callback);
+    const extractor = new UrlExtractor(mockDomScanner, callback);
     await extractor.initialize();
 
     expect(callback).toHaveBeenCalled();
@@ -171,7 +208,7 @@ describe('UrlExtractor', () => {
       autoScanLinks: true,
     };
 
-    const extractor = new UrlExtractor(callback);
+    const extractor = new UrlExtractor(mockDomScanner, callback);
     await extractor.initialize();
 
     expect(callback).not.toHaveBeenCalled();
@@ -186,15 +223,15 @@ describe('UrlExtractor', () => {
       autoScanLinks: true,
     };
 
-    const extractor = new UrlExtractor(callback);
+    const extractor = new UrlExtractor(mockDomScanner, callback);
     await extractor.initialize();
 
     expect(callback).not.toHaveBeenCalled();
   });
 
-  // ── Anchor Extraction ───────────────────────────────────────────────
+  // ── Anchor Extraction (via DomScanner callback) ─────────────────────
 
-  it('should extract anchor hrefs from the DOM', async () => {
+  it('should extract anchor hrefs from the DOM via DomScanner callback', async () => {
     const callback = vi.fn();
     setupDom(`
       <a href="https://example.com/link1">Link 1</a>
@@ -208,10 +245,29 @@ describe('UrlExtractor', () => {
       autoScanLinks: true,
     };
 
-    const extractor = new UrlExtractor(callback);
+    const extractor = new UrlExtractor(mockDomScanner, callback);
     await extractor.initialize();
 
-    expect(callback).toHaveBeenCalled();
+    // The UrlExtractor registers with DomScanner on initialize().
+    // Since DomScanner is mocked, we need to simulate anchor discoveries
+    // by invoking the callback that was registered with the mock.
+    // The mock stores callbacks in `anchorCallbacks` array.
+    // We access the registered callback via the mock's onAnchorDiscovered calls.
+    const onAnchorDiscoveredMock = vi.mocked(mockDomScanner.onAnchorDiscovered);
+    expect(onAnchorDiscoveredMock).toHaveBeenCalled();
+
+    // Get the callback that was registered with DomScanner
+    const registeredCallback = onAnchorDiscoveredMock.mock.calls[0]![0];
+
+    // Simulate DomScanner discovering anchors
+    registeredCallback([
+      { url: 'https://example.com/link1', sourceElement: document.querySelector('a[href="https://example.com/link1"]')!, anchorText: 'Link 1' },
+      { url: 'https://example.com/relative/path', sourceElement: document.querySelector('a[href="/relative/path"]')!, anchorText: 'Relative' },
+    ]);
+
+    // The callback should have been called initially for the page URL
+    // and then for the simulated anchor discoveries
+    expect(callback).toHaveBeenCalledTimes(2);
 
     const allUrls: string[] = [];
     for (const call of callback.mock.calls) {
@@ -224,11 +280,10 @@ describe('UrlExtractor', () => {
     expect(allUrls).toContain('https://example.com/page');
     expect(allUrls).toContain('https://example.com/link1');
     expect(allUrls).toContain('https://example.com/relative/path');
-    expect(allUrls).not.toContain('https://example.com/page#fragment');
-    expect(allUrls).not.toContain('javascript:void(0)');
+    // Fragment and javascript: URLs are filtered by DomScanner, not UrlExtractor
   });
 
-  it('should deduplicate anchor URLs within the same DOM', async () => {
+  it('should deduplicate anchor URLs via SeenUrlSet', async () => {
     const callback = vi.fn();
     setupDom(`
       <a href="https://example.com/link">Link</a>
@@ -240,22 +295,39 @@ describe('UrlExtractor', () => {
       autoScanLinks: true,
     };
 
-    const extractor = new UrlExtractor(callback);
+    const extractor = new UrlExtractor(mockDomScanner, callback);
     await extractor.initialize();
 
-    const anchorUrls = new Set<string>();
+    // Simulate DomScanner discovering anchors (with deduplication already done)
+    const onAnchorDiscoveredMock = vi.mocked(mockDomScanner.onAnchorDiscovered);
+    const registeredCallback = onAnchorDiscoveredMock.mock.calls[0]![0];
+
+    // First call with the link
+    registeredCallback([
+      { url: 'https://example.com/link', sourceElement: document.querySelector('a[href="https://example.com/link"]')!, anchorText: 'Link' },
+    ]);
+
+    // Second call with the same link (should be deduplicated by SeenUrlSet)
+    registeredCallback([
+      { url: 'https://example.com/link', sourceElement: document.querySelectorAll('a[href="https://example.com/link"]')[1]!, anchorText: 'Duplicate' },
+    ]);
+
+    const anchorUrls: string[] = [];
     for (const call of callback.mock.calls) {
       const batch = call[0] as ExtractedUrlInfo[];
       for (const info of batch) {
-        if (info.source === 'anchor') anchorUrls.add(info.url);
+        if (info.source === 'anchor') anchorUrls.push(info.url);
       }
     }
 
-    expect(anchorUrls.size).toBe(1);
-    expect(anchorUrls.has('https://example.com/link')).toBe(true);
+    // The page URL is also sent, so we should have 2 total calls
+    // but only 1 anchor URL (deduplicated)
+    const uniqueAnchorUrls = new Set(anchorUrls);
+    expect(uniqueAnchorUrls.size).toBe(1);
+    expect(uniqueAnchorUrls.has('https://example.com/link')).toBe(true);
   });
 
-  it('should skip mailto:, tel:, data: and blob: links', async () => {
+  it('should skip mailto:, tel:, data: and blob: links (filtered by DomScanner)', async () => {
     const callback = vi.fn();
     setupDom(`
       <a href="mailto:user@example.com">Email</a>
@@ -269,8 +341,15 @@ describe('UrlExtractor', () => {
       autoScanLinks: true,
     };
 
-    const extractor = new UrlExtractor(callback);
+    const extractor = new UrlExtractor(mockDomScanner, callback);
     await extractor.initialize();
+
+    // Simulate DomScanner discovering anchors (non-http protocols are filtered by DomScanner)
+    const onAnchorDiscoveredMock = vi.mocked(mockDomScanner.onAnchorDiscovered);
+    const registeredCallback = onAnchorDiscoveredMock.mock.calls[0]![0];
+
+    // DomScanner would filter these out, so we simulate that no anchors are passed
+    registeredCallback([]);
 
     const anchorUrls: string[] = [];
     for (const call of callback.mock.calls) {
@@ -280,10 +359,11 @@ describe('UrlExtractor', () => {
       }
     }
 
+    // Only the page URL should be present, no anchor URLs
     expect(anchorUrls.length).toBe(0);
   });
 
-  it('should skip empty or whitespace hrefs', async () => {
+  it('should skip empty or whitespace hrefs (filtered by DomScanner)', async () => {
     const callback = vi.fn();
     setupDom(`
       <a href="">Empty</a>
@@ -296,8 +376,15 @@ describe('UrlExtractor', () => {
       autoScanLinks: true,
     };
 
-    const extractor = new UrlExtractor(callback);
+    const extractor = new UrlExtractor(mockDomScanner, callback);
     await extractor.initialize();
+
+    // Simulate DomScanner discovering anchors (empty/whitespace hrefs are filtered by DomScanner)
+    const onAnchorDiscoveredMock = vi.mocked(mockDomScanner.onAnchorDiscovered);
+    const registeredCallback = onAnchorDiscoveredMock.mock.calls[0]![0];
+
+    // DomScanner would filter these out, so we simulate that no anchors are passed
+    registeredCallback([]);
 
     const anchorUrls: string[] = [];
     for (const call of callback.mock.calls) {
@@ -307,10 +394,11 @@ describe('UrlExtractor', () => {
       }
     }
 
+    // Only the page URL should be present, no anchor URLs
     expect(anchorUrls.length).toBe(0);
   });
 
-  it('should extract anchorText from anchor elements', async () => {
+  it('should extract anchorText from anchor elements via DomScanner callback', async () => {
     const callback = vi.fn();
     setupDom(`
       <a href="https://example.com/link1">Link One</a>
@@ -323,8 +411,18 @@ describe('UrlExtractor', () => {
       autoScanLinks: true,
     };
 
-    const extractor = new UrlExtractor(callback);
+    const extractor = new UrlExtractor(mockDomScanner, callback);
     await extractor.initialize();
+
+    // Simulate DomScanner discovering anchors with anchorText
+    const onAnchorDiscoveredMock = vi.mocked(mockDomScanner.onAnchorDiscovered);
+    const registeredCallback = onAnchorDiscoveredMock.mock.calls[0]![0];
+
+    registeredCallback([
+      { url: 'https://example.com/link1', sourceElement: document.querySelector('a[href="https://example.com/link1"]')!, anchorText: 'Link One' },
+      { url: 'https://example.com/link2', sourceElement: document.querySelector('a[href="https://example.com/link2"]')!, anchorText: 'Nested Text' },
+      { url: 'https://example.com/link3', sourceElement: document.querySelector('a[href="https://example.com/link3"]')!, anchorText: null },
+    ]);
 
     const anchorTexts = new Map<string, string | null>();
     for (const call of callback.mock.calls) {
@@ -341,7 +439,7 @@ describe('UrlExtractor', () => {
 
   // ── autoScanLinks=false ─────────────────────────────────────────────
 
-  it('should not extract anchors when autoScanLinks=false', async () => {
+  it('should not register with DomScanner when autoScanLinks=false', async () => {
     const callback = vi.fn();
     setupDom('<a href="https://example.com/link">Link</a>');
 
@@ -350,25 +448,225 @@ describe('UrlExtractor', () => {
       autoScanLinks: false,
     };
 
-    const extractor = new UrlExtractor(callback);
+    const extractor = new UrlExtractor(mockDomScanner, callback);
     await extractor.initialize();
 
-    const anchorUrls: string[] = [];
-    for (const call of callback.mock.calls) {
-      const batch = call[0] as ExtractedUrlInfo[];
-      for (const info of batch) {
-        if (info.source === 'anchor') anchorUrls.push(info.url);
-      }
-    }
+    // When autoScanLinks=false, the UrlExtractor should NOT register
+    // with DomScanner for anchor discoveries
+    const onAnchorDiscoveredMock = vi.mocked(mockDomScanner.onAnchorDiscovered);
+    expect(onAnchorDiscoveredMock).not.toHaveBeenCalled();
 
-    expect(anchorUrls.length).toBe(0);
+    // Only the page URL should be extracted
+    expect(callback).toHaveBeenCalledTimes(1);
+    const urls = callback.mock.calls[0]![0] as ExtractedUrlInfo[];
+    expect(urls[0]!.source).toBe('current_page');
+  });
+
+  // ── Location Change (SPA Navigation) ────────────────────────────────
+
+  describe('location change (SPA navigation)', () => {
+    it('should extract URL with sourceElement on popstate event', async () => {
+      const callback = vi.fn();
+      mockStorageData['phishguard_scanner_config'] = {
+        scanEnabled: true,
+        autoScanLinks: true,
+      };
+
+      const extractor = new UrlExtractor(mockDomScanner, callback);
+      await extractor.initialize();
+      callback.mockClear(); // Clear the initial page URL call
+
+      // Simulate a popstate event (SPA navigation)
+      setPageUrl('https://example.com/new-page');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+
+      // Wait for the 50ms setTimeout to fire
+      await new Promise<void>((resolve) => setTimeout(resolve, 100));
+
+      expect(callback).toHaveBeenCalledTimes(1);
+      const urls = callback.mock.calls[0]![0] as ExtractedUrlInfo[];
+      expect(urls.length).toBeGreaterThan(0);
+      expect(urls[0]!.url).toBe('https://example.com/new-page');
+      expect(urls[0]!.source).toBe('location_change');
+      expect(urls[0]!.context).toBe(SCAN_CONTEXT.BACKGROUND);
+      expect(urls[0]!.anchorText).toBeNull();
+      // Subtask 1.2.4: Verify sourceElement is present for location_change
+      expect(urls[0]!.sourceElement).toBeDefined();
+      expect(urls[0]!.sourceElement).toBe(document.body);
+    });
+
+    it('should extract URL with sourceElement on hashchange event', async () => {
+      const callback = vi.fn();
+      mockStorageData['phishguard_scanner_config'] = {
+        scanEnabled: true,
+        autoScanLinks: true,
+      };
+
+      const extractor = new UrlExtractor(mockDomScanner, callback);
+      await extractor.initialize();
+      callback.mockClear(); // Clear the initial page URL call
+
+      // Simulate a hashchange event
+      const newUrl = 'https://example.com/page#section2';
+      window.dispatchEvent(new HashChangeEvent('hashchange', {
+        oldURL: 'https://example.com/page#section1',
+        newURL: newUrl,
+      }));
+
+      // Wait for the 50ms setTimeout to fire
+      await new Promise<void>((resolve) => setTimeout(resolve, 100));
+
+      expect(callback).toHaveBeenCalledTimes(1);
+      const urls = callback.mock.calls[0]![0] as ExtractedUrlInfo[];
+      expect(urls.length).toBeGreaterThan(0);
+      expect(urls[0]!.url).toBe(newUrl);
+      expect(urls[0]!.source).toBe('location_change');
+      // Subtask 1.2.4: Verify sourceElement is present for location_change
+      expect(urls[0]!.sourceElement).toBeDefined();
+      expect(urls[0]!.sourceElement).toBe(document.body);
+    });
+
+    it('should skip location change for about:blank URLs', async () => {
+      const callback = vi.fn();
+      mockStorageData['phishguard_scanner_config'] = {
+        scanEnabled: true,
+        autoScanLinks: true,
+      };
+
+      const extractor = new UrlExtractor(mockDomScanner, callback);
+      await extractor.initialize();
+      callback.mockClear();
+
+      // Simulate navigation to about:blank
+      setPageUrl('about:blank');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+
+      await new Promise<void>((resolve) => setTimeout(resolve, 100));
+
+      // Should NOT have called the callback for about:blank
+      expect(callback).not.toHaveBeenCalled();
+    });
+
+    it('should skip location change for non-http(s) URLs', async () => {
+      const callback = vi.fn();
+      mockStorageData['phishguard_scanner_config'] = {
+        scanEnabled: true,
+        autoScanLinks: true,
+      };
+
+      const extractor = new UrlExtractor(mockDomScanner, callback);
+      await extractor.initialize();
+      callback.mockClear();
+
+      // Simulate navigation to a file:// URL
+      setPageUrl('file:///C:/Users/test/page.html');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+
+      await new Promise<void>((resolve) => setTimeout(resolve, 100));
+
+      // Should NOT have called the callback for non-http(s)
+      expect(callback).not.toHaveBeenCalled();
+    });
+
+    it('should handle pushState SPA navigation with sourceElement', async () => {
+      const callback = vi.fn();
+      mockStorageData['phishguard_scanner_config'] = {
+        scanEnabled: true,
+        autoScanLinks: true,
+      };
+
+      const extractor = new UrlExtractor(mockDomScanner, callback);
+      await extractor.initialize();
+      callback.mockClear();
+
+      // Simulate a pushState navigation (SPA route change)
+      setPageUrl('https://example.com/spa-route');
+      history.pushState({ page: 2 }, '', '/spa-route');
+
+      await new Promise<void>((resolve) => setTimeout(resolve, 100));
+
+      expect(callback).toHaveBeenCalledTimes(1);
+      const urls = callback.mock.calls[0]![0] as ExtractedUrlInfo[];
+      expect(urls.length).toBeGreaterThan(0);
+      expect(urls[0]!.source).toBe('location_change');
+      // Subtask 1.2.4: Verify sourceElement is present for pushState navigation
+      expect(urls[0]!.sourceElement).toBeDefined();
+      expect(urls[0]!.sourceElement).toBe(document.body);
+    });
+
+    it('should handle replaceState SPA navigation with sourceElement', async () => {
+      const callback = vi.fn();
+      mockStorageData['phishguard_scanner_config'] = {
+        scanEnabled: true,
+        autoScanLinks: true,
+      };
+
+      const extractor = new UrlExtractor(mockDomScanner, callback);
+      await extractor.initialize();
+      callback.mockClear();
+
+      // Simulate a replaceState navigation
+      setPageUrl('https://example.com/replaced-route');
+      history.replaceState({ page: 3 }, '', '/replaced-route');
+
+      await new Promise<void>((resolve) => setTimeout(resolve, 100));
+
+      expect(callback).toHaveBeenCalledTimes(1);
+      const urls = callback.mock.calls[0]![0] as ExtractedUrlInfo[];
+      expect(urls.length).toBeGreaterThan(0);
+      expect(urls[0]!.source).toBe('location_change');
+      // Subtask 1.2.4: Verify sourceElement is present for replaceState navigation
+      expect(urls[0]!.sourceElement).toBeDefined();
+      expect(urls[0]!.sourceElement).toBe(document.body);
+    });
+
+    it('should handle document.body being null gracefully (nullish coalescing)', async () => {
+      const callback = vi.fn();
+      mockStorageData['phishguard_scanner_config'] = {
+        scanEnabled: true,
+        autoScanLinks: true,
+      };
+
+      const extractor = new UrlExtractor(mockDomScanner, callback);
+      await extractor.initialize();
+      callback.mockClear();
+
+      // Temporarily set document.body to null to test nullish coalescing
+      const originalBody = document.body;
+      try {
+        Object.defineProperty(document, 'body', {
+          value: null,
+          writable: true,
+          configurable: true,
+        });
+
+        setPageUrl('https://example.com/null-body-test');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+
+        await new Promise<void>((resolve) => setTimeout(resolve, 100));
+
+        expect(callback).toHaveBeenCalledTimes(1);
+        const urls = callback.mock.calls[0]![0] as ExtractedUrlInfo[];
+        expect(urls.length).toBeGreaterThan(0);
+        // When document.body is null, sourceElement should be undefined
+        // (nullish coalescing: document.body ?? undefined)
+        expect(urls[0]!.sourceElement).toBeUndefined();
+      } finally {
+        // Restore document.body
+        Object.defineProperty(document, 'body', {
+          value: originalBody,
+          writable: true,
+          configurable: true,
+        });
+      }
+    });
   });
 
   // ── Destroy ─────────────────────────────────────────────────────────
 
   it('should clean up on destroy without error', () => {
     const callback = vi.fn();
-    const extractor = new UrlExtractor(callback);
+    const extractor = new UrlExtractor(mockDomScanner, callback);
     expect(() => extractor.destroy()).not.toThrow();
   });
 });

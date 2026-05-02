@@ -158,22 +158,24 @@ describe('validateScanUrl', () => {
     expect(err).toContain('Please enter a URL');
   });
 
-  it('rejects ftp:// URLs', () => {
-    const err = validateScanUrl('ftp://example.com');
-    expect(err).not.toBeNull();
-    expect(err).toContain('Only http:// and https://');
+  it('accepts ftp:// URLs (any valid scheme is supported)', () => {
+    expect(validateScanUrl('ftp://example.com')).toBeNull();
+  });
+
+  it('accepts ftps:// URLs', () => {
+    expect(validateScanUrl('ftps://example.com')).toBeNull();
   });
 
   it('rejects javascript: URLs', () => {
     const err = validateScanUrl('javascript:alert(1)');
     expect(err).not.toBeNull();
-    expect(err).toContain('Only http:// and https://');
+    expect(err).toContain('Please enter a full URL starting with a scheme');
   });
 
   it('rejects URLs without scheme', () => {
     const err = validateScanUrl('example.com');
     expect(err).not.toBeNull();
-    expect(err).toContain('Only http:// and https://');
+    expect(err).toContain('Please enter a full URL starting with a scheme');
   });
 
   it('rejects URLs longer than MAX_URL_LENGTH', () => {
@@ -403,14 +405,14 @@ describe('PopupScanner', () => {
 describe('renderScannerInput', () => {
   let container: HTMLElement;
   let state: PopupScannerState;
-  let onScan: ReturnType<typeof vi.fn>;
-  let resetValidation: ReturnType<typeof vi.fn>;
+  let onScan: (url: string) => void;
+  let resetValidation: () => void;
 
   beforeEach(() => {
     container = createMockContainer();
     state = createInitialScannerState();
-    onScan = vi.fn();
-    resetValidation = vi.fn();
+    onScan = vi.fn<(url: string) => void>();
+    resetValidation = vi.fn<() => void>();
   });
 
   it('renders input element with placeholder', () => {
@@ -489,9 +491,9 @@ describe('renderScannerLoading', () => {
 describe('renderScannerResult', () => {
   let container: HTMLElement;
   let state: PopupScannerState;
-  let onAllow: ReturnType<typeof vi.fn>;
-  let onBlock: ReturnType<typeof vi.fn>;
-  let onScanAgain: ReturnType<typeof vi.fn>;
+  let onAllow: () => void;
+  let onBlock: () => void;
+  let onScanAgain: () => void;
 
   beforeEach(() => {
     container = createMockContainer();
@@ -500,9 +502,9 @@ describe('renderScannerResult', () => {
       view: 'result',
       scanResponse: buildMockResponse('Safe', 0, 0),
     };
-    onAllow = vi.fn();
-    onBlock = vi.fn();
-    onScanAgain = vi.fn();
+    onAllow = vi.fn<() => void>();
+    onBlock = vi.fn<() => void>();
+    onScanAgain = vi.fn<() => void>();
   });
 
   it('renders risk level badge for safe result', () => {
@@ -630,13 +632,13 @@ describe('renderScannerResult', () => {
 
 describe('renderScannerError', () => {
   let container: HTMLElement;
-  let onRetry: ReturnType<typeof vi.fn>;
-  let onScanAgain: ReturnType<typeof vi.fn>;
+  let onRetry: () => void;
+  let onScanAgain: () => void;
 
   beforeEach(() => {
     container = createMockContainer();
-    onRetry = vi.fn();
-    onScanAgain = vi.fn();
+    onRetry = vi.fn<() => void>();
+    onScanAgain = vi.fn<() => void>();
   });
 
   it('renders error heading and message', () => {
