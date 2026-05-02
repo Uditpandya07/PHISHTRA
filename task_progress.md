@@ -1,25 +1,29 @@
-# PhishGuard Finalization Task Progress
+# Implementation Progress: High-Quality Phishing Detector
 
-## Phase 1: WASM Brain Hydration
-- [x] Bundle comprehensive sample-rules.json as extension asset (16 rules)
-- [x] Add `load_rules_json` to WasmModuleExports + wrapper in wasm-loader.ts
-- [x] Export `loadRulesJsonWasm` from wasm/index.ts
-- [x] Fix ScannerService to load 16-rule pack via `loadRulesJsonWasm`
-- [ ] **Step 5**: Pre-warm WASM + packs eagerly in background startup
+## Phase 4: Threshold & Sensitivity Tuning ✅
+- [x] Tune policy thresholds to reduce false positives
+- [x] Adjust signal weights for better balance
+- [x] Extend safe domain allowlist in navigation interceptor
 
-## Phase 2: Navigation Preemption
-- [x] NavigationInterceptor has fast-path domain cache ✓
-- [ ] **Step 6**: Domain-aware cache pre-warming on startup (pre-seed cache with known brands)
+## Phase 1: Context-Aware Token Scoring ✅
+- [x] Add domain-keyword correlation check
+- [x] Implement differential token scoring
+- [x] Add "expected path" patterns for legitimate services
+- [x] Update TokenFeatures model with new fields
 
-## Phase 3: Advanced Heuristics (LeetSpeak & Homograph)
-- [x] LeetNormalizer + Homograph detection ✓
-- [x] sample-rules.json has brand_impersonation + LeetSpeak rules ✓
-- [x] compile_rules compiles brand_impersonation into BrandEntry ✓
-- [ ] **Step 7**: Add `suspicious_obfuscation` signal in policy engine
+## Phase 3: Brand Impersonation Detection ✅
+- [x] Create brand domain database
+- [x] Implement brand impersonation detection algorithm
+- [x] Integrate with LeetSpeak normalization
+- [x] Add brand impersonation signals to policy engine
 
-## Phase 4: Warning Page Linting
-- [ ] **Step 8**: Fix Promise handling errors in warning/index.ts
+## Phase 2: Multi-Signal Correlation Engine ✅
+- [x] Implement signal correlation in scoring engine
+- [x] Add domain mismatch detection
+- [x] Tune signal weights with correlation awareness
 
-## Phase 5: Build & Verification
-- [ ] **Step 9**: Verify Rust compilation
-- [ ] **Step 10**: End-to-end verification
+## Phase 5: Test Suite & Fixtures ✅
+- [x] Add realistic legitimate URL test fixtures
+- [x] Add realistic phishing URL test fixtures
+- [x] Add integration tests for new detection logic
+- [x] Verify all existing tests still pass
