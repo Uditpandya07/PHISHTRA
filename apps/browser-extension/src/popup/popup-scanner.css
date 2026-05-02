@@ -536,3 +536,98 @@ body.large-text .popup-scanner__action-btn {
   background: #fce4ec;
   border-color: #f5b7b1;
 }
+
+/* ════════════════════════════════════════════════════════════════════════════════
+   Threats on This Page Section (browser_content_read.md §5.7)
+   ════════════════════════════════════════════════════════════════════════════════ */
+
+.threats-on-page {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+}
+
+.threats-on-page__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.threats-on-page__header--safe {
+  margin-bottom: 0;
+}
+
+.threats-on-page__icon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.threats-on-page__count {
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.threats-on-page__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.threats-on-page__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.threats-on-page__item--high {
+  background: #fef2f2;
+}
+
+.threats-on-page__item--critical {
+  background: #fce4ec;
+}
+
+.threats-on-page__risk-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.threats-on-page__item--critical .threats-on-page__risk-badge {
+  background: #fce4ec;
+  color: #7a271a;
+}
+
+.threats-on-page__domain {
+  color: #4b5563;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.threats-on-page__more {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #6b7280;
+  text-align: center;
+}

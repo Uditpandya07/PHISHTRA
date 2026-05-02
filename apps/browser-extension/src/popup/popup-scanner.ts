@@ -5,7 +5,7 @@
  *
  * Provides the full scan experience within the extension popup:
  * - Text input for manual URL entry with inline validation
- *   (rejects non-http/https schemes, enforces max length 2048)
+ *   (accepts any valid URL scheme supported by the WASM core)
  * - "Scan" button triggers background scan via chrome.runtime.sendMessage
  *   using the existing SCAN_MESSAGE_TYPES.SCAN_URL contract
  * - Result display showing color-coded risk level badge, matched signals,
@@ -34,8 +34,14 @@ import { addUserRule, removeUserRule, getUserRuleForDomain } from '../storage/us
 /** Maximum allowed URL length for scanning (matches the subtask spec). */
 const MAX_URL_LENGTH = 2048;
 
-/** Valid URL scheme patterns for scanning. */
-const VALID_URL_PATTERN = /^https?:\/\//i;
+/**
+ * Valid URL scheme patterns for scanning.
+ * Accepts any scheme that the WASM core can parse — http, https, ftp, ftps, etc.
+ * The WASM scanner handles URL normalization internally regardless of scheme.
+ * If no scheme is provided, the URL constructor will reject it, and the
+ * validation will return a meaningful error.
+ */
+const VALID_URL_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//i;
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -67,7 +73,7 @@ export interface PopupScannerState {
  *
  * Rules:
  * - Must be non-empty after trimming
- * - Must start with http:// or https://
+ * - Must have a valid URI scheme (e.g., http://, https://, ftp://, etc.)
  * - Must not exceed MAX_URL_LENGTH (2048) characters
  * - Must be a parseable URL
  *
@@ -82,7 +88,7 @@ export function validateScanUrl(url: string): string | null {
   }
 
   if (!VALID_URL_PATTERN.test(trimmed)) {
-    return 'Only http:// and https:// URLs are supported.';
+    return 'Please enter a full URL starting with a scheme (e.g., http:// or https://).';
   }
 
   if (trimmed.length > MAX_URL_LENGTH) {
@@ -324,19 +330,29 @@ export function renderScannerResult(
   const isSafe = isSafeLevel(riskLevel);
   const isDanger = isDangerLevel(riskLevel);
 
-  // Build explanation from reasons or use a default
+  // Build explanation from reasons, falling back to signal descriptions,
+  // then to a risk-level-based default if both are empty.
   let explanationText: string | null = null;
-  if (reasons.length > 0) {
-    explanationText = reasons
-      .map((r) => r.description)
+  const reasonsText = reasons
+    .map((r) => r.description)
+    .filter(Boolean)
+    .join('; ');
+  if (reasonsText) {
+    explanationText = reasonsText;
+  } else {
+    const signalDescriptions = matchedSignals
+      .map((s) => s.description)
       .filter(Boolean)
       .join('; ');
-  } else if (isSafe) {
-    explanationText = 'This URL appears safe based on local analysis.';
-  } else if (isDanger) {
-    explanationText = 'This URL exhibits strong indicators of a phishing or malicious site.';
-  } else {
-    explanationText = 'This URL displays some suspicious characteristics. Please review carefully.';
+    if (signalDescriptions) {
+      explanationText = signalDescriptions;
+    } else if (isSafe) {
+      explanationText = 'This URL appears safe based on local analysis.';
+    } else if (isDanger) {
+      explanationText = 'This URL exhibits strong indicators of a phishing or malicious site.';
+    } else {
+      explanationText = 'This URL displays some suspicious characteristics. Please review carefully.';
+    }
   }
 
   const resultEl = createElement('div', {

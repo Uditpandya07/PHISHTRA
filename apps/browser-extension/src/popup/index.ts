@@ -157,6 +157,17 @@ function renderLicensePopup(): void {
     );
   }
 
+  // ── Threats on This Page Section ─────────────────────────────────────────
+  // browser_content_read.md §5.7: Add Popup "Threats on This Page" Section
+  // Shows a summary of all proactively-detected threats on the current page.
+  const threatsContainer = document.createElement('div');
+  threatsContainer.id = 'threats-on-page';
+  threatsContainer.className = 'threats-on-page';
+  appEl.appendChild(threatsContainer);
+
+  // Query the background for threats on the current tab
+  queryThreatsForCurrentTab(threatsContainer);
+
   // ── S9-T1: PopupScanner — Scanner input, scan, and result display ────────
   const scannerContainer = document.createElement('div');
   scannerContainer.id = 'popup-scanner';
@@ -220,6 +231,85 @@ async function handleActivate(key: string): Promise<void> {
       appEl.appendChild(errP);
     }
   }
+}
+
+// ── Threats on This Page ────────────────────────────────────────────────────
+// browser_content_read.md §5.7: Add Popup "Threats on This Page" Section
+
+/**
+ * Query the background service worker for threats detected on the current tab
+ * and render them in the threats container.
+ *
+ * Uses chrome.tabs.query to get the current active tab, then sends a message
+ * to the background to retrieve the threat count and details.
+ */
+async function queryThreatsForCurrentTab(container: HTMLElement): Promise<void> {
+  try {
+    // Get the current active tab
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const currentTab = tabs[0];
+    if (!currentTab?.id) {
+      renderNoThreats(container);
+      return;
+    }
+
+    // Send a message to the background to get threat info for this tab
+    // The background tracks threat counts in tabThreatCounts map
+    chrome.runtime.sendMessage(
+      { type: '__phishguard_get_tab_threats__', tabId: currentTab.id },
+      (response: { threatCount: number; threats: Array<{ url: string; riskLevel: string; normalizedHost: string }> } | undefined) => {
+        if (chrome.runtime.lastError || !response) {
+          renderNoThreats(container);
+          return;
+        }
+
+        if (response.threatCount > 0 && response.threats.length > 0) {
+          renderThreatsSummary(container, response.threatCount, response.threats);
+        } else {
+          renderNoThreats(container);
+        }
+      },
+    );
+  } catch {
+    renderNoThreats(container);
+  }
+}
+
+/**
+ * Render a summary of detected threats on the current page.
+ */
+function renderThreatsSummary(
+  container: HTMLElement,
+  threatCount: number,
+  threats: Array<{ url: string; riskLevel: string; normalizedHost: string }>,
+): void {
+  container.innerHTML = `
+    <div class="threats-on-page__header">
+      <span class="threats-on-page__icon">⚠️</span>
+      <span class="threats-on-page__count">${threatCount} threat${threatCount > 1 ? 's' : ''} detected</span>
+    </div>
+    <ul class="threats-on-page__list">
+      ${threats.slice(0, 5).map(t => `
+        <li class="threats-on-page__item threats-on-page__item--${t.riskLevel.toLowerCase()}">
+          <span class="threats-on-page__risk-badge">${t.riskLevel}</span>
+          <span class="threats-on-page__domain">${t.normalizedHost}</span>
+        </li>
+      `).join('')}
+    </ul>
+    ${threats.length > 5 ? `<p class="threats-on-page__more">+${threats.length - 5} more</p>` : ''}
+  `;
+}
+
+/**
+ * Render a "no threats" message when no phishing URLs are detected.
+ */
+function renderNoThreats(container: HTMLElement): void {
+  container.innerHTML = `
+    <div class="threats-on-page__header threats-on-page__header--safe">
+      <span class="threats-on-page__icon">✅</span>
+      <span class="threats-on-page__count">No threats detected on this page</span>
+    </div>
+  `;
 }
 
 // ── Init ───────────────────────────────────────────────────────────────────
