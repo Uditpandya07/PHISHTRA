@@ -53,6 +53,7 @@
  * - No raw email content is exposed outside the adaptor pipeline.
  */
 
+import { SeenUrlSet } from '../seen-url-set';
 import { BaseSocialAdaptor, type ExtractTextUrlsFn } from './base-adaptor';
 import {
   SocialPlatform,
@@ -66,9 +67,6 @@ import {
 
 // Gmail's main content area selector (stable role-based attribute)
 const GMAIL_MAIN_SELECTOR = 'div[role="main"]';
-
-// Selector for the email thread container (holds all messages in a thread)
-const GMAIL_THREAD_SELECTOR = 'div[role="main"]';
 
 // Selector for individual email cards within a thread
 // .gs and .h7 are common Gmail email card selectors
@@ -88,7 +86,6 @@ const GMAIL_DEEP_BODY_SELECTOR =
   '.ii.gt .gmail_quote, .ii.gt .im, .ii.gt .ADm, .ii.gt div[dir="ltr"]';
 
 // Selector for direct anchor elements with HTTP/HTTPS href in email bodies
-const GMAIL_BODY_ANCHOR_SELECTOR = '.a3s a[href^="http"], .ii.gt a[href^="http"], div[role="article"] a[href^="http"]';
 const GMAIL_DEEP_BODY_ANCHOR_SELECTOR =
   '.a3s a[href^="http"], .a3s .gmail_quote a[href^="http"], ' +
   '.a3s .im a[href^="http"], .a3s .ADm a[href^="http"], ' +
@@ -97,18 +94,8 @@ const GMAIL_DEEP_BODY_ANCHOR_SELECTOR =
   '.ii.gt .im a[href^="http"], .ii.gt .ADm a[href^="http"], ' +
   '.ii.gt [data-message-id] a[href^="http"]';
 
-
-// Selector for individual message sections identified by data attribute
-const GMAIL_MESSAGE_SECTION_SELECTOR = '[data-message-id]';
-
 // Selector for Gmail's message list (inbox list)
 const GMAIL_MESSAGE_LIST_SELECTOR = 'div[role="listbox"]';
-
-
-// ── Fallback Detection ─────────────────────────────────────────────────────
-
-// Gmail's URL pattern
-const GMAIL_URL_PATTERN = 'mail.google.com';
 
 // ── Known Class Name Markers ───────────────────────────────────────────────
 
@@ -140,8 +127,8 @@ export class GmailAdaptor extends BaseSocialAdaptor {
    */
   private _extractionAbortController: AbortController | null = null;
 
-  constructor(config: SocialAdaptorConfig) {
-    super(config);
+  constructor(config: SocialAdaptorConfig, seenUrlSet?: SeenUrlSet) {
+    super(config, seenUrlSet);
   }
 
 
@@ -220,8 +207,39 @@ export class GmailAdaptor extends BaseSocialAdaptor {
     // Perform an initial sweep of any already-open emails
     void this._performInitialSweep();
 
-    // Set up a MutationObserver on the email thread area
-    this._setupEmailObserver();
+    // Sprint 3 Task 3.5: Use shared DomScanner if available, otherwise
+    // fall back to creating our own MutationObserver.
+    if (this._domScanner) {
+      this.useSharedDomScanner();
+    } else {
+      // Set up a MutationObserver on the email thread area
+      this._setupEmailObserver();
+    }
+  }
+
+  /**
+   * Sprint 3 Task 3.5: Register platform-specific container selectors
+   * with the shared DomScanner.
+   *
+   * Gmail email body containers use `.a3s`, `.ii.gt`, and `div[role="article"]`
+   * selectors. When the DomScanner's single MutationObserver detects new
+   * elements matching these selectors, the callback extracts URLs from them.
+   *
+   * @returns Array of [selector, callback] tuples.
+   */
+  protected getContainerSelectors(): Array<[string, (element: Element) => void]> {
+    return [
+      [
+        GMAIL_BODY_SELECTOR,
+        (element: Element) => {
+          if (this._destroyed || !this._config.enabled) return;
+          const urls = this._extractFromDocument(element as unknown as Document);
+          if (urls.length > 0 && this._onDiscovery) {
+            this._onDiscovery(urls);
+          }
+        },
+      ],
+    ];
   }
 
   /**
@@ -234,11 +252,8 @@ export class GmailAdaptor extends BaseSocialAdaptor {
   private async _performInitialSweep(): Promise<void> {
     if (!this._config.enabled || !this._config.scanMessageBubbles) return;
 
-    // Wait for dynamic content to fully render
-    await this._delay(800);
-
-    // S13: Defer heavy extraction to idle time to avoid blocking FPS
-    // during initial page load with multiple open emails.
+    // P5 Task 5.2: Removed hard 800ms delay. Defer extraction to idle time.
+    // The MutationObserver will catch any content that isn't ready yet.
     this._scheduleIdleExtraction(() => {
       const urls = this._extractFromOpenEmails();
       for (const info of urls) {
@@ -248,46 +263,9 @@ export class GmailAdaptor extends BaseSocialAdaptor {
     });
   }
 
-  /**
-   * Schedule extraction work during browser idle periods.
-   *
-   * Chunks the work into `requestIdleCallback` with a fallback to
-   * `setTimeout(fn, 0)` for browsers that don't support it (Safari).
-   *
-   * @param extractFn - The extraction function returning newly discovered URLs.
-   */
-  private _scheduleIdleExtraction(
-    extractFn: () => DetectedUrlInfo[],
-  ): void {
-    if (this._destroyed) return;
-
-    const doExtract = (): void => {
-      if (this._destroyed) return;
-      const urls = extractFn();
-      if (urls.length > 0 && this._onDiscovery) {
-        this._onDiscovery(urls);
-      }
-    };
-
-    if (typeof (window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback === 'function') {
-      this._idleCallbackId = (window as unknown as {
-        requestIdleCallback: (cb: IdleRequestCallback, opts?: IdleRequestOptions) => number;
-      }).requestIdleCallback(
-        (deadline: IdleDeadline) => {
-          if (deadline.timeRemaining() > 0 || deadline.didTimeout) {
-            doExtract();
-          } else {
-            // Not enough idle time — retry on next idle period
-            this._scheduleIdleExtraction(extractFn);
-          }
-        },
-        { timeout: 300 },
-      );
-    } else {
-      // Fallback for browsers without requestIdleCallback
-      setTimeout(doExtract, 0);
-    }
-  }
+  // P12 Task 12.2: Removed private `_scheduleIdleExtraction()` — using
+  // inherited `protected _scheduleIdleExtraction()` from BaseSocialAdaptor
+  // which uses `setTimeout(16)` fallback instead of `setTimeout(0)`.
 
 
   // ── URL Extraction ──────────────────────────────────────────────────────
@@ -482,20 +460,6 @@ export class GmailAdaptor extends BaseSocialAdaptor {
     return result;
   }
 
-  /**
-   * Check if an element is a Gmail email body container.
-   *
-   * S13: Also recognizes deep-nested containers for mutation observation.
-   */
-  private _isEmailBody(el: Element): boolean {
-    return (
-      el.matches(GMAIL_BODY_SELECTOR) ||
-      el.matches(GMAIL_DEEP_BODY_SELECTOR) ||
-      el.classList.contains('a3s')
-    );
-  }
-
-
   // ── Mutation Observer ──────────────────────────────────────────────────
 
   /**
@@ -561,10 +525,7 @@ export class GmailAdaptor extends BaseSocialAdaptor {
 
   // ── Helpers ─────────────────────────────────────────────────────────────
 
-  /**
-   * Utility delay for waiting on async DOM rendering.
-   */
-  private _delay(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-  }
+  // P5 Task 5.2: Removed `_delay()` helper — no longer needed.
+  // All async waiting is now handled by `_scheduleIdleExtraction()` which
+  // uses requestIdleCallback with a setTimeout(16) fallback.
 }

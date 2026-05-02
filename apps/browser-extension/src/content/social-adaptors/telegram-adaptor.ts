@@ -47,6 +47,7 @@ import {
   type DetectedUrlInfo,
   type SocialAdaptorConfig,
 } from './types';
+import { SeenUrlSet } from '../seen-url-set';
 
 // ── CSS Selectors ──────────────────────────────────────────────────────────
 
@@ -95,11 +96,6 @@ const ALL_CONTAINER_SELECTOR = [
   TGK_MESSAGES_CONTAINER_SELECTOR,
 ].join(', ');
 
-// ── Fallback Detection ─────────────────────────────────────────────────────
-
-/** Telegram Web URL patterns */
-const TELEGRAM_URL_PATTERNS = ['web.telegram.org', 'telegram.org'];
-
 // ── Telegram Adaptor ──────────────────────────────────────────────────────
 
 /**
@@ -121,8 +117,8 @@ export class TelegramAdaptor extends BaseSocialAdaptor {
    */
   private _messagesContainer: Element | null = null;
 
-  constructor(config: SocialAdaptorConfig) {
-    super(config);
+  constructor(config: SocialAdaptorConfig, seenUrlSet?: SeenUrlSet) {
+    super(config, seenUrlSet);
   }
 
   // ── Detection ───────────────────────────────────────────────────────────
@@ -134,7 +130,7 @@ export class TelegramAdaptor extends BaseSocialAdaptor {
    * Determines which variant (A or K) is loaded.
    */
   detect(): DetectionResult {
-    const { confidence, variant } = this._detectConfidence();
+    const { confidence } = this._detectConfidence();
 
     return {
       isActive: confidence > 0.5,
@@ -143,41 +139,45 @@ export class TelegramAdaptor extends BaseSocialAdaptor {
   }
 
   /**
-   * Calculate detection confidence (0.0 - 1.0) and detect the variant.
+   * Calculate detection confidence (0.0 - 1.0) and determine variant.
    */
   private _detectConfidence(): { confidence: number; variant: 'a' | 'k' | null } {
     let score = 0;
     let variant: 'a' | 'k' | null = null;
 
-    // Check URL pattern
+    // Check URL pattern (high confidence indicator)
     const hostname = window.location.hostname.toLowerCase();
-    const path = window.location.pathname.toLowerCase();
-
     if (hostname.includes('web.telegram.org')) {
       score += 0.5;
-
-      // Determine variant from URL path
-      if (path.startsWith('/a/')) {
-        variant = 'a';
-      } else if (path.startsWith('/k/')) {
-        variant = 'k';
-      }
     } else if (hostname.includes('telegram.org')) {
       score += 0.3;
     }
 
-    // Check for Telegram Web A DOM markers
-    const tgaApp = document.querySelector(TGA_APP_SELECTOR);
-    if (tgaApp) {
-      score += 0.3;
+    // Check for Telegram Web A app container
+    const appContainer = document.querySelector(TGA_APP_SELECTOR);
+    if (appContainer) {
+      score += 0.2;
+    }
+
+    // Check for Telegram Web K messages container
+    const tgkContainer = document.querySelector(TGK_MESSAGES_CONTAINER_SELECTOR);
+    if (tgkContainer) {
+      score += 0.2;
+      if (!variant) variant = 'k';
+    }
+
+    // Check for Telegram Web A messages container
+    const tgaContainer = document.querySelector(TGA_MESSAGES_CONTAINER_SELECTOR);
+    if (tgaContainer) {
+      score += 0.2;
       if (!variant) variant = 'a';
     }
 
-    // Check for Telegram Web K DOM markers
+    // Check for Telegram Web K message elements
     const tgkMessages = document.querySelectorAll(TGK_MESSAGE_SELECTOR);
     if (tgkMessages.length > 0) {
       score += 0.3;
-      if (!variant) variant = 'k';
+      variant = 'k';
     }
 
     // Check for Telegram Web A message elements
@@ -207,41 +207,80 @@ export class TelegramAdaptor extends BaseSocialAdaptor {
     // Perform an initial sweep of existing messages
     void this._performInitialSweep();
 
-    // Set up a MutationObserver on the messages container
-    this._setupMessagesObserver();
+    // Sprint 3 Task 3.5: Use shared DomScanner if available, otherwise
+    // fall back to creating our own MutationObserver.
+    if (this._domScanner) {
+      this.useSharedDomScanner();
+    } else {
+      // Set up a MutationObserver on the messages container
+      this._setupMessagesObserver();
+    }
+  }
+
+  /**
+   * Sprint 3 Task 3.5: Register platform-specific container selectors
+   * with the shared DomScanner.
+   *
+   * Telegram message containers use different selectors depending on the
+   * client variant (Web A or Web K). The combined selector covers both.
+   * When the DomScanner's single MutationObserver detects new elements
+   * matching these selectors, the callback extracts URLs from them.
+   *
+   * @returns Array of [selector, callback] tuples.
+   */
+  protected getContainerSelectors(): Array<[string, (element: Element) => void]> {
+    return [
+      [
+        ALL_MESSAGE_SELECTOR,
+        (element: Element) => {
+          if (this._destroyed || !this._config.enabled) return;
+          const urls = this._extractUrlsFromMessageContainers([element], 'message');
+          if (urls.length > 0 && this._onDiscovery) {
+            this._onDiscovery(urls);
+          }
+        },
+      ],
+    ];
   }
 
   /**
    * Perform the initial URL extraction sweep of all currently visible messages.
+   *
+   * P5 Task 5.4: Removed the hard 500ms delay (`await this._delay(500)`).
+   * Instead, the extraction is deferred to `requestIdleCallback` which
+   * runs when the browser is idle. If the message container isn't ready yet,
+   * the MutationObserver will catch it when it appears.
    */
   private async _performInitialSweep(): Promise<void> {
     if (!this._config.enabled || !this._config.scanMessageBubbles) return;
 
-    // Wait for dynamic content to render
-    await this._delay(500);
+    // P5 Task 5.4: Removed hard 500ms delay. Defer extraction to idle time.
+    // The MutationObserver will catch any content that isn't ready yet.
+    this._scheduleIdleExtraction(() => {
+      // Find all message containers
+      const messageContainers = Array.from(
+        document.querySelectorAll(ALL_MESSAGE_SELECTOR),
+      );
 
-    const messageContainers = Array.from(
-      document.querySelectorAll(ALL_MESSAGE_SELECTOR),
-    );
+      if (messageContainers.length === 0) {
+        return [];
+      }
 
-    if (messageContainers.length === 0) {
-      return;
-    }
+      // Extract text from each message and find URLs
+      const newUrls = this._extractUrlsFromMessageContainers(
+        messageContainers,
+        'initial-scan',
+      );
 
-    const urls = this._extractUrlsFromMessageContainers(
-      messageContainers,
-      'initial-scan',
-    );
+      if (newUrls.length > 0) {
+        // Register them in the seen set
+        for (const info of newUrls) {
+          this._seenUrls.add(info.url);
+        }
+      }
 
-    for (const info of urls) {
-      this._seenUrls.add(info.url);
-    }
-
-    // Emit through the discovery callback so the collector and
-    // Link Shield badge injector receive these URLs in real time.
-    if (this._onDiscovery && urls.length > 0) {
-      this._onDiscovery(urls);
-    }
+      return newUrls;
+    });
   }
 
   // ── URL Extraction ──────────────────────────────────────────────────────
@@ -435,10 +474,9 @@ export class TelegramAdaptor extends BaseSocialAdaptor {
 
   // ── Helpers ─────────────────────────────────────────────────────────────
 
-  /**
-   * Utility delay for waiting on async DOM rendering.
-   */
-  private _delay(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-  }
+  // P5 Task 5.4: Removed `_delay()` helper — no longer needed.
+  // All async waiting is now handled by `_scheduleIdleExtraction()` which
+  // uses `requestIdleCallback` with a `setTimeout(16)` fallback.
 }
+
+

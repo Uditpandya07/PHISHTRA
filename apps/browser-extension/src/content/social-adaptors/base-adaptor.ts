@@ -33,6 +33,8 @@
  */
 
 import type { SocialPlatform, DetectionResult, ExtractionResult, DetectedUrlInfo, SocialAdaptorConfig } from './types';
+import { SeenUrlSet } from '../seen-url-set';
+import { DomScanner } from '../dom-scanner';
 
 // ── External Extract Callback ───────────────────────────────────────────────
 
@@ -55,6 +57,9 @@ export type ExtractTextUrlsFn = (text: string) => string[];
  * - `initialize()` — Set up observers and perform initial extraction.
  * - `extractUrls()` — Run extraction on current DOM state.
  * - `destroy()` — Teardown.
+ *
+ * Sprint 2 (P9): Uses the shared SeenUrlSet for cross-module deduplication
+ * instead of an individual per-instance Set<string>.
  */
 export abstract class BaseSocialAdaptor {
   /** The platform this adaptor targets. */
@@ -80,18 +85,40 @@ export abstract class BaseSocialAdaptor {
   protected _onDiscovery: ((urls: DetectedUrlInfo[]) => void) | null = null;
 
   /**
-   * Set of previously-seen URL strings, used for deduplication.
-   * This prevents re-reporting the same URL on successive extraction calls.
+   * Shared SeenUrlSet for cross-module deduplication (P9).
+   * Replaces the individual per-instance Set<string>.
    */
-  protected _seenUrls: Set<string> = new Set();
+  protected _seenUrls: SeenUrlSet;
+
+  /**
+   * Whether this adaptor owns its SeenUrlSet (true) or received a shared
+   * one from the caller (false). When false, destroy() must NOT clear the
+   * set, as doing so would affect other systems using the same shared set.
+   *
+   * P9 Task 9.5: Individual dedup sets are removed when a shared set is
+   * provided. The shared set is owned by the content script's module scope
+   * and cleared only on page unload.
+   */
+  private _ownsSeenUrlSet: boolean;
 
   /** The MutationObserver instance used to watch for new content. */
   protected _observer: MutationObserver | null = null;
 
+  /**
+   * Sprint 3 Task 3.5: Reference to the shared DomScanner instance.
+   * When set, the adaptor registers its platform-specific container selectors
+   * with the DomScanner instead of creating its own MutationObserver.
+   * This reduces the total number of MutationObservers from N+1 to exactly 1.
+   */
+  protected _domScanner: DomScanner | null = null;
+
   /** Constructor. */
-  constructor(config: SocialAdaptorConfig) {
+  constructor(config: SocialAdaptorConfig, seenUrlSet?: SeenUrlSet) {
     this._config = config;
+    this._ownsSeenUrlSet = seenUrlSet === undefined;
+    this._seenUrls = seenUrlSet ?? new SeenUrlSet();
   }
+
 
   // ── Abstract Methods ──────────────────────────────────────────────────────
 
@@ -173,6 +200,61 @@ export abstract class BaseSocialAdaptor {
    */
   setDiscoveryCallback(callback: (urls: DetectedUrlInfo[]) => void): void {
     this._onDiscovery = callback;
+  }
+
+  /**
+   * Sprint 3 Task 3.5: Set the shared DomScanner instance.
+   *
+   * When set, the adaptor registers its platform-specific container selectors
+   * with the DomScanner via `registerContainerSelectors()` instead of creating
+   * its own MutationObserver. This reduces the total number of MutationObservers
+   * from N+1 (one per adaptor + one for DomScanner) to exactly 1.
+   *
+   * Call this BEFORE `initialize()` so the selectors are registered before
+   * the DomScanner's MutationObserver starts processing mutations.
+   *
+   * @param domScanner - The shared DomScanner instance.
+   */
+  setDomScanner(domScanner: DomScanner): void {
+    this._domScanner = domScanner;
+  }
+
+  /**
+   * Sprint 3 Task 3.5: Register platform-specific container selectors with
+   * the shared DomScanner.
+   *
+   * Subclasses override this to register their platform-specific CSS selectors
+   * (e.g., `.message-in` for WhatsApp, `.gs` for Gmail) with the DomScanner.
+   * When the DomScanner's single MutationObserver detects new elements matching
+   * these selectors, the provided callback is invoked with the matching element.
+   *
+   * This is called automatically by `useSharedDomScanner()` during initialization.
+   * Subclasses should call `useSharedDomScanner()` instead of `startMutationObserver()`
+   * when a DomScanner is available.
+   *
+   * @returns An array of [selector, callback] tuples to register.
+   */
+  protected abstract getContainerSelectors(): Array<[string, (element: Element) => void]>;
+
+  /**
+   * Sprint 3 Task 3.5: Use the shared DomScanner instead of creating a
+   * private MutationObserver.
+   *
+   * Registers the adaptor's platform-specific container selectors with the
+   * DomScanner. When the DomScanner's single MutationObserver detects new
+   * elements matching these selectors, the adaptor's onContainerMutation()
+   * method is invoked.
+   *
+   * Call this in `initialize()` when `this._domScanner` is available, instead
+   * of calling `startMutationObserver()`.
+   */
+  protected useSharedDomScanner(): void {
+    if (!this._domScanner || !this._config.enabled) return;
+
+    const selectors = this.getContainerSelectors();
+    for (const [selector, callback] of selectors) {
+      this._domScanner.registerContainerSelector(selector, callback);
+    }
   }
 
   /**
@@ -302,9 +384,66 @@ export abstract class BaseSocialAdaptor {
   }
 
   /**
+   * P5 Task 5.2: Schedule extraction work during browser idle periods.
+   *
+   * Chunks the work into `requestIdleCallback` with a fallback to
+   * `setTimeout(fn, 16)` for browsers that don't support it (Safari 15.x).
+   *
+   * This replaces hard delays (`await this._delay(800)`) with idle-time
+   * processing. If the DOM content isn't ready yet, the MutationObserver
+   * will catch it when it appears.
+   *
+   * @param extractFn - The extraction function returning newly discovered URLs.
+   *                    Should return an empty array if no content is ready yet.
+   */
+  protected _scheduleIdleExtraction(
+    extractFn: () => DetectedUrlInfo[],
+  ): void {
+    if (this._destroyed) return;
+
+    const doExtract = (): void => {
+      if (this._destroyed) return;
+      const urls = extractFn();
+      if (urls.length > 0 && this._onDiscovery) {
+        this._onDiscovery(urls);
+      }
+    };
+
+    if (typeof (window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback === 'function') {
+      (window as unknown as {
+        requestIdleCallback: (cb: IdleRequestCallback, opts?: IdleRequestOptions) => number;
+      }).requestIdleCallback(
+        (deadline: IdleDeadline) => {
+          if (deadline.timeRemaining() > 0 || deadline.didTimeout) {
+            doExtract();
+          } else {
+            // Not enough idle time — retry on next idle period
+            this._scheduleIdleExtraction(extractFn);
+          }
+        },
+        { timeout: 300 },
+      );
+    } else {
+      // Fallback for browsers without requestIdleCallback
+      setTimeout(doExtract, 16);
+    }
+  }
+
+
+  /**
    * Reset the seen-URLs set (e.g., on re-initialization).
+   *
+   * P9 Task 9.5: Only clears the set if this adaptor OWNS it (i.e., it
+   * created its own instance rather than receiving a shared one). When a
+   * shared SeenUrlSet is provided, clearing it would affect all other
+   * systems (UrlExtractor, ProactiveObserver, DomScanner) that share the
+   * same set. The shared set is owned by the content script's module scope
+   * and is cleared only on page unload.
    */
   protected resetSeenUrls(): void {
-    this._seenUrls.clear();
+    if (this._ownsSeenUrlSet) {
+      this._seenUrls.clear();
+    }
   }
+
 }

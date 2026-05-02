@@ -41,6 +41,7 @@ import {
   type DetectedUrlInfo,
   type SocialAdaptorConfig,
 } from './types';
+import { SeenUrlSet } from '../seen-url-set';
 
 // ── CSS Selectors ──────────────────────────────────────────────────────────
 
@@ -60,12 +61,6 @@ const WHATSAPP_TEXT_CONTAINER_SELECTOR =
 
 // The main chat panel container to observe for new messages
 const WHATSAPP_CHAT_PANEL_SELECTOR = 'div[tabindex="-1"]';
-
-// ── Fallback Detection ─────────────────────────────────────────────────────
-
-// Fallback detection if the CSS class names above fail to match:
-// WhatsApp Web's URL always contains "web.whatsapp.com"
-const WHATSAPP_URL_PATTERN = 'web.whatsapp.com';
 
 // ── Class Name Markers ─────────────────────────────────────────────────────
 
@@ -89,8 +84,8 @@ export class WhatsappAdaptor extends BaseSocialAdaptor {
    */
   private _chatPanel: Element | null = null;
 
-  constructor(config: SocialAdaptorConfig) {
-    super(config);
+  constructor(config: SocialAdaptorConfig, seenUrlSet?: SeenUrlSet) {
+    super(config, seenUrlSet);
   }
 
   // ── Detection ───────────────────────────────────────────────────────────
@@ -159,47 +154,81 @@ export class WhatsappAdaptor extends BaseSocialAdaptor {
     // Perform an initial sweep of existing messages
     void this._performInitialSweep();
 
-    // Set up a MutationObserver on the chat panel for new messages
-    this._setupChatObserver();
+    // Sprint 3 Task 3.5: Use shared DomScanner if available, otherwise
+    // fall back to creating our own MutationObserver.
+    if (this._domScanner) {
+      this.useSharedDomScanner();
+    } else {
+      // Set up a MutationObserver on the chat panel for new messages
+      this._setupChatObserver();
+    }
+  }
+
+  /**
+   * Sprint 3 Task 3.5: Register platform-specific container selectors
+   * with the shared DomScanner.
+   *
+   * WhatsApp message containers use `.message-in` and `.message-out` classes.
+   * When the DomScanner's single MutationObserver detects new elements
+   * matching these selectors, the callback extracts URLs from them.
+   *
+   * @returns Array of [selector, callback] tuples.
+   */
+  protected getContainerSelectors(): Array<[string, (element: Element) => void]> {
+    return [
+      [
+        WHATSAPP_ALL_MESSAGES_SELECTOR,
+        (element: Element) => {
+          if (this._destroyed || !this._config.enabled) return;
+          const urls = this._extractUrlsFromMessageContainers([element], 'message');
+          if (urls.length > 0 && this._onDiscovery) {
+            this._onDiscovery(urls);
+          }
+        },
+      ],
+    ];
   }
 
   /**
    * Perform the initial URL extraction sweep of all currently visible messages.
+   *
+   * P5 Task 5.2: Removed the hard 500ms delay (`await this._delay(500)`).
+   * Instead, the extraction is deferred to `requestIdleCallback` which
+   * runs when the browser is idle. If the message container isn't ready yet,
+   * the MutationObserver will catch it when it appears.
    */
   private async _performInitialSweep(): Promise<void> {
     if (!this._config.enabled || !this._config.scanMessageBubbles) return;
 
-    // Wait a brief moment for dynamic content to render
-    await this._delay(500);
+    // P5 Task 5.2: Removed hard 500ms delay. Defer extraction to idle time.
+    // The MutationObserver will catch any content that isn't ready yet.
+    this._scheduleIdleExtraction(() => {
+      // Find all message containers
+      const messageContainers = Array.from(
+        document.querySelectorAll(WHATSAPP_ALL_MESSAGES_SELECTOR),
+      );
 
-    // Find all message containers
-    const messageContainers = Array.from(
-      document.querySelectorAll(WHATSAPP_ALL_MESSAGES_SELECTOR),
-    );
-
-    if (messageContainers.length === 0) {
-      return;
-    }
-
-    // Extract text from each message and find URLs
-    const newUrls = this._extractUrlsFromMessageContainers(
-      messageContainers,
-      'initial-scan',
-    );
-
-    if (newUrls.length > 0) {
-      // Register them in the seen set
-      for (const info of newUrls) {
-        this._seenUrls.add(info.url);
+      if (messageContainers.length === 0) {
+        return [];
       }
-    }
 
-    // Emit through the discovery callback so the collector and
-    // Link Shield badge injector receive these URLs in real time.
-    if (this._onDiscovery && newUrls.length > 0) {
-      this._onDiscovery(newUrls);
-    }
+      // Extract text from each message and find URLs
+      const newUrls = this._extractUrlsFromMessageContainers(
+        messageContainers,
+        'initial-scan',
+      );
+
+      if (newUrls.length > 0) {
+        // Register them in the seen set
+        for (const info of newUrls) {
+          this._seenUrls.add(info.url);
+        }
+      }
+
+      return newUrls;
+    });
   }
+
 
   // ── URL Extraction ──────────────────────────────────────────────────────
 
@@ -381,10 +410,9 @@ export class WhatsappAdaptor extends BaseSocialAdaptor {
 
   // ── Helpers ─────────────────────────────────────────────────────────────
 
-  /**
-   * Utility delay for waiting on async DOM rendering.
-   */
-  private _delay(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-  }
+  // P5 Task 5.3: Removed `_delay()` helper — no longer needed.
+  // All async waiting is now handled by `_scheduleIdleExtraction()` which
+  // uses `requestIdleCallback` with a `setTimeout(16)` fallback.
 }
+
+

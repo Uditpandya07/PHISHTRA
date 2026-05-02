@@ -40,6 +40,8 @@ import {
   type SocialAdaptorConfig,
   DEFAULT_SOCIAL_ADAPTOR_CONFIG,
 } from './types';
+import { SeenUrlSet } from '../seen-url-set';
+import { DomScanner } from '../dom-scanner';
 
 // ── URL Discovery Callback ──────────────────────────────────────────────────
 
@@ -86,11 +88,6 @@ export class SocialAdaptorManager {
     new Map();
 
   /**
-   * The URL extraction function to pass to each adaptor.
-   */
-  private _extractTextUrls: ExtractTextUrlsFn | null = null;
-
-  /**
    * Whether the manager has been initialised.
    */
   private _initialized = false;
@@ -111,15 +108,28 @@ export class SocialAdaptorManager {
    */
   private _config: SocialAdaptorConfig;
 
-  constructor(config?: Partial<SocialAdaptorConfig>) {
+  /**
+   * Sprint 3 Task 3.5: Shared DomScanner instance.
+   *
+   * When set, active adaptors use the DomScanner's single MutationObserver
+   * instead of creating their own. This reduces the total number of
+   * MutationObservers from N+1 to exactly 1.
+   *
+   * Set via `setDomScanner()` before calling `initialize()`.
+   */
+  private _domScanner: DomScanner | null = null;
+
+  constructor(config?: Partial<SocialAdaptorConfig>, seenUrlSet?: SeenUrlSet) {
     this._config = { ...DEFAULT_SOCIAL_ADAPTOR_CONFIG, ...config };
 
     // Register all adaptors here.
     // To add a new platform adaptor, import it above and add to this array.
+    // Sprint 2 (P9): Pass the shared SeenUrlSet to each adaptor for
+    // cross-module deduplication.
     this._adaptors = [
-      new WhatsappAdaptor(this._config),
-      new GmailAdaptor(this._config),
-      new TelegramAdaptor(this._config),
+      new WhatsappAdaptor(this._config, seenUrlSet),
+      new GmailAdaptor(this._config, seenUrlSet),
+      new TelegramAdaptor(this._config, seenUrlSet),
     ];
   }
 
@@ -153,6 +163,22 @@ export class SocialAdaptorManager {
     return this._adaptors
       .filter((a) => !this._activeAdaptors.has(a.platform))
       .map((a) => a.platform);
+  }
+
+  /**
+   * Sprint 3 Task 3.5: Set the shared DomScanner instance.
+   *
+   * When set, active adaptors use the DomScanner's single MutationObserver
+   * instead of creating their own. This reduces the total number of
+   * MutationObservers from N+1 to exactly 1.
+   *
+   * Call this BEFORE `initialize()` so the DomScanner is available when
+   * adaptors are initialized.
+   *
+   * @param domScanner - The shared DomScanner instance.
+   */
+  setDomScanner(domScanner: DomScanner): void {
+    this._domScanner = domScanner;
   }
 
   /**
@@ -222,7 +248,6 @@ export class SocialAdaptorManager {
       return this._buildDetectionResultRecord();
     }
 
-    this._extractTextUrls = extractTextUrls;
     this._initialized = true;
 
     const detectionResults: Partial<Record<SocialPlatform, DetectionResult>> = {};
@@ -241,6 +266,14 @@ export class SocialAdaptorManager {
           adaptor.setDiscoveryCallback((urls) => {
             callback(platform, urls);
           });
+        }
+
+        // Sprint 3 Task 3.5: Pass the shared DomScanner to the adaptor
+        // before initialization. If a DomScanner is available, the adaptor
+        // will register its platform-specific container selectors with the
+        // DomScanner's single MutationObserver instead of creating its own.
+        if (this._domScanner) {
+          adaptor.setDomScanner(this._domScanner);
         }
 
         adaptor.initialize(extractTextUrls);
@@ -262,7 +295,7 @@ export class SocialAdaptorManager {
    * @param sourceLabel - Label to assign to all extracted URLs ('message' or 'initial-scan').
    * @returns Aggregated extraction result.
    */
-  extractAllUrls(sourceLabel: 'message' | 'initial-scan'): ExtractionResult {
+  extractAllUrls(_sourceLabel: 'message' | 'initial-scan'): ExtractionResult {
     if (this._destroyed || !this._initialized) {
       return { urls: [], isComplete: true, containersScanned: 0 };
     }
@@ -368,7 +401,6 @@ export class SocialAdaptorManager {
 
     this._destroyActiveAdaptors();
     this._activeAdaptors.clear();
-    this._extractTextUrls = null;
     this._discoveryCallback = null;
   }
 
