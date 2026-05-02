@@ -80,9 +80,24 @@ impl PrecedenceEngine {
                 .then_with(|| a.match_result.confidence.partial_cmp(&b.match_result.confidence).unwrap_or(std::cmp::Ordering::Equal))
         });
 
-        // Determine the highest severity among all entries
+        // Determine the highest severity among all entries,
+        // but only from rule categories that represent actual blocking threats.
+        // Pattern/suspicious/shortener/redirector/allow rules contribute as
+        // signals through the scoring engine, not as severity overrides.
+        // This prevents false positives where a legitimate domain's login page
+        // (e.g., facebook.com/login) triggers a pattern rule but should not
+        // elevate the risk level above what the scoring engine determines.
         let highest_severity = entries
             .iter()
+            .filter(|e| {
+                matches!(
+                    e.match_result.rule_category,
+                    RuleCategory::UserBlock
+                        | RuleCategory::OfficialBlock
+                        | RuleCategory::BrandImpersonation
+                        | RuleCategory::MalwareDownload
+                )
+            })
             .map(|e| match e.match_result.severity {
                 Severity::Safe => RiskLevel::Safe,
                 Severity::Low => RiskLevel::Low,
@@ -290,7 +305,8 @@ mod tests {
 
         let (_entries, highest, blocking) = engine.evaluate(matches).expect("should evaluate");
         assert!(!blocking, "Shortener alone should not be blocking");
-        assert_eq!(highest, Some(RiskLevel::Medium));
+        // Shortener is excluded from highest_severity — it contributes as a signal only
+        assert_eq!(highest, None);
     }
 
     #[test]

@@ -142,36 +142,79 @@ impl PolicyEngine {
             ));
         }
 
-        // Token signals
-        if features.tokens.has_login_in_path && features.tokens.suspicious_host_token_count > 0 {
+        // ── Phase 1: Context-aware token signals ──────────────────────────
+        // The `is_expected_behavior` flag indicates whether the URL's keywords
+        // are expected given the domain type. For example, "login" on a banking
+        // domain is expected; "login" on a random attacker domain is suspicious.
+        //
+        // When behavior is expected, we suppress low-confidence token signals
+        // to reduce false positives on legitimate URLs.
+
+        // Brand impersonation is ALWAYS suspicious, regardless of expected behavior
+        if features.tokens.has_brand_domain_mismatch {
             signals.push(self.scoring.create_signal(
                 decision::SignalSource::Token,
-                "login_via_untrusted_host",
-                0.85,
+                "brand_impersonation",
+                0.9,
                 true,
-                None,
-                "Login page hosted on a domain with suspicious tokens",
+                Some(features.domain.registrable_domain.clone().unwrap_or_default()),
+                &format!(
+                    "Domain appears to impersonate a known brand ({} mismatched brand keywords)",
+                    features.tokens.mismatched_brand_count
+                ),
             ));
         }
-        if features.tokens.suspicious_host_token_count > 0 {
-            signals.push(self.scoring.create_signal(
-                decision::SignalSource::Token,
-                "suspicious_host_tokens",
-                0.5,
-                false,
-                None,
-                "Host contains suspicious keywords",
-            ));
-        }
-        if features.tokens.suspicious_path_token_count > 0 {
-            signals.push(self.scoring.create_signal(
-                decision::SignalSource::Token,
-                "suspicious_path_tokens",
-                0.4,
-                false,
-                None,
-                "Path contains suspicious keywords",
-            ));
+
+        // Only generate token signals if behavior is NOT expected
+        if !features.tokens.is_expected_behavior {
+            // Login on untrusted host is a strong signal
+            if features.tokens.has_login_in_path && features.tokens.suspicious_host_token_count > 0 {
+                signals.push(self.scoring.create_signal(
+                    decision::SignalSource::Token,
+                    "login_via_untrusted_host",
+                    0.85,
+                    true,
+                    None,
+                    "Login page hosted on a domain with suspicious tokens",
+                ));
+            }
+
+            // Suspicious host tokens
+            if features.tokens.suspicious_host_token_count > 0 {
+                signals.push(self.scoring.create_signal(
+                    decision::SignalSource::Token,
+                    "suspicious_host_tokens",
+                    0.5,
+                    false,
+                    None,
+                    "Host contains suspicious keywords",
+                ));
+            }
+
+            // Suspicious path tokens
+            if features.tokens.suspicious_path_token_count > 0 {
+                signals.push(self.scoring.create_signal(
+                    decision::SignalSource::Token,
+                    "suspicious_path_tokens",
+                    0.4,
+                    false,
+                    None,
+                    "Path contains suspicious keywords",
+                ));
+            }
+        } else {
+            // Behavior is expected - only generate signals for high-confidence threats
+            // like brand impersonation (already handled above) or credential harvesting
+            if features.tokens.has_password_in_path && features.tokens.has_brand_domain_mismatch {
+                signals.push(self.scoring.create_signal(
+                    decision::SignalSource::Token,
+                    "credential_harvesting_on_impersonated_domain",
+                    0.95,
+                    true,
+                    None,
+                    "Password field on a domain impersonating a known brand",
+                ));
+            }
         }
 
         // Redirect signals
