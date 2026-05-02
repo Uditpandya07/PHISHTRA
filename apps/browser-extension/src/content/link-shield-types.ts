@@ -71,7 +71,7 @@ export interface LinkShieldResultEntry {
   readonly url: string;
   /** The risk level string ("Safe", "Low", "Medium", "High", "Critical"). */
   readonly riskLevel: string;
-  /** Numeric risk score (0-100). */
+  /** Numeric risk score (0.0-1.0). */
   readonly numericScore: number;
   /** Human-readable explanation summary (safe for display). */
   readonly explanation: string;
