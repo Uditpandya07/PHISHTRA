@@ -15,10 +15,10 @@
     "noUnusedParameters": true,
     "exactOptionalPropertyTypes": false,
     "forceConsistentCasingInFileNames": true,
+    "ignoreDeprecations": "6.0",
 
     /* ── Output ───────────────────────────────────────────────────── */
     "outDir": "dist",
-    "rootDir": "src",
     "declaration": false,
     "sourceMap": true,
     "inlineSources": true,
@@ -32,7 +32,6 @@
     "types": ["chrome"],
 
     /* ── Paths (workspace packages) ───────────────────────────────── */
-    "ignoreDeprecations": "6.0",
     "baseUrl": ".",
 
     "paths": {
@@ -41,7 +40,8 @@
     }
   },
   "include": [
-    "src/**/*.ts"
+    "src/**/*.ts",
+    "tests/**/*.ts"
   ],
   "exclude": [
     "node_modules",

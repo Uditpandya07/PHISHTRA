@@ -1,13 +1,16 @@
 {
   "manifest_version": 3,
   "name": "PhishGuard AI",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Offline-first phishing URL protection. Scans URLs locally using the WASM-based detection engine — no data leaves your browser.",
   "permissions": [
     "storage",
     "activeTab",
-    "webNavigation"
+    "webNavigation",
+    "notifications",
+    "downloads"
   ],
+
   "host_permissions": [
     "<all_urls>"
   ],
@@ -19,7 +22,7 @@
     {
       "matches": ["<all_urls>"],
       "js": ["content/index.js"],
-      "run_at": "document_start",
+      "run_at": "document_idle",
       "all_frames": true,
       "match_origin_as_fallback": true
     }
