@@ -1,0 +1,219 @@
+# Cross-Browser Test Pipeline (Sprint 5)
+#
+# Runs the PhishGuard extension cross-browser E2E tests and full
+# regression test suite across Chrome, Firefox, and Edge.
+#
+# Triggered on:
+#   - Push to main/develop branches
+#   - Pull requests targeting main/develop
+#   - Manual trigger (workflow_dispatch)
+#
+# @see docs/final_extension.md — Sprint 5, Tasks 5.1-5.4
+
+name: Cross-Browser Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+    inputs:
+      browser:
+        description: 'Browser to test (chrome, firefox, edge, regression, all)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - chrome
+          - firefox
+          - edge
+          - regression
+
+jobs:
+  # ── Chrome Tests (Task 5.1) ──────────────────────────────────────────
+  chrome-tests:
+    name: Chrome E2E Tests
+    runs-on: ubuntu-latest
+    if: |
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.browser == 'all' || github.event.inputs.browser == 'chrome')
+      || github.event_name != 'workflow_dispatch'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: apps/browser-extension/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/browser-extension
+        run: npm ci
+
+      - name: Build extension
+        working-directory: apps/browser-extension
+        run: npm run build:dev
+
+      - name: Run Chrome E2E tests
+        working-directory: apps/browser-extension
+        run: npx vitest run --config vitest.e2e.config.ts tests/cross-browser/chrome.e2e.test.ts
+        env:
+          NODE_ENV: test
+
+      - name: Upload Chrome test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chrome-test-report
+          path: apps/browser-extension/test-reports/
+          retention-days: 7
+
+  # ── Firefox Compatibility Tests (Task 5.2) ───────────────────────────
+  firefox-tests:
+    name: Firefox Compatibility Tests
+    runs-on: ubuntu-latest
+    if: |
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.browser == 'all' || github.event.inputs.browser == 'firefox')
+      || github.event_name != 'workflow_dispatch'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: apps/browser-extension/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/browser-extension
+        run: npm ci
+
+      - name: Run Firefox compatibility tests
+        working-directory: apps/browser-extension
+        run: npx vitest run --config vitest.e2e.config.ts tests/cross-browser/firefox.e2e.test.ts
+        env:
+          NODE_ENV: test
+
+      - name: Upload Firefox test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firefox-test-report
+          path: apps/browser-extension/test-reports/
+          retention-days: 7
+
+  # ── Edge Compatibility Tests (Task 5.3) ──────────────────────────────
+  edge-tests:
+    name: Edge Compatibility Tests
+    runs-on: ubuntu-latest
+    if: |
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.browser == 'all' || github.event.inputs.browser == 'edge')
+      || github.event_name != 'workflow_dispatch'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: apps/browser-extension/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/browser-extension
+        run: npm ci
+
+      - name: Run Edge compatibility tests
+        working-directory: apps/browser-extension
+        run: npx vitest run --config vitest.e2e.config.ts tests/cross-browser/edge.e2e.test.ts
+        env:
+          NODE_ENV: test
+
+      - name: Upload Edge test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: edge-test-report
+          path: apps/browser-extension/test-reports/
+          retention-days: 7
+
+  # ── Full Regression Test Suite (Task 5.4) ────────────────────────────
+  regression-tests:
+    name: Full Regression Test Suite
+    runs-on: ubuntu-latest
+    if: |
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.browser == 'all' || github.event.inputs.browser == 'regression')
+      || github.event_name != 'workflow_dispatch'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: apps/browser-extension/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/browser-extension
+        run: npm ci
+
+      - name: Run regression test suite
+        working-directory: apps/browser-extension
+        run: npx vitest run --config vitest.e2e.config.ts tests/regression/regression-suite.test.ts
+        env:
+          NODE_ENV: test
+
+      - name: Upload regression test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-test-report
+          path: apps/browser-extension/test-reports/
+          retention-days: 7
+
+  # ── Combined Summary ─────────────────────────────────────────────────
+  summary:
+    name: Cross-Browser Test Summary
+    needs: [chrome-tests, firefox-tests, edge-tests, regression-tests]
+    runs-on: ubuntu-latest
+    if: always()
+
+    steps:
+      - name: Check test results
+        run: |
+          echo "## Cross-Browser Test Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Browser | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|---------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Chrome  | ${{ needs.chrome-tests.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Firefox | ${{ needs.firefox-tests.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Edge    | ${{ needs.edge-tests.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Regression | ${{ needs.regression-tests.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+      - name: Fail if any tests failed
+        if: |
+          needs.chrome-tests.result != 'success' ||
+          needs.firefox-tests.result != 'success' ||
+          needs.edge-tests.result != 'success' ||
+          needs.regression-tests.result != 'success'
+        run: |
+          echo "❌ Some cross-browser tests failed. See individual job logs for details."
+          exit 1
