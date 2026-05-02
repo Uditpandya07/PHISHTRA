@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
 
       - name: Set up Rust toolchain
-        uses: dtolnay/rust-toolchain@fcb68c157cf6e6e5a39e1ae59ab63d50cb81b61a  # stable 2026-04
+        uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
 
@@ -58,7 +58,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
 
       - name: Set up Rust toolchain
-        uses: dtolnay/rust-toolchain@fcb68c157cf6e6e5a39e1ae59ab63d50cb81b61a  # stable 2026-04
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Run golden corpus evaluation with verbose output
         shell: pwsh
@@ -76,8 +76,159 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
 
       - name: Set up Rust toolchain
-        uses: dtolnay/rust-toolchain@fcb68c157cf6e6e5a39e1ae59ab63d50cb81b61a  # stable 2026-04
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Run benchmark regression check
         shell: pwsh
         run: ./ci/scripts/benchmark-regression.ps1
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Sprint 5 — Task 5.3: CI Pipeline Integration
+  # ═══════════════════════════════════════════════════════════════════════════
+  #
+  # Subtask 5.3.1: Wire extension build and TypeScript test jobs in CI
+  # Subtask 5.3.2: Add no-telemetry dependency check for extension build
+  # Subtask 5.3.3: Add no-network scanner test for extension
+  # Subtask 5.3.4: Add extension package size check
+  # Subtask 5.3.5: Add benchmark regression check
+  #
+  # @see extension-ready-check.md § Sprint 5, Task 5.3
+  # @see AGENT_INFRASTRUCTURE_CICD.md § Sprint 7 — Wire extension build
+  # ═══════════════════════════════════════════════════════════════════════════
+
+  extension-build:
+    name: Extension Build & TypeScript Tests
+    runs-on: windows-latest
+    needs: quality-gates
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a  # v4.2.0
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: apps/browser-extension/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/browser-extension
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript type check (strict mode)
+        working-directory: apps/browser-extension
+        run: npm run typecheck
+
+      - name: ESLint
+        working-directory: apps/browser-extension
+        run: npm run lint
+
+      - name: Run unit tests (Vitest)
+        working-directory: apps/browser-extension
+        run: npm run test
+
+      - name: Run privacy no-network test
+        working-directory: apps/browser-extension
+        run: npm run test:privacy
+
+      - name: Build extension (esbuild)
+        working-directory: apps/browser-extension
+        run: npm run build:dev
+
+      - name: Verify dist output exists
+        shell: pwsh
+        working-directory: apps/browser-extension
+        run: |
+          if (-not (Test-Path "dist/background/index.js")) { throw "dist/background/index.js not found" }
+          if (-not (Test-Path "dist/content/index.js")) { throw "dist/content/index.js not found" }
+          if (-not (Test-Path "dist/popup/index.js")) { throw "dist/popup/index.js not found" }
+          if (-not (Test-Path "dist/warning/index.js")) { throw "dist/warning/index.js not found" }
+          if (-not (Test-Path "dist/settings/index.js")) { throw "dist/settings/index.js not found" }
+          if (-not (Test-Path "dist/manifest.json")) { throw "dist/manifest.json not found" }
+          Write-Host "All dist outputs verified successfully."
+
+  extension-no-telemetry:
+    name: Extension No-Telemetry Dependency Check
+    runs-on: windows-latest
+    needs: quality-gates
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a  # v4.2.0
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: apps/browser-extension/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/browser-extension
+        run: npm ci --no-audit --no-fund
+
+      - name: Check no telemetry deps in extension
+        shell: pwsh
+        run: ./ci/scripts/check-no-telemetry-deps.ps1
+
+      - name: Check no network scanner in extension
+        shell: pwsh
+        run: ./ci/scripts/check-no-network-scanner.ps1
+
+  extension-package-size:
+    name: Extension Package Size Check
+    runs-on: windows-latest
+    needs: extension-build
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a  # v4.2.0
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: apps/browser-extension/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/browser-extension
+        run: npm ci --no-audit --no-fund
+
+      - name: Build extension (dev)
+        working-directory: apps/browser-extension
+        run: npm run build:dev
+
+      - name: Check package size
+        shell: pwsh
+        run: ./ci/scripts/check-extension-size.ps1
+
+  extension-benchmark:
+    name: Extension Benchmark Regression Check
+    runs-on: windows-latest
+    needs: extension-build
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a  # v4.2.0
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: apps/browser-extension/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/browser-extension
+        run: npm ci --no-audit --no-fund
+
+      - name: Run integration tests (includes timing benchmarks)
+        working-directory: apps/browser-extension
+        run: npx vitest run src/__tests__/integration.test.ts --reporter=verbose
+
+      - name: Check benchmark regression
+        shell: pwsh
+        run: ./ci/scripts/check-extension-benchmark.ps1
