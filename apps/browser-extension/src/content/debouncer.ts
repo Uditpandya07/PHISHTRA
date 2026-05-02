@@ -17,6 +17,11 @@
 /**
  * A debounced collector that buffers items and fires a callback
  * after `delayMs` of inactivity.
+ *
+ * P3 Task 3.2: Supports `maxBatchSize` — when the buffer exceeds this
+ * threshold, the callback fires immediately instead of waiting for the
+ * debounce delay. This prevents unbounded buffer growth on pages with
+ * thousands of links while still batching small numbers of URLs.
  */
 export interface DebouncedCollector<T> {
   /** Add a single item to the collection buffer. */
@@ -36,6 +41,12 @@ export interface DebouncedCollector<T> {
    * Subsequent adds will start a new debounce cycle.
    */
   cancel(): void;
+
+  /**
+   * Get the current buffer size.
+   * Useful for diagnostics and testing.
+   */
+  size(): number;
 }
 
 // ── Factory ────────────────────────────────────────────────────────────────
@@ -51,15 +62,23 @@ export interface DebouncedCollector<T> {
  * timer is reset — extending the window.  This prevents rapid-fire events
  * from triggering the callback until activity settles.
  *
+ * P3 Task 3.2: Supports `maxBatchSize` — when the buffer exceeds this
+ * threshold, the callback fires immediately instead of waiting for the
+ * debounce delay. This prevents unbounded buffer growth on pages with
+ * thousands of links while still batching small numbers of URLs.
+ *
  * @param delayMs - Debounce delay in milliseconds.
  * @param callback - Called with the collected items when the window expires.
+ * @param maxBatchSize - Optional maximum batch size. When the buffer exceeds
+ *                       this size, the callback fires immediately. Defaults to
+ *                       `Infinity` (no immediate flush based on size).
  * @returns A `DebouncedCollector<T>` instance.
  *
  * @example
  * ```ts
  * const collector = createDebouncedCollector<string>(300, (urls) => {
  *   sendUrlsToBackground(urls);
- * });
+ * }, 50); // Flush immediately when buffer exceeds 50 items
  *
  * collector.add('https://example.com/1');
  * collector.add('https://example.com/2');
@@ -69,6 +88,7 @@ export interface DebouncedCollector<T> {
 export function createDebouncedCollector<T>(
   delayMs: number,
   callback: (items: T[]) => void,
+  maxBatchSize?: number,
 ): DebouncedCollector<T> {
   let buffer: T[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -95,10 +115,21 @@ export function createDebouncedCollector<T>(
     timer = setTimeout(fire, delayMs);
   }
 
+  /**
+   * Check if the buffer has exceeded maxBatchSize and flush immediately if so.
+   * P3 Task 3.2: Prevents unbounded buffer growth.
+   */
+  function checkMaxBatchSize(): void {
+    if (maxBatchSize !== undefined && buffer.length >= maxBatchSize) {
+      fire();
+    }
+  }
+
   return {
     add(item: T): void {
       buffer.push(item);
       schedule();
+      checkMaxBatchSize();
     },
 
     addMany(items: T[]): void {
@@ -112,6 +143,7 @@ export function createDebouncedCollector<T>(
         }
       }
       schedule();
+      checkMaxBatchSize();
     },
 
     flush(): void {
@@ -121,6 +153,10 @@ export function createDebouncedCollector<T>(
     cancel(): void {
       clearTimer();
       buffer = [];
+    },
+
+    size(): number {
+      return buffer.length;
     },
   };
 }

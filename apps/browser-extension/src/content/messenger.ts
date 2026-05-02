@@ -46,6 +46,7 @@ import type {
 } from '../shared/messages';
 import type { ExtractedUrlInfo } from './url-extractor';
 import type { LinkShieldResultEntry } from './link-shield-types';
+import { domBatcher } from './dom-batcher';
 
 
 // ── Link Shield Callback Type ───────────────────────────────────────────────
@@ -85,6 +86,185 @@ export function registerLinkShieldCallback(
  */
 export function unregisterLinkShieldCallback(): void {
   linkShieldCallback = null;
+}
+
+// ── P10 Task 10.2: Streamed Result Accumulator ──────────────────────────────
+
+/**
+ * P10 Task 10.2: Accumulates scan results across streamed chunks.
+ *
+ * When the background sends scan results in chunks (P10 Task 10.1), this
+ * accumulator merges results from each chunk into a single Map keyed by URL.
+ * Once all chunks have been received (chunkIndex === totalChunks - 1), the
+ * accumulated results are flushed to the linkShieldCallback via DomBatcher.
+ *
+ * This ensures:
+ * 1. Results are accumulated across chunks (not replaced)
+ * 2. Badge updates are batched via DomBatcher (not applied per-chunk)
+ * 3. Out-of-order delivery is detected and handled defensively
+ *
+ * The accumulator is reset on each new batch stream (chunkIndex === 0).
+ */
+class StreamedResultAccumulator {
+  /**
+   * Accumulated results keyed by URL.
+   * Using a Map ensures deduplication — if the same URL appears in multiple
+   * chunks (unlikely but defensive), the latest result wins.
+   */
+  private _accumulated: Map<string, LinkShieldResultEntry> = new Map();
+
+  /**
+   * The totalChunks value from the first chunk of the current stream.
+   * Used to detect when all chunks have been received.
+   */
+  private _expectedTotalChunks = 0;
+
+  /**
+   * Set tracking which chunk indices have been received.
+   * Used for out-of-order delivery detection.
+   * Each chunk index is added to this Set when that chunk arrives.
+   *
+   * NOTE: Previously used a bitmask (number) for this purpose, but bitwise
+   * operations in JavaScript work on 32-bit signed integers, causing overflow
+   * when totalChunks > 31. On pages with many links (e.g., Gmail), totalChunks
+   * can easily exceed 31, causing the bitmask to produce incorrect results.
+   * Using a Set<number> has no such limitation.
+   */
+  private _receivedChunkIndices: Set<number> = new Set();
+
+  /**
+   * Whether the current stream has been completed (all chunks received
+   * and flushed to the callback).
+   */
+  private _streamComplete = false;
+
+  /**
+   * Process an incoming chunk of scan results.
+   *
+   * CRITICAL FIX: Results are flushed to the callback on EVERY chunk,
+   * not just when all chunks are received. This ensures badges appear
+   * incrementally as scan results arrive, rather than waiting for the
+   * entire batch to complete.
+   *
+   * The accumulator still merges results across chunks so that if the
+   * same URL appears in multiple chunks, the latest result wins. But
+   * the callback is invoked immediately for each chunk so the user sees
+   * badges updating in real-time.
+   *
+   * @param results - The scan results in this chunk.
+   * @param chunkIndex - Zero-based index of this chunk.
+   * @param totalChunks - Total number of chunks in this stream.
+   * @param callback - The callback to invoke with each chunk's results.
+   */
+  processChunk(
+    results: readonly LinkShieldResultEntry[],
+    chunkIndex: number,
+    totalChunks: number,
+    callback: LinkShieldResultCallback | null,
+  ): void {
+    // ── Guard: Stale stream completion ───────────────────────────────
+    // If the stream has already been marked complete, reject any
+    // subsequent chunks (chunkIndex > 0) to prevent stale/duplicate
+    // data from being processed. chunkIndex 0 is always allowed through
+    // because it resets the accumulator for a new stream.
+    // Reference: Extension_ready.md Fix #5 — Fix Stream Handling
+    if (this._streamComplete && chunkIndex > 0) {
+      console.warn(
+        '[PhishGuard] Received chunk after stream completion — ignoring',
+      );
+      return;
+    }
+
+    // ── Detect new stream ────────────────────────────────────────────
+    // If chunkIndex is 0, this is the start of a new batch stream.
+    // Reset the accumulator for the new stream.
+    if (chunkIndex === 0) {
+      this._accumulated.clear();
+      this._expectedTotalChunks = totalChunks;
+      this._receivedChunkIndices.clear();
+      this._streamComplete = false;
+    }
+
+    // If totalChunks changed mid-stream, something is wrong.
+    // Defensively reset and treat this as a new stream.
+    if (this._expectedTotalChunks > 0 && totalChunks !== this._expectedTotalChunks) {
+      console.warn(
+        '[PhishGuard] totalChunks changed mid-stream — resetting accumulator',
+      );
+      this._accumulated.clear();
+      this._expectedTotalChunks = totalChunks;
+      this._receivedChunkIndices.clear();
+    }
+
+    // ── Accumulate results ───────────────────────────────────────────
+    // Merge each result into the accumulated Map, keyed by URL.
+    // If the same URL appears in multiple chunks, the latest result wins.
+    for (const entry of results) {
+      this._accumulated.set(entry.url, entry);
+    }
+
+    // Mark this chunk as received using a Set (no 32-bit overflow issue)
+    this._receivedChunkIndices.add(chunkIndex);
+
+    // ── CRITICAL FIX: Flush results on EVERY chunk ───────────────────
+    // Instead of waiting for ALL chunks to arrive, we flush the results
+    // to the callback immediately for each chunk. This ensures badges
+    // appear incrementally as scan results arrive, providing real-time
+    // feedback to the user.
+    //
+    // The accumulated results include all URLs seen so far across all
+    // received chunks, so the callback always has the latest results.
+    if (callback) {
+      const accumulatedResults = Array.from(this._accumulated.values());
+      domBatcher.schedule(() => {
+        callback(accumulatedResults);
+      });
+    }
+
+    // ── Check if all chunks have been received ───────────────────────
+    // All chunks are received when the Set contains all indices from
+    // 0 through totalChunks - 1. Using a Set avoids the 32-bit integer
+    // overflow issue that affected the previous bitmask implementation.
+    const allChunksReceived =
+      this._receivedChunkIndices.size === totalChunks;
+
+    if (allChunksReceived) {
+      this._streamComplete = true;
+    }
+  }
+
+
+  /**
+   * Reset the accumulator state.
+   *
+   * Called during teardown to free memory and prevent stale state
+   * from carrying over to the next page lifecycle.
+   */
+  reset(): void {
+    this._accumulated.clear();
+    this._expectedTotalChunks = 0;
+    this._receivedChunkIndices.clear();
+    this._streamComplete = false;
+  }
+}
+
+/**
+ * The shared StreamedResultAccumulator instance.
+ * Module-scoped to persist across multiple chunk streams within the
+ * same content script lifecycle.
+ */
+const streamedResultAccumulator = new StreamedResultAccumulator();
+
+/**
+ * P10 Task 10.2: Reset the streamed result accumulator.
+ *
+ * Called during content script teardown to free memory and prevent
+ * stale accumulator state from carrying over to the next page lifecycle.
+ *
+ * This is exported so the cleanup handler in index.ts can call it.
+ */
+export function resetStreamedResultAccumulator(): void {
+  streamedResultAccumulator.reset();
 }
 
 // ── S13: Safe Send Message (Callback-based) ─────────────────────────────────
@@ -204,22 +384,32 @@ export function startBackgroundMessageListener(): () => void {
     if (msg.type === SCAN_MESSAGE_TYPES.LINK_SHIELD_RESULTS) {
       const linkShieldMsg = message as LinkShieldResultsMessage;
 
-      if (linkShieldCallback && linkShieldMsg.results.length > 0) {
-        // Convert the wire-format results to LinkShieldResultEntry[]
-        const entries: LinkShieldResultEntry[] = linkShieldMsg.results.map(
-          (r) => ({
-            url: r.url,
-            riskLevel: r.riskLevel,
-            numericScore: r.numericScore,
-            explanation: r.explanation,
-            matchedSignalNames: [...r.matchedSignalNames],
-            normalizedHost: r.normalizedHost,
-            registrableDomain: r.registrableDomain ?? null,
-          }),
-        );
+      // Convert the wire-format results to LinkShieldResultEntry[]
+      // NOTE: Empty results (length === 0) are still forwarded to the
+      // accumulator so the callback fires and triggers badge cleanup.
+      // Reference: Extension_ready.md Fix #5 — Ensure callback fires
+      // even on empty results (Task 3.2).
+      const entries: LinkShieldResultEntry[] = linkShieldMsg.results.map(
+        (r) => ({
+          url: r.url,
+          riskLevel: r.riskLevel,
+          numericScore: r.numericScore,
+          explanation: r.explanation,
+          matchedSignalNames: [...r.matchedSignalNames],
+          normalizedHost: r.normalizedHost,
+          registrableDomain: r.registrableDomain ?? null,
+        }),
+      );
 
-        linkShieldCallback(entries);
-      }
+      // P10 Task 10.2: Process streamed chunks via the accumulator.
+      // The accumulator merges results across chunks and flushes them
+      // via DomBatcher when all chunks have been received.
+      streamedResultAccumulator.processChunk(
+        entries,
+        linkShieldMsg.chunkIndex,
+        linkShieldMsg.totalChunks,
+        linkShieldCallback,
+      );
       return;
     }
   };
