@@ -121,7 +121,7 @@ export const DEFAULT_SCANNER_CONFIG: ScannerConfig = {
   blockThreshold: RiskLevel.High,
   warnOnMedium: true,
   allowOverride: true,
-  dedupIntervalMs: 60_000, // 30 seconds
+  dedupIntervalMs: 30_000, // 30 seconds
   debugMode: false,
   historyRetentionDays: DEFAULT_RETENTION_DAYS,
   maxHistoryEntries: DEFAULT_MAX_HISTORY_ENTRIES,

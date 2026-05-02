@@ -122,6 +122,11 @@ export interface ScannerUnavailableMessage extends BrowserMessage {
  * The background service worker sends this message to a content script
  * tab after batch scanning completes, so the LinkShield can update badges
  * from pending (gray) to their final colour.
+ *
+ * P10 Task 10.1: Results are now streamed in chunks. Each message includes
+ * `chunkIndex` and `totalChunks` for progress tracking and out-of-order
+ * delivery detection. The content script accumulates results across chunks
+ * rather than replacing previous results.
  */
 export interface LinkShieldResultsMessage extends BrowserMessage {
   readonly type: typeof SCAN_MESSAGE_TYPES.LINK_SHIELD_RESULTS;
@@ -138,6 +143,23 @@ export interface LinkShieldResultsMessage extends BrowserMessage {
     readonly normalizedHost: string;
     readonly registrableDomain: string | null;
   }>;
+  /**
+   * P10 Task 10.1: Zero-based index of this chunk in the sequence of chunks.
+   *
+   * Used by the content script to:
+   * - Track progress across multiple result messages
+   * - Detect out-of-order delivery (unlikely but defensive)
+   * - Know when all chunks have been received (chunkIndex === totalChunks - 1)
+   */
+  readonly chunkIndex: number;
+  /**
+   * P10 Task 10.1: Total number of chunks in this result stream.
+   *
+   * Together with chunkIndex, allows the content script to determine
+   * when all results have been received and trigger any completion
+   * callbacks (e.g., final badge sweep, performance metrics).
+   */
+  readonly totalChunks: number;
 }
 
 /**
@@ -821,6 +843,14 @@ export const SCAN_MESSAGE_TYPES = {
   LINK_SHIELD_RESULTS: 'link-shield:results',
   /** Background → Content script: single scan result for badge colour update */
   LINK_SHIELD_RESULT_SINGLE: 'link-shield:result-single',
+
+  // ═══════════════════════════════════════════════════════════════════
+  // Proactive Alert messages (browser_content_read.md §5.1, §5.5, §5.6)
+  // ═══════════════════════════════════════════════════════════════════
+  /** Content script → Background: request to open the extension popup */
+  OPEN_POPUP: '__phishguard_open_popup__',
+  /** Background → Content script: proactive alert with threat details */
+  PROACTIVE_ALERT: 'proactive:alert',
 } as const;
 
 // ── Risk Level Constants ──────────────────────────────────────────────────────
