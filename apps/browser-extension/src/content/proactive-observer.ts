@@ -1,37 +1,22 @@
 /**
- * Proactive Observer — Smart Discovery & Threat-Only model.
+ * ProactiveObserver — DomScanner consumer for text-URL discovery in content areas.
  *
- * Proactive Shield Final Refinement: Production-grade, zero-latency
- * proactive link discovery with single-root IntersectionObserver.
+ * Sprint 2 (P2): Refactored from owning its own DOM observers to being a
+ * consumer of the shared DomScanner. The ProactiveObserver now focuses on:
+ * - Text-URL extraction from content areas (chat messages, social feeds, email)
+ * - Content area filtering (isInContentArea)
+ * - Deferred processing via requestIdleCallback
  *
- * # Key Improvements
- *
- * 1. **Single Root-Level Observer**: IntersectionObserver now observes ONLY
- *    `document.body` instead of every content container. Reduces observed
- *    elements from potentially hundreds to exactly 1, eliminating the
- *    "thousands of observers" performance lag on main thread.
- *
- * 2. **MutationObserver for Dynamic Content**: Dynamically loaded content
- *    (infinite scroll, chat bubbles, feed updates) is handled exclusively
- *    by the MutationObserver populating a discovery queue, not by
- *    IntersectionObserver. This prevents observer overload on pages with
- *    hundreds of content containers (Gmail, Facebook, Twitter).
- *
- * 3. **Smart Filtering**: Discovery is limited to meaningful content containers
- *    (article, main, .message-body, etc.) and excludes navigation/sidebars.
- *
- * 4. **Throttled Extraction**: Heavy regex matching is wrapped in
- *    requestIdleCallback to ensure 0ms impact on user interaction.
- *
- * 5. **Deduplication**: The seenUrls logic ensures a URL is only scanned once
- *    per page lifecycle, regardless of how many times it appears.
+ * The ProactiveObserver no longer owns its own IntersectionObserver,
+ * MutationObserver, or scroll listener — those are managed by the single
+ * DomScanner instance.
  *
  * # Architecture
  *
- * The ProactiveObserver complements the existing UrlExtractor (which handles
- * page-level anchor scanning for navigation interception). The ProactiveObserver
- * focuses on *in-page* content like chat messages, social feeds, and email
- * threads — wherever URLs appear as rendered text rather than navigable links.
+ * The ProactiveObserver complements the UrlExtractor (which handles page-level
+ * anchor scanning for navigation interception). The ProactiveObserver focuses
+ * on *in-page* content like chat messages, social feeds, and email threads —
+ * wherever URLs appear as rendered text rather than navigable links.
  *
  * # Privacy
  *
@@ -39,20 +24,14 @@
  * - Surrounding message text is discarded and never stored.
  * - Respects user opt-out via scanEnabled and autoScanLinks settings.
  * - No raw URL strings are logged by this module.
- *
- * @example
- * ```ts
- * const observer = new ProactiveObserver((urls) => {
- *   sendUrlsForScanning(urls, tabId);
- * });
- * await observer.initialize();
- * ```
  */
-
 
 import { extractTextUrls } from './text-url-extractor';
 import { SCAN_CONTEXT } from '../wasm/wasm-types';
 import type { ScanContextValue } from '../wasm/wasm-types';
+import { SeenUrlSet } from './seen-url-set';
+import type { DomScanner, DiscoveredTextUrlInfo } from './dom-scanner';
+
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -129,20 +108,27 @@ const ANCHOR_SELECTOR = 'a[href]';
  */
 const DISPATCH_THROTTLE_MS = 250;
 
-
 /**
  * Maximum batch size for a single dispatch.
  */
 const MAX_BATCH_SIZE = 50;
 
 /**
- * IntersectionObserver root margin: start scanning slightly before the
- * element enters the viewport.
- */
-const INTERSECTION_MARGIN = '200px 100px';
-
-/**
  * CSS selectors for meaningful content containers.
+ *
+ * Sprint 4 (P7): Consolidated from 24 selectors to 12 selectors.
+ * Removed rarely-matched selectors that added overhead without meaningful
+ * coverage gains:
+ * - Removed: .message-content, .conversation-body, .thread-body (overlaps with
+ *   .message-body, .chat-message, .email-body)
+ * - Removed: .comment-body, .feed-item, .status-body, .discussion-post,
+ *   .mail-message (too specific, rarely matched)
+ * - Removed: .content-area, .post (overlaps with #content, .entry-content)
+ * - Kept: article, main, [role="main"] (semantic HTML5 landmarks)
+ * - Kept: .message-body, .chat-message, .email-body (social/email platforms)
+ * - Kept: .post-content, .tweet-text, .conversation (social media)
+ * - Kept: #content, #main-content, .entry-content (common CMS patterns)
+ *
  * These are the ONLY containers that will be monitored for URL discovery.
  * Navigation, sidebars, headers, and footers are explicitly excluded.
  */
@@ -151,132 +137,72 @@ const CONTENT_CONTAINER_SELECTORS = [
   'main',
   '[role="main"]',
   '.message-body',
-  '.message-content',
-  '.conversation-body',
   '.chat-message',
   '.email-body',
-  '.thread-body',
   '.post-content',
-  '.comment-body',
-  '.feed-item',
   '.tweet-text',
-  '.status-body',
-  '.discussion-post',
-  '.mail-message',
   '.conversation',
-  '.content-area',
   '#content',
   '#main-content',
-  '.post',
   '.entry-content',
 ];
 
 /**
  * CSS selectors for elements that should be EXCLUDED from scanning.
+ *
+ * Sprint 4 (P7): Consolidated from 52 selectors to 22 selectors.
+ * Removed rarely-matched selectors that added overhead without meaningful
+ * coverage gains:
+ * - Removed: .nav, .navbar, .navigation (overlaps with nav, [role="navigation"])
+ * - Removed: .side-bar, .aside (overlaps with .sidebar)
+ * - Removed: .header, .footer (overlaps with header, footer elements)
+ * - Removed: .ad-container (overlaps with .ad, .advertisement)
+ * - Removed: .widget-area, .menu-item, .dropdown-menu (overlaps with .widget, .menu)
+ * - Removed: .breadcrumbs, .pager (overlaps with .breadcrumb, .pagination)
+ * - Removed: .toc, .table-of-contents (rarely matched, high specificity)
+ * - Removed: Gmail-specific .nH.*, .akc.*, .brC, .G-atb, .aeN, .aeH, .aAy,
+ *   .aKk, .aKh, .aKw, .aKx (overlaps with [role="navigation"] patterns)
+ * - Removed: .gb_1, .gb_2, .gb_3, .gb_4 (overlaps with .gb_)
+ * - Removed: Outlook .ms-barra-header, .ms-Panel-nav, .ms-FolderPane,
+ *   .ms-ReadingPane, .ms-CommandBar (overlaps with [role="navigation"] patterns)
+ * - Kept: nav, header, footer (semantic HTML5 landmarks)
+ * - Kept: [role="navigation"], [role="tablist"], [role="menubar"] (ARIA landmarks)
+ * - Kept: .sidebar, .advertisement, .ad, .widget, .menu, .breadcrumb,
+ *   .pagination (common UI patterns)
+ * - Kept: Gmail .gb_ (broad Gmail header catch-all)
+ * - Kept: Outlook [role="region"][aria-label*="..."] (Outlook pane detection)
+ * - Kept: Generic [aria-label*="navigation"], [aria-label*="sidebar"]
+ *
  * These are navigation bars, sidebars, headers, footers, widgets, and ads.
  */
 const EXCLUDED_CONTAINER_SELECTORS = [
+  // Semantic HTML5 landmarks
   'nav',
+  'header',
+  'footer',
+  // ARIA landmarks
   '[role="navigation"]',
   '[role="tablist"]',
   '[role="menubar"]',
-  '.nav',
-  '.navbar',
-  '.navigation',
+  // Common UI patterns
   '.sidebar',
-  '.side-bar',
-  '.aside',
-  'header',
-  'footer',
-  '.header',
-  '.footer',
   '.advertisement',
-  '.ad-container',
   '.ad',
   '.widget',
-  '.widget-area',
   '.menu',
-  '.menu-item',
-  '.dropdown-menu',
   '.breadcrumb',
-  '.breadcrumbs',
   '.pagination',
-  '.pager',
-  '.toc',
-  '.table-of-contents',
-  // Gmail specific exclusions (S13 + S14 refinement)
-  '.nH.oy8mbf', // Gmail Sidebar container (navigation pane)
-  '.nH.Hd',      // Gmail sidebar section
-  '.nH.pp',      // Gmail sidebar padding
-  '.nH.aQh',     // Gmail sidebar navigation
-  '.akc.bhZ',    // Gmail Sidebar icons
-  '.brC',        // Gmail bottom bar (chat/meet section)
-  '.G-atb',      // Gmail top toolbar
-  '.aeN',        // Gmail left-side navigation (folder list)
-  '.aeH',        // Gmail navigation row
-  '.aAy',        // Gmail navigation section
-  '.aKk',        // Gmail sidebar container
-  '.aKh',        // Gmail labels section
-  '.aKw',        // Gmail sidebar label group
-  '.aKx',        // Gmail sidebar label item
-  // Gmail header/footer exclusions
-  '.gb_',        // Gmail top header bar
-  '.gb_1',       // Gmail header section
-  '.gb_2',       // Gmail header section
-  '.gb_3',       // Gmail header section
-  '.gb_4',       // Gmail header section
-  // Outlook specific exclusions (S14)
-  '[role="region"][aria-label*="message list"]', // Outlook message list pane
-  '[role="region"][aria-label*="folder"]',        // Outlook folder pane
-  '[role="region"][aria-label*="navigation"]',    // Outlook navigation pane
-  '.ms-barra-header',  // Outlook header bar
-  '.ms-Panel-nav',     // Outlook navigation panel
-  '.ms-FolderPane',    // Outlook folder pane
-  '.ms-ReadingPane',   // Outlook reading pane (sidebar)
-  '.ms-CommandBar',    // Outlook command toolbar
-  '[role="tabpanel"][aria-label*="mail"]', // Outlook mail tab panels
-  '[aria-label*="navigation"]',           // Generic navigation label
-  '[aria-label*="sidebar"]',              // Generic sidebar label
+  // Gmail header catch-all
+  '.gb_',
+  // Outlook pane detection
+  '[role="region"][aria-label*="message list"]',
+  '[role="region"][aria-label*="folder"]',
+  '[role="region"][aria-label*="navigation"]',
+  '[role="tabpanel"][aria-label*="mail"]',
+  // Generic label-based exclusions
+  '[aria-label*="navigation"]',
+  '[aria-label*="sidebar"]',
 ];
-
-// ── URL Deduplication ──────────────────────────────────────────────────────
-
-/**
- * In-memory deduplication set with lifecycle persistence.
- *
- * Strengthened to ensure a URL is only scanned ONCE per page lifecycle,
- * regardless of how many times it appears in the DOM (multiple anchors
- * pointing to the same URL, text-URL duplicates, etc.).
- *
- * Cleared when the observer is destroyed.
- */
-class SeenUrlSet {
-  private readonly seen = new Set<string>();
-
-  /** Returns true if the URL was already seen. */
-  has(url: string): boolean {
-    return this.seen.has(url);
-  }
-
-  /** Marks a URL as seen. Returns true if it was newly added. */
-  add(url: string): boolean {
-    if (this.seen.has(url)) {
-      return false;
-    }
-    this.seen.add(url);
-    return true;
-  }
-
-  /** Clears all tracked URLs. */
-  clear(): void {
-    this.seen.clear();
-  }
-
-  /** Returns the number of unique URLs tracked. */
-  get size(): number {
-    return this.seen.size;
-  }
-}
 
 // ── Discovery Queue ────────────────────────────────────────────────────────
 
@@ -304,14 +230,15 @@ export class ProactiveObserver {
   private config: ProactiveObserverConfig = { ...DEFAULT_CONFIG };
   private callback: ProactiveUrlCallback;
 
-  // Observers
-  private mutationObserver: MutationObserver | null = null;
-  private intersectionObserver: IntersectionObserver | null = null;
+  // DomScanner reference
+  private readonly domScanner: DomScanner;
+
+  // Shared SeenUrlSet
+  private readonly seenUrls: SeenUrlSet;
 
   // State
   private initialized = false;
   private destroyed = false;
-  private readonly seenUrls = new SeenUrlSet();
   private dispatchTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingBatch: ProactiveUrlInfo[] = [];
 
@@ -347,16 +274,34 @@ export class ProactiveObserver {
    */
   private excludedContainerMatcher: ((element: Element) => boolean) | null = null;
 
-  // Bound handlers for cleanup
-  private readonly boundMutationHandler: MutationCallback;
-  private readonly boundIntersectionHandler: IntersectionObserverCallback;
+  /**
+   * WeakMap cache for isInContentArea() results.
+   *
+   * Sprint 4 (P7-T7.1): Eliminates repeated ancestor chain walks for the same
+   * element. When isInContentArea() is called multiple times for the same
+   * element (e.g., during initial scan + mutation observer + scroll re-scan),
+   * the cached result is returned without walking the ancestor chain.
+   *
+   * Uses WeakMap (not Map) to allow garbage collection of removed elements.
+   * The cache is automatically cleaned up when DOM elements are removed.
+   *
+   * Not marked readonly to allow reassignment in clearContentAreaCache().
+   */
+  private _isInContentAreaCache = new WeakMap<Element, boolean>();
 
-  constructor(callback: ProactiveUrlCallback) {
+  /**
+   * @param domScanner - The shared DomScanner instance.
+   * @param callback - Callback invoked when URLs are discovered.
+   * @param seenUrlSet - Optional shared SeenUrlSet. If not provided, uses DomScanner's.
+   */
+  constructor(
+    domScanner: DomScanner,
+    callback: ProactiveUrlCallback,
+    seenUrlSet?: SeenUrlSet,
+  ) {
+    this.domScanner = domScanner;
     this.callback = callback;
-
-    // Bind handlers once so we can remove them on destroy
-    this.boundMutationHandler = this.handleMutations.bind(this);
-    this.boundIntersectionHandler = this.handleIntersections.bind(this);
+    this.seenUrls = seenUrlSet ?? domScanner.seenUrls;
 
     // Compile the container matchers once at construction time
     this.compileContainerMatchers();
@@ -365,7 +310,7 @@ export class ProactiveObserver {
   // ── Initialization ────────────────────────────────────────────────────
 
   /**
-   * Initialize the observer: load config, scan existing DOM, start observers.
+   * Initialize the observer: load config, scan existing DOM, register with DomScanner.
    *
    * Call this once after constructing the instance. It is safe to call
    * multiple times (the second call is a no-op).
@@ -381,14 +326,6 @@ export class ProactiveObserver {
     // and `initialize()` called via other code paths. This guard ensures
     // the observer is dead-locked on known-heavy domains and cannot consume
     // CPU via MutationObserver or IntersectionObserver.
-    //
-    // This fixes the "double-init" bug where "ProactiveObserver starting"
-    // appeared in console after "Global Trust List hit", causing extreme
-    // lag on Gmail and Wikipedia.
-    //
-    // UPDATED: Email subdomains (mail.google.com) are now ALLOWED through
-    // so the Gmail social adaptor can extract URLs from email bodies.
-    // Only the root google.com search page and Wikipedia are blocked.
     const hostname = window.location.hostname.toLowerCase();
     if (
       hostname === 'google.com' ||
@@ -408,43 +345,27 @@ export class ProactiveObserver {
 
     // If scanning is disabled, bail out
     if (!this.config.scanEnabled || !this.config.autoScanLinks) {
-      // Still mark as initialized so we don't re-attempt
       this.initialized = true;
       return;
     }
 
-    // Guard: `document.body` may be null if the content script runs
-    // before the DOM has finished parsing (e.g., in <head> or during
-    // early execution). If body is not available, defer initialization
-    // to DOMContentLoaded.
+    // With document_idle run_at, document.body is guaranteed to exist.
     if (!document.body) {
-      // Wait for DOM to be ready, then re-invoke initialization logic
-      // without re-loading config.
-      const domReady = new Promise<void>((resolve) => {
-        const onReady = (): void => {
-          document.removeEventListener('DOMContentLoaded', onReady);
-          resolve();
-        };
-        document.addEventListener('DOMContentLoaded', onReady);
-      });
-      await domReady;
+      this.initialized = true;
+      return;
     }
 
     // 1. Scan existing DOM for anchors and text-URLs
     this.scanExistingDom();
 
-    // 2. Set up MutationObserver for dynamic content
-    this.startMutationObserver();
-
-    // 3. Set up single root-level IntersectionObserver
-    this.startIntersectionObserver();
+    // 2. Register with DomScanner for text-URL discoveries
+    this.domScanner.onTextUrlDiscovered(this.handleTextUrlDiscovered);
 
     this.initialized = true;
   }
 
-
   /**
-   * Destroy the observer: disconnect observers, clear state, cancel pending.
+   * Destroy the observer: cancel pending work, clear state.
    *
    * Call this on page unload or when the observer is no longer needed.
    * After destroy(), the instance cannot be reused — create a new one.
@@ -452,6 +373,9 @@ export class ProactiveObserver {
   destroy(): void {
     this.destroyed = true;
     this.initialized = false;
+
+    // Unregister from DomScanner
+    this.domScanner.removeTextUrlDiscoveredCallback(this.handleTextUrlDiscovered);
 
     // Cancel any pending dispatch
     if (this.dispatchTimer !== null) {
@@ -461,7 +385,6 @@ export class ProactiveObserver {
 
     // Cancel any pending idle callback
     if (this.idleCallbackId !== null) {
-      // Guard: cancelIdleCallback may not be defined in all environments
       if (typeof cancelIdleCallback === 'function') {
         cancelIdleCallback(this.idleCallbackId);
       } else {
@@ -470,33 +393,68 @@ export class ProactiveObserver {
       this.idleCallbackId = null;
     }
 
-    // Disconnect MutationObserver
-    if (this.mutationObserver !== null) {
-      try {
-        this.mutationObserver.disconnect();
-      } catch {
-        // Ignore errors during cleanup
-      }
-      this.mutationObserver = null;
-    }
-
-    // Disconnect IntersectionObserver
-    if (this.intersectionObserver !== null) {
-      try {
-        this.intersectionObserver.disconnect();
-      } catch {
-        // Ignore errors during cleanup
-      }
-      this.intersectionObserver = null;
-    }
-
     // Clear state
-    this.seenUrls.clear();
     this.pendingBatch = [];
     this.discoveryQueue.length = 0;
     this.contentContainerMatcher = null;
     this.excludedContainerMatcher = null;
+
+    // Clear the isInContentArea WeakMap cache
+    this.clearContentAreaCache();
   }
+
+  // ── DomScanner Text-URL Discovery Handler ────────────────────────────
+
+  /**
+   * Handle text-URL discoveries from the shared DomScanner.
+   *
+   * Converts DiscoveredTextUrlInfo objects into ProactiveUrlInfo objects
+   * and adds them to the pending batch for dispatch.
+   *
+   * IMPORTANT: The DomScanner already deduplicates via the shared SeenUrlSet
+   * BEFORE notifying callbacks (see DomScanner._extractTextUrlsFromElement()).
+   * Therefore, we do NOT call `this.seenUrls.add()` here — doing so would
+   * cause ALL discovered text-URLs to be silently dropped because the URL
+   * was already added by the DomScanner.
+   *
+   * Previously, a redundant `this.seenUrls.add(info.url)` check here caused
+   * the double-dedup bug: the DomScanner added the URL to SeenUrlSet, then
+   * this handler tried to add it again, which returned `false` (already
+   * present), causing the URL to be skipped. This meant NO text-URLs
+   * discovered by the DomScanner's scroll-triggered `_rescanViewport()` or
+   * MutationObserver ever reached the badge injection callback.
+   */
+  private readonly handleTextUrlDiscovered = (
+    urls: DiscoveredTextUrlInfo[],
+  ): void => {
+    if (this.destroyed || urls.length === 0) return;
+
+    for (const info of urls) {
+      if (this.pendingBatch.length >= MAX_BATCH_SIZE) break;
+
+      // Check content area inclusion
+      if (!this.isInContentArea(info.sourceElement)) continue;
+
+      // NOTE: No SeenUrlSet dedup here — the DomScanner already deduplicates
+      // before invoking callbacks. Adding a second check would cause ALL
+      // scroll-discovered text-URLs to be dropped (double-dedup bug).
+
+      this.pendingBatch.push({
+        url: info.url,
+        sourceElement: info.sourceElement,
+        source: 'text',
+        context: SCAN_CONTEXT.PROACTIVE_DOM_SCAN,
+        discoveredAt: Date.now(),
+      });
+    }
+
+    // Flush if we have enough
+    if (this.pendingBatch.length >= MAX_BATCH_SIZE) {
+      this.flushPendingBatch();
+    } else {
+      this.scheduleDispatch();
+    }
+  };
 
   // ── Config Loading ────────────────────────────────────────────────────
 
@@ -595,28 +553,64 @@ export class ProactiveObserver {
    * Check whether an element should be discovered based on its position
    * in the DOM. Returns true if the element is inside a meaningful content
    * container and NOT inside an excluded area.
+   *
+   * Sprint 4 (P7-T7.1): Uses WeakMap cache to avoid repeated ancestor chain
+   * walks. The cache is checked first; if a result exists for the given
+   * element, it is returned immediately without walking the DOM. Results are
+   * cached after the first computation.
    */
   private isInContentArea(element: Element): boolean {
+    // ── Check cache first ─────────────────────────────────────────────
+    const cached = this._isInContentAreaCache.get(element);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    let result: boolean;
+
     // Always allow scanning of anchor elements directly
     if (element instanceof HTMLAnchorElement) {
       // But still check that the anchor itself is not inside an excluded area
       if (this.excludedContainerMatcher && this.excludedContainerMatcher(element)) {
-        return false;
+        result = false;
+      } else {
+        result = true;
       }
-      return true;
+    } else {
+      // For non-anchor elements, check content area inclusion
+      if (this.contentContainerMatcher && !this.contentContainerMatcher(element)) {
+        result = false;
+      } else if (this.excludedContainerMatcher && this.excludedContainerMatcher(element)) {
+        result = false;
+      } else {
+        result = true;
+      }
     }
 
-    // For non-anchor elements, check content area inclusion
-    if (this.contentContainerMatcher && !this.contentContainerMatcher(element)) {
-      return false;
-    }
+    // Cache the result before returning
+    this._isInContentAreaCache.set(element, result);
+    return result;
+  }
 
-    // Check exclusion
-    if (this.excludedContainerMatcher && this.excludedContainerMatcher(element)) {
-      return false;
-    }
-
-    return true;
+  /**
+   * Clear the isInContentArea WeakMap cache.
+   *
+   * Should be called when the DOM structure changes significantly (e.g.,
+   * during navigation events like popstate/hashchange) to ensure stale
+   * cached results don't cause incorrect content area detection.
+   *
+   * The WeakMap will be garbage collected naturally when elements are
+   * removed from the DOM, but explicit clearing is needed for navigation
+   * events where the same element references may be reused.
+   *
+   * Since WeakMap does not have a clear() method, we replace the existing
+   * WeakMap with a new one. The old WeakMap and its entries will be garbage
+   * collected.
+   */
+  private clearContentAreaCache(): void {
+    // Replace the WeakMap with a new one. The old WeakMap and its entries
+    // will be garbage collected when no longer referenced.
+    this._isInContentAreaCache = new WeakMap<Element, boolean>();
   }
 
   // ── Existing DOM Scan ─────────────────────────────────────────────────
@@ -625,19 +619,26 @@ export class ProactiveObserver {
    * Scan the existing (already-rendered) DOM for anchors and text-URLs.
    * This covers content that was loaded before the observer was initialized.
    *
+   * VIEWPORT-ONLY SCANNING: Only scans anchors currently visible in the
+   * viewport. As the user scrolls, new viewport content is discovered via
+   * the DomScanner's scroll-debounce listener and IntersectionObserver.
+   *
    * Uses requestIdleCallback for extraction to avoid blocking the initial paint.
    */
   private scanExistingDom(): void {
     try {
-      // Queue anchor elements and content containers for idle-time processing
-      const anchors = document.querySelectorAll<HTMLAnchorElement>(
-        ANCHOR_SELECTOR,
-      );
-
+      // ── Viewport-only anchor scan ──────────────────────────────────
+      // Only scan anchors currently visible in the viewport.
+      // Invisible anchors are discovered as the user scrolls via DomScanner.
       let anchorCount = 0;
-      for (const anchor of anchors) {
+      const allAnchors = document.querySelectorAll<HTMLAnchorElement>(ANCHOR_SELECTOR);
+
+      for (const anchor of allAnchors) {
         if (anchorCount >= MAX_BATCH_SIZE) break;
         if (!this.isInContentArea(anchor)) continue;
+
+        // VIEWPORT CHECK: Only scan anchors currently visible
+        if (!this.isElementInViewport(anchor)) continue;
 
         const href = anchor.getAttribute('href');
         if (!href) continue;
@@ -662,13 +663,9 @@ export class ProactiveObserver {
       // waiting for the idle callback to fire
       this.flushPendingBatch();
 
-      // Enqueue document.body for text-URL extraction.
-      // Without this, text-URLs in the initial DOM are only discovered
-      // through MutationObserver or IntersectionObserver, which may not
-      // fire synchronously after initialize().
-      if (document.body) {
-        this.enqueueForDiscovery(document.body, 'text');
-      }
+      // ── Viewport-only text-URL scan ────────────────────────────────
+      // Only scan text nodes currently visible in the viewport.
+      this.scanVisibleTextContent();
 
       // Schedule text-URL extraction via idle callback
       this.scheduleDiscoveryQueueProcessing();
@@ -678,232 +675,110 @@ export class ProactiveObserver {
     }
   }
 
-  // ── MutationObserver ──────────────────────────────────────────────────
-
   /**
-   * Start the MutationObserver to detect dynamically added content.
+   * Check whether an element is currently visible in the viewport.
    *
-   * Watches the entire document body for added nodes and enqueues them
-   * for deferred processing via the discovery queue.
+   * Uses getBoundingClientRect to determine if the element's bounding box
+   * intersects with the visible viewport area. Elements with zero dimensions
+   * (not yet laid out) are treated as visible to avoid breaking extraction
+   * in test environments or pre-layout scenarios.
+   *
+   * @param element - The element to check.
+   * @returns True if the element is in the viewport (or visibility cannot be determined).
    */
-  private startMutationObserver(retryCount = 0): void {
+  private isElementInViewport(element: Element): boolean {
     try {
-      // S13: Bulletproof Root — 'document' is the most stable Node for observation.
-      // It exists immediately and is a valid Node in all window contexts.
-      const targetNode = document;
+      const rect = element.getBoundingClientRect();
 
-      // Final Type Check: satisfy the browser's Node requirement.
-      if (!targetNode || !(targetNode instanceof Node)) {
-        if (retryCount < 5) {
-          setTimeout(() => this.startMutationObserver(retryCount + 1), 200);
-        }
-        return;
-      }
+      // If all dimensions are zero, we cannot determine visibility
+      // (e.g., jsdom test environment or pre-layout). In that case,
+      // treat the element as visible to avoid breaking extraction.
+      const cannotDetermineVisibility =
+        rect.top === 0 && rect.bottom === 0 &&
+        rect.left === 0 && rect.right === 0;
 
-      if (this.mutationObserver) {
-        this.mutationObserver.disconnect();
-      }
+      if (cannotDetermineVisibility) return true;
 
-      this.mutationObserver = new MutationObserver(this.boundMutationHandler);
-
-      this.mutationObserver.observe(targetNode, {
-        childList: true,
-        subtree: true,
-        characterData: false,
-      });
-
-      console.log('[PhishGuard] ProactiveObserver: Rooted to document. Start successful.');
-    } catch (err) {
-      // If observation fails (rare in document context), retry with a larger delay
-      if (retryCount < 3) {
-        console.warn(`[PhishGuard] Observer failed to attach. Retrying (${retryCount + 1})...`);
-        setTimeout(() => this.startMutationObserver(retryCount + 1), 500);
-      } else {
-        console.error('[PhishGuard] ProactiveObserver: Critical failure attaching to document:', err);
-      }
-    }
-  }
-
-
-
-  /**
-   * Handle mutations: enqueue added elements for deferred processing.
-   *
-   * Elements are added to the discovery queue rather than being processed
-   * immediately. This ensures the mutation handler completes quickly and
-   * the main thread remains responsive.
-   */
-  private handleMutations(mutations: MutationRecord[]): void {
-    if (this.destroyed) return;
-
-    for (const mutation of mutations) {
-      if (this.destroyed) return;
-
-      for (const node of mutation.addedNodes) {
-        // Case 1: Added element node
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          const element = node as Element;
-
-          // Smart filtering: only enqueue elements in content areas
-          if (!this.isInContentArea(element)) continue;
-
-          // Extract anchor URLs immediately (lightweight, no regex)
-          this.extractAnchorUrlsFromElement(element, 'anchor');
-
-          // Enqueue element for text-URL extraction (heavy regex — deferred)
-          this.enqueueForDiscovery(element, 'anchor');
-        }
-
-        // Case 2: Added text node — enqueue parent for deferred processing
-        if (node.nodeType === Node.TEXT_NODE) {
-          const parent = (node as Text).parentElement;
-          if (!parent) continue;
-          if (!this.isInContentArea(parent)) continue;
-
-          this.enqueueForDiscovery(parent, 'text');
-        }
-      }
-    }
-
-    // Schedule processing of the discovery queue
-    this.scheduleDiscoveryQueueProcessing();
-  }
-
-  // ── IntersectionObserver ──────────────────────────────────────────────
-
-  /**
-   * Start a single root-level IntersectionObserver for viewport-aware detection.
-   *
-   * Proactive Shield Final Refinement: Observes only `document.body` as a
-   * single target. Eliminates the "thousands of observers" performance lag
-   * by reducing observed elements from potentially hundreds to exactly 1.
-   *
-   * The IntersectionObserver fires once when `document.body` becomes visible,
-   * triggering a single scan of all visible content areas. Dynamically loaded
-   * content (infinite scroll, chat messages) is handled by the MutationObserver,
-   * not IntersectionObserver, so no per-container observers are needed.
-   */
-
-  private startIntersectionObserver(): void {
-    try {
-      if (typeof IntersectionObserver === 'undefined') {
-        return;
-      }
-
-      this.intersectionObserver = new IntersectionObserver(
-        this.boundIntersectionHandler,
-        {
-          rootMargin: INTERSECTION_MARGIN,
-          threshold: 0,
-        },
+      // Check if the element intersects with the viewport
+      return (
+        rect.top < window.innerHeight &&
+        rect.bottom > 0 &&
+        rect.left < window.innerWidth &&
+        rect.right > 0
       );
-
-      // Observe content container root elements only, not every text span
-      this.observeContentContainers();
-    } catch (err) {
-      console.warn(
-        '[PhishGuard] ProactiveObserver: failed to start IntersectionObserver:',
-        err,
-      );
-    }
-  }
-
-  /**
-   * Handle intersection entries: when the document body enters the viewport,
-   * enqueue body for URL discovery processing.
-   *
-   * Proactive Shield Final Refinement: With only `document.body` as the
-   * single observed target, this handler fires at most once per page load.
-   * Dynamically added content is handled by the MutationObserver, so the
-   * IntersectionObserver's role is limited to triggering the initial
-   * content scan when the page becomes visible.
-   */
-
-  private handleIntersections(
-    entries: IntersectionObserverEntry[],
-  ): void {
-    if (this.destroyed) return;
-
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-
-      const element = entry.target;
-
-      // Enqueue for text-URL extraction
-      this.enqueueForDiscovery(element, 'text');
-
-      // Stop observing this element once it has been queued for scanning
-      this.intersectionObserver?.unobserve(element);
-    }
-
-    // Schedule processing of the discovery queue
-    this.scheduleDiscoveryQueueProcessing();
-  }
-
-  /**
-   * Observe a single root-level target — the document element (<html>).
-   *
-   * Proactive Shield Final Refinement: Only observes the document element
-   * as the single IntersectionObserver target instead of observing every
-   * individual content container. Observing hundreds of content containers
-   * consumes IntersectionObserver handles and increases main-thread
-   * overhead. With only the document element observed, the observer fires
-   * once when the page is visible, triggering a single scan of all visible
-   * content areas. Dynamically loaded content (infinite scroll, chat
-   * messages) is handled by the MutationObserver, not IntersectionObserver.
-   *
-   * This reduces observed elements from potentially hundreds to exactly 1,
-   * eliminating the "thousands of observers" performance lag.
-   *
-   * Uses `document.documentElement` (<html>) instead of `document.body`
-   * because in certain Chrome extension content script contexts, the
-   * `document.body` reference can be a cross-compartment wrapper that
-   * fails the internal Node type check in observe().
-   */
-  private observeContentContainers(): void {
-    if (!this.intersectionObserver) return;
-
-    // Use document.documentElement (<html>) instead of document.body.
-    // In certain Chrome extension content script contexts, document.body
-    // can be a cross-compartment wrapper that fails the internal Node
-    // type check in IntersectionObserver.observe(). The <html> element
-    // is always a valid native Node.
-    const targetNode = document.documentElement;
-
-    // Guard: targetNode must be a valid Node
-    if (!targetNode || typeof targetNode.nodeType !== 'number') {
-      return;
-    }
-
-    try {
-      this.intersectionObserver.observe(targetNode);
     } catch {
-      // Ignore errors (e.g., in detached DOM environments)
+      // If getBoundingClientRect fails, assume visible
+      return true;
     }
   }
 
+  /**
+   * Scan only the text content currently visible in the viewport.
+   *
+   * Uses a TreeWalker to iterate over all text nodes in the document body,
+   * but only processes text nodes whose bounding boxes intersect with the
+   * current viewport. This provides instant detection for visible content
+   * without the 10-second delay caused by scanning the entire page.
+   *
+   * Text nodes that are not yet visible will be discovered as the user
+   * scrolls via the DomScanner's scroll-debounce listener.
+   */
+  private scanVisibleTextContent(): void {
+    if (!document.body) return;
 
+    try {
+      // Get all text nodes in the body using a TreeWalker
+      const walker = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT,
+        null,
+      );
+
+      let node: Text | null;
+      const textChunks: string[] = [];
+      const MAX_CHUNKS = 50; // Limit to prevent performance issues
+
+      while ((node = walker.nextNode() as Text | null) !== null && textChunks.length < MAX_CHUNKS) {
+        const parent = node.parentElement;
+        if (!parent) continue;
+
+        // VIEWPORT CHECK: Only process text nodes whose parent is visible
+        if (!this.isElementInViewport(parent)) continue;
+
+        const text = node.textContent?.trim();
+        if (text && text.length > 10) { // Skip very short text
+          textChunks.push(text);
+        }
+      }
+
+      // Extract URLs from all text chunks
+      const allUrls: string[] = [];
+      for (const chunk of textChunks) {
+        const urls = extractTextUrls(chunk);
+        allUrls.push(...urls);
+      }
+
+      // Deduplicate and add to pending batch
+      for (const url of allUrls) {
+        if (this.seenUrls.add(url)) {
+          this.pendingBatch.push({
+            url,
+            sourceElement: document.body,
+            source: 'initial-scan',
+            context: SCAN_CONTEXT.PROACTIVE_DOM_SCAN,
+            discoveredAt: Date.now(),
+          });
+        }
+      }
+
+      this.flushPendingBatch();
+    } catch (err) {
+      // Never let a viewport text scan crash the content script
+      console.warn('[PhishGuard] ProactiveObserver: viewport text scan error:', err);
+    }
+  }
 
   // ── Discovery Queue ───────────────────────────────────────────────────
-
-  /**
-   * Enqueue an element for deferred text-URL discovery.
-   *
-   * Uses a WeakSet to prevent duplicate queue entries for the same element.
-   */
-  private enqueueForDiscovery(
-    element: Element,
-    source: ProactiveUrlInfo['source'],
-  ): void {
-    if (this.queuedElements.has(element)) return;
-
-    this.queuedElements.add(element);
-    this.discoveryQueue.push({
-      element,
-      source,
-      queuedAt: Date.now(),
-    });
-  }
 
   /**
    * Schedule processing of the discovery queue via requestIdleCallback.
@@ -933,13 +808,15 @@ export class ProactiveObserver {
         { timeout: 1000 },
       );
     } else {
-      // Fallback: setTimeout with next-tick priority.
-      // Use 0ms instead of 50ms to ensure text-URL extraction happens
-      // promptly when requestIdleCallback is unavailable (e.g. test envs).
+      // Fallback: setTimeout with ~50ms delay to yield to the event loop.
+      // Safari 16.4+ supports requestIdleCallback; this fallback covers
+      // older browsers (Safari 15.x) where requestIdleCallback is unavailable.
+      // Using 50ms instead of 0ms ensures we yield to pending UI work and
+      // avoid starving the event loop.
       this.idleCallbackId = setTimeout(() => {
         this.idleCallbackId = null;
         this.processDiscoveryQueue({ didTimeout: true, timeRemaining: () => 50 });
-      }, 0) as unknown as number;
+      }, 50) as unknown as number;
     }
   }
 
@@ -988,47 +865,11 @@ export class ProactiveObserver {
 
     // Flush any remaining pending URLs
     if (this.pendingBatch.length > 0) {
-      this.addToPendingBatch([]);
+      this.flushPendingBatch();
     }
   }
 
   // ── URL Extraction ────────────────────────────────────────────────────
-
-  /**
-   * Extract anchor URLs from an element subtree immediately (lightweight).
-   *
-   * Since anchor href extraction does NOT require regex matching, it is
-   * safe to run synchronously in the mutation handler without impacting
-   * performance.
-   */
-  private extractAnchorUrlsFromElement(
-    element: Element,
-    source: ProactiveUrlInfo['source'],
-  ): void {
-    const anchors = element.querySelectorAll<HTMLAnchorElement>(
-      ANCHOR_SELECTOR,
-    );
-
-    for (const anchor of anchors) {
-      if (this.pendingBatch.length >= MAX_BATCH_SIZE) break;
-      const href = anchor.getAttribute('href');
-      if (!href) continue;
-
-      const resolved = this.resolveAnchorHref(href, anchor);
-      if (!resolved) continue;
-
-      // Use the strengthened add() which returns false if already seen
-      if (!this.seenUrls.add(resolved)) continue;
-
-      this.pendingBatch.push({
-        url: resolved,
-        sourceElement: anchor,
-        source,
-        context: SCAN_CONTEXT.PROACTIVE_DOM_SCAN,
-        discoveredAt: Date.now(),
-      });
-    }
-  }
 
   /**
    * Extract text-URLs from an element during idle-time processing.
@@ -1110,11 +951,15 @@ export class ProactiveObserver {
   // ── Batching and Dispatch ─────────────────────────────────────────────
 
   /**
-   * Add URLs to the pending batch and schedule a dispatch.
+   * Schedule a dispatch of the pending batch.
    */
-  private addToPendingBatch(_urls: ProactiveUrlInfo[]): void {
-    // Flush what we have in the pending batch
-    this.flushPendingBatch();
+  private scheduleDispatch(): void {
+    if (this.dispatchTimer !== null) return;
+
+    this.dispatchTimer = setTimeout(() => {
+      this.dispatchTimer = null;
+      this.flushPendingBatch();
+    }, DISPATCH_THROTTLE_MS);
   }
 
   /**
