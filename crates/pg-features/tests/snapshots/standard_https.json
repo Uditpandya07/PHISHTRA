@@ -46,7 +46,12 @@
     "has_verify_in_path": false,
     "has_update_in_path": false,
     "has_password_in_path": false,
-    "has_token_in_query": false
+    "has_token_in_query": false,
+    "has_expected_path_keywords": true,
+    "has_domain_aligned_keywords": true,
+    "has_brand_domain_mismatch": false,
+    "mismatched_brand_count": 0,
+    "is_expected_behavior": true
   },
   "security": {
     "is_https": true,
