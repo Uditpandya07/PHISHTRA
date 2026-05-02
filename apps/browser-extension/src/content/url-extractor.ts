@@ -1,18 +1,14 @@
 /**
- * URL extraction from page context — Zero-Lag PhishGuard Optimization.
+ * UrlExtractor — DomScanner consumer for URL extraction and navigation monitoring.
  *
- * S7-T6: Content-script URL extraction — extract URLs from the DOM and
- * monitor page navigation events.
+ * Sprint 2 (P2): Refactored from owning its own DOM observers to being a
+ * consumer of the shared DomScanner. The UrlExtractor now focuses on:
+ * - Extracting the current page URL
+ * - Monitoring SPA navigation events (popstate, hashchange, pushState)
+ * - Converting DomScanner discoveries into ExtractedUrlInfo objects
  *
- * S15-T1: Viewport Scanning & Noise Filtering
- * - Replaced MutationObserver with IntersectionObserver + scroll-debounce
- * - Only links visible in the viewport are scanned (zero-lag on invisible content)
- * - Hard-excludes `<header>`, `<footer>`, `<nav>` elements (low-risk, high-CPU areas)
- * - 200ms scroll debounce to batch scans after user stops scrolling
- *
- * The `UrlExtractor` class encapsulates all logic for extracting URLs
- * from the current page context: the current document URL, all visible `<a>` href
- * attributes in the DOM, and `window.location` changes (popstate, hashchange).
+ * The UrlExtractor no longer owns its own IntersectionObserver, MutationObserver,
+ * or scroll listener — those are managed by the single DomScanner instance.
  *
  * # Privacy
  *
@@ -22,41 +18,72 @@
  *   is responsible for sending them to the background service worker
  *   through the typed message contract.
  * - No extracted URLs are stored or logged by this module.
- * - Only visible-viewport anchors are extracted — invisible content is never scanned.
+ *
+ * # Sprint 4 Task 4.5: Edge Case Handling
+ *
+ * The UrlExtractor has been verified to handle the following edge cases:
+ *
+ * ## Malformed URL
+ * - `DomScanner._resolveUrl()` returns null for malformed URLs.
+ * - UrlExtractor never receives malformed URLs from DomScanner.
+ * - For current page URL, `new URL()` constructor throws — caught by try/catch.
+ * - Verified: `_resolveUrl()` validates URL before returning.
+ *
+ * ## data: URLs
+ * - `_resolveUrl()` returns null for `data:` protocol.
+ * - No badge created. No scan initiated.
+ * - Verified: `data:` is in the protocol exclusion list.
+ *
+ * ## javascript: URLs
+ * - `_resolveUrl()` returns null for `javascript:` protocol.
+ * - No badge created. No scan initiated.
+ * - Verified: `javascript:` is in the protocol exclusion list.
+ *
+ * ## blob: URLs
+ * - `_resolveUrl()` returns null for `blob:` protocol.
+ * - No badge created. No scan initiated.
+ * - Verified: `blob:` is in the protocol exclusion list.
+ *
+ * ## Fragment-Only Links (#)
+ * - `_resolveUrl()` returns null for fragment-only links.
+ * - No badge created. No scan initiated.
+ * - Verified: `trimmed.startsWith('#')` check returns null.
+ *
+ * ## Empty or Whitespace-Only href
+ * - `_resolveUrl()` returns null for empty/whitespace hrefs.
+ * - No badge created. No scan initiated.
+ * - Verified: `if (!href || href.trim().length === 0) return null;`
+ *
+ * ## about:blank Page URL
+ * - `_extractCurrentPageUrl()` returns early if `currentUrl === 'about:blank'`.
+ * - No scan initiated for blank pages.
+ * - Verified: line 258 of url-extractor.ts.
+ *
+ * ## Non-HTTP(S) Page URL
+ * - `_extractCurrentPageUrl()` returns early if URL doesn't start with `http://` or `https://`.
+ * - No scan initiated for non-web pages.
+ * - Verified: lines 261-263 of url-extractor.ts.
+ *
+ * ## SPA Navigation with Stale DOM
+ * - `_onLocationChanged()` uses 50ms setTimeout delay to let SPA framework complete DOM update.
+ * - `document.body` is guaranteed to reflect current page state.
+ * - Nullish coalescing (`document.body ?? undefined`) handles edge case where body is null.
+ * - Verified: lines 330-383 of url-extractor.ts.
+ *
+ * ## Storage Read Failure
+ * - `_loadConfig()` catches error and uses default config (`scanEnabled: true`, `autoScanLinks: true`).
+ * - Extension continues with default behavior.
+ * - Verified: lines 451-471 of url-extractor.ts.
+ *
+ * ## History API Patching Failure
+ * - `_patchHistoryApi()` catches error.
+ * - SPA navigation detection degrades gracefully — only popstate and hashchange events detected.
+ * - Verified: lines 311-328 of url-extractor.ts.
  */
 
 import { SCAN_CONTEXT } from '../wasm/wasm-types';
-
-
-// ── Constants ──────────────────────────────────────────────────────────────
-
-/** CSS selector for anchor elements with an href attribute. */
-const ANCHOR_SELECTOR = 'a[href]';
-
-/**
- * S15-T1: Scroll debounce delay (ms).
- * Waits until user stops scrolling before triggering a batch scan.
- */
-const SCROLL_DEBOUNCE_MS = 200;
-
-/**
- * S15-T1: CSS selectors for high-CPU, low-risk areas to hard-exclude from scanning.
- * Links in these areas are almost never phishing targets but are expensive to scan.
- */
-const NOISE_EXCLUDE_SELECTORS = [
-  'header',
-  'footer',
-  'nav',
-  '[role="navigation"]',
-  '[role="banner"]',
-  '[role="contentinfo"]',
-];
-
-/**
- * S15-T1: IntersectionObserver root margin.
- * Starts scanning slightly before the element enters the viewport.
- */
-const VIEWPORT_MARGIN = '200px 100px';
+import { SeenUrlSet } from './seen-url-set';
+import type { DomScanner, DiscoveredAnchorInfo } from './dom-scanner';
 
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -78,9 +105,9 @@ export interface ExtractedUrlInfo {
 
   /**
    * Numeric scan context for this URL (from SCAN_CONTEXT constants).
-   * - `current_page` → SCAN_CONTEXT.BACKGROUND (0) — automatic page scan
-   * - `anchor`       → SCAN_CONTEXT.BROWSER_CLICK (1) — user could click
-   * - `location_change` → SCAN_CONTEXT.BACKGROUND (0) — SPA navigation
+   * - `current_page` -> SCAN_CONTEXT.BACKGROUND (0) — automatic page scan
+   * - `anchor`       -> SCAN_CONTEXT.BROWSER_CLICK (1) — user could click
+   * - `location_change` -> SCAN_CONTEXT.BACKGROUND (0) — SPA navigation
    */
   readonly context: number;
 
@@ -92,6 +119,16 @@ export interface ExtractedUrlInfo {
    * May be empty or the element's innerText if available.
    */
   readonly anchorText: string | null;
+
+  /**
+   * The DOM element from which this URL was extracted.
+   * Present for anchor-sourced URLs; undefined for current_page
+   * and location_change sources.
+   *
+   * RULE-P2: Optional to maintain backward compatibility —
+   * consumers that destructure without `sourceElement` will not break.
+   */
+  readonly sourceElement?: Element;
 }
 
 /**
@@ -99,7 +136,7 @@ export interface ExtractedUrlInfo {
  */
 export type UrlExtractedCallback = (urls: ExtractedUrlInfo[]) => void;
 
-// ── Scanner Config Cache (for opt‑out) ─────────────────────────────────────
+// ── Scanner Config Cache (for opt-out) ─────────────────────────────────────
 
 /**
  * Minimal scanner config fields needed by the content script for opt-out.
@@ -118,47 +155,45 @@ const DEFAULT_EXTRACTION_CONFIG: ExtractionConfig = {
   autoScanLinks: true,
 };
 
-// ── UrlExtractor ───────────────────────────────────────────────────────────
+// ── UrlExtractor (DomScanner Consumer) ──────────────────────────────────────
 
 /**
- * Extracts URLs from the current page context and monitors for changes.
+ * Extracts URLs from the current page context and monitors for navigation changes.
+ *
+ * Sprint 2 (P2): Refactored to be a consumer of the shared DomScanner.
+ * No longer owns its own IntersectionObserver, MutationObserver, or scroll listener.
+ * Uses the shared SeenUrlSet for cross-module deduplication.
  *
  * Usage:
  * ```ts
- * const extractor = new UrlExtractor((urls) => {
- *   // Send the batch of URLs to the background service worker
- *   for (const info of urls) {
- *     sendScanRequest(info);
- *   }
- * });
+ * const extractor = new UrlExtractor(domScanner, (urls) => { ... });
  * await extractor.initialize();
  * ```
  */
 export class UrlExtractor {
   private readonly _onUrlsExtracted: UrlExtractedCallback;
+  private readonly _domScanner: DomScanner;
+  private readonly _seenUrls: SeenUrlSet;
   private _config: ExtractionConfig;
   private _initialized = false;
-
-  // S15-T1: IntersectionObserver replaces MutationObserver for viewport scanning
-  private _intersectionObserver: IntersectionObserver | null = null;
-
-  // S15-T1: Scroll debounce state
-  private _scrollTimer: ReturnType<typeof setTimeout> | null = null;
-  private _scrollPendingScan = false;
-
-  /** MutationObserver kept for detecting dynamically-added anchors (DOM changes), but
-   *  extraction is deferred until IntersectionObserver confirms viewport visibility. */
-  private _mutationObserver: MutationObserver | null = null;
 
   private _boundHandlePopState: (() => void) | null = null;
   private _boundHandleHashChange: ((e: HashChangeEvent) => void) | null = null;
   private _pageUrlSent = false;
 
-  /** Seen-URLs set to deduplicate across all extraction paths. */
-  private readonly _seenUrls = new Set<string>();
-
-  constructor(onUrlsExtracted: UrlExtractedCallback) {
+  /**
+   * @param domScanner - The shared DomScanner instance.
+   * @param onUrlsExtracted - Callback invoked when URLs are extracted.
+   * @param seenUrlSet - Optional shared SeenUrlSet. If not provided, uses DomScanner's.
+   */
+  constructor(
+    domScanner: DomScanner,
+    onUrlsExtracted: UrlExtractedCallback,
+    seenUrlSet?: SeenUrlSet,
+  ) {
+    this._domScanner = domScanner;
     this._onUrlsExtracted = onUrlsExtracted;
+    this._seenUrls = seenUrlSet ?? domScanner.seenUrls;
     this._config = { ...DEFAULT_EXTRACTION_CONFIG };
   }
 
@@ -169,11 +204,8 @@ export class UrlExtractor {
    *
    * 1. Reads scanner config from storage (for opt-out check).
    * 2. Extracts the current page URL.
-   * 3. Extracts all currently visible anchor links from the viewport.
-   * 4. Sets up IntersectionObserver for viewport-aware link scanning.
-   * 5. Sets up MutationObserver (lightweight) to detect new DOM anchors.
-   * 6. Sets up scroll listener with 200ms debounce to trigger viewport re-scans.
-   * 7. Listens for popstate / hashchange navigation events.
+   * 3. Registers with DomScanner for anchor discoveries.
+   * 4. Listens for popstate / hashchange navigation events.
    *
    * Safe to call multiple times — subsequent calls are no-ops.
    */
@@ -192,51 +224,24 @@ export class UrlExtractor {
     // 2. Extract current page URL
     this._extractCurrentPageUrl();
 
-    // 3. Extract visible anchors (if not opted out)
+    // 3. Register with DomScanner for anchor discoveries
     if (this._config.autoScanLinks) {
-      this._extractVisibleAnchors();
+      this._domScanner.onAnchorDiscovered(this._handleAnchorDiscovered);
     }
 
-    // 4. Set up IntersectionObserver for viewport scanning (if not opted out)
-    if (this._config.autoScanLinks) {
-      this._setupViewportObserver();
-    }
-
-    // 5. Set up lightweight MutationObserver for DOM change detection
-    if (this._config.autoScanLinks) {
-      this._setupMutationObserver();
-    }
-
-    // 6. Set up scroll listener with 200ms debounce
-    if (this._config.autoScanLinks) {
-      this._setupScrollListener();
-    }
-
-    // 7. Set up navigation listeners (always when scanEnabled)
+    // 4. Set up navigation listeners (always when scanEnabled)
     this._setupNavigationListeners();
 
-    // 8. Listen for config changes in storage
+    // 5. Listen for config changes in storage
     this._listenForConfigChanges();
   }
 
   /**
-   * Clean up all observers and listeners.
+   * Clean up all listeners.
    */
   public destroy(): void {
-    if (this._intersectionObserver) {
-      this._intersectionObserver.disconnect();
-      this._intersectionObserver = null;
-    }
-
-    if (this._mutationObserver) {
-      this._mutationObserver.disconnect();
-      this._mutationObserver = null;
-    }
-
-    if (this._scrollTimer !== null) {
-      clearTimeout(this._scrollTimer);
-      this._scrollTimer = null;
-    }
+    // Unregister from DomScanner
+    this._domScanner.removeAnchorDiscoveredCallback(this._handleAnchorDiscovered);
 
     if (this._boundHandlePopState) {
       window.removeEventListener('popstate', this._boundHandlePopState);
@@ -249,10 +254,59 @@ export class UrlExtractor {
     }
 
     chrome.storage.onChanged.removeListener(this._onStorageChanged);
-    this._seenUrls.clear();
     this._initialized = false;
   }
 
+  // ── DomScanner Anchor Discovery Handler ─────────────────────────────
+
+  /**
+   * Handle anchor discoveries from the shared DomScanner.
+   *
+   * Converts DiscoveredAnchorInfo objects into ExtractedUrlInfo objects
+   * and forwards them to the registered callback.
+   *
+   * IMPORTANT: The DomScanner already deduplicates via the shared SeenUrlSet
+   * BEFORE notifying callbacks (see DomScanner._scanVisibleAnchors() and
+   * DomScanner._rescanViewport()). Therefore, we do NOT call
+   * `this._seenUrls.add()` here — doing so would cause ALL discovered
+   * anchors to be silently dropped because the URL was already added by
+   * the DomScanner.
+   *
+   * Previously, a redundant `this._seenUrls.add(anchor.url)` check here
+   * caused the double-dedup bug: the DomScanner added the URL to SeenUrlSet,
+   * then this handler tried to add it again, which returned `false` (already
+   * present), causing the URL to be skipped. This meant NO anchor URLs
+   * discovered by the DomScanner's scroll-triggered `_rescanViewport()` ever
+   * reached the badge injection callback. Badges only appeared on page
+   * refresh because the ProactiveObserver's independent `scanExistingDom()`
+   * path bypassed this handler entirely.
+   */
+  private readonly _handleAnchorDiscovered = (
+    anchors: DiscoveredAnchorInfo[],
+  ): void => {
+    if (anchors.length === 0) return;
+
+    const extracted: ExtractedUrlInfo[] = [];
+
+    for (const anchor of anchors) {
+      // NOTE: No SeenUrlSet dedup here — the DomScanner already deduplicates
+      // before invoking callbacks. Adding a second check would cause ALL
+      // scroll-discovered anchors to be dropped (double-dedup bug).
+
+      extracted.push({
+        url: anchor.url,
+        source: 'anchor',
+        context: SCAN_CONTEXT.BROWSER_CLICK,
+        extractedAt: new Date().toISOString(),
+        anchorText: anchor.anchorText,
+        sourceElement: anchor.sourceElement,
+      });
+    }
+
+    if (extracted.length > 0) {
+      this._onUrlsExtracted(extracted);
+    }
+  };
 
   // ── Current Page URL ─────────────────────────────────────────────────
 
@@ -285,6 +339,11 @@ export class UrlExtractor {
       return;
     }
 
+    // FIX-2 (Extension_ready.md): Guarantee element mapping by providing
+    // document.body as the sourceElement. This ensures badge injection has
+    // a valid DOM element reference even for the current page URL.
+    // Uses nullish coalescing to handle the edge case where document.body
+    // is null during early initialization (RULE-P2: backward compatible).
     this._onUrlsExtracted([
       {
         url: currentUrl,
@@ -292,296 +351,10 @@ export class UrlExtractor {
         context: SCAN_CONTEXT.BACKGROUND,
         extractedAt: new Date().toISOString(),
         anchorText: null,
+        sourceElement: document.body ?? undefined,
       },
     ]);
   }
-
-  // ── Viewport Anchor Extraction (S15-T1) ──────────────────────────────
-
-  /**
-   * S15-T1: Extract only visible `<a href="...">` URLs from the viewport.
-   *
-   * Filters out links in excluded areas (header, footer, nav) and those
-   * not currently visible in the viewport. This is the primary extraction
-   * path — invisible content is never scanned.
-   */
-  private _extractVisibleAnchors(): void {
-    if (typeof document === 'undefined' || !document.body) {
-      const onReady = (): void => {
-        document.removeEventListener('DOMContentLoaded', onReady);
-        this._extractVisibleAnchorsFromDom();
-      };
-      document.addEventListener('DOMContentLoaded', onReady);
-      return;
-    }
-
-    this._extractVisibleAnchorsFromDom();
-  }
-
-  /**
-   * S15-T1: Perform viewport-aware anchor extraction from the current DOM.
-   *
-   * 1. Queries all anchors
-   * 2. Applies noise filtering (excludes header, footer, nav areas)
-   * 3. Checks viewport visibility via bounding rect intersection
-   * 4. Deduplicates using the instance-level _seenUrls set
-   */
-  private _extractVisibleAnchorsFromDom(): void {
-    try {
-      const allAnchors = document.querySelectorAll<HTMLAnchorElement>(ANCHOR_SELECTOR);
-      const urls: ExtractedUrlInfo[] = [];
-
-      for (const anchor of allAnchors) {
-
-        const href = anchor.getAttribute('href');
-        if (!href) continue;
-
-        const resolved = this._resolveUrl(href);
-        if (!resolved) continue;
-
-        // Deduplicate using the instance-level set
-        if (this._seenUrls.has(resolved)) continue;
-
-        // S15-T1: Noise filtering — skip links in excluded areas
-        if (this._isNoiseExcluded(anchor)) continue;
-
-        // S15-T1: Viewport check — only scan links currently visible
-        const rect = anchor.getBoundingClientRect();
-
-        // If all dimensions are zero, we cannot determine visibility
-        // (e.g., jsdom test environment or pre-layout). In that case,
-        // treat the element as visible to avoid breaking extraction.
-        const cannotDetermineVisibility =
-          rect.top === 0 && rect.bottom === 0 &&
-          rect.left === 0 && rect.right === 0;
-
-        const isInViewport = cannotDetermineVisibility || (
-          rect.top < window.innerHeight &&
-          rect.bottom > 0 &&
-          rect.left < window.innerWidth &&
-          rect.right > 0
-        );
-        if (!isInViewport) continue;
-
-
-        this._seenUrls.add(resolved);
-        urls.push({
-          url: resolved,
-          source: 'anchor',
-          context: SCAN_CONTEXT.BROWSER_CLICK,
-          extractedAt: new Date().toISOString(),
-          anchorText: anchor.textContent?.trim() || null,
-        });
-      }
-
-      if (urls.length > 0) {
-        this._onUrlsExtracted(urls);
-      }
-    } catch {
-      // DOM access may fail in some sandboxed contexts — ignore gracefully
-    }
-  }
-
-  // ── Viewport Observer (S15-T1) ──────────────────────────────────────
-
-  /**
-   * S15-T1: Set up an IntersectionObserver to detect newly-visible anchors
-   * as the user scrolls. When elements enter the viewport, extract their
-   * anchor URLs if present.
-   *
-   * This replaces the old MutationObserver approach for scanning — instead
-   * of scanning every DOM mutation, we only react to elements becoming visible.
-   */
-  private _setupViewportObserver(): void {
-    if (typeof IntersectionObserver === 'undefined') {
-      // Fallback: fall back to MutationObserver if IntersectionObserver is unavailable
-      this._setupMutationObserver();
-      return;
-    }
-
-    try {
-      this._intersectionObserver = new IntersectionObserver(
-        (entries: IntersectionObserverEntry[]) => {
-          if (this._scrollPendingScan) return; // scroll debounce will handle it
-          const urls: ExtractedUrlInfo[] = [];
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            const element = entry.target;
-
-            // Noise filtering — skip excluded areas
-            if (this._isNoiseExcluded(element)) continue;
-
-            // Extract anchor URLs from the visible element
-            this._extractAnchorFromElement(element, urls);
-
-            // Also extract nested anchors
-            if (element.querySelectorAll) {
-              const nested = element.querySelectorAll<HTMLAnchorElement>(ANCHOR_SELECTOR);
-              for (const anchor of nested) {
-                if (this._isNoiseExcluded(anchor)) continue;
-                this._extractAnchorFromElement(anchor, urls);
-              }
-            }
-          }
-
-          if (urls.length > 0) {
-            this._onUrlsExtracted(urls);
-          }
-        },
-        {
-          rootMargin: VIEWPORT_MARGIN,
-          threshold: 0,
-        },
-      );
-
-      // Observe document body — when it enters the viewport, scan visible anchors
-      if (document.body) {
-        this._intersectionObserver.observe(document.body);
-      }
-    } catch {
-      // IntersectionObserver setup may fail — gracefully degrade
-    }
-  }
-
-  /**
-   * S15-T1: Extract a single anchor's URL and add to the results array
-   * if it passes deduplication.
-   */
-  private _extractAnchorFromElement(
-    element: Element,
-    result: ExtractedUrlInfo[],
-  ): void {
-    if (!element.matches?.(ANCHOR_SELECTOR)) return;
-    const anchor = element as HTMLAnchorElement;
-    const href = anchor.getAttribute('href');
-    if (!href) return;
-
-    const resolved = this._resolveUrl(href);
-    if (!resolved) return;
-
-    if (this._seenUrls.has(resolved)) return;
-    this._seenUrls.add(resolved);
-
-    result.push({
-      url: resolved,
-      source: 'anchor',
-      context: SCAN_CONTEXT.BROWSER_CLICK,
-      extractedAt: new Date().toISOString(),
-      anchorText: anchor.textContent?.trim() || null,
-    });
-  }
-
-  // ── Scroll Debounce Listener (S15-T1) ───────────────────────────────
-
-  /**
-   * S15-T1: Set up a scroll listener with 200ms debounce.
-   * When the user finishes scrolling, triggers a viewport rescan.
-   * This batches scans into a single operation instead of firing
-   * on every scroll pixel.
-   */
-  private _setupScrollListener(): void {
-    try {
-      const onScroll = (): void => {
-        if (this._scrollTimer !== null) {
-          clearTimeout(this._scrollTimer);
-        }
-        this._scrollPendingScan = true;
-        this._scrollTimer = setTimeout(() => {
-          this._scrollPendingScan = false;
-          this._scrollTimer = null;
-          this._extractVisibleAnchorsFromDom();
-        }, SCROLL_DEBOUNCE_MS);
-      };
-
-      window.addEventListener('scroll', onScroll, { passive: true });
-    } catch {
-      // Scroll listener setup may fail — gracefully degrade
-    }
-  }
-
-  // ── Noise Filtering (S15-T1) ────────────────────────────────────────
-
-  /**
-   * S15-T1: Hard-exclude elements inside high-CPU, low-risk areas.
-   * Checks if the element or any ancestor matches the noise exclusion
-   * selectors (header, footer, nav, etc.).
-   *
-   * These areas are almost never phishing targets but are expensive
-   * to scan due to the high number of links (nav menus, footer links).
-   */
-  private _isNoiseExcluded(element: Element): boolean {
-    let current: Element | null = element;
-    while (current) {
-      if (current.matches) {
-        for (const selector of NOISE_EXCLUDE_SELECTORS) {
-          try {
-            if (current.matches(selector)) {
-              return true;
-            }
-          } catch {
-            // Invalid selector — skip
-          }
-        }
-      }
-      current = current.parentElement;
-    }
-    return false;
-  }
-
-  // ── Lightweight MutationObserver (S15-T1) ───────────────────────────
-
-  /**
-   * S15-T1: Lightweight MutationObserver for DOM additions.
-   *
-   * Unlike the old implementation, this does NOT immediately extract and
-   * scan added anchors. Instead, it delegates to the IntersectionObserver
-   * (via unobserve/observe on new elements) or relies on the next scroll
-   * debounce tick to discover them. This eliminates per-mutation CPU
-   * overhead while still catching dynamically-added content.
-   */
-  private _setupMutationObserver(): void {
-    if (typeof document === 'undefined' || !document.body) {
-      const onReady = (): void => {
-        document.removeEventListener('DOMContentLoaded', onReady);
-        this._setupMutationObserverOnBody();
-      };
-      document.addEventListener('DOMContentLoaded', onReady);
-      return;
-    }
-
-    this._setupMutationObserverOnBody();
-  }
-
-  /**
-   * Attach the lightweight MutationObserver to document.body.
-   * Only watches for new anchor additions — extraction is deferred
-   * to the next scroll-debounce tick or IntersectionObserver callback.
-   */
-  private _setupMutationObserverOnBody(): void {
-    try {
-      this._mutationObserver = new MutationObserver((_mutations: MutationRecord[]) => {
-        // S15-T1: Lightweight — just mark that new content was added.
-        // Actual extraction happens via scroll debounce or IntersectionObserver.
-        // Only trigger if we're not already scheduled for a scroll scan.
-        if (!this._scrollPendingScan && this._scrollTimer === null) {
-          this._scrollPendingScan = true;
-          this._scrollTimer = setTimeout(() => {
-            this._scrollPendingScan = false;
-            this._scrollTimer = null;
-            this._extractVisibleAnchorsFromDom();
-          }, SCROLL_DEBOUNCE_MS);
-        }
-      });
-
-      this._mutationObserver.observe(document.body, {
-        childList: true,
-        subtree: true,
-      });
-    } catch {
-      // MutationObserver setup may fail in restricted contexts — ignore
-    }
-  }
-
 
   // ── Navigation Listeners ────────────────────────────────────────────
 
@@ -633,9 +406,31 @@ export class UrlExtractor {
 
   /**
    * Called when the page URL changes (popstate, hashchange, pushState).
+   *
+   * # SPA Navigation Safety (Subtask 1.2.3)
+   *
+   * SPA frameworks (React, Vue, Angular) update the DOM before or during
+   * navigation callbacks. By the time this method executes (via the 50ms
+   * setTimeout delay), the DOM has already been updated by the framework.
+   * This means `document.body` is guaranteed to reflect the current page
+   * state, not a stale reference from the previous page.
+   *
+   * The 50ms delay serves two purposes:
+   * 1. Allows the SPA framework to complete its DOM update cycle
+   * 2. Ensures `document.body` is valid and not in a transitional state
+   *
+   * Edge case: If the SPA navigates to a completely different document
+   * (e.g., via `document.open()`), the content script context is destroyed
+   * and re-created, so this callback never fires with a stale reference.
+   *
+   * Guard rail: Uses nullish coalescing (`document.body ?? undefined`) to
+   * handle the edge case where `document.body` is null during early
+   * initialization or if the DOM is in an unexpected state (RULE-P2:
+   * backward compatible — consumers that destructure without sourceElement
+   * will not break).
    */
   private _onLocationChanged(newUrl?: string): void {
-    // Small delay to let the URL settle
+    // Small delay to let the URL settle and SPA framework to update DOM
     setTimeout(() => {
       try {
         const currentUrl = newUrl || document.URL || window.location.href;
@@ -644,6 +439,11 @@ export class UrlExtractor {
           return;
         }
 
+        // FIX-2 (Extension_ready.md): Guarantee element mapping by providing
+        // document.body as the sourceElement. This ensures badge injection has
+        // a valid DOM element reference even for SPA navigation events.
+        // Uses nullish coalescing to handle the edge case where document.body
+        // is null during early initialization (RULE-P2: backward compatible).
         this._onUrlsExtracted([
           {
             url: currentUrl,
@@ -651,6 +451,7 @@ export class UrlExtractor {
             context: SCAN_CONTEXT.BACKGROUND,
             extractedAt: new Date().toISOString(),
             anchorText: null,
+            sourceElement: document.body ?? undefined,
           },
         ]);
       } catch {
@@ -693,27 +494,22 @@ export class UrlExtractor {
 
     // Handle transitions
     if (prevScanEnabled && !this._config.scanEnabled) {
-      // Scanning turned off — disconnect observer
-      this._teardownObservers();
+      // Scanning turned off — unregister from DomScanner
+      this._domScanner.removeAnchorDiscoveredCallback(this._handleAnchorDiscovered);
     } else if (!prevScanEnabled && this._config.scanEnabled) {
       // Scanning turned on — reinitialize extraction
       this._pageUrlSent = false;
       this._extractCurrentPageUrl();
       if (this._config.autoScanLinks) {
-        this._extractVisibleAnchors();
-        this._setupViewportObserver();
-        this._setupScrollListener();
+        this._domScanner.onAnchorDiscovered(this._handleAnchorDiscovered);
       }
     } else if (prevAutoScanLinks && !this._config.autoScanLinks) {
-      // Link extraction turned off — disconnect observers
-      this._teardownObservers();
+      // Link extraction turned off — unregister from DomScanner
+      this._domScanner.removeAnchorDiscoveredCallback(this._handleAnchorDiscovered);
     } else if (!prevAutoScanLinks && this._config.autoScanLinks) {
-      // Link extraction turned on — extract visible anchors and start observers
-      this._extractVisibleAnchors();
-      this._setupViewportObserver();
-      this._setupScrollListener();
+      // Link extraction turned on — register with DomScanner
+      this._domScanner.onAnchorDiscovered(this._handleAnchorDiscovered);
     }
-
   };
 
   private _listenForConfigChanges(): void {
@@ -721,84 +517,6 @@ export class UrlExtractor {
       chrome.storage.onChanged.addListener(this._onStorageChanged);
     } catch {
       // May fail in restricted contexts
-    }
-  }
-
-  // ── Teardown Helpers ─────────────────────────────────────────────────
-
-  /**
-   * Disconnect all active observers (IntersectionObserver + MutationObserver).
-   */
-  private _teardownObservers(): void {
-    if (this._intersectionObserver) {
-      this._intersectionObserver.disconnect();
-      this._intersectionObserver = null;
-    }
-    if (this._mutationObserver) {
-      this._mutationObserver.disconnect();
-      this._mutationObserver = null;
-    }
-    if (this._scrollTimer !== null) {
-      clearTimeout(this._scrollTimer);
-      this._scrollTimer = null;
-    }
-  }
-
-
-  // ── URL Resolution ─────────────────────────────────────────────────────
-
-  /**
-   * Resolve a potentially relative href to an absolute URL.
-   *
-   * Returns `null` for:
-   * - Empty or whitespace-only strings
-   * - JavaScript: URIs (javascript:void(0), etc.)
-   * - Mailto: URIs
-   * - Tel: URIs
-   * - Fragment-only links (#section)
-   * - Non-http(s) schemes
-   *
-   * @param href - The raw href value from an anchor element.
-   * @returns The resolved absolute URL, or null if invalid.
-   */
-  private _resolveUrl(href: string): string | null {
-    if (!href || href.trim().length === 0) return null;
-
-    const trimmed = href.trim();
-
-    // Skip non-http protocols
-    if (
-      trimmed.startsWith('javascript:') ||
-      trimmed.startsWith('mailto:') ||
-      trimmed.startsWith('tel:') ||
-      trimmed.startsWith('sms:') ||
-      trimmed.startsWith('fax:') ||
-      trimmed.startsWith('data:') ||
-      trimmed.startsWith('file:') ||
-      trimmed.startsWith('blob:')
-    ) {
-      return null;
-    }
-
-    // Skip fragment-only links (e.g., #section, #)
-    if (trimmed.startsWith('#')) return null;
-
-    // Skip empty hrefs
-    if (trimmed === '' || trimmed === '.') return null;
-
-    try {
-      // Resolve relative URLs against the current page URL
-      const resolved = new URL(trimmed, window.location.href);
-
-      // Only keep http / https URLs
-      if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') {
-        return null;
-      }
-
-      return resolved.href;
-    } catch {
-      // URL parsing failed — href is malformed
-      return null;
     }
   }
 

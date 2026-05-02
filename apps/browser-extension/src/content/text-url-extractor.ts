@@ -53,6 +53,20 @@
  */
 const URL_PATTERN = /https?:\/\/[^\s<>"']+/gi;
 
+/**
+ * Additional pattern for "naked" URLs without a scheme prefix.
+ *
+ * These are common in phishing emails where the sender deliberately omits
+ * the scheme to bypass URL detection. Examples:
+ *   "www.p@ypal.com" — credential abuse with @ replacing .
+ *   "www.evil.com/login" — standard domain without scheme
+ *
+ * This pattern matches strings starting with "www." followed by domain-like
+ * content. It is intentionally broad and relies on the caller to filter
+ * via `containsCredentialAbuse()` or `looksLikeDomain()`.
+ */
+const NAKED_URL_PATTERN = /(?:www\.)[^\s<>"']+\.[^\s<>"']{2,}/gi;
+
 // ── Public API ─────────────────────────────────────────────────────────────
 
 /**
@@ -61,6 +75,10 @@ const URL_PATTERN = /https?:\/\/[^\s<>"']+/gi;
  * This is the primary entry point. It applies the URL regex and returns
  * an array of matched URL strings (preserving case from the original text).
  *
+ * Also matches "naked" URLs (without http:// or https:// scheme) that
+ * contain credential abuse indicators like `@` in place of `.` — a common
+ * phishing technique.
+ *
  * @param text - The raw text content to scan, e.g., from a DOM text node.
  * @returns A (possibly empty) array of matched URL strings.
  *
@@ -68,6 +86,9 @@ const URL_PATTERN = /https?:\/\/[^\s<>"']+/gi;
  * ```ts
  * extractTextUrls("Visit https://evil.com now");
  * // Returns: ["https://evil.com"]
+ *
+ * extractTextUrls("Click www.p@ypal.com to login");
+ * // Returns: ["www.p@ypal.com"]
  * ```
  */
 export function extractTextUrls(text: string): string[] {
@@ -75,14 +96,29 @@ export function extractTextUrls(text: string): string[] {
     return [];
   }
 
-  const matches = text.match(URL_PATTERN);
-  if (!matches) {
-    return [];
+  const results: string[] = [];
+
+  // Match explicit http/https URLs
+  const explicitMatches = text.match(URL_PATTERN);
+  if (explicitMatches) {
+    results.push(...explicitMatches.filter(isWebUrl).map(stripTrailingPunctuation));
   }
 
-  // Filter out non-web schemes that the regex might have caught,
-  // then strip trailing punctuation that is not part of the URL
-  return matches.filter(isWebUrl).map(stripTrailingPunctuation);
+  // Match naked URLs (no scheme) — these may include @ in place of .
+  // Only match if they look like domain names with potential credential abuse
+  const nakedMatches = text.match(NAKED_URL_PATTERN);
+  if (nakedMatches) {
+    for (const match of nakedMatches) {
+      const cleaned = stripTrailingPunctuation(match);
+      // Only include if it contains @ (credential abuse indicator)
+      // or if it's a known TLD pattern
+      if (cleaned.includes('@') || looksLikeDomain(cleaned)) {
+        results.push(cleaned);
+      }
+    }
+  }
+
+  return results;
 }
 
 /**
@@ -129,4 +165,19 @@ function stripTrailingPunctuation(url: string): string {
     return url; // couldn't be a real URL, return original
   }
   return stripped;
+}
+
+/**
+ * Check whether a string looks like a domain name with a valid TLD.
+ *
+ * Used to filter naked URL matches (without scheme) to ensure we only
+ * extract strings that are likely to be actual domain names.
+ *
+ * @param text - The string to check.
+ * @returns True if the string has at least two dot-separated parts and
+ *          the last part (TLD) is at least 2 characters long.
+ */
+function looksLikeDomain(text: string): boolean {
+  const parts = text.split('.');
+  return parts.length >= 2 && parts[parts.length - 1]!.length >= 2;
 }
