@@ -9,6 +9,7 @@
 //! - Urgency-inducing keywords (urgent, alert, suspend, etc.)
 //! - Credential-related keywords (password, token, session, etc.)
 
+use crate::brands;
 use crate::models::TokenFeatures;
 use pg_url::models::NormalizedUrl;
 use std::collections::BTreeSet;
@@ -324,6 +325,49 @@ pub fn extract_token_features(url: &NormalizedUrl) -> TokenFeatures {
         || is_token_boundary_match(&query_lower, "apikey")
         || is_token_boundary_match(&query_lower, "secret");
 
+    // ── Phase 1: Context-aware token scoring ──────────────────────────────
+    // Check if path keywords are expected for this domain type
+    let all_path_keywords: Vec<String> = security_keywords_path
+        .iter()
+        .chain(financial_keywords_path.iter())
+        .chain(urgency_keywords_path.iter())
+        .cloned()
+        .collect();
+
+    let all_host_keywords: Vec<String> = security_keywords_host
+        .iter()
+        .chain(financial_keywords_host.iter())
+        .chain(urgency_keywords_host.iter())
+        .cloned()
+        .collect();
+
+    let registrable_domain = url.domain_info.registrable_domain.as_deref();
+
+    // Check brand impersonation
+    let brand_check = brands::check_brand_impersonation(&host_lower, registrable_domain);
+
+    // Check if path keywords are expected for this domain type
+    let has_expected_path_keywords = brands::are_path_keywords_expected(
+        &host_lower,
+        registrable_domain,
+        &all_path_keywords,
+    );
+
+    // Check if host keywords align with the registrable domain
+    let has_domain_aligned_keywords = brands::are_host_keywords_aligned(
+        &host_lower,
+        registrable_domain,
+        &all_host_keywords,
+    );
+
+    // Check if overall behavior is expected (legitimate)
+    let is_expected_behavior = brands::is_expected_behavior(
+        &host_lower,
+        registrable_domain,
+        &all_host_keywords,
+        &all_path_keywords,
+    );
+
     TokenFeatures {
         security_keywords_host,
         financial_keywords_host,
@@ -340,6 +384,11 @@ pub fn extract_token_features(url: &NormalizedUrl) -> TokenFeatures {
         has_update_in_path,
         has_password_in_path,
         has_token_in_query,
+        has_expected_path_keywords,
+        has_domain_aligned_keywords,
+        has_brand_domain_mismatch: brand_check.is_impersonation,
+        mismatched_brand_count: brand_check.mismatched_brands.len(),
+        is_expected_behavior,
     }
 }
 

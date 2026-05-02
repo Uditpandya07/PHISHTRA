@@ -21,6 +21,7 @@
 //! - No sensitive query parameter values are leaked in debug output.
 //! - All extraction is deterministic and local-only.
 
+pub mod brands;
 pub mod context;
 pub mod domain;
 pub mod homograph;

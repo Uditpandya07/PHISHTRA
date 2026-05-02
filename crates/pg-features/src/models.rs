@@ -177,6 +177,22 @@ pub struct TokenFeatures {
     pub has_password_in_path: bool,
     /// Whether "token" or "session" appears in query.
     pub has_token_in_query: bool,
+    // ── Phase 1: Context-aware token scoring fields ──────────────────────
+    /// Whether path keywords are expected given the domain type.
+    /// For example, "login" on a banking domain is expected and less suspicious.
+    pub has_expected_path_keywords: bool,
+    /// Whether the host contains brand keywords that match the registrable domain.
+    /// For example, "bank" in "examplebank.com" is expected.
+    pub has_domain_aligned_keywords: bool,
+    /// Whether there is a mismatch between brand keywords in host and the
+    /// actual registrable domain. E.g., "paypal" in host but domain is "attacker.test".
+    pub has_brand_domain_mismatch: bool,
+    /// The number of distinct brand names detected in the host that do NOT
+    /// match the registrable domain. Higher = more suspicious.
+    pub mismatched_brand_count: usize,
+    /// Whether the URL path contains only common/expected patterns like
+    /// /login, /signin, /verify on a domain that matches those keywords.
+    pub is_expected_behavior: bool,
 }
 
 impl Default for TokenFeatures {
@@ -197,6 +213,11 @@ impl Default for TokenFeatures {
             has_update_in_path: false,
             has_password_in_path: false,
             has_token_in_query: false,
+            has_expected_path_keywords: false,
+            has_domain_aligned_keywords: false,
+            has_brand_domain_mismatch: false,
+            mismatched_brand_count: 0,
+            is_expected_behavior: false,
         }
     }
 }
