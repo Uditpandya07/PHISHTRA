@@ -852,13 +852,42 @@ export class NavigationInterceptor {
       description: s.description,
     }));
 
-    // Build a human-readable explanation from the reasons
+    // Build a human-readable explanation from the reasons,
+    // falling back to signal descriptions, then to a risk-level-based default.
     let explanation: string | null = null;
-    if (decision.reasons.length > 0) {
-      explanation = decision.reasons
-        .map((r) => r.description)
+    const reasonsText = decision.reasons
+      .map((r) => r.description)
+      .filter(Boolean)
+      .join('; ');
+    if (reasonsText) {
+      explanation = reasonsText;
+    } else {
+      const signalDescriptions = decision.matched_signals
+        .map((s) => s.description)
         .filter(Boolean)
         .join('; ');
+      if (signalDescriptions) {
+        explanation = signalDescriptions;
+      } else {
+        const level = String(decision.risk_level);
+        switch (level) {
+          case 'Critical':
+            explanation = 'This URL has been identified as a critical phishing threat. It exhibits strong indicators of a malicious site designed to steal sensitive information. Do not proceed.';
+            break;
+          case 'High':
+            explanation = 'This URL shows strong signs of being a phishing or malicious site. It is highly recommended that you do not visit this page.';
+            break;
+          case 'Medium':
+            explanation = 'This URL displays some suspicious characteristics. Please review carefully before proceeding.';
+            break;
+          case 'Low':
+            explanation = 'This URL has minor suspicious indicators but appears generally safe.';
+            break;
+          default:
+            explanation = 'This URL has been flagged by the PhishGuard security scanner. Please exercise caution.';
+            break;
+        }
+      }
     }
 
     return {
