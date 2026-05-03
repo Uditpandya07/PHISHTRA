@@ -8,6 +8,12 @@
  * S6_75-T5, T6, T7, T8: License enforcement, activation, regeneration, and UI indicators.
  */
 
+/**
+ * Build-time global injected by esbuild's `define` option.
+ * Declared here for strict TypeScript compatibility.
+ */
+declare const LICENSING_SERVICE_URL_BUILD: string | undefined;
+
 // ── License State ──────────────────────────────────────────────────────────
 
 export enum LicenseState {
@@ -75,6 +81,15 @@ export interface LicenseValidationResult {
   readonly days_remaining: number;
   readonly product_tier: string | null;
   readonly message: string;
+  /**
+   * Whether the license/trial is currently valid.
+   *
+   * This field is populated by the backend's ValidateLicenseResponse.valid
+   * field. When false, the message field contains the reason for invalidity.
+   * Defaults to true for locally-derived results (e.g., trial state) where
+   * the server was not contacted.
+   */
+  readonly valid?: boolean;
 }
 
 // ── Activation / Regeneration Results ──────────────────────────────────────
@@ -94,6 +109,40 @@ export interface RegenerateResult {
   readonly message: string;
 }
 
+// ── L2.3: Trial API Types ──────────────────────────────────────────────────
+
+/**
+ * L2.3.1: Response from POST /api/v1/trials/start.
+ *
+ * The server creates a trial record and returns a signed JWT token
+ * that the extension stores locally for subsequent validation.
+ */
+export interface TrialStartResponse {
+  /** Signed JWT token encoding the trial start/end dates and device fingerprint. */
+  readonly trial_token: string;
+  /** ISO-8601 timestamp of when the trial expires. */
+  readonly expires_at: string;
+  /** Number of days remaining in the trial period. */
+  readonly days_remaining: number;
+}
+
+/**
+ * L2.3.1: Response from POST /api/v1/trials/validate.
+ *
+ * The server validates the signed JWT token and returns the current
+ * trial state.
+ */
+export interface TrialValidateResponse {
+  /** Whether the trial token is valid and not expired. */
+  readonly valid: boolean;
+  /** Number of days remaining in the trial period. */
+  readonly days_remaining: number;
+  /** Current trial state: "trial_active" or "trial_expired". */
+  readonly state: 'trial_active' | 'trial_expired';
+  /** Human-readable message describing the trial state. */
+  readonly message: string;
+}
+
 // ── Storage keys ───────────────────────────────────────────────────────────
 
 export const LICENSE_STORAGE_KEYS = {
@@ -102,10 +151,46 @@ export const LICENSE_STORAGE_KEYS = {
   CACHED_RESULT: 'phishguard_license_cached_result',
   CACHE_TIMESTAMP: 'phishguard_license_cache_timestamp',
   DEVICE_FINGERPRINT: 'phishguard_device_fingerprint',
+  /** L2.3.1: Signed JWT token returned by the server-side trial start endpoint. */
+  TRIAL_TOKEN: 'phishguard_trial_token',
+  /** L2.3.1: Local trial start timestamp (fallback when server is unreachable). */
+  TRIAL_START: 'phishguard_trial_start',
+  /** L2.3.1: HMAC signature of the local trial start timestamp (tamper-resistant). */
+  TRIAL_START_SIG: 'phishguard_trial_start_sig',
+  /** L2.3.1: HMAC signing key used to protect the local trial timestamp. */
+  TRIAL_HMAC_KEY: 'phishguard_trial_hmac_key',
+  /**
+   * L2.4.4: Flag indicating that a trial was ever started on this device.
+   *
+   * Used to distinguish between "first offline launch" (no trial ever started)
+   * and "tampered timestamp" (trial was started but HMAC verification failed).
+   * When this flag is true but getVerifiedTrialStart() returns null, the trial
+   * is treated as expired (L2.4.4).
+   */
+  TRIAL_STARTED: 'phishguard_trial_started',
 } as const;
+
 
 /** Default TTL for cached validation (1 hour in milliseconds). */
 export const CACHE_TTL_MS = 60 * 60 * 1000;
 
-/** Licensing service base URL. */
-export const LICENSING_SERVICE_URL = 'https://license.phishguard.dev';
+/**
+ * Licensing service base URL.
+ *
+ * This value is replaced at build time by esbuild's `define` option.
+ * - Development: defaults to empty (no licensing server)
+ * - Production: set via `LICENSING_SERVICE_URL` env variable at build time
+ *
+ * To override at build time:
+ *   LICENSING_SERVICE_URL=https://your-server.com npm run build
+ *
+ * NOTE: Temporarily set to empty string to prevent the browser from
+ * showing an HTTP Basic Authentication dialog when no licensing server
+ * is running on localhost:8080.
+ */
+export const LICENSING_SERVICE_URL: string =
+  (typeof LICENSING_SERVICE_URL_BUILD !== 'undefined'
+    ? LICENSING_SERVICE_URL_BUILD
+    : '');
+
+
