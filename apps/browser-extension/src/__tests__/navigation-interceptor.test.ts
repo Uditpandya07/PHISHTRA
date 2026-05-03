@@ -33,7 +33,7 @@ import {
 } from '../shared/navigation-storage';
 import type { PendingNavigation } from '../shared/navigation-storage';
 import { loadUserRules } from '../storage/user-rules';
-import { initWasm, resetWasmState } from '../wasm/wasm-loader';
+import { initWasm } from '../wasm/wasm-loader';
 
 // NOTE: No vi.mock('wasm-glue') needed here.
 // The vitest resolve.alias maps 'wasm-glue' to pg_core.mock.js,
