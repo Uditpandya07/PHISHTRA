@@ -65,6 +65,7 @@ def _license_to_response(lic: License) -> LicenseResponse:
         days_remaining=lic.days_remaining(),
         regeneration_count=lic.regeneration_count,
         regeneration_limit=lic.regeneration_limit,
+        notes=lic.notes,
         created_at=lic.created_at,
     )
 
@@ -88,6 +89,7 @@ async def generate_license(
         product_tier=req.product_tier.value,
         status="active",
         payment_txn_id=req.payment_txn_id,
+        notes=req.notes,
     )
     session.add(lic)
     await session.flush()
