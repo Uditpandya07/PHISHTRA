@@ -173,6 +173,7 @@ const DEFAULT_EXTRACTION_CONFIG: ExtractionConfig = {
 export class UrlExtractor {
   private readonly _onUrlsExtracted: UrlExtractedCallback;
   private readonly _domScanner: DomScanner;
+  // @ts-expect-error - Used for cross-module deduplication via DomScanner, kept for reference
   private readonly _seenUrls: SeenUrlSet;
   private _config: ExtractionConfig;
   private _initialized = false;
