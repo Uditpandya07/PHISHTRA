@@ -10,9 +10,11 @@ Privacy invariant:
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from pathlib import Path
 
 import uvicorn
-from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -30,10 +32,7 @@ from src.routes.analytics import router as analytics_router
 from src.routes.health import router as health_router
 from src.routes.licenses import router as licenses_router
 from src.routes.payment import router as payment_router
-
-
-
-
+from src.routes.trials import router as trials_router
 
 # ── Logging ────────────────────────────────────────────────────────────────
 
@@ -42,6 +41,20 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+
+# ── Lifespan ───────────────────────────────────────────────────────────────
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    """Initialize and clean up resources on application startup/shutdown."""
+    logger.info("Initializing database...")
+    await init_db()
+    logger.info("Database initialized successfully")
+    yield
+    logger.info("Shutting down licensing service")
+
 
 # ── App ────────────────────────────────────────────────────────────────────
 
@@ -60,6 +73,7 @@ app = FastAPI(
         "name": "PhishGuard AI",
         "url": "https://phishguard.example.com",
     },
+    lifespan=lifespan,
 )
 
 # ── Middleware ──────────────────────────────────────────────────────────────
@@ -76,18 +90,6 @@ app.add_middleware(SlowAPIMiddleware)
 # Set up rate-limit error handler
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
-
-
-# ── Event handlers ─────────────────────────────────────────────────────────
-
-
-
-@app.on_event("startup")
-async def on_startup() -> None:
-    """Initialize the database on application startup."""
-    logger.info("Initializing database...")
-    await init_db()
-    logger.info("Database initialized successfully")
 
 
 # ── Global exception handler ───────────────────────────────────────────────
@@ -118,11 +120,7 @@ app.include_router(analytics_router)
 app.include_router(health_router)
 app.include_router(licenses_router)
 app.include_router(payment_router)
-
-
-
-
-
+app.include_router(trials_router)
 # ── Entry point ────────────────────────────────────────────────────────────
 
 
