@@ -238,6 +238,59 @@ paths:
                 items:
                   $ref: "#/components/schemas/LicenseResponse"
 
+  # ── Trial endpoints ────────────────────────────────────────────────────
+
+  /api/v1/trials/start:
+    post:
+      operationId: startTrial
+      summary: Start a 30-day free trial
+      description: |
+        Starts a server-side 30-day free trial for the given device fingerprint.
+        Returns a signed JWT token that the client can present for subsequent
+        validation. If a trial already exists for this device, the existing
+        trial is resumed (no second trial).
+      tags: [Trials]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrialStartRequest"
+      responses:
+        "200":
+          description: Trial started or resumed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrialStartResponse"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/trials/validate:
+    post:
+      operationId: validateTrial
+      summary: Validate a trial token
+      description: |
+        Validates a signed JWT trial token against the server-side trial record.
+        Verifies the token signature, device fingerprint match, and trial expiry.
+        Returns the trial state and days remaining.
+      tags: [Trials]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrialValidateRequest"
+      responses:
+        "200":
+          description: Trial validation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrialValidateResponse"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
 components:
   securitySchemes:
     AdminKey:
@@ -259,6 +312,17 @@ components:
       enum: [active, expired, revoked, regenerated]
       description: Lifecycle state of a license.
 
+    TrialState:
+      type: string
+      enum: [active, expiring_soon, expired, locked, unactivated]
+      description: |
+        Communication-friendly trial status for client apps.
+        - active: License is active and within the 30-day window.
+        - expiring_soon: License is active but has <= 7 days remaining.
+        - expired: License has passed its 30-day expiry.
+        - locked: License is revoked, regenerated, or otherwise unusable.
+        - unactivated: License key exists but has never been activated.
+
     # ── Request schemas ──────────────────────────────────────────────────
 
     GenerateLicenseRequest:
@@ -271,9 +335,14 @@ components:
           type: string
           description: Payment gateway transaction ID (stub)
           maxLength: 128
+        notes:
+          type: string
+          description: Free-text notes for tester info, admin comments, etc. MUST NOT contain scanned URLs, browsing history, or user messages.
+          maxLength: 1024
       example:
         product_tier: browser
         payment_txn_id: "txn_test_12345"
+        notes: "Tester: Alice <alice@example.com>"
 
     ValidateLicenseRequest:
       type: object
@@ -442,6 +511,10 @@ components:
           type: integer
           minimum: 1
           default: 3
+        notes:
+          type: string
+          nullable: true
+          description: Free-text notes for tester info, admin comments, etc.
         created_at:
           type: string
           format: date-time
@@ -456,6 +529,7 @@ components:
         days_remaining: 28
         regeneration_count: 0
         regeneration_limit: 3
+        notes: "Tester: Alice <alice@example.com>"
         created_at: "2026-04-27T12:00:00"
 
     GenerateLicenseResponse:
@@ -491,6 +565,11 @@ components:
         days_remaining:
           type: integer
           minimum: 0
+        trial_state:
+          $ref: "#/components/schemas/TrialState"
+        state:
+          type: string
+          description: Client-friendly license state string (mirrors trial_state.value for backward compatibility with browser extension)
         message:
           type: string
       examples:
@@ -500,6 +579,8 @@ components:
             status: active
             product_tier: browser
             days_remaining: 28
+            trial_state: active
+            state: active
             message: "License is valid"
         invalid_expired:
           value:
@@ -507,6 +588,8 @@ components:
             status: expired
             product_tier: null
             days_remaining: 0
+            trial_state: expired
+            state: expired
             message: "License has expired"
         device_mismatch:
           value:
@@ -514,6 +597,8 @@ components:
             status: active
             product_tier: null
             days_remaining: 5
+            trial_state: locked
+            state: locked
             message: "Device fingerprint mismatch — license is bound to another device"
 
     ActivateLicenseResponse:
@@ -531,6 +616,11 @@ components:
         days_remaining:
           type: integer
           minimum: 0
+        trial_state:
+          $ref: "#/components/schemas/TrialState"
+        state:
+          type: string
+          description: Client-friendly license state string (mirrors trial_state.value for backward compatibility with browser extension)
         message:
           type: string
       examples:
@@ -541,6 +631,8 @@ components:
             product_tier: browser
             status: active
             days_remaining: 30
+            trial_state: active
+            state: active
             message: "License activated successfully"
         device_mismatch:
           value:
@@ -549,6 +641,8 @@ components:
             product_tier: browser
             status: active
             days_remaining: 28
+            trial_state: locked
+            state: locked
             message: "Device mismatch — this license is already bound to another device"
 
     RegenerateLicenseResponse:
@@ -611,6 +705,87 @@ components:
             success: false
             license_key: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
             message: "License has no active device binding to unbind"
+
+    # ── Trial schemas ────────────────────────────────────────────────────
+
+    TrialStartRequest:
+      type: object
+      required: [device_fingerprint]
+      properties:
+        device_fingerprint:
+          type: string
+          description: Device fingerprint identifier (SHA-256 hashed before storage)
+          minLength: 1
+          maxLength: 512
+      example:
+        device_fingerprint: "my-device-fingerprint"
+
+    TrialStartResponse:
+      type: object
+      properties:
+        trial_token:
+          type: string
+          description: Signed JWT token encoding trial start/end dates and device fingerprint hash
+        expires_at:
+          type: string
+          format: date-time
+          description: ISO-8601 timestamp of when the trial expires
+        days_remaining:
+          type: integer
+          minimum: 0
+          description: Whole days remaining in the trial period
+        message:
+          type: string
+          default: "Trial started successfully"
+      example:
+        trial_token: "eyJhbGciOiJIUzI1NiIs..."
+        expires_at: "2026-06-01T12:00:00"
+        days_remaining: 30
+        message: "Trial started successfully"
+
+    TrialValidateRequest:
+      type: object
+      required: [trial_token, device_fingerprint]
+      properties:
+        trial_token:
+          type: string
+          description: Signed JWT trial token returned by /trials/start
+        device_fingerprint:
+          type: string
+          description: Device fingerprint identifier to verify against the token
+          minLength: 1
+          maxLength: 512
+      example:
+        trial_token: "eyJhbGciOiJIUzI1NiIs..."
+        device_fingerprint: "my-device-fingerprint"
+
+    TrialValidateResponse:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        days_remaining:
+          type: integer
+          minimum: 0
+        state:
+          type: string
+          enum: [trial_active, trial_expired]
+          description: Current trial state
+        message:
+          type: string
+      examples:
+        active:
+          value:
+            valid: true
+            days_remaining: 28
+            state: trial_active
+            message: "Trial active — 28 days remaining"
+        expired:
+          value:
+            valid: false
+            days_remaining: 0
+            state: trial_expired
+            message: "Trial has expired"
 
     # ── Error schemas ────────────────────────────────────────────────────
 

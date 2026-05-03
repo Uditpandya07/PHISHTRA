@@ -32,6 +32,11 @@ class AuditEvent(str, Enum):
     LICENSE_REGEN_LIMIT_REACHED = "license.regen_limit_reached"
     LICENSE_DEVICE_UNBOUND = "license.device_unbound"
 
+    # Trial events
+    TRIAL_STARTED = "trial.started"
+    TRIAL_VALIDATED = "trial.validated"
+    TRIAL_VALIDATION_FAILED = "trial.validation_failed"
+
 
 def _utc_iso() -> str:
     """Return the current UTC time as an ISO-8601 string."""
