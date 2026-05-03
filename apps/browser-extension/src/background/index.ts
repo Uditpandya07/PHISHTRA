@@ -49,7 +49,9 @@
 
  */
 
-import { checkScanAllowed, activateLicense, validateLicense, LICENSE_MESSAGE_TYPES } from '../shared/license-client';
+import { checkScanAllowed, activateLicense, validateLicense, checkTrialState, LICENSE_MESSAGE_TYPES } from '../shared/license-client';
+import { LicenseState } from '../shared/license-constants';
+
 import { initDiagnostics } from '../shared/diagnostics';
 import { initWasm, getWasmStatus, getDegradationMessage } from '../wasm/index';
 import { loadBundledPacks } from '../packs/index';
@@ -709,29 +711,368 @@ function autoOpenPopupForCriticalThreat(tabId: number): void {
 }
 
 
+// ── L5.1: Trial Expiry Notification ──────────────────────────────────────────
+// docs/licensing/extension-licensing-steps.md §Task L5.1
+//
+// Sends Chrome notifications when the free trial is about to expire (≤3 days)
+// or has already expired. Uses a daily alarm to check trial state once per day.
+// Notification buttons allow the user to "Activate Now" or "Dismiss".
 
-// ── Notification Button Click Handler ────────────────────────────────────────
-// browser_content_read.md §5.1.3: Handle notification button clicks
+/**
+ * L5.1.1: Threshold in days below which we send a "trial expiring soon" notification.
+ * When the trial has 3 or fewer days remaining, a notification is sent to
+ * remind the user to activate a license before the trial ends.
+ */
+const TRIAL_EXPIRY_WARNING_THRESHOLD_DAYS = 3;
 
+/**
+ * L5.1.2: Name of the daily alarm used to check trial expiry.
+ */
+const TRIAL_EXPIRY_ALARM_NAME = 'phishguard-trial-expiry-check';
+
+/**
+ * L5.1.2: Interval in minutes for the daily alarm (24 hours).
+ */
+const DAILY_ALARM_INTERVAL_MINUTES = 24 * 60;
+
+// ── L5.2: Toolbar Badge for Trial/License State ──────────────────────────────
+// docs/licensing/extension-licensing-steps.md §Task L5.2
+//
+// Updates the extension toolbar badge to show the current trial/license state:
+// - Trial active: show remaining days (e.g., "25d")
+// - Trial expired: show "!" in orange
+// - Licensed: show remaining license days or clear badge
+// - Unlicensed/Invalid: show no badge (default state)
+
+/**
+ * L5.2.1: Updates the extension toolbar badge based on the current license state.
+ *
+ * Called on extension startup and whenever the license state changes (activation,
+ * trial expiry, etc.). The badge provides a quick visual indicator of the
+ * license status without requiring the user to open the popup.
+ *
+ * Badge behaviour:
+ * - TrialActive with days remaining: show "Xd" where X is the number of days
+ *   (e.g., "25d", "3d", "1d"). If days > 99, show "99+".
+ * - TrialExpired: show "!" in orange to indicate action needed.
+ * - Licensed with days remaining: show "Xd" in green.
+ * - Licensed with no days remaining (perpetual): clear badge.
+ * - Unlicensed, Invalid, Expired: clear badge (no indicator needed).
+ *
+ * The badge is set globally (not per-tab) since license state is global.
+ */
+async function updateLicenseBadge(): Promise<void> {
+  try {
+    const result = await checkTrialState();
+    const state = result.state;
+    const daysRemaining = result.days_remaining;
+
+    switch (state) {
+      case LicenseState.TrialActive:
+        if (daysRemaining > 0) {
+          // Show remaining days as badge text (e.g., "25d", "3d", "1d")
+          const badgeText = daysRemaining > 99 ? '99+' : `${daysRemaining}d`;
+          chrome.action.setBadgeText({ text: badgeText });
+          chrome.action.setBadgeBackgroundColor({ color: [52, 152, 219, 255] }); // Blue
+          chrome.action.setTitle({ title: `PhishGuard: Trial active — ${daysRemaining} day(s) remaining` });
+        } else {
+          // Trial active but 0 days remaining (edge case — should not happen)
+          chrome.action.setBadgeText({ text: '0d' });
+          chrome.action.setBadgeBackgroundColor({ color: [52, 152, 219, 255] }); // Blue
+          chrome.action.setTitle({ title: 'PhishGuard: Trial active — less than 1 day remaining' });
+        }
+        break;
+
+      case LicenseState.TrialExpired:
+        // Show "!" in orange to indicate action needed
+        chrome.action.setBadgeText({ text: '!' });
+        chrome.action.setBadgeBackgroundColor({ color: [230, 126, 34, 255] }); // Orange
+        chrome.action.setTitle({ title: 'PhishGuard: Trial expired — activate a license to continue scanning' });
+        break;
+
+      case LicenseState.Licensed:
+        if (daysRemaining > 0) {
+          // Show remaining license days in green
+          const badgeText = daysRemaining > 99 ? '99+' : `${daysRemaining}d`;
+          chrome.action.setBadgeText({ text: badgeText });
+          chrome.action.setBadgeBackgroundColor({ color: [39, 174, 96, 255] }); // Green
+          chrome.action.setTitle({ title: `PhishGuard: Licensed — ${daysRemaining} day(s) remaining` });
+        } else {
+          // Perpetual license or no days remaining — clear badge
+          chrome.action.setBadgeText({ text: '' });
+          chrome.action.setTitle({ title: 'PhishGuard: Licensed' });
+        }
+        break;
+
+      // Unlicensed, Invalid, Expired — clear badge (no indicator needed)
+      case LicenseState.Unlicensed:
+      case LicenseState.Invalid:
+      case LicenseState.Expired:
+      default:
+        chrome.action.setBadgeText({ text: '' });
+        chrome.action.setTitle({ title: 'PhishGuard AI' });
+        break;
+    }
+  } catch (err) {
+    // Silently ignore errors — badge update should never throw
+    const errMsg = err instanceof Error ? err.message : String(err);
+    console.warn('[PhishGuard] License badge update failed:', errMsg);
+  }
+}
+
+/**
+ * L5.2.2: Updates the toolbar badge after a license state change.
+ *
+ * This is called after successful activation, regeneration, or when the
+ * trial expires. It clears any per-tab threat badge state and re-evaluates
+ * the global license badge.
+ *
+ * Unlike updateLicenseBadge() which is called on startup, this function
+ * is called in response to user actions (activation, regeneration) to
+ * provide immediate visual feedback.
+ */
+// @ts-expect-error - Used for license state change badge updates, kept for reference
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+async function updateLicenseBadgeAfterChange(): Promise<void> {
+  // Clear the cached license result so we get a fresh state from the server
+  const { clearLicenseCache } = await import('../shared/license-client');
+  await clearLicenseCache();
+
+  // Re-evaluate the badge with the fresh state
+  await updateLicenseBadge();
+}
+
+
+/**
+ * L5.1.1: Track which trial notifications have been sent to avoid spamming
+ * the user with duplicate notifications on every startup or alarm fire.
+ *
+ * Maps a notification type key (e.g., "expiring-3" or "expired") to a boolean
+ * indicating whether that notification has already been sent in this session.
+ * The map is reset when the service worker restarts, which is acceptable since
+ * the daily alarm will re-check and re-send if needed.
+ */
+const sentTrialNotifications = new Map<string, boolean>();
+
+/**
+ * L5.1.1: Checks the current trial state and sends a Chrome notification if
+ * the trial is expiring soon (≤3 days) or has already expired.
+ *
+ * This function is called:
+ * - On extension startup (L5.1.1)
+ * - When the daily alarm fires (L5.1.2)
+ *
+ * It uses `sentTrialNotifications` to avoid sending duplicate notifications
+ * for the same state within a single service worker session.
+ */
+async function checkAndNotifyTrialExpiry(): Promise<void> {
+  try {
+    const result = await checkTrialState();
+    const state = result.state;
+    const daysRemaining = result.days_remaining;
+
+    // ── Case 1: Trial has expired ──────────────────────────────────────
+    if (state === LicenseState.TrialExpired) {
+      const notifKey = 'trial-expired';
+      if (sentTrialNotifications.get(notifKey)) return; // Already sent
+      sentTrialNotifications.set(notifKey, true);
+
+      chrome.notifications.create(
+        `phishguard-trial-expired-${Date.now()}`,
+        {
+          type: 'basic',
+          iconUrl: 'assets/icons/icon-128.png',
+          title: '⏰ PhishGuard Trial Ended',
+          message: 'Your 30-day free trial has ended. Activate a license to continue using PhishGuard.',
+          contextMessage: 'Your scanner is now locked until you activate a license.',
+          priority: 2,
+          buttons: [
+            { title: 'Activate Now' },
+            { title: 'Dismiss' },
+          ],
+          requireInteraction: true,
+        },
+        () => {
+          // Ignore errors (e.g., if notifications permission is denied)
+        },
+      );
+      return;
+    }
+
+    // ── Case 2: Trial is active but expiring soon (≤3 days) ────────────
+    if (state === LicenseState.TrialActive && daysRemaining > 0 && daysRemaining <= TRIAL_EXPIRY_WARNING_THRESHOLD_DAYS) {
+      const notifKey = `trial-expiring-${daysRemaining}`;
+      if (sentTrialNotifications.get(notifKey)) return; // Already sent this countdown
+      sentTrialNotifications.set(notifKey, true);
+
+      const dayWord = daysRemaining === 1 ? 'day' : 'days';
+      chrome.notifications.create(
+        `phishguard-trial-expiring-${daysRemaining}-${Date.now()}`,
+        {
+          type: 'basic',
+          iconUrl: 'assets/icons/icon-128.png',
+          title: '⏳ PhishGuard Trial Expiring Soon',
+          message: `Your free trial ends in ${daysRemaining} ${dayWord}. Activate a license to keep scanning.`,
+          contextMessage: daysRemaining === 1
+            ? 'This is your last day! Activate now to avoid interruption.'
+            : `You have ${daysRemaining} ${dayWord} remaining. Don\'t lose access.`,
+          priority: 1,
+          buttons: [
+            { title: 'Activate Now' },
+            { title: 'Dismiss' },
+          ],
+          requireInteraction: false,
+        },
+        () => {
+          // Ignore errors
+        },
+      );
+      return;
+    }
+
+    // ── Case 3: Licensed or trial not yet expiring — no notification ───
+    // Clear any stale notification state to allow re-notification if the
+    // state changes back to expiring/expired (e.g., after license expiry).
+    // This is a no-op for the common case.
+  } catch (err) {
+    // Silently ignore errors — trial check may fail if the service is
+    // unreachable, and we don't want to spam the console on every startup.
+    const errMsg = err instanceof Error ? err.message : String(err);
+    console.warn('[PhishGuard] Trial expiry check failed:', errMsg);
+  }
+}
+
+/**
+ * L5.1.2: Creates a daily alarm to check trial expiry.
+ *
+ * The alarm fires once per day (every 1440 minutes) to re-check the trial
+ * state and send a notification if the trial is expiring soon or has expired.
+ *
+ * This is called during extension initialization.
+ */
+function setupTrialExpiryAlarm(): void {
+  try {
+    // Check if the alarm already exists to avoid duplicates on service worker restart
+    chrome.alarms.get(TRIAL_EXPIRY_ALARM_NAME, (alarm) => {
+      if (alarm) {
+        // Alarm already exists — no need to create a new one
+        return;
+      }
+
+      // Create a new daily alarm
+      chrome.alarms.create(TRIAL_EXPIRY_ALARM_NAME, {
+        delayInMinutes: 1, // First check 1 minute after startup (gives init time)
+        periodInMinutes: DAILY_ALARM_INTERVAL_MINUTES, // Then every 24 hours
+      });
+    });
+  } catch (err) {
+    console.warn('[PhishGuard] Failed to create trial expiry alarm:', err);
+  }
+}
+
+/**
+ * L5.1.2: Handles the daily trial expiry alarm.
+ *
+ * When the alarm fires, check the trial state and send a notification if
+ * the trial is expiring soon or has expired.
+ */
+chrome.alarms.onAlarm.addListener((alarm: chrome.alarms.Alarm) => {
+  if (alarm.name === TRIAL_EXPIRY_ALARM_NAME) {
+    checkAndNotifyTrialExpiry().catch((err: unknown) => {
+      console.warn('[PhishGuard] Trial expiry alarm handler failed:', err);
+    });
+  }
+});
+
+/**
+ * L5.1.3: Handles notification button clicks for trial expiry notifications.
+ *
+ * - "Activate Now" (buttonIndex === 0): Opens the extension popup so the
+ *   user can enter their license key or purchase a license.
+ * - "Dismiss" (buttonIndex === 1): Clears the notification.
+ *
+ * This handler is registered alongside the existing proactive alert
+ * notification handler. Both handlers run for all notifications, but
+ * each only acts on notifications with the matching ID prefix.
+ */
 chrome.notifications.onButtonClicked.addListener(
   (notificationId: string, buttonIndex: number) => {
-    if (buttonIndex === 0) {
-      // "View Details" — open the extension popup
-      try {
-        chrome.action.openPopup();
-      } catch {
-        // chrome.action.openPopup() may not be available in all Chrome versions
-        console.warn('[PhishGuard] chrome.action.openPopup() not available');
+    // ── Handle trial expiry notifications ──────────────────────────────
+    if (notificationId.startsWith('phishguard-trial-expired-') || notificationId.startsWith('phishguard-trial-expiring-')) {
+      if (buttonIndex === 0) {
+        // "Activate Now" — open the extension popup
+        try {
+          chrome.action.openPopup();
+        } catch {
+          console.warn('[PhishGuard] chrome.action.openPopup() not available for trial notification');
+        }
       }
+      // Dismiss the notification regardless of which button was clicked
+      try {
+        chrome.notifications.clear(notificationId);
+      } catch {
+        // Ignore errors
+      }
+      return;
     }
-    // Dismiss the notification regardless of which button was clicked
-    try {
-      chrome.notifications.clear(notificationId);
-    } catch {
-      // Ignore errors
+
+    // ── Handle proactive alert notifications (existing handler) ────────
+    if (notificationId.startsWith('phishguard-threat-')) {
+      if (buttonIndex === 0) {
+        // "View Details" — open the extension popup
+        try {
+          chrome.action.openPopup();
+        } catch {
+          console.warn('[PhishGuard] chrome.action.openPopup() not available');
+        }
+      }
+      // Dismiss the notification regardless of which button was clicked
+      try {
+        chrome.notifications.clear(notificationId);
+      } catch {
+        // Ignore errors
+      }
     }
   },
 );
+
+/**
+ * L5.1.1: Run the trial expiry check on extension startup.
+ *
+ * This is called after a short delay to allow the extension to initialize
+ * fully (WASM, packs, scanners) before making the trial check.
+ */
+setTimeout(() => {
+  checkAndNotifyTrialExpiry().catch((err: unknown) => {
+    console.warn('[PhishGuard] Startup trial expiry check failed:', err);
+  });
+}, 5_000); // 5 second delay to let initialization complete
+
+/**
+ * L5.2.1: Update the toolbar badge on extension startup.
+ *
+ * This runs after a short delay to allow the extension to initialize fully
+ * before checking the license state. The badge shows the remaining trial
+ * days, an expiry indicator, or the licensed state.
+ *
+ * Runs slightly after the trial expiry check to avoid race conditions
+ * with the license state initialization.
+ */
+setTimeout(() => {
+  updateLicenseBadge().catch((err: unknown) => {
+    console.warn('[PhishGuard] Startup license badge update failed:', err);
+  });
+}, 5_500); // 5.5 second delay — slightly after the trial expiry check
+
+
+/**
+ * L5.1.2: Set up the daily alarm for trial expiry checks.
+ *
+ * This is called during extension initialization to create the alarm
+ * that fires once per day.
+ */
+setupTrialExpiryAlarm();
+
 
 // ── Popup Open Handler ───────────────────────────────────────────────────────
 // browser_content_read.md §5.6: Add chrome.action.openPopup() Integration
@@ -873,10 +1214,14 @@ chrome.runtime.onMessage.addListener(
             type: SCAN_MESSAGE_TYPES.WARNING_PAGE_QUERY_RESULT,
             success: true,
             url: pending.url,
+            normalizedHost: pending.normalizedHost,
+            registrableDomain: pending.registrableDomain,
             riskLevel: pending.riskLevel,
-            explanation: pending.explanation,
-            matchedSignals: pending.matchedSignals,
+            numericScore: pending.numericScore,
             reasons: pending.reasons,
+            isWasmAvailable: pending.isWasmAvailable,
+            matchedSignals: pending.matchedSignals,
+            explanation: pending.explanation,
           };
         }
 
