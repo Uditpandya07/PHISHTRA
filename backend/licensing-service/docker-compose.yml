@@ -4,14 +4,14 @@ services:
   api:
     build: .
     ports:
-      - "8080:8080"
+      - "8081:8080"
     environment:
       - PG_LICENSING_DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/phishguard_licensing
       - PG_LICENSING_HOST=0.0.0.0
       - PG_LICENSING_PORT=8080
       - PG_LICENSING_LOG_LEVEL=info
-      - PG_LICENSING_SECRET_KEY=dev-secret-key-change-in-production
-      - PG_LICENSING_ADMIN_API_KEY=dev-admin-key-change-in-production
+      - PG_LICENSING_SECRET_KEY=u1d2i3t4p5a6n7d8y9a0
+      - PG_LICENSING_ADMIN_API_KEY=u0d9i8t7p6a5n4d3y2a1
     depends_on:
       db:
         condition: service_healthy

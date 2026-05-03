@@ -12,6 +12,13 @@ pydantic-settings>=2.1.0
 python-dotenv>=1.0.0
 pyjwt>=2.8.0
 httpx>=0.26.0
+slowapi>=0.1.9
+
+# Database drivers
+aiosqlite>=0.20.0
+
+# CLI scripts (tester management)
+requests>=2.31.0
 
 # Development
 pytest>=8.0.0

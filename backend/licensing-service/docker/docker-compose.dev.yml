@@ -1,0 +1,57 @@
+# PhishGuard Licensing Service — Local Development Docker Compose
+# Usage: docker compose -f docker/docker-compose.dev.yml up --build
+#
+# This provides:
+#   - PostgreSQL 16 (persistent data in docker volume)
+#   - Licensing API (FastAPI with hot-reload via volume mount)
+#
+# For production, use the root docker-compose.yml instead.
+
+version: "3.8"
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    ports:
+      - "8081:8080"
+    environment:
+      - PG_LICENSING_DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/phishguard_licensing
+      - PG_LICENSING_DATABASE_URL_SYNC=postgresql+psycopg2://postgres:postgres@db:5432/phishguard_licensing
+      - PG_LICENSING_HOST=0.0.0.0
+      - PG_LICENSING_PORT=8080
+      - PG_LICENSING_LOG_LEVEL=debug
+      - PG_LICENSING_SECRET_KEY=u1d2i3t4p5a6n7d8y9a0
+      - PG_LICENSING_ADMIN_API_KEY=u0d9i8t7p6a5n4d3y2a1
+      - PG_LICENSING_LICENSE_EXPIRY_DAYS=30
+      - PG_LICENSING_LICENSE_REGENERATION_LIMIT=3
+    volumes:
+      - ..:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      uvicorn src.main:app --host 0.0.0.0 --port 8080 --reload
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: phishguard_licensing
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../migrations/001_create_licenses_table.sql:/docker-entrypoint-initdb.d/001_create_licenses_table.sql
+      - ../migrations/002_add_notes_to_licenses.sql:/docker-entrypoint-initdb.d/002_add_notes_to_licenses.sql
+      - ../migrations/003_create_trials_table.sql:/docker-entrypoint-initdb.d/003_create_trials_table.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
