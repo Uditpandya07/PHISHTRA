@@ -54,7 +54,12 @@ vi.stubGlobal('chrome', {
       remove: vi.fn(() => Promise.resolve()),
       clear: vi.fn(() => Promise.resolve()),
     },
+    onChanged: {
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    },
   },
+
   tabs: {
     query: vi.fn(() => Promise.resolve([])),
     get: vi.fn(() => Promise.resolve({ id: 1, url: 'about:blank' })),
@@ -90,11 +95,22 @@ vi.stubGlobal('chrome', {
     setBadgeText: vi.fn(),
     setBadgeBackgroundColor: vi.fn(),
     setIcon: vi.fn(),
+    setTitle: vi.fn(),
+    openPopup: vi.fn(),
     onClicked: {
       addListener: vi.fn(),
       removeListener: vi.fn(),
     },
   },
+
+  downloads: {
+    onCreated: {
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    },
+    cancel: vi.fn(() => Promise.resolve()),
+  },
+
   contextMenus: {
     create: vi.fn(() => 1),
     removeAll: vi.fn(() => Promise.resolve()),
@@ -108,7 +124,37 @@ vi.stubGlobal('chrome', {
     request: vi.fn(() => Promise.resolve(true)),
     remove: vi.fn(() => Promise.resolve(true)),
   },
+  alarms: {
+    create: vi.fn(),
+    get: vi.fn((_name: string, callback?: (alarm: chrome.alarms.Alarm | null) => void) => {
+      if (callback) callback(null);
+    }),
+    clear: vi.fn(() => Promise.resolve(true)),
+    clearAll: vi.fn(() => Promise.resolve(true)),
+    onAlarm: {
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    },
+  },
+  notifications: {
+    create: vi.fn(),
+    clear: vi.fn(() => Promise.resolve(true)),
+    getAll: vi.fn(() => Promise.resolve([])),
+    onButtonClicked: {
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    },
+    onClicked: {
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    },
+    onClosed: {
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    },
+  },
 });
+
 
 // ── WASM Mock ─────────────────────────────────────────────────────────────
 // NOTE: The 'wasm-glue' mock is NOT defined globally in setup.ts.
