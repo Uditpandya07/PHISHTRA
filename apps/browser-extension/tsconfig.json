@@ -15,7 +15,6 @@
     "noUnusedParameters": true,
     "exactOptionalPropertyTypes": false,
     "forceConsistentCasingInFileNames": true,
-    "ignoreDeprecations": "6.0",
 
     /* ── Output ───────────────────────────────────────────────────── */
     "outDir": "dist",

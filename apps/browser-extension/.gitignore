@@ -2,6 +2,16 @@
 
 # Build output
 dist/
+dist-chrome/
+dist-edge/
+dist-safari/
+
+# Build packages
+phishguard-extension.zip
+phishguard-chrome.zip
+phishguard-edge.zip
+phishguard-safari.zip
+
 
 # Dependencies
 node_modules/

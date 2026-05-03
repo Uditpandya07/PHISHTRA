@@ -31,6 +31,18 @@ const distDir = resolve(__dirname, 'dist');
 const isWatch = process.argv.includes('--watch');
 const isDev = process.argv.includes('--dev') || isWatch;
 
+// ── Build-time environment variables ────────────────────────────────────────
+
+/**
+ * Licensing service URL for the browser extension.
+ *
+ * Defaults to `http://localhost:8080` for local development.
+ * Override via the `LICENSING_SERVICE_URL` environment variable:
+ *
+ *   LICENSING_SERVICE_URL=https://your-server.com npm run build
+ */
+const licensingServiceUrl = process.env.LICENSING_SERVICE_URL || '';
+
 // ── Shared esbuild options ─────────────────────────────────────────────────
 
 const sharedOptions = {
@@ -46,6 +58,7 @@ const sharedOptions = {
   drop: isDev ? [] : ['debugger'],
   define: {
     'process.env.NODE_ENV': isDev ? '"development"' : '"production"',
+    'LICENSING_SERVICE_URL_BUILD': JSON.stringify(licensingServiceUrl),
   },
 };
 
@@ -245,6 +258,27 @@ async function main() {
 
     const elapsed = Date.now() - startTime;
     console.log('\n\u2705 Build complete in ' + elapsed + 'ms\n');
+
+    // ── Obfuscation Phase ──────────────────────────────────────────────
+    // Run javascript-obfuscator on all built JS files in dist/.
+    // This is a post-build step that obfuscates the output for code protection.
+    // The obfuscation script handles reserved names for Chrome APIs and WASM interop.
+    if (!isDev) {
+      console.log('\n\u{1F510} Starting obfuscation phase...\n');
+      const { execSync } = await import('node:child_process');
+      try {
+        execSync('node scripts/obfuscate.mjs', {
+          cwd: __dirname,
+          stdio: 'inherit',
+        });
+        console.log('\n\u2705 Obfuscation complete\n');
+      } catch (err) {
+        console.error('\n\u274C Obfuscation failed:', err.message);
+        process.exit(1);
+      }
+    } else {
+      console.log('\n\u{1F4A1} Dev build — skipping obfuscation\n');
+    }
   }
 }
 

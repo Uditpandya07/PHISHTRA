@@ -1,6 +1,6 @@
 {
   "name": "@phishguard/browser-extension",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "PhishGuard AI browser extension — offline-first phishing URL protection",
   "type": "module",
@@ -12,6 +12,7 @@
     "build:wasm": "node scripts/build-wasm.mjs",
     "build": "npm run build:prod",
     "clean": "rimraf dist phishguard-extension.zip",
+    "clean:all": "rimraf dist dist-chrome dist-edge dist-safari phishguard-extension.zip phishguard-chrome.zip phishguard-edge.zip phishguard-safari.zip",
     "typecheck": "tsc --noEmit --strict",
     "lint": "eslint src/",
     "lint:fix": "eslint src/ --fix",
@@ -23,13 +24,23 @@
     "test:regression": "vitest run --config vitest.e2e.config.ts tests/regression/",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "test:all": "npm run test && npm run test:privacy && npm run test:e2e",
-    "postbuild": "echo 'Build complete. Output in phishguard-extension.zip'"
+    "postbuild": "echo 'Build complete. Output in phishguard-extension.zip'",
+    "build:browsers": "node scripts/build-browsers.mjs",
+    "build:browsers:dev": "node scripts/build-browsers.mjs --dev",
+    "build:chrome": "node scripts/build-browsers.mjs --chrome",
+    "build:edge": "node scripts/build-browsers.mjs --edge",
+    "build:safari": "node scripts/build-browsers.mjs --safari",
+    "build:chrome:dev": "node scripts/build-browsers.mjs --chrome --dev",
+    "build:edge:dev": "node scripts/build-browsers.mjs --edge --dev",
+    "build:safari:dev": "node scripts/build-browsers.mjs --safari --dev"
   },
+
   "devDependencies": {
     "@types/chrome": "^0.0.280",
     "@types/node": "^20.0.0",
     "esbuild": "^0.28.0",
     "eslint": "^9.0.0",
+    "javascript-obfuscator": "^5.4.2",
     "puppeteer": "^24.42.0",
     "rimraf": "^6.0.0",
     "typescript": "^5.5.0",
