@@ -631,3 +631,38 @@ body.large-text .popup-scanner__action-btn {
   color: #6b7280;
   text-align: center;
 }
+
+/**
+ * "+N more" button — clickable to view all threats in settings.
+ */
+.threats-on-page__more-btn {
+  display: block;
+  margin: 6px auto 0;
+  padding: 4px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #2563eb;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  text-align: center;
+  width: fit-content;
+}
+
+.threats-on-page__more-btn:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+
+.threats-on-page__more-btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.threats-on-page__more-btn:active {
+  background: #bfdbfe;
+}
+
+

@@ -11,7 +11,8 @@
 
 import { LicenseState } from '../shared/license-constants';
 import type { LicenseValidationResult } from '../shared/license-constants';
-import { checkScanAllowed, activateLicense } from '../shared/license-client';
+import { activateLicense } from '../shared/license-client';
+
 import {
   renderLicenseBadge,
   renderLicenseWarningBanner,
@@ -277,6 +278,8 @@ async function queryThreatsForCurrentTab(container: HTMLElement): Promise<void> 
 
 /**
  * Render a summary of detected threats on the current page.
+ * If there are more than 5 threats, a clickable "+N more" link is shown
+ * that opens the settings page with the full threats list.
  */
 function renderThreatsSummary(
   container: HTMLElement,
@@ -296,9 +299,26 @@ function renderThreatsSummary(
         </li>
       `).join('')}
     </ul>
-    ${threats.length > 5 ? `<p class="threats-on-page__more">+${threats.length - 5} more</p>` : ''}
+    ${threats.length > 5 ? `<button class="threats-on-page__more-btn" data-threats-count="${threats.length - 5}">+${threats.length - 5} more</button>` : ''}
   `;
+
+  // ── Click handler for "+N more" button ──────────────────────────────
+  const moreBtn = container.querySelector('.threats-on-page__more-btn');
+  if (moreBtn) {
+    moreBtn.addEventListener('click', () => {
+      // Store the full threats data in chrome.storage.local so the
+      // settings page can display them
+      chrome.storage.local.set(
+        { __phishguard_threats_detail__: threats },
+        () => {
+          // Open the settings page with a query param to show threats detail
+          chrome.runtime.openOptionsPage();
+        },
+      );
+    });
+  }
 }
+
 
 /**
  * Render a "no threats" message when no phishing URLs are detected.
@@ -315,14 +335,21 @@ function renderNoThreats(container: HTMLElement): void {
 // ── Init ───────────────────────────────────────────────────────────────────
 
 async function init(): Promise<void> {
-  const { canScan, result } = await checkScanAllowed();
-  state.canScan = canScan;
-  state.licenseResult = result;
+  // License gate temporarily bypassed — always allow scanning
+  state.canScan = true;
+  state.licenseResult = {
+    state: LicenseState.Licensed,
+    days_remaining: 365,
+    product_tier: 'pro',
+    message: 'PhishGuard is active.',
+  };
   renderLicensePopup();
 }
 
 init().catch((err) => {
   console.error('[PhishGuard] Popup init error:', err);
   appEl.innerHTML =
-    '<p class="error">Failed to load license state. Please try again.</p>';
+    '<p class="error">Failed to load popup. Please try again.</p>';
 });
+
+

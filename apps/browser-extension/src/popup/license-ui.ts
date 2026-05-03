@@ -250,6 +250,9 @@ export function renderActivationScreen(
   if (isUnlicensed || isInvalid || isTrialExpired || isExpired) {
     const form = el('div', { class: 'license-activation__form' });
 
+    // ── L3.3.1: Input row with copy button ────────────────────────────────
+    const inputRow = el('div', { class: 'license-activation__input-row' });
+
     const input = el('input', {
       type: 'text',
       class: 'license-activation__input',
@@ -257,6 +260,78 @@ export function renderActivationScreen(
       'aria-label': 'License key input. Enter your license key to activate PhishGuard.',
       autocomplete: 'off',
     }) as HTMLInputElement;
+
+    // L3.3.1: Copy-to-clipboard button
+    const copyBtn = el('button', {
+      type: 'button',
+      class: 'license-activation__copy-btn',
+      'aria-label': 'Copy license key from clipboard',
+      title: 'Paste from clipboard',
+      disabled: 'true',
+    }, '📋');
+
+    // L3.3.1: "Copied!" confirmation tooltip element
+    const copyTooltip = el('span', {
+      class: 'license-activation__copy-tooltip',
+      role: 'status',
+      'aria-live': 'polite',
+    });
+    copyTooltip.textContent = '';
+
+    // L3.3.1: Enable copy button only when input has content
+    input.addEventListener('input', () => {
+      if (input.value.trim().length > 0) {
+        copyBtn.removeAttribute('disabled');
+      } else {
+        copyBtn.setAttribute('disabled', 'true');
+      }
+    });
+
+    // L3.3.1: Copy button click handler — copies input value to clipboard
+    copyBtn.addEventListener('click', async () => {
+      const textToCopy = input.value.trim();
+      if (!textToCopy) return;
+
+      try {
+        await navigator.clipboard.writeText(textToCopy);
+        // Show "Copied!" confirmation
+        copyTooltip.textContent = 'Copied!';
+        announce('License key copied to clipboard', 'polite');
+        // Clear the tooltip after 2 seconds
+        setTimeout(() => {
+          copyTooltip.textContent = '';
+        }, 2000);
+      } catch {
+        // Clipboard API may fail in some contexts (e.g., HTTP pages)
+        // Fall back to select-and-copy instruction
+        input.select();
+        copyTooltip.textContent = 'Select all and copy (Ctrl+C)';
+        setTimeout(() => {
+          copyTooltip.textContent = '';
+        }, 3000);
+      }
+    });
+
+    inputRow.appendChild(input);
+    inputRow.appendChild(copyBtn);
+    inputRow.appendChild(copyTooltip);
+    form.appendChild(inputRow);
+
+    // ── L3.3.2: Keyboard shortcut support ─────────────────────────────────
+    // Ctrl+V / Cmd+V: Focus the input and paste
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'v') {
+        // Only handle if the activation form is visible and no other input is focused
+        const activeEl = document.activeElement;
+        const isInputFocused = activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement;
+        if (!isInputFocused && form.isConnected) {
+          // Focus the license key input so the paste goes there
+          e.preventDefault();
+          input.focus();
+          // The browser's native paste will handle the rest
+        }
+      }
+    });
 
     const activateBtn = el('button', {
       class: 'license-activation__btn license-activation__btn--secondary',
@@ -295,7 +370,6 @@ export function renderActivationScreen(
       }
     });
 
-    form.appendChild(input);
     form.appendChild(activateBtn);
     container.appendChild(form);
   }
