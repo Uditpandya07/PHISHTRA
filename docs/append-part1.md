@@ -1,0 +1,1 @@
+﻿| **Owner Agent(s)** | `.agents/AGENT_BROWSER_ECHO_PLATFORM_ADAPTORS.md` |
