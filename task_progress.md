@@ -1,29 +1,11 @@
-# Implementation Progress: High-Quality Phishing Detector
+# Task L5.3 — CI Test for Licensing Flow & Performance Tests
 
-## Phase 4: Threshold & Sensitivity Tuning ✅
-- [x] Tune policy thresholds to reduce false positives
-- [x] Adjust signal weights for better balance
-- [x] Extend safe domain allowlist in navigation interceptor
+## Progress
 
-## Phase 1: Context-Aware Token Scoring ✅
-- [x] Add domain-keyword correlation check
-- [x] Implement differential token scoring
-- [x] Add "expected path" patterns for legitimate services
-- [x] Update TokenFeatures model with new fields
-
-## Phase 3: Brand Impersonation Detection ✅
-- [x] Create brand domain database
-- [x] Implement brand impersonation detection algorithm
-- [x] Integrate with LeetSpeak normalization
-- [x] Add brand impersonation signals to policy engine
-
-## Phase 2: Multi-Signal Correlation Engine ✅
-- [x] Implement signal correlation in scoring engine
-- [x] Add domain mismatch detection
-- [x] Tune signal weights with correlation awareness
-
-## Phase 5: Test Suite & Fixtures ✅
-- [x] Add realistic legitimate URL test fixtures
-- [x] Add realistic phishing URL test fixtures
-- [x] Add integration tests for new detection logic
-- [x] Verify all existing tests still pass
+- [x] Analyze existing codebase and test infrastructure
+- [x] Create L5.3.2: Unit tests for `checkTrialState()` with mocked server responses
+- [x] Create L5.3.2: Unit tests for HMAC-signed trial timestamp (signing, verification, tamper detection)
+- [x] Create L5.3.2: Integration test for activation flow (end-to-end)
+- [x] Create L5.3.3: Performance tests for license validation and trial check timing
+- [x] Create L5.3.1: Run all existing tests and fix any issues
+- [x] Verify all tests pass
