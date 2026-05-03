@@ -6,6 +6,11 @@
  * and deactivation in settings.
  *
  * S10-T6: User Rules management (view/remove allow/block domains).
+ *
+ * Threats Detail View: When the user clicks "+N more" in the popup,
+ * the full threats list is stored in chrome.storage.local and the
+ * settings page is opened. This module checks for that stored data
+ * and renders a full threats detail section at the top of the page.
  */
 
 import { mountLicenseSettings } from './license-settings';
@@ -15,9 +20,160 @@ import { mountUserRulesPanel } from './user-rules-ui';
 
 const appEl: HTMLElement = document.getElementById('app')!;
 
+// ── Threats Detail Types ────────────────────────────────────────────────────
+
+interface ThreatDetail {
+  url: string;
+  riskLevel: string;
+  normalizedHost: string;
+}
+
+// ── Threats Detail View ─────────────────────────────────────────────────────
+
+/**
+ * Check for stored threats detail data and render the threats detail view
+ * if present. Clears the stored data after rendering to prevent showing
+ * stale data on subsequent visits.
+ */
+async function checkAndRenderThreatsDetail(): Promise<void> {
+  try {
+    const data = await chrome.storage.local.get('__phishguard_threats_detail__');
+    const threats: ThreatDetail[] | undefined = data.__phishguard_threats_detail__;
+
+    if (!threats || threats.length === 0) return;
+
+    // Clear the stored data so it doesn't show again on next visit
+    await chrome.storage.local.remove('__phishguard_threats_detail__');
+
+    renderThreatsDetailSection(appEl, threats);
+  } catch {
+    // Silently ignore — threats detail is a best-effort feature
+  }
+}
+
+/**
+ * Render the full threats detail section at the top of the settings page.
+ * Shows all unsafe URLs with risk level, URL, and threat pattern info.
+ */
+function renderThreatsDetailSection(
+  container: HTMLElement,
+  threats: ThreatDetail[],
+): void {
+  const section = document.createElement('div');
+  section.className = 'settings-section threats-detail';
+  section.id = 'threats-detail-section';
+
+  // ── Header ──────────────────────────────────────────────────────────
+  const header = document.createElement('div');
+  header.className = 'threats-detail__header';
+
+  const icon = document.createElement('span');
+  icon.className = 'threats-detail__icon';
+  icon.textContent = '⚠️';
+
+  const title = document.createElement('h2');
+  title.className = 'threats-detail__title';
+  title.textContent = `Unsafe URLs Detected (${threats.length})`;
+
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'threats-detail__close-btn';
+  closeBtn.textContent = '✕';
+  closeBtn.setAttribute('aria-label', 'Dismiss threats detail view');
+  closeBtn.addEventListener('click', () => {
+    section.remove();
+  });
+
+  header.appendChild(icon);
+  header.appendChild(title);
+  header.appendChild(closeBtn);
+  section.appendChild(header);
+
+  // ── Description ─────────────────────────────────────────────────────
+  const desc = document.createElement('p');
+  desc.className = 'threats-detail__desc';
+  desc.textContent = 'The following unsafe URLs were detected on the page you were viewing. Each entry shows the risk level, the full URL, and the domain where the threat was found.';
+  section.appendChild(desc);
+
+  // ── Threats List ────────────────────────────────────────────────────
+  const list = document.createElement('div');
+  list.className = 'threats-detail__list';
+
+  for (const threat of threats) {
+    const riskClass = threat.riskLevel.toLowerCase();
+
+    const item = document.createElement('div');
+    item.className = `threats-detail__item threats-detail__item--${riskClass}`;
+
+    // Risk level badge
+    const badge = document.createElement('span');
+    badge.className = `threats-detail__badge threats-detail__badge--${riskClass}`;
+    badge.textContent = threat.riskLevel;
+
+    // URL display
+    const urlEl = document.createElement('div');
+    urlEl.className = 'threats-detail__url';
+
+    const urlLink = document.createElement('a');
+    urlLink.className = 'threats-detail__url-link';
+    urlLink.href = threat.url;
+    urlLink.textContent = threat.url;
+    urlLink.target = '_blank';
+    urlLink.rel = 'noopener noreferrer';
+    urlLink.title = threat.url;
+
+    const hostEl = document.createElement('span');
+    hostEl.className = 'threats-detail__host';
+    hostEl.textContent = `Domain: ${threat.normalizedHost}`;
+
+    urlEl.appendChild(urlLink);
+    urlEl.appendChild(hostEl);
+
+    // Timestamp (when this data was viewed — the threats were detected
+    // on the page at the time the popup was opened)
+    const timeEl = document.createElement('span');
+    timeEl.className = 'threats-detail__time';
+    timeEl.textContent = new Date().toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    item.appendChild(badge);
+    item.appendChild(urlEl);
+    item.appendChild(timeEl);
+    list.appendChild(item);
+  }
+
+  section.appendChild(list);
+
+  // ── Footer note ─────────────────────────────────────────────────────
+  const footer = document.createElement('p');
+  footer.className = 'threats-detail__footer';
+  footer.textContent = 'These threats were detected by PhishGuard\'s proactive scanner on the page you were viewing. The URLs shown are the actual unsafe links found.';
+  section.appendChild(footer);
+
+  // Insert at the top of the settings page (after the title)
+  const titleEl = container.querySelector('.settings-page__title');
+  if (titleEl) {
+    titleEl.insertAdjacentElement('afterend', section);
+  } else {
+    container.prepend(section);
+  }
+
+  // Scroll to the threats detail section
+  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ── Init ────────────────────────────────────────────────────────────────────
+
 async function init(): Promise<void> {
   appEl.innerHTML =
     '<h1 class="settings-page__title">PhishGuard Settings</h1>';
+
+  // ── Check for threats detail data from popup ─────────────────────────
+  await checkAndRenderThreatsDetail();
 
   // License section
   const licenseSection = document.createElement('div');
@@ -140,3 +296,5 @@ void init().catch((err) => {
   console.error('[PhishGuard] Settings init error:', err);
   appEl.innerHTML += '<p class="error">Failed to load settings. Please try again.</p>';
 });
+
+
