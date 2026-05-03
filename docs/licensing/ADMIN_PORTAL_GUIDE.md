@@ -24,7 +24,7 @@ The PhishGuard Licensing Admin Portal is a web-based single-page application for
 ### URL
 
 ```
-http://localhost:8080/portal
+http://localhost:8081/portal
 ```
 
 ### Login
