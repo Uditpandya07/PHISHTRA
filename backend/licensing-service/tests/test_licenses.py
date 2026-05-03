@@ -79,6 +79,60 @@ class TestGenerateLicense:
         )
         assert response.status_code == 422  # Validation error
 
+    async def test_generate_with_notes(self, client: AsyncClient) -> None:
+        """L4.2: Should accept optional notes field during generation."""
+        response = await client.post(
+            "/api/v1/licenses/generate",
+            json={
+                "product_tier": "browser",
+                "notes": "Tester: Alice <alice@example.com>",
+            },
+            headers=ADMIN_HEADERS,
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["product_tier"] == "browser"
+        assert data["status"] == "active"
+        assert len(data["license_key"]) == 36
+
+        # Verify notes appear in the admin list response
+        list_response = await client.get("/api/v1/licenses", headers=ADMIN_HEADERS)
+        assert list_response.status_code == 200
+        licenses = list_response.json()
+        lic = next(l for l in licenses if l["license_key"] == data["license_key"])
+        assert lic["notes"] == "Tester: Alice <alice@example.com>"
+
+    async def test_generate_without_notes(self, client: AsyncClient) -> None:
+        """L4.2: Should allow generation without notes (backward compatible)."""
+        response = await client.post(
+            "/api/v1/licenses/generate",
+            json={"product_tier": "browser"},
+            headers=ADMIN_HEADERS,
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["product_tier"] == "browser"
+
+        # Verify notes is null in the admin list response
+        list_response = await client.get("/api/v1/licenses", headers=ADMIN_HEADERS)
+        assert list_response.status_code == 200
+        licenses = list_response.json()
+        lic = next(l for l in licenses if l["license_key"] == data["license_key"])
+        assert lic["notes"] is None
+
+    async def test_generate_notes_max_length(self, client: AsyncClient) -> None:
+        """L4.2: Should reject notes exceeding 1024 characters."""
+        long_notes = "x" * 1025
+        response = await client.post(
+            "/api/v1/licenses/generate",
+            json={
+                "product_tier": "browser",
+                "notes": long_notes,
+            },
+            headers=ADMIN_HEADERS,
+        )
+        assert response.status_code == 422  # Validation error
+
 
 
 # ── Validate ───────────────────────────────────────────────────────────────
