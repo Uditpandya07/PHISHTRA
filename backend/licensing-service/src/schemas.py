@@ -6,7 +6,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 
 # ── Enums ──────────────────────────────────────────────────────────────────
@@ -80,6 +80,11 @@ class GenerateLicenseRequest(BaseModel):
     product_tier: ProductTier
     payment_txn_id: Optional[str] = Field(
         None, description="Payment gateway transaction ID (stub)"
+    )
+    notes: Optional[str] = Field(
+        None, max_length=1024,
+        description="Free-text notes for tester info, admin comments, etc. "
+                    "MUST NOT contain scanned URLs, browsing history, or user messages.",
     )
 
 
@@ -160,6 +165,7 @@ class LicenseResponse(BaseModel):
     days_remaining: int = 0
     regeneration_count: int = 0
     regeneration_limit: int = 3
+    notes: Optional[str] = None
     created_at: datetime
 
 
@@ -172,6 +178,17 @@ class ValidateLicenseResponse(BaseModel):
     days_remaining: int = 0
     trial_state: TrialState = TrialState.unactivated
     message: str = ""
+
+    @computed_field
+    @property
+    def state(self) -> str:
+        """Map trial_state to a simple string for client compatibility.
+
+        The browser extension expects a ``state`` field (string) rather than
+        the ``trial_state`` enum. This computed field provides backward-compatible
+        access serialised as ``state`` in the JSON response.
+        """
+        return self.trial_state.value
 
 
 
@@ -200,6 +217,17 @@ class ActivateLicenseResponse(BaseModel):
     days_remaining: int
     trial_state: TrialState = TrialState.unactivated
     message: str
+
+    @computed_field
+    @property
+    def state(self) -> str:
+        """Map trial_state to a simple string for client compatibility.
+
+        The browser extension expects a ``state`` field (string) rather than
+        the ``trial_state`` enum. This computed field provides backward-compatible
+        access serialised as ``state`` in the JSON response.
+        """
+        return self.trial_state.value
 
 
 
@@ -238,3 +266,53 @@ class HealthResponse(BaseModel):
     status: str = "healthy"
     service: str = "phishguard-licensing"
     version: str = "0.1.0"
+
+
+# ── Trial schemas ──────────────────────────────────────────────────────────
+
+
+class TrialStartRequest(BaseModel):
+    """Payload to start a server-side trial for a device."""
+
+    device_fingerprint: str = Field(
+        ..., min_length=1, max_length=512,
+        description="Device fingerprint identifier (SHA-256 hashed before storage)",
+    )
+
+
+class TrialStartResponse(BaseModel):
+    """Response from starting a trial — includes a signed JWT token."""
+
+    trial_token: str = Field(
+        ..., description="Signed JWT token encoding trial start/end dates and device fingerprint hash"
+    )
+    expires_at: datetime = Field(
+        ..., description="ISO-8601 timestamp of when the trial expires"
+    )
+    days_remaining: int = Field(
+        ..., ge=0, description="Whole days remaining in the trial period"
+    )
+    message: str = "Trial started successfully"
+
+
+class TrialValidateRequest(BaseModel):
+    """Payload to validate an existing trial token."""
+
+    trial_token: str = Field(
+        ..., min_length=1, description="Signed JWT trial token returned by /trials/start"
+    )
+    device_fingerprint: str = Field(
+        ..., min_length=1, max_length=512,
+        description="Device fingerprint identifier to verify against the token",
+    )
+
+
+class TrialValidateResponse(BaseModel):
+    """Result of a trial validation request."""
+
+    valid: bool
+    days_remaining: int = Field(..., ge=0)
+    state: str = Field(
+        ..., description="trial_active or trial_expired"
+    )
+    message: str = ""

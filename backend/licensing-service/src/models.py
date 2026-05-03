@@ -82,6 +82,11 @@ class License(Base):
     regeneration_count: Mapped[int] = mapped_column(Integer, default=0)
     regeneration_limit: Mapped[int] = mapped_column(Integer, default=3)
     payment_txn_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    notes: Mapped[str | None] = mapped_column(
+        String(1024), nullable=True,
+        comment="Free-text notes for tester info, admin comments, etc. "
+                "MUST NOT contain scanned URLs, browsing history, or user messages.",
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(), server_default=func.now()
     )
@@ -124,3 +129,71 @@ class License(Base):
         Returns a naive UTC datetime for SQLite compatibility.
         """
         return (datetime.now(timezone.utc) + timedelta(days=days)).replace(tzinfo=None)
+
+
+class Trial(Base):
+    """Tracks a 30-day free trial server-side for tamper-resistant enforcement.
+
+    Previously, trial state was stored purely in chrome.storage.local (browser
+    extension), which a savvy user could clear or modify to reset the trial.
+    This model provides server-side trial tracking so that the licensing service
+    can authoritatively answer "has this device already used its free trial?"
+
+    Privacy invariant:
+        - Only hashed device fingerprints are stored — never raw hardware IDs.
+        - The device_fingerprint_hash is a SHA-256 hash of an opaque,
+          app-scoped UUID v4, not a raw hardware identifier.
+        - No scanned URLs, browsing history, or user messages are stored.
+
+    Columns:
+        device_fingerprint_hash: SHA-256 hash of the device fingerprint.
+        trial_start_date: When the trial was first started on this device.
+        trial_end_date: 30 days after trial_start_date.
+    """
+
+    __tablename__ = "trials"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    device_fingerprint_hash: Mapped[str] = mapped_column(
+        String(64), nullable=False, index=True
+    )
+    trial_start_date: Mapped[datetime] = mapped_column(
+        DateTime(), nullable=False, default=_utcnow
+    )
+    trial_end_date: Mapped[datetime] = mapped_column(
+        DateTime(), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(), server_default=func.now(), onupdate=func.now()
+    )
+
+    def __repr__(self) -> str:
+        return (
+            f"<Trial(id={self.id}, fingerprint={self.device_fingerprint_hash[:8]}..., "
+            f"start={self.trial_start_date}, end={self.trial_end_date})>"
+        )
+
+    def is_expired(self) -> bool:
+        """Return True if the trial has passed its end date."""
+        return _utcnow() > _ensure_utc(self.trial_end_date)
+
+    def days_remaining(self) -> int:
+        """Return whole days remaining before trial expiry. 0 if expired."""
+        end = _ensure_utc(self.trial_end_date)
+        if end is None:
+            return 0
+        remaining = (end - _utcnow()).days
+        return max(remaining, 0)
+
+    @staticmethod
+    def compute_trial_end(start: datetime | None = None, days: int = 30) -> datetime:
+        """Return the trial end datetime computed as start + days.
+
+        Defaults to 30 days from now if no start date is provided.
+        Returns a naive UTC datetime for SQLite compatibility.
+        """
+        base = start if start is not None else _utcnow()
+        return base + timedelta(days=days)
