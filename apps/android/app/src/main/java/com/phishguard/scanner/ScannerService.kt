@@ -1,0 +1,394 @@
+/**
+ * Scanner service for PhishGuard Android.
+ *
+ * AGENT_ANDROID — Sprint 11: ScannerService
+ *
+ * Orchestrates URL scanning from the Android side. This service:
+ * 1. Validates input URLs before scanning
+ * 2. Calls RustBridge to perform the scan via JNI
+ * 3. Parses the JSON result
+ * 4. Checks allowlist/blocklist for override decisions
+ * 5. Stores results in the Room database (scan history)
+ * 6. Enforces history retention policies
+ *
+ * # Thread Safety
+ *
+ * All scan operations are suspend functions that run on Dispatchers.Default.
+ * The Rust scanner is behind a global Mutex and is thread-safe.
+ *
+ * # Privacy
+ *
+ * - No network calls are made during scanning.
+ * - Input URLs are not logged.
+ * - Scan results are stored locally in Room.
+ * - Raw notification content is NEVER stored.
+ */
+package com.phishguard.scanner
+
+import android.util.Log
+import com.phishguard.data.AppDatabase
+import com.phishguard.data.entity.ScanHistoryEntity
+import com.phishguard.data.entity.SettingsEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.URI
+
+/**
+ * Context values matching pg-ffi numeric_context_to_enum.
+ */
+object ScanContext {
+    const val BACKGROUND = 0
+    const val BROWSER_CLICK = 1
+    const val CLIPBOARD_PASTE = 2
+    const val QR_CODE = 3
+    const val NOTIFICATION = 4
+    const val SMS = 5
+    const val SHARE = 6
+    const val MANUAL_ENTRY = 7
+
+    fun label(context: Int): String = when (context) {
+        BACKGROUND -> "Background"
+        BROWSER_CLICK -> "Browser"
+        CLIPBOARD_PASTE -> "Clipboard"
+        QR_CODE -> "QR Code"
+        NOTIFICATION -> "Notification"
+        SMS -> "SMS"
+        SHARE -> "Share"
+        MANUAL_ENTRY -> "Manual"
+        else -> "Unknown"
+    }
+}
+
+/**
+ * Orchestrates URL scanning from the Android side.
+ *
+ * @param database The Room database instance for persisting scan results.
+ */
+class ScannerService(private val database: AppDatabase) {
+
+    private val TAG = "ScannerService"
+
+    /**
+     * Result of a URL scan, parsed from the Rust scanner JSON output.
+     */
+    data class ScanResult(
+        val riskLevel: String,
+        val riskScore: Double,
+        val action: String,
+        val domain: String,
+        val normalizedUrl: String,
+        val ruleMatchCount: Int,
+        val scanDurationMs: Long,
+        val explanationSummary: String,
+        val matchedSignals: List<String>,
+        val rawJson: String
+    )
+
+    companion object {
+        const val MAX_URL_LENGTH = 2048
+    }
+
+    /**
+     * Scan a URL and return the parsed result.
+     *
+     * @param url The URL to scan.
+     * @param context Numeric scan context.
+     * @return ScanResult with parsed fields, or null if scanning failed.
+     */
+    suspend fun scanUrl(url: String, context: Int = ScanContext.MANUAL_ENTRY): ScanResult? {
+        return withContext(Dispatchers.Default) {
+            try {
+                // 1. Validate input
+                val validationError = validateUrl(url)
+                if (validationError != null) {
+                    Log.w(TAG, "URL validation failed: $validationError")
+                    return@withContext null
+                }
+
+                // 2. Extract domain for allowlist/blocklist check
+                val domain = extractDomain(url)
+
+                // 3. Check allowlist/blocklist
+                val allowBlockDao = database.allowBlockDao()
+                if (domain != null) {
+                    if (allowBlockDao.isBlocked(domain) > 0) {
+                        Log.i(TAG, "Domain $domain is blocked — returning blocked result")
+                        return@withContext createBlockedResult(url, domain)
+                    }
+                    if (allowBlockDao.isAllowed(domain) > 0) {
+                        Log.i(TAG, "Domain $domain is allowed — returning allowed result")
+                        return@withContext createAllowedResult(url, domain)
+                    }
+                }
+
+                // 4. Perform the scan via JNI
+                val startTime = System.nanoTime()
+                val jsonResult = RustBridge.scanUrl(url, context)
+                val durationMs = (System.nanoTime() - startTime) / 1_000_000
+
+                // 5. Parse the JSON result
+                val result = parseScanResult(jsonResult, url, domain, durationMs)
+
+                // 6. Store in history (if enabled)
+                val settingsDao = database.settingsDao()
+                val historyEnabled = settingsDao.getBoolean(
+                    SettingsEntity.KEY_HISTORY_ENABLED,
+                    true
+                )
+                if (historyEnabled && result != null) {
+                    storeScanHistory(result, context)
+                }
+
+                // 7. Enforce retention policy
+                if (historyEnabled) {
+                    enforceRetentionPolicy()
+                }
+
+                result
+            } catch (e: Exception) {
+                Log.e(TAG, "Scan failed: ${e.message}", e)
+                null
+            }
+        }
+    }
+
+    /**
+     * Scan multiple URLs in a batch.
+     *
+     * @param urls List of URLs to scan.
+     * @param context Numeric scan context for all URLs.
+     * @return List of ScanResult (null entries for failed scans).
+     */
+    suspend fun scanBatch(urls: List<String>, context: Int = ScanContext.BACKGROUND): List<ScanResult?> {
+        return withContext(Dispatchers.Default) {
+            urls.map { url ->
+                try {
+                    scanUrl(url, context)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Batch scan failed for $url: ${e.message}", e)
+                    null
+                }
+            }
+        }
+    }
+
+    /**
+     * Parse a scan result from stored JSON.
+     *
+     * Used by ResultViewModel to reconstruct ScanResult from history.
+     *
+     * @param json The stored JSON string.
+     * @param url The original URL.
+     * @param domain The extracted domain.
+     * @param durationMs The scan duration in milliseconds.
+     * @return Parsed ScanResult, or null if parsing failed.
+     */
+    fun parseResultFromJson(
+        json: String,
+        url: String,
+        domain: String,
+        durationMs: Long
+    ): ScanResult? {
+        return parseScanResult(json, url, domain, durationMs)
+    }
+
+    /**
+     * Validate a URL before scanning.
+     *
+     * @return Error message string if invalid, null if valid.
+     */
+    fun validateUrl(url: String): String? {
+        if (url.isBlank()) return "URL is empty"
+        if (url.length > MAX_URL_LENGTH) return "URL exceeds maximum length of $MAX_URL_LENGTH characters"
+
+        // Must start with http:// or https://
+        val trimmed = url.trim()
+        if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+            return "URL must start with http:// or https://"
+        }
+
+        // Basic URI validation
+        return try {
+            val uri = URI(trimmed)
+            if (uri.host.isNullOrBlank()) return "URL has no valid host"
+            if (uri.host.contains(" ")) return "URL host contains spaces"
+            null
+        } catch (e: Exception) {
+            "Invalid URL format: ${e.message}"
+        }
+    }
+
+    // ── Private helpers ──────────────────────────────────────────────────────
+
+    /**
+     * Extract the registrable domain from a URL.
+     */
+    private fun extractDomain(url: String): String? {
+        return try {
+            val uri = URI(url.trim())
+            uri.host?.lowercase()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Parse the JSON scan result from the Rust scanner.
+     */
+    private fun parseScanResult(
+        json: String,
+        url: String,
+        domain: String?,
+        durationMs: Long
+    ): ScanResult? {
+        return try {
+            val obj = JSONObject(json)
+
+            // Check for error response
+            if (obj.has("error")) {
+                Log.w(TAG, "Scanner returned error: ${obj.optString("error")}")
+                return null
+            }
+
+            // Navigate to decision object
+            val decision = obj.optJSONObject("decision") ?: return null
+            val riskLevel = decision.optString("risk_level", "Unknown")
+            val riskScore = decision.optDouble("numeric_score", 0.0)
+            val action = decision.optString("action", "Allow")
+
+            // Extract reasons/signals
+            val reasons = decision.optJSONArray("reasons")
+            val explanationSummary = if (reasons != null && reasons.length() > 0) {
+                (0 until reasons.length()).map { reasons.optString(it, "") }
+                    .filter { it.isNotBlank() }
+                    .joinToString("; ")
+            } else {
+                "No specific signals detected"
+            }
+
+            val matchedSignals = mutableListOf<String>()
+            val signals = decision.optJSONArray("matched_signals")
+            if (signals != null) {
+                for (i in 0 until signals.length()) {
+                    matchedSignals.add(signals.optString(i, ""))
+                }
+            }
+
+            // Extract normalized URL info
+            val normalizedUrl = obj.optJSONObject("normalized_url")
+            val resolvedDomain = domain ?: normalizedUrl?.optString("normalized_host") ?: url
+
+            // Rule match count
+            val ruleMatchCount = obj.optInt("rule_match_count", 0)
+
+            ScanResult(
+                riskLevel = riskLevel,
+                riskScore = riskScore,
+                action = action,
+                domain = resolvedDomain,
+                normalizedUrl = normalizedUrl?.optString("normalized_host") ?: url,
+                ruleMatchCount = ruleMatchCount,
+                scanDurationMs = durationMs,
+                explanationSummary = explanationSummary,
+                matchedSignals = matchedSignals,
+                rawJson = json
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse scan result: ${e.message}", e)
+            null
+        }
+    }
+
+    /**
+     * Create a ScanResult for a blocked domain.
+     */
+    private fun createBlockedResult(url: String, domain: String): ScanResult {
+        return ScanResult(
+            riskLevel = "Blocked",
+            riskScore = 1.0,
+            action = "Block",
+            domain = domain,
+            normalizedUrl = url,
+            ruleMatchCount = 0,
+            scanDurationMs = 0,
+            explanationSummary = "Domain is in your blocklist",
+            matchedSignals = emptyList(),
+            rawJson = """{"decision":{"risk_level":"Blocked","action":"Block"}}"""
+        )
+    }
+
+    /**
+     * Create a ScanResult for an allowed domain.
+     */
+    private fun createAllowedResult(url: String, domain: String): ScanResult {
+        return ScanResult(
+            riskLevel = "Allowed",
+            riskScore = 0.0,
+            action = "Allow",
+            domain = domain,
+            normalizedUrl = url,
+            ruleMatchCount = 0,
+            scanDurationMs = 0,
+            explanationSummary = "Domain is in your allowlist",
+            matchedSignals = emptyList(),
+            rawJson = """{"decision":{"risk_level":"Allowed","action":"Allow"}}"""
+        )
+    }
+
+    /**
+     * Store a scan result in the history database.
+     */
+    private suspend fun storeScanHistory(result: ScanResult, context: Int) {
+        try {
+            val entity = ScanHistoryEntity(
+                url = result.normalizedUrl,
+                domain = result.domain,
+                riskLevel = result.riskLevel,
+                riskScore = result.riskScore,
+                action = result.action,
+                resultJson = result.rawJson,
+                ruleMatchCount = result.ruleMatchCount,
+                scanDurationMs = result.scanDurationMs,
+                scanContext = context,
+                scanContextLabel = ScanContext.label(context)
+            )
+            database.scanHistoryDao().insert(entity)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to store scan history: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Enforce history retention policy: delete entries older than the
+     * configured retention days, and limit total entries.
+     */
+    private suspend fun enforceRetentionPolicy() {
+        try {
+            val settingsDao = database.settingsDao()
+            val retentionDays = settingsDao.getInt(
+                SettingsEntity.KEY_HISTORY_RETENTION_DAYS,
+                30
+            )
+            val maxEntries = settingsDao.getInt(
+                SettingsEntity.KEY_MAX_HISTORY_ENTRIES,
+                500
+            )
+
+            // Delete entries older than retention period
+            val cutoffTime = System.currentTimeMillis() - (retentionDays * 24 * 60 * 60 * 1000L)
+            database.scanHistoryDao().deleteOlderThan(cutoffTime)
+
+            // Limit total entries
+            val currentCount = database.scanHistoryDao().getCount()
+            if (currentCount > maxEntries) {
+                val excess = currentCount - maxEntries
+                val allEntries = database.scanHistoryDao().getPaginated(currentCount, 0)
+                val toDelete = allEntries.takeLast(excess)
+                toDelete.forEach { database.scanHistoryDao().delete(it) }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Retention policy enforcement failed: ${e.message}")
+        }
+    }
+}
