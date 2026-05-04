@@ -1,0 +1,4 @@
+# Template for local.properties
+# Copy this file to local.properties and update the SDK path.
+# AGENT_ANDROID — Sprint 11: Android Gradle project scaffold
+sdk.dir=C:\\Users\\<USER>\\AppData\\Local\\Android\\Sdk
