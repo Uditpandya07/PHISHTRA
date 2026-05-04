@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Shield icon representing PhishGuard -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,24L24,36v16c0,16.6 8.9,32.1 30,40c21.1,-7.9 30,-23.4 30,-40V36L54,24z
+                          M54,72.4c-8.3,-3.1 -14,-9.9 -16.6,-17.4h6.2c2,4.2 5.6,7.6 10.4,9.4V44h8v20.4
+                          c4.8,-1.8 8.4,-5.2 10.4,-9.4h6.2C68,62.5 62.3,69.3 54,72.4z" />
+</vector>

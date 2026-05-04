@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Network security configuration for PhishGuard Android.
+
+  The scanner is 100% offline — no network calls are made during scanning.
+  Only the licensing service (optional) communicates with the backend.
+
+  This config blocks all cleartext traffic by default and only allows
+  TLS connections to the licensing service.
+-->
+<network-security-config>
+    <!-- Block all cleartext traffic by default -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- Allow TLS connections to the licensing service -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">license.phishguard.dev</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>
