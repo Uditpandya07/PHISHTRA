@@ -1,0 +1,83 @@
+/**
+ * PhishGuard Android Main Activity.
+ *
+ * AGENT_ANDROID — Sprint 11: Android Gradle project scaffold
+ * AGENT_ANDROID — Sprint 13: Scanner screen (S13-T1)
+ *
+ * Entry point for the PhishGuard Android app. Sets up Compose navigation
+ * and the main scanner screen.
+ */
+package com.phishguard
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.navigation.compose.rememberNavController
+import com.phishguard.scanner.ScanContext
+import com.phishguard.scanner.ScannerService
+import com.phishguard.ui.theme.PhishGuardTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Handle notification click intent — navigate to result screen
+        val navigateToResult = intent?.getBooleanExtra("navigate_to_result", false) ?: false
+        val scanResultJson = intent?.getStringExtra("scan_result_json")
+        val domain = intent?.getStringExtra("domain")
+
+        enableEdgeToEdge()
+        setContent {
+            val navController = rememberNavController()
+
+            // If launched from notification, navigate to result screen
+            if (navigateToResult && scanResultJson != null && domain != null) {
+                // Parse the scan result and store it temporarily
+                val app = PhishGuardApp.instance
+                val scannerService = app.scannerService
+                val result = scannerService.parseResultFromJson(
+                    json = scanResultJson,
+                    url = domain,
+                    domain = domain,
+                    durationMs = 0
+                )
+
+                LaunchedEffect(scanResultJson) {
+                    if (result != null) {
+                        // Store the scan result in history and navigate to it
+                        val historyId = app.database.scanHistoryDao().insert(
+                            com.phishguard.data.entity.ScanHistoryEntity(
+                                url = result.normalizedUrl,
+                                domain = result.domain,
+                                riskLevel = result.riskLevel,
+                                riskScore = result.riskScore,
+                                action = result.action,
+                                resultJson = result.rawJson,
+                                ruleMatchCount = result.ruleMatchCount,
+                                scanDurationMs = result.scanDurationMs,
+                                scanContext = ScanContext.NOTIFICATION,
+                                scanContextLabel = "Notification"
+                            )
+                        )
+                        navController.navigate(Routes.resultRoute(historyId))
+                    }
+                }
+            }
+
+            PhishGuardTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    PhishGuardNavHost(navController = navController)
+                }
+            }
+        }
+    }
+}
