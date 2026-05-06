@@ -11,4 +11,22 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowContentOverlay">@null</item>
     </style>
+
+    <!--
+      Blocked URL Overlay Dialog Theme.
+      This theme makes the activity appear as a system-level dialog on top of
+      whatever app is currently in the foreground (e.g., the browser).
+      The activity fills the screen with a semi-transparent background and
+      displays the warning card in the center.
+    -->
+    <style name="Theme.PhishGuard.BlockedOverlay" parent="Theme.PhishGuard">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.6</item>
+        <item name="android:windowCloseOnTouchOutside">false</item>
+    </style>
 </resources>

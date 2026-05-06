@@ -93,7 +93,10 @@
     <string name="privacy_dashboard_title">Privacy Dashboard</string>
     <string name="privacy_dashboard_description">See how PhishGuard protects your privacy while monitoring screen content</string>
     <string name="privacy_monitoring_status">Monitoring Status</string>
-    <string name="privacy_monitoring_active">Active — monitoring %d apps</string>
+    <plurals name="privacy_monitoring_active">
+        <item quantity="one">Active — monitoring %d app</item>
+        <item quantity="other">Active — monitoring %d apps</item>
+    </plurals>
     <string name="privacy_monitoring_inactive">Inactive</string>
     <string name="privacy_monitoring_paused">Paused</string>
     <string name="privacy_urls_scanned_today">URLs scanned today</string>
@@ -131,7 +134,10 @@
     <string name="privacy_dashboard_button">Privacy Dashboard</string>
     <string name="privacy_dashboard_button_desc">View privacy safeguards and monitoring status</string>
     <string name="privacy_monitoring_notification_title">Screen Monitoring Active</string>
-    <string name="privacy_monitoring_notification_body">Monitoring %d apps for phishing URLs</string>
+    <plurals name="privacy_monitoring_notification_body">
+        <item quantity="one">Monitoring %d app for phishing URLs</item>
+        <item quantity="other">Monitoring %d apps for phishing URLs</item>
+    </plurals>
     <string name="privacy_monitoring_paused_notification_title">Screen Monitoring Paused</string>
     <string name="privacy_monitoring_paused_notification_body">Tap to resume monitoring</string>
     <string name="privacy_monitoring_notification_channel">Screen Monitoring</string>
@@ -144,7 +150,10 @@
     <string name="blocked_url_overlay_message_no_sender">A notification from %1$s contains a phishing URL</string>
     <string name="blocked_url_overlay_blocked_domain">Blocked Domain</string>
     <string name="blocked_url_overlay_risk_acknowledged">I understand the risks</string>
-    <string name="blocked_url_overlay_cooldown">Please wait %1$d seconds before continuing</string>
+    <plurals name="blocked_url_overlay_cooldown">
+        <item quantity="one">Please wait %1$d second before continuing</item>
+        <item quantity="other">Please wait %1$d seconds before continuing</item>
+    </plurals>
     <string name="blocked_url_overlay_token_expired">Override token expired. Please re-confirm.</string>
     <string name="blocked_url_overlay_continue_anyway">Continue Anyway</string>
     <string name="blocked_url_overlay_continued_title">You have chosen to continue</string>
@@ -190,17 +199,29 @@
     <string name="notification_summary_enabled">Summary notifications</string>
     <string name="notification_summary_enabled_summary">Show summary count for grouped warnings (e.g., \"3 suspicious URLs in WhatsApp\")</string>
     <string name="notification_warning_expiry_hours">Warning expiry</string>
-    <string name="notification_warning_expiry_hours_summary">Automatically remove warnings older than %d hours</string>
+    <plurals name="notification_warning_expiry_hours_summary">
+        <item quantity="one">Automatically remove warnings older than %d hour</item>
+        <item quantity="other">Automatically remove warnings older than %d hours</item>
+    </plurals>
     <string name="notification_mark_all_as_read">Mark All as Read</string>
     <string name="notification_mark_all_as_read_description">Dismiss all warnings in this group</string>
     <string name="notification_group_summary_critical">Contains critical threats — tap to review immediately</string>
     <string name="notification_group_summary_high">Contains high-risk threats — tap to review</string>
     <string name="notification_group_summary_medium">Contains suspicious URLs — tap to review</string>
     <string name="notification_group_summary_low">Tap to view all warnings from %s</string>
-    <string name="notification_group_title_app">%d suspicious URL(s) detected in %s</string>
-    <string name="notification_group_title_conversation">%d suspicious URL(s) from %s in %s</string>
+    <plurals name="notification_group_title_app">
+        <item quantity="one">%1$d suspicious URL detected in %2$s</item>
+        <item quantity="other">%1$d suspicious URLs detected in %2$s</item>
+    </plurals>
+    <plurals name="notification_group_title_conversation">
+        <item quantity="one">%1$d suspicious URL from %2$s in %3$s</item>
+        <item quantity="other">%1$d suspicious URLs from %2$s in %3$s</item>
+    </plurals>
     <string name="notification_group_highest_risk">Highest risk: %s</string>
-    <string name="notification_group_total_warnings">Total warnings: %d</string>
+    <plurals name="notification_group_total_warnings">
+        <item quantity="one">Total warning: %d</item>
+        <item quantity="other">Total warnings: %d</item>
+    </plurals>
 
     <!-- Notification Channels (S16-T5) -->
     <string name="notification_channel_critical_warnings">Critical Warnings</string>

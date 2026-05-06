@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Accessibility Service Configuration for Screen Content Monitoring.
+
+  AGENT_ANDROID — Sprint 15: Accessibility Service for screen content monitoring (S15-T1)
+
+  This configuration defines the capabilities and behavior of the
+  ScreenMonitorAccessibilityService. It is referenced from AndroidManifest.xml.
+
+  Privacy:
+  - The service only monitors for URL detection — no screen content is stored.
+  - Sensitive apps (banking, password managers) are auto-excluded.
+  - The service requires explicit user permission via system Settings.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowContentChanged|typeWindowStateChanged|typeViewScrolled"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/accessibility_service_description"
+    android:notificationTimeout="100" />
