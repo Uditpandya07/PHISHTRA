@@ -105,3 +105,20 @@ ci/scripts/*.bat
 .settings/
 *.sublime-workspace
 *.sublime-project
+
+# UI Captures and Temporary Artifacts
+*.png
+*.xml
+*.txt
+*.json
+!apps/android/app/src/main/res/**/*.xml
+!apps/android/app/schemas/**/*.json
+!backend/licensing-service/**/*.json
+!package.json
+!composer.json
+!tsconfig.json
+!Cargo.toml
+!Cargo.lock
+!apps/android/app/src/main/AndroidManifest.xml
+!apps/android/app/src/main/res/xml/*.xml
+!apps/android/app/src/main/res/mipmap-anydpi/*.xml
