@@ -8,11 +8,12 @@
  */
 package com.phishguard.license
 
-import androidx.compose.animation.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.*
@@ -574,5 +575,50 @@ fun LicenseStatusCard(
         LicenseView.Activation -> ActivationDialog(viewModel = viewModel)
         LicenseView.Regeneration -> RegenerationDialog(viewModel = viewModel)
         LicenseView.Scanner -> { /* No dialog */ }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Full-screen License Screen (for NavHost route)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Full-screen license management composable for use as a NavHost destination.
+ *
+ * Wraps [LicenseStatusCard] in a Scaffold with a top app bar and back navigation,
+ * providing a proper full-screen experience rather than rendering the card alone.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LicenseScreen(
+    onNavigateBack: () -> Unit = {},
+    viewModel: LicenseViewModel = viewModel()
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("License") },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowBack,
+                            contentDescription = "Go back"
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+        ) {
+            LicenseStatusCard(viewModel = viewModel)
+        }
     }
 }

@@ -232,3 +232,267 @@ jobs:
       - name: Check benchmark regression
         shell: pwsh
         run: ./ci/scripts/check-extension-benchmark.ps1
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Sprint 11 — Task 11.1: Android Build Pipeline
+  # ═══════════════════════════════════════════════════════════════════════════
+  #
+  # Builds the Android app (debug APK) and runs Kotlin/Compose tests.
+  # Requires Android SDK and NDK to be installed on the runner.
+  #
+  # @see docs/android-implementation.md § Sprint 11
+  # ═══════════════════════════════════════════════════════════════════════════
+
+  android-build:
+    name: Android Build & Tests
+    runs-on: ubuntu-latest
+    needs: quality-gates
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Set up Java 17
+        uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12  # v4.7.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/android/**/*.gradle.kts', 'apps/android/**/gradle.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Cache Rust build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            target
+          key: ${{ runner.os }}-cargo-android-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build Rust native libraries for Android
+        working-directory: apps/android
+        run: |
+          # Build only for x86_64 on CI (emulator target)
+          cargo ndk --target x86_64 --output-dir app/src/main/jniLibs -- build --release -p pg-ffi
+
+      - name: Build debug APK
+        working-directory: apps/android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Run Kotlin unit tests
+        working-directory: apps/android
+        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: phishguard-debug-apk
+          path: apps/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-results
+          path: apps/android/app/build/reports/tests/
+          retention-days: 7
+
+      - name: Check no telemetry deps in Android build
+        shell: pwsh
+        run: ./ci/scripts/check-no-telemetry-deps.ps1
+
+      - name: Check no network scanner in Android build
+        shell: pwsh
+        run: ./ci/scripts/check-no-network-scanner.ps1
+
+      - name: Verify APK exists and is non-empty
+        shell: pwsh
+        run: |
+          $apk = Get-ChildItem -Path apps/android/app/build/outputs/apk/debug/*.apk
+          if (-not $apk) { throw "No APK found in build output" }
+          if ($apk.Length -eq 0) { throw "APK is empty" }
+          Write-Host "APK found: $($apk.Name) — $($apk.Length) bytes"
+
+      - name: Clean up Gradle cache
+        run: |
+          rm -rf ~/.gradle/caches/
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Sprint 14 — Task 14.6: Android No-Network Validation
+  # ═══════════════════════════════════════════════════════════════════════════
+  #
+  # Installs the release APK on an Android emulator, scans a test suite of URLs,
+  # and verifies zero external network connections were made during scanning.
+  #
+  # @see docs/android-implementation.md § Sprint 14, S14-T6
+  # @see AGENT_INFRASTRUCTURE_CICD.md § Sprint 14 — Wire Android no-network check
+  # ═══════════════════════════════════════════════════════════════════════════
+
+  android-no-network:
+    name: Android No-Network Privacy Validation
+    runs-on: ubuntu-latest
+    needs: android-build
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Set up Java 17
+        uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12  # v4.7.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: phishguard-debug-apk
+          path: apps/android/app/build/outputs/apk/debug/
+
+      - name: Run Android no-network validation
+        shell: pwsh
+        run: ./ci/scripts/check-android-no-network.ps1
+
+      - name: Upload no-network test report
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-no-network-report
+          path: test-reports/android/
+          retention-days: 7
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Sprint 14 — Task 14.7: Android Golden Corpus Evaluation
+  # ═══════════════════════════════════════════════════════════════════════════
+  #
+  # Runs the golden corpus URL sets on an Android emulator and compares
+  # the scan results against the core baseline (from Sprint 4).
+  #
+  # @see docs/android-implementation.md § Sprint 14, S14-T7
+  # @see AGENT_INFRASTRUCTURE_CICD.md § Sprint 14 — Wire Android golden corpus
+  # ═══════════════════════════════════════════════════════════════════════════
+
+  android-golden-corpus:
+    name: Android Golden Corpus Evaluation
+    runs-on: ubuntu-latest
+    needs: android-build
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Set up Java 17
+        uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12  # v4.7.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: phishguard-debug-apk
+          path: apps/android/app/build/outputs/apk/debug/
+
+      - name: Run Android golden corpus evaluation
+        shell: pwsh
+        run: ./ci/scripts/run-android-golden-corpus.ps1
+
+      - name: Upload golden corpus report
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-golden-corpus-report
+          path: test-reports/android/
+          retention-days: 7
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Sprint 14 — Task 14.3: Android Release Signing Verification
+  # ═══════════════════════════════════════════════════════════════════════════
+  #
+  # Builds the release AAB and verifies the signing configuration.
+  # Only runs on main branch pushes (not on PRs).
+  #
+  # @see docs/android-implementation.md § Sprint 14, S14-T3
+  # ═══════════════════════════════════════════════════════════════════════════
+
+  android-release-signing:
+    name: Android Release Signing Verification
+    runs-on: ubuntu-latest
+    needs: android-build
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Set up Java 17
+        uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12  # v4.7.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk
+
+      - name: Build Rust native libraries for Android
+        working-directory: apps/android
+        run: |
+          cargo ndk --target x86_64 --output-dir app/src/main/jniLibs -- build --release -p pg-ffi
+
+      - name: Build release AAB
+        working-directory: apps/android
+        run: ./gradlew bundleRelease --no-daemon --stacktrace
+        env:
+          PHISHGUARD_KEYSTORE_PATH: ${{ secrets.PHISHGUARD_KEYSTORE_PATH }}
+          PHISHGUARD_KEYSTORE_PASSWORD: ${{ secrets.PHISHGUARD_KEYSTORE_PASSWORD }}
+          PHISHGUARD_KEY_ALIAS: ${{ secrets.PHISHGUARD_KEY_ALIAS }}
+          PHISHGUARD_KEY_PASSWORD: ${{ secrets.PHISHGUARD_KEY_PASSWORD }}
+
+      - name: Verify AAB exists
+        shell: pwsh
+        run: |
+          $aab = Get-ChildItem -Path apps/android/app/build/outputs/bundle/release/*.aab
+          if (-not $aab) { throw "No AAB found in build output" }
+          Write-Host "AAB found: $($aab.Name) — $($aab.Length) bytes"
+
+      - name: Upload release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: phishguard-release-aab
+          path: apps/android/app/build/outputs/bundle/release/*.aab
+          retention-days: 30
+
+      - name: Run Android no-network validation on release build
+        shell: pwsh
+        run: ./ci/scripts/check-android-no-network.ps1
+
+      - name: Run Android golden corpus evaluation on release build
+        shell: pwsh
+        run: ./ci/scripts/run-android-golden-corpus.ps1
+
+

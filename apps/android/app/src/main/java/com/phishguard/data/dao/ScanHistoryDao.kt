@@ -58,6 +58,13 @@ interface ScanHistoryDao {
     @Query("DELETE FROM scan_history WHERE scanned_at < :beforeTimestamp")
     suspend fun deleteOlderThan(beforeTimestamp: Long): Int
 
+    /**
+     * Delete the oldest scan history records beyond the max count.
+     * Keeps only the most recent [keepCount] records.
+     */
+    @Query("DELETE FROM scan_history WHERE id NOT IN (SELECT id FROM scan_history ORDER BY scanned_at DESC LIMIT :keepCount)")
+    suspend fun deleteOldestExcess(keepCount: Int)
+
     /** Get scan history records for a specific domain. */
     @Query("SELECT * FROM scan_history WHERE domain = :domain ORDER BY scanned_at DESC")
     fun getByDomainFlow(domain: String): Flow<List<ScanHistoryEntity>>
