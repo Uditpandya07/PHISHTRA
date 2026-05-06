@@ -151,7 +151,13 @@ class DiagnosticsExporter(private val context: Context) {
                 config.put("history_enabled", settingsDao.getBoolean(
                     com.phishguard.data.entity.SettingsEntity.KEY_HISTORY_ENABLED, true
                 ))
-                config.put("notification_scanner_enabled", settingsDao.getBoolean(
+                // BUG-9 FIX (Sprint 16): Export KEY_NOTIFICATION_PROTECTION_ENABLED as the
+                // single source of truth. Also check the deprecated key for backward
+                // compatibility with existing installations.
+                config.put("notification_protection_enabled", settingsDao.getBoolean(
+                    com.phishguard.data.entity.SettingsEntity.KEY_NOTIFICATION_PROTECTION_ENABLED, false
+                ))
+                config.put("notification_scanner_enabled_legacy", settingsDao.getBoolean(
                     com.phishguard.data.entity.SettingsEntity.KEY_NOTIFICATION_SCANNER_ENABLED, false
                 ))
                 config.put("qr_scanner_default", settingsDao.getBoolean(

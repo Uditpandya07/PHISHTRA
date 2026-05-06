@@ -55,7 +55,7 @@ class NotificationUrlExtractor {
      */
     private val urlPattern: Pattern = Pattern.compile(
         "https?://[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%\\p{L}]+[\\w\\-~\\p{L}]",
-        Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CHARACTER_CLASS
+        Pattern.CASE_INSENSITIVE
     )
 
     /**

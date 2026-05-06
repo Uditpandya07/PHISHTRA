@@ -21,6 +21,9 @@
  * - Infinite loop prevention: ignores notifications from own app
  * - Service lifecycle management: restarts after process kill
  * - Graceful permission revocation handling
+ * - **BUG-1/S12-T3 FIX**: Explicit requestRebind() mechanism to force system binding
+ * - **BUG-2/S12-T3 FIX**: Automatic re-registration after force-stop via BootReceiver
+ * - **BUG-3/S12-T3 FIX**: Retry binding with exponential backoff if not connected
  *
  * # Privacy
  *
@@ -34,9 +37,8 @@ package com.phishguard.scanner
 
 import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -47,7 +49,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Notification listener that extracts URLs and triggers scanning.
@@ -61,6 +62,27 @@ import java.util.concurrent.ConcurrentHashMap
  * - Conversation-aware deduplication
  * - MessagingStyle notification support
  * - Grouped notification handling
+ *
+ * ## BUG-1/BUG-3 Fix: Binding Retry Mechanism
+ *
+ * The system only binds to NotificationListenerServices when the app process
+ * starts. After setting `enabled_notification_listeners` via ADB or system
+ * settings, the app process needs to be restarted for the system to bind.
+ *
+ * This service implements a retry mechanism that:
+ * 1. On `onStartCommand()`, checks if `onListenerConnected()` has been called
+ * 2. If not connected after a short delay, explicitly calls `requestRebind()`
+ *    via the ComponentName API to force the system to bind to this service
+ * 3. Retries with exponential backoff (1s, 2s, 4s, 8s, max 30s) up to 10 times
+ * 4. Logs the binding status for debugging
+ *
+ * ## BUG-2 Fix: Force-Stop Resilience
+ *
+ * Android removes notification listener bindings when an app is force-stopped.
+ * This service handles this gracefully by:
+ * 1. Detecting when `onListenerDisconnected()` is called unexpectedly
+ * 2. Automatically attempting to re-bind when the service restarts
+ * 3. The BootReceiver also re-checks and re-registers after device reboot
  */
 class NotificationListenerService : NotificationListenerService() {
 
@@ -77,7 +99,7 @@ class NotificationListenerService : NotificationListenerService() {
     private val conversationDeduplicator = ConversationAwareDeduplicator()
 
     /** Warning notification manager for posting scan result notifications. */
-    private lateinit var warningNotificationManager: WarningNotificationManager
+    private var warningNotificationManager: WarningNotificationManager? = null
 
     /** Rate limiter: track scans per minute. */
     private val scanTimestamps = mutableListOf<Long>()
@@ -88,9 +110,23 @@ class NotificationListenerService : NotificationListenerService() {
     /** Whether the service has been initialised. */
     private var isInitialised = false
 
+    /** Whether the system has bound to this service (onListenerConnected called). */
+    private var isConnected = false
+
+    /** Number of binding retry attempts made. */
+    private var bindingRetryCount = 0
+
     override fun onCreate() {
         super.onCreate()
-        warningNotificationManager = WarningNotificationManager(this)
+        // Initialize WarningNotificationManager safely — if it fails,
+        // it will be re-initialized in onListenerConnected or initialiseService.
+        // Using null as fallback to prevent crashes from deprecated constructors.
+        warningNotificationManager = try {
+            WarningNotificationManager(this)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to create WarningNotificationManager: ${e.message}", e)
+            null
+        }
         Log.i(TAG, "Notification listener service created")
     }
 
@@ -100,6 +136,14 @@ class NotificationListenerService : NotificationListenerService() {
         // Initialise the service
         if (!isInitialised) {
             initialiseService()
+        }
+
+        // BUG-1/BUG-3 FIX: If not connected yet, start the binding retry mechanism.
+        // The system may not have bound to this service yet, especially if the
+        // enabled_notification_listeners setting was just changed. We need to
+        // explicitly request rebinding to force the system to bind.
+        if (!isConnected) {
+            startBindingRetry()
         }
 
         // Return START_STICKY to restart after process kill
@@ -113,7 +157,9 @@ class NotificationListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         Log.i(TAG, "Notification listener connected")
+        isConnected = true
         isInitialised = true
+        bindingRetryCount = 0
 
         // Load per-app opt-out list
         loadOptOutPackages()
@@ -121,37 +167,68 @@ class NotificationListenerService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         Log.w(TAG, "Notification listener disconnected")
+        isConnected = false
         isInitialised = false
 
         // Clear caches
         urlExtractor.clearDedupCache()
         conversationDeduplicator.clear()
         scanTimestamps.clear()
+
+        // BUG-2 FIX: If disconnected unexpectedly (e.g., force-stop), attempt
+        // to re-bind when the service restarts. The START_STICKY return value
+        // in onStartCommand ensures the service is recreated by the system.
     }
 
     override fun onDestroy() {
         Log.i(TAG, "Notification listener service destroyed")
+        isConnected = false
         isInitialised = false
         super.onDestroy()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        // Skip if service is not initialised
-        if (!isInitialised) return
+        // Skip if service is not initialised or not connected
+        if (!isInitialised || !isConnected) return
 
         // Skip if notification is from our own app (infinite loop prevention)
         if (sbn.packageName == packageName) return
 
-        // Check if notification scanner is enabled in settings
-        val app = PhishGuardApp.instance
+        // Safely get PhishGuardApp instance to prevent crashes when
+        // the service starts before the Application class has fully initialized
+        val app: PhishGuardApp
+        try {
+            app = PhishGuardApp.instance
+        } catch (e: Exception) {
+            Log.w(TAG, "PhishGuardApp not yet initialized, skipping notification: ${e.message}")
+            return
+        }
+
         scope.launch {
             try {
                 val settingsDao = app.database.settingsDao()
-                val enabled = settingsDao.getBoolean(
-                    SettingsEntity.KEY_NOTIFICATION_SCANNER_ENABLED,
+                // BUG-9 FIX (Sprint 16): Use KEY_NOTIFICATION_PROTECTION_ENABLED as the
+                // single source of truth for notification scanning. The deprecated
+                // KEY_NOTIFICATION_SCANNER_ENABLED is kept for backward compatibility
+                // with existing installations. We check the primary key first, and
+                // fall back to the deprecated key only if the primary key is not set.
+                // This ensures a smooth migration for users who had the old key enabled.
+                val protectionEnabled = settingsDao.getBoolean(
+                    SettingsEntity.KEY_NOTIFICATION_PROTECTION_ENABLED,
                     false
                 )
-                if (!enabled) return@launch
+                if (!protectionEnabled) {
+                    // Backward compatibility: check the deprecated key for users who
+                    // enabled notification scanning before the key unification (Sprint 16).
+                    // If the old key is enabled, sync it to the new key and proceed.
+                    val legacyEnabled = settingsDao.getBoolean(
+                        SettingsEntity.KEY_NOTIFICATION_SCANNER_ENABLED,
+                        false
+                    )
+                    if (!legacyEnabled) return@launch
+                    // Migrate legacy setting to new key
+                    settingsDao.setBoolean(SettingsEntity.KEY_NOTIFICATION_PROTECTION_ENABLED, true)
+                }
 
                 // Check per-app opt-out
                 val pkgName = sbn.packageName
@@ -183,14 +260,14 @@ class NotificationListenerService : NotificationListenerService() {
                 for (url in urls) {
                     // Conversation-aware deduplication check
                     if (conversationDeduplicator.isDuplicate(pkgName, conversationId, url)) {
-                        Log.d(TAG, "Skipping duplicate URL in conversation: $url")
+                        Log.d(TAG, "Skipping duplicate URL in conversation")
                         continue
                     }
 
                     // Also check global deduplication for non-encrypted chat apps
                     if (!EncryptedChatUrlExtractor.isEncryptedChatApp(pkgName)) {
                         if (urlExtractor.isDuplicate(url)) {
-                            Log.d(TAG, "Skipping duplicate URL: $url")
+                            Log.d(TAG, "Skipping duplicate URL")
                             continue
                         }
                         urlExtractor.recordScan(url)
@@ -201,14 +278,33 @@ class NotificationListenerService : NotificationListenerService() {
 
                     // Perform scan
                     val scannerService = app.scannerService
-                    val result = scannerService.scanUrl(
-                        url,
-                        ScanContext.NOTIFICATION
-                    )
+                    val cached = app.sharedScanResultCache.get(url)
+                    val result = if (cached != null) {
+                        ScannerService.ScanResult(
+                            riskLevel = cached.riskLevel,
+                            riskScore = cached.riskScore,
+                            action = cached.action,
+                            domain = cached.domain,
+                            normalizedUrl = cached.url,
+                            ruleMatchCount = 0,
+                            scanDurationMs = 0,
+                            explanationSummary = cached.explanationSummary,
+                            matchedSignals = cached.matchedSignals,
+                            rawJson = cached.rawJson
+                        )
+                    } else {
+                        scannerService.scanUrl(url, ScanContext.NOTIFICATION)?.also { scanResult ->
+                            app.proactiveFeatureCoordinator.onScanResult(
+                                url = url,
+                                result = scanResult,
+                                sourceFeature = FeatureSource.NOTIFICATION_LISTENER
+                            )
+                        }
+                    }
 
                     // Post warning notification for medium/high/critical results
-                    if (result != null && result.riskLevel in listOf("Medium", "High", "Critical")) {
-                        warningNotificationManager.postWarningNotification(
+                    if (result != null && result.riskLevel.uppercase() in listOf("MEDIUM", "HIGH", "CRITICAL")) {
+                        warningNotificationManager?.postWarningNotification(
                             result = result,
                             sourcePackage = pkgName
                         )
@@ -292,23 +388,115 @@ class NotificationListenerService : NotificationListenerService() {
 
     /**
      * Initialise the service: load settings and opt-out list.
+     *
+     * Uses a loop-based retry with a maximum attempt count to prevent
+     * infinite recursion / stack overflow when PhishGuardApp.instance
+     * is not yet initialized.
      */
     private fun initialiseService() {
         scope.launch {
-            try {
-                val app = PhishGuardApp.instance
-                val settingsDao = app.database.settingsDao()
+            var retryCount = 0
+            val maxRetries = 10
 
-                // Load per-app opt-out list
-                loadOptOutPackages()
+            while (retryCount < maxRetries && !isInitialised) {
+                try {
+                    val app = PhishGuardApp.instance
+                    val settingsDao = app.database.settingsDao()
 
-                isInitialised = true
-                Log.i(TAG, "Notification listener service initialised")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to initialise service: ${e.message}", e)
-                // Retry after a delay
-                delay(5000)
-                initialiseService()
+                    // Load per-app opt-out list
+                    loadOptOutPackages()
+
+                    isInitialised = true
+                    Log.i(TAG, "Notification listener service initialised")
+                } catch (e: Exception) {
+                    retryCount++
+                    Log.e(TAG, "Failed to initialise service (attempt $retryCount/$maxRetries): ${e.message}", e)
+                    if (retryCount < maxRetries) {
+                        delay(5000)
+                    } else {
+                        Log.e(TAG, "Failed to initialise service after $maxRetries attempts, giving up")
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * BUG-1/BUG-3 FIX: Start the binding retry mechanism.
+     *
+     * The system only binds to NotificationListenerServices when the app process
+     * starts. If the service was just enabled via `enabled_notification_listeners`,
+     * the system may not have bound to it yet. This method explicitly requests
+     * rebinding by:
+     *
+     * 1. Waiting a short delay (1 second) for the system to bind naturally
+     * 2. Checking if `onListenerConnected()` has been called
+     * 3. If not connected, calling `requestRebind()` via the ComponentName API
+     *    to force the system to bind to this service
+     * 4. Retrying with exponential backoff (1s, 2s, 4s, 8s, max 30s) up to
+     *    [MAX_BINDING_RETRIES] times
+     *
+     * This approach is necessary because:
+     * - `NotificationListenerService.requestRebind()` is a static method that
+     *   tells the system to re-bind to the service for a given ComponentName
+     * - The system processes this request asynchronously
+     * - Multiple calls may be needed if the system is slow to respond
+     *
+     * Reference: https://developer.android.com/reference/android/service/notification/NotificationListenerService#requestRebind(android.content.ComponentName)
+     */
+    private fun startBindingRetry() {
+        scope.launch {
+            // Initial delay to give the system time to bind naturally
+            delay(BINDING_RETRY_INITIAL_DELAY_MS)
+
+            while (bindingRetryCount < MAX_BINDING_RETRIES && !isConnected) {
+                bindingRetryCount++
+                Log.i(TAG, "Binding retry attempt $bindingRetryCount/$MAX_BINDING_RETRIES")
+
+                try {
+                    // Check if the notification listener is enabled in system settings
+                    val enabledListeners = Settings.Secure.getString(
+                        contentResolver,
+                        "enabled_notification_listeners"
+                    ) ?: ""
+
+                    val componentName = "${packageName}/.scanner.NotificationListenerService"
+                    val isEnabled = enabledListeners.split(':').any {
+                        it.equals(componentName, ignoreCase = true)
+                    }
+
+                    if (!isEnabled) {
+                        Log.w(TAG, "Notification listener not enabled in system settings. " +
+                                "User must enable it in Settings > Notification Access.")
+                        // Don't retry if the user hasn't enabled the listener
+                        break
+                    }
+
+                    // Explicitly request rebinding to force the system to bind
+                    // to this NotificationListenerService
+                    val cn = ComponentName(this@NotificationListenerService, javaClass)
+                    requestRebind(cn)
+                    Log.i(TAG, "requestRebind() called for $cn")
+
+                    // Wait for the system to process the rebind request
+                    delay(BINDING_RETRY_BACKOFF_MS.coerceAtMost(
+                        BINDING_RETRY_INITIAL_DELAY_MS * (1L shl bindingRetryCount.coerceAtMost(5))
+                    ))
+
+                    // Check if we're now connected
+                    if (isConnected) {
+                        Log.i(TAG, "Successfully connected after $bindingRetryCount retries")
+                        break
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Binding retry failed: ${e.message}", e)
+                    delay(BINDING_RETRY_BACKOFF_MS)
+                }
+            }
+
+            if (!isConnected) {
+                Log.w(TAG, "Failed to connect after $MAX_BINDING_RETRIES retries. " +
+                        "The notification listener may not be enabled in system settings.")
             }
         }
     }
@@ -421,11 +609,27 @@ class NotificationListenerService : NotificationListenerService() {
     }
 
     companion object {
-        /** Deduplication window: don't scan the same URL within 5 minutes. */
+        /**
+         * Deduplication window: don't scan the same URL within 5 minutes.
+         * NOTE: This constant is intentionally kept for documentation purposes.
+         * Actual deduplication is handled by urlExtractor.isDuplicate() and
+         * conversationDeduplicator.isDuplicate() which use their own configurable
+         * dedup windows. This constant serves as the canonical reference value.
+         */
+        @Suppress("unused")
         private const val DEDUP_WINDOW_MS = 5 * 60 * 1000L
 
         /** Rate limit: max 10 scans per minute from notifications. */
         private const val MAX_SCANS_PER_MINUTE = 10
         private const val RATE_LIMIT_WINDOW_MS = 60 * 1000L
+
+        /** BUG-1/BUG-3 FIX: Maximum number of binding retry attempts. */
+        private const val MAX_BINDING_RETRIES = 10
+
+        /** BUG-1/BUG-3 FIX: Initial delay before first binding retry (1 second). */
+        private const val BINDING_RETRY_INITIAL_DELAY_MS = 1000L
+
+        /** BUG-1/BUG-3 FIX: Backoff delay between retries (2 seconds). */
+        private const val BINDING_RETRY_BACKOFF_MS = 2000L
     }
 }

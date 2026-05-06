@@ -31,6 +31,7 @@ import com.phishguard.data.entity.ScanHistoryEntity
 import com.phishguard.data.entity.SettingsEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
 
@@ -162,14 +163,85 @@ class ScannerService(private val database: AppDatabase) {
      */
     suspend fun scanBatch(urls: List<String>, context: Int = ScanContext.BACKGROUND): List<ScanResult?> {
         return withContext(Dispatchers.Default) {
-            urls.map { url ->
+            if (urls.isEmpty()) return@withContext emptyList()
+
+            val results = MutableList<ScanResult?>(urls.size) { null }
+            val pendingEntries = JSONArray()
+            val pendingIndexes = mutableListOf<Int>()
+
+            urls.forEachIndexed { index, url ->
                 try {
-                    scanUrl(url, context)
+                    val validationError = validateUrl(url)
+                    if (validationError != null) {
+                        Log.w(TAG, "Batch URL validation failed: $validationError")
+                        return@forEachIndexed
+                    }
+
+                    val domain = extractDomain(url)
+                    val allowBlockDao = database.allowBlockDao()
+                    if (domain != null && allowBlockDao.isBlocked(domain) > 0) {
+                        results[index] = createBlockedResult(url, domain)
+                        return@forEachIndexed
+                    }
+                    if (domain != null && allowBlockDao.isAllowed(domain) > 0) {
+                        results[index] = createAllowedResult(url, domain)
+                        return@forEachIndexed
+                    }
+
+                    pendingIndexes.add(index)
+                    pendingEntries.put(
+                        JSONObject()
+                            .put("url", url)
+                            .put("context", context)
+                    )
                 } catch (e: Exception) {
-                    Log.e(TAG, "Batch scan failed for $url: ${e.message}", e)
-                    null
+                    Log.e(TAG, "Batch preparation failed: ${e.message}", e)
                 }
             }
+
+            if (pendingEntries.length() > 0) {
+                try {
+                    val batchInput = JSONObject().put("entries", pendingEntries).toString()
+                    val startTime = System.nanoTime()
+                    val jsonResult = RustBridge.scanBatch(batchInput)
+                    val durationMs = (System.nanoTime() - startTime) / 1_000_000
+                    val batchResults = JSONObject(jsonResult).optJSONArray("results")
+
+                    if (batchResults != null) {
+                        for (i in 0 until batchResults.length()) {
+                            val item = batchResults.optJSONObject(i) ?: continue
+                            if (!item.optBoolean("ok", false)) continue
+                            val resultObject = item.optJSONObject("result") ?: continue
+                            val originalIndex = pendingIndexes.getOrNull(i) ?: continue
+                            val originalUrl = urls[originalIndex]
+                            // Calculate per-result duration by dividing total batch duration
+                            // by the number of results, giving a more accurate per-URL timing
+                            val perResultDurationMs = if (batchResults.length() > 0) {
+                                durationMs / batchResults.length()
+                            } else {
+                                durationMs
+                            }
+                            results[originalIndex] = parseScanResult(
+                                json = resultObject.toString(),
+                                url = originalUrl,
+                                domain = extractDomain(originalUrl),
+                                durationMs = perResultDurationMs
+                            )
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "JNI batch scan failed: ${e.message}", e)
+                }
+            }
+
+            val settingsDao = database.settingsDao()
+            val historyEnabled = settingsDao.getBoolean(SettingsEntity.KEY_HISTORY_ENABLED, true)
+            if (historyEnabled) {
+                results.filterNotNull().forEach { storeScanHistory(it, context) }
+                enforceRetentionPolicy()
+            }
+
+            results
         }
     }
 
@@ -202,15 +274,21 @@ class ScannerService(private val database: AppDatabase) {
         if (url.isBlank()) return "URL is empty"
         if (url.length > MAX_URL_LENGTH) return "URL exceeds maximum length of $MAX_URL_LENGTH characters"
 
-        // Must start with http:// or https://
+        // Normalize the URL before validation:
+        // 1. Trim whitespace
+        // 2. Lowercase the scheme to handle auto-capitalized input like "Https://" or "HTTP://"
+        // 3. Ensure the URL has a valid scheme for URI parsing
         val trimmed = url.trim()
-        if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+        val normalizedUrl = normalizeUrlScheme(trimmed)
+
+        // Must start with http:// or https:// (after normalization)
+        if (!normalizedUrl.startsWith("http://") && !normalizedUrl.startsWith("https://")) {
             return "URL must start with http:// or https://"
         }
 
         // Basic URI validation
         return try {
-            val uri = URI(trimmed)
+            val uri = URI(normalizedUrl)
             if (uri.host.isNullOrBlank()) return "URL has no valid host"
             if (uri.host.contains(" ")) return "URL host contains spaces"
             null
@@ -219,14 +297,44 @@ class ScannerService(private val database: AppDatabase) {
         }
     }
 
+    /**
+     * Normalize the URL scheme to lowercase.
+     *
+     * Handles auto-capitalized input like "Https://g00gle.com" by converting
+     * the scheme portion to lowercase while preserving the rest of the URL.
+     * Also handles edge cases like "HTTP://", "Http://", "HTTPS://", etc.
+     *
+     * @param url The URL to normalize.
+     * @return The URL with a lowercase scheme.
+     */
+    private fun normalizeUrlScheme(url: String): String {
+        // Check for http:// or https:// with any casing at the start
+        val lower = url.lowercase()
+        return when {
+            lower.startsWith("https://") -> "https://" + url.substring(8)
+            lower.startsWith("http://") -> "http://" + url.substring(7)
+            else -> url
+        }
+    }
+
     // ── Private helpers ──────────────────────────────────────────────────────
 
     /**
      * Extract the registrable domain from a URL.
+     *
+     * ── BUG: URL Validation Error ("No valid host") ──────────────────────
+     * Previously used URI(url.trim()) directly, which could fail on URLs
+     * with mixed-case schemes like "Https://g00gle.com" because
+     * java.net.URI is case-sensitive for the scheme and may not parse
+     * the host correctly.
+     *
+     * Now normalizes the URL scheme before parsing to ensure the host
+     * is always extracted correctly.
      */
     private fun extractDomain(url: String): String? {
         return try {
-            val uri = URI(url.trim())
+            val normalized = normalizeUrlScheme(url.trim())
+            val uri = URI(normalized)
             uri.host?.lowercase()
         } catch (e: Exception) {
             null
@@ -379,14 +487,8 @@ class ScannerService(private val database: AppDatabase) {
             val cutoffTime = System.currentTimeMillis() - (retentionDays * 24 * 60 * 60 * 1000L)
             database.scanHistoryDao().deleteOlderThan(cutoffTime)
 
-            // Limit total entries
-            val currentCount = database.scanHistoryDao().getCount()
-            if (currentCount > maxEntries) {
-                val excess = currentCount - maxEntries
-                val allEntries = database.scanHistoryDao().getPaginated(currentCount, 0)
-                val toDelete = allEntries.takeLast(excess)
-                toDelete.forEach { database.scanHistoryDao().delete(it) }
-            }
+            // Limit total entries — efficient single-query deletion
+            database.scanHistoryDao().deleteOldestExcess(maxEntries)
         } catch (e: Exception) {
             Log.w(TAG, "Retention policy enforcement failed: ${e.message}")
         }

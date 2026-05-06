@@ -35,7 +35,6 @@ package com.phishguard.scanner
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 
 /**
  * JNI bridge to the Rust pg-ffi native library.
