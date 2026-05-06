@@ -42,6 +42,13 @@ data class SettingsEntity(
         // ── Setting keys ────────────────────────────────────────────────────
         const val KEY_SCANNER_ENABLED = "scanner_enabled"
         const val KEY_HISTORY_ENABLED = "history_enabled"
+        /**
+         * @deprecated Use [KEY_NOTIFICATION_PROTECTION_ENABLED] instead.
+         * This key is kept for backward compatibility with existing installations.
+         * New code should use [KEY_NOTIFICATION_PROTECTION_ENABLED] as the single
+         * source of truth for notification scanning. See BUG-9 (Sprint 16).
+         */
+        @Deprecated("Use KEY_NOTIFICATION_PROTECTION_ENABLED instead")
         const val KEY_NOTIFICATION_SCANNER_ENABLED = "notification_scanner_enabled"
         const val KEY_QR_SCANNER_DEFAULT = "qr_scanner_default"
         const val KEY_HISTORY_RETENTION_DAYS = "history_retention_days"
@@ -166,6 +173,7 @@ data class SettingsEntity(
         // ── Cross-Feature Integration (S18-T1) ──────────────────────────────────────
         const val KEY_NOTIFICATION_PROTECTION_ENABLED = "notification_protection_enabled"
         const val KEY_VPN_BLOCKER_ENABLED = "vpn_blocker_enabled"
+        const val KEY_VPN_SPLIT_TUNNEL_MODE = "vpn_split_tunnel_mode"
         const val KEY_SHARED_CACHE_TTL_MINUTES = "shared_cache_ttl_minutes"
         const val KEY_FEATURE_COORDINATION_ENABLED = "feature_coordination_enabled"
         const val KEY_QUICK_ENABLE_ONBOARDING_SHOWN = "quick_enable_onboarding_shown"
