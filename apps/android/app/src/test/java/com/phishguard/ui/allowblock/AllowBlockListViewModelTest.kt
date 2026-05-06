@@ -55,7 +55,7 @@ class AllowBlockListViewModelTest {
         domain = "allowed.example.com",
         isBlocked = false,
         reason = "Manually allowed",
-        createdAt = System.currentTimeMillis()
+        addedAt = System.currentTimeMillis()
     )
 
     private val blockedDomain = AllowBlockEntity(
@@ -63,7 +63,7 @@ class AllowBlockListViewModelTest {
         domain = "blocked.example.com",
         isBlocked = true,
         reason = "Manually blocked",
-        createdAt = System.currentTimeMillis()
+        addedAt = System.currentTimeMillis()
     )
 
     @Before
