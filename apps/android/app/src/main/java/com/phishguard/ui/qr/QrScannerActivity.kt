@@ -27,20 +27,14 @@
 package com.phishguard.ui.qr
 
 import android.Manifest
-import android.content.ContentValues
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Rect
-import android.graphics.YuvImage
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.provider.MediaStore
 import android.util.Log
 import android.util.Size
 import android.view.ViewGroup
@@ -60,7 +54,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,19 +64,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -95,15 +84,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -114,15 +99,10 @@ import com.phishguard.PhishGuardApp
 import com.phishguard.scanner.ScanContext
 import com.phishguard.scanner.ScannerService
 import com.phishguard.ui.theme.RiskCritical
-import com.phishguard.ui.theme.RiskHigh
-import com.phishguard.ui.theme.RiskMedium
-import com.phishguard.ui.theme.RiskSafe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 
 /**
@@ -169,7 +149,8 @@ class QrScannerActivity : ComponentActivity() {
         val showOverlay: Boolean = false,
         val showScanAnother: Boolean = false,
         val isTorchOn: Boolean = false,
-        val isProcessingGallery: Boolean = false
+        val isProcessingGallery: Boolean = false,
+        val showPermissionRationale: Boolean = false
     )
 
     private var uiState by mutableStateOf(QrUiState())
@@ -212,7 +193,11 @@ class QrScannerActivity : ComponentActivity() {
                 onScanAnother = { resetForNextScan() },
                 onResultTap = { openResultScreen() },
                 onDismissError = { uiState = uiState.copy(errorMessage = null, showOverlay = false) },
-                onDismiss = { finish() }
+                onDismiss = { finish() },
+                onRequestPermission = {
+                    uiState = uiState.copy(showPermissionRationale = false)
+                    requestPermissionLauncher.launch(Manifest.permission.CAMERA)
+                }
             )
         }
 
@@ -223,8 +208,7 @@ class QrScannerActivity : ComponentActivity() {
                 startCamera()
             }
             shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) -> {
-                // TODO: S12-T6 — Show permission rationale dialog before requesting
-                requestPermissionLauncher.launch(Manifest.permission.CAMERA)
+                uiState = uiState.copy(showPermissionRationale = true)
             }
             else -> {
                 requestPermissionLauncher.launch(Manifest.permission.CAMERA)
@@ -291,6 +275,7 @@ class QrScannerActivity : ComponentActivity() {
     /**
      * Process a camera frame for QR code detection using ML Kit.
      */
+    @androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
     private fun processImageForQr(imageProxy: ImageProxy) {
         // Skip if scan is in progress (debounce)
         if (scanInProgress) return
@@ -498,10 +483,13 @@ class QrScannerActivity : ComponentActivity() {
         val url = lastDetectedUrl ?: return
         val result = lastScanResult ?: return
 
-        // TODO: S13-T4 — Navigate to full ResultScreen with scan data
-        // For now, we just log and stay on the scanner
-        Log.i(TAG, "Opening result screen for: $url (risk: ${result.riskLevel})")
-        Toast.makeText(this, "Risk Level: ${result.riskLevel}", Toast.LENGTH_SHORT).show()
+        val intent = android.content.Intent(this, com.phishguard.MainActivity::class.java).apply {
+            putExtra("navigate_to_result", true)
+            putExtra("scan_result_json", result.rawJson)
+            putExtra("domain", result.domain)
+        }
+        startActivity(intent)
+        finish()
     }
 
     // ── Haptic feedback ───────────────────────────────────────────────────────
@@ -519,7 +507,7 @@ class QrScannerActivity : ComponentActivity() {
                 getSystemService(VIBRATOR_SERVICE) as Vibrator
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (true) {
                 vibrator.vibrate(
                     VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE)
                 )
@@ -549,7 +537,8 @@ private fun QrScannerContent(
     onScanAnother: () -> Unit,
     onResultTap: () -> Unit,
     onDismissError: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onRequestPermission: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         // ── Camera preview ────────────────────────────────────────────────────
@@ -721,6 +710,13 @@ private fun QrScannerContent(
                     )
                 }
             }
+        }
+
+        if (uiState.showPermissionRationale) {
+            com.phishguard.ui.permissions.CameraPermissionDialog(
+                onDismiss = onDismiss,
+                onEnable = onRequestPermission
+            )
         }
     }
 }
