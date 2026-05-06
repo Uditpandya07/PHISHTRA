@@ -347,6 +347,27 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // ── Threat Dashboard Section (S18-T2) ────────────────────────────────
+            SectionHeader("Threat Dashboard")
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                onClick = onNavigateToThreatDashboard,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("threat_dashboard_button")
+            ) {
+                Icon(
+                    Icons.Default.Shield,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                Text("View Threat Dashboard")
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             // ── Privacy Section (S15-T7) ───────────────────────────────────────
             SectionHeader("Privacy")
 
@@ -478,7 +499,10 @@ fun SettingsScreen(
             }
 
             TextButton(
-                onClick = { /* TODO: Open privacy policy */ },
+                onClick = { 
+                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://phishguard.com/privacy"))
+                    context.startActivity(intent)
+                },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.padding(end = 8.dp))

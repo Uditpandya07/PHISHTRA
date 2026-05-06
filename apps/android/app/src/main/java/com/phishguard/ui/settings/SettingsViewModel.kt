@@ -68,7 +68,13 @@ class SettingsViewModel(
                         SettingsEntity.KEY_HISTORY_ENABLED,
                         true
                     ),
+                    // BUG-9 FIX (Sprint 16): Use KEY_NOTIFICATION_PROTECTION_ENABLED as the
+                    // single source of truth. Fall back to the deprecated key for backward
+                    // compatibility with existing installations.
                     notificationScannerEnabled = settingsDao.getBoolean(
+                        SettingsEntity.KEY_NOTIFICATION_PROTECTION_ENABLED,
+                        false
+                    ) || settingsDao.getBoolean(
                         SettingsEntity.KEY_NOTIFICATION_SCANNER_ENABLED,
                         false
                     ),
@@ -125,16 +131,30 @@ class SettingsViewModel(
 
     /**
      * Toggle notification scanner enabled/disabled.
+     *
+     * BUG-9 FIX (Sprint 16): Uses KEY_NOTIFICATION_PROTECTION_ENABLED as the
+     * single source of truth. The deprecated KEY_NOTIFICATION_SCANNER_ENABLED
+     * is no longer written to. Backward compatibility is handled in
+     * NotificationListenerService and BootReceiver.
+     *
+     * BUG-12 FIX (Sprint 18): Also notifies the ProactiveFeatureCoordinator
+     * to manage the NotificationListenerService lifecycle (start/stop).
      */
     fun onNotificationScannerEnabledChanged(enabled: Boolean) {
         _uiState.value = _uiState.value.copy(notificationScannerEnabled = enabled)
         viewModelScope.launch {
             database.settingsDao().setBoolean(
-                SettingsEntity.KEY_NOTIFICATION_SCANNER_ENABLED,
+                SettingsEntity.KEY_NOTIFICATION_PROTECTION_ENABLED,
+                enabled
+            )
+            // BUG-12: Notify coordinator to manage service lifecycle
+            PhishGuardApp.instance.proactiveFeatureCoordinator.toggleFeature(
+                SettingsEntity.KEY_NOTIFICATION_PROTECTION_ENABLED,
                 enabled
             )
         }
     }
+
 
     /**
      * Toggle QR scanner as default scanner.
@@ -207,11 +227,19 @@ class SettingsViewModel(
 
     /**
      * Toggle clipboard monitoring enabled/disabled.
+     *
+     * BUG-12 FIX (Sprint 18): Also notifies the ProactiveFeatureCoordinator
+     * to manage the ClipboardMonitor lifecycle (start/stop).
      */
     fun onClipboardMonitoringEnabledChanged(enabled: Boolean) {
         _uiState.value = _uiState.value.copy(clipboardMonitoringEnabled = enabled)
         viewModelScope.launch {
             database.settingsDao().setBoolean(
+                SettingsEntity.KEY_CLIPBOARD_MONITORING_ENABLED,
+                enabled
+            )
+            // BUG-12: Notify coordinator to manage service lifecycle
+            PhishGuardApp.instance.proactiveFeatureCoordinator.toggleFeature(
                 SettingsEntity.KEY_CLIPBOARD_MONITORING_ENABLED,
                 enabled
             )

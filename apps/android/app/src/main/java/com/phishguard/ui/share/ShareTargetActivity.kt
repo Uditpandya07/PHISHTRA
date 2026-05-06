@@ -22,9 +22,6 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,26 +44,21 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.phishguard.PhishGuardApp
+import com.phishguard.scanner.FeatureSource
 import com.phishguard.scanner.ScanContext
 import com.phishguard.scanner.ScannerService
 import com.phishguard.ui.theme.RiskCritical
@@ -124,7 +116,7 @@ class ShareTargetActivity : ComponentActivity() {
 
         // Use the first valid URL found
         val url = urls.first()
-        Log.i(TAG, "Scanning shared URL: $url")
+        Log.i(TAG, "Scanning shared URL")
 
         // Show loading state and trigger scan
         showLoading(url)
@@ -134,6 +126,13 @@ class ShareTargetActivity : ComponentActivity() {
                 url,
                         ScanContext.SHARE
             )
+            if (result != null) {
+                app.proactiveFeatureCoordinator.onScanResult(
+                    url = url,
+                    result = result,
+                    sourceFeature = FeatureSource.SHARE_TARGET
+                )
+            }
 
             // Display result in a bottom sheet
             showResult(url, result)
