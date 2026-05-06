@@ -20,6 +20,9 @@ serde_json = "1"
 # WASM support (optional, enabled via feature flag)
 wasm-bindgen = { version = "0.2", optional = true }
 
+# Android JNI support (optional, enabled via feature flag)
+jni = { version = "0.21", optional = true }
+
 # Better WASM panic messages (optional, used for WASM debugging)
 console_error_panic_hook = { version = "0.1", optional = true }
 
@@ -29,6 +32,7 @@ cbindgen = { version = "0.26", optional = true }
 [features]
 default = []
 wasm = ["wasm-bindgen", "console_error_panic_hook"]
+android = ["jni"]
 ffi-header = ["cbindgen"]
 
 [package.metadata.wasm-pack.profile.release]

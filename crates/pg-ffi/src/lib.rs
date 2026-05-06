@@ -39,6 +39,9 @@ pub mod wasm;
 #[cfg(not(feature = "wasm"))]
 pub mod ffi;
 
+#[cfg(feature = "android")]
+pub mod android_jni;
+
 /// Returns the crate name for Sprint 0 smoke tests.
 pub fn crate_name() -> &'static str {
     "pg-ffi"
