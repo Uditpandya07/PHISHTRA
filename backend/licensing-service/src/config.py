@@ -33,6 +33,25 @@ class Settings(BaseSettings):
     secret_key: str = "change-me-in-production"
     admin_api_key: str = "change-me-admin-key"
 
+    # Admin credentials for JWT authentication
+    # JSON string: {"admin_user": {"password": "hash", "role": "admin"}, ...}
+    # Falls back to admin_api_key if not set
+    admin_credentials: str = ""
+
+    # JWT token configuration
+    access_token_expire_minutes: int = 60
+    refresh_token_expire_days: int = 7
+
+    # Rate limiting
+    rate_limit_default: str = "60/minute"
+    rate_limit_validate: str = "30/minute"
+    rate_limit_generate: str = "10/minute"
+    rate_limit_activate: str = "20/minute"
+    rate_limit_regenerate: str = "5/minute"
+    rate_limit_revoke: str = "20/minute"
+    rate_limit_unbind: str = "10/minute"
+    rate_limit_login: str = "5/minute"
+
     # Payment (stub)
     payment_webhook_secret: str = "change-me-webhook-secret"
 

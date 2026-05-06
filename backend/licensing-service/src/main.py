@@ -29,6 +29,7 @@ from src.config import settings
 from src.database import init_db
 from src.rate_limit import limiter
 from src.routes.analytics import router as analytics_router
+from src.routes.auth_routes import router as auth_router
 from src.routes.health import router as health_router
 from src.routes.licenses import router as licenses_router
 from src.routes.payment import router as payment_router
@@ -117,6 +118,7 @@ else:
 # ── Router registration ────────────────────────────────────────────────────
 
 app.include_router(analytics_router)
+app.include_router(auth_router)
 app.include_router(health_router)
 app.include_router(licenses_router)
 app.include_router(payment_router)
