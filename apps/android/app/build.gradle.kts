@@ -14,24 +14,23 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 android {
     namespace = "com.phishguard"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = "30.0.14904198"
 
     defaultConfig {
         applicationId = "com.phishguard"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        // Room schema export directory
-        ksp {
-            arg("room.schemaLocation", "$projectDir/schemas")
-        }
 
         // NDK ABI filters for the Rust .so library
         ndk {
@@ -151,11 +150,14 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     // ── CameraX (for QR scanner — S12-T2) ────────────────────────────────────
-    val cameraXVersion = "1.4.1"
+    val cameraXVersion = "1.5.0"
     implementation("androidx.camera:camera-core:$cameraXVersion")
     implementation("androidx.camera:camera-camera2:$cameraXVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
     implementation("androidx.camera:camera-view:$cameraXVersion")
+
+    // ── Guava (required by CameraX/ML Kit) ──────────────────────────────────
+    implementation("com.google.guava:guava:33.4.0-android")
 
     // ── ML Kit Barcode Scanning (offline model — S12-T2) ─────────────────────
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
@@ -170,10 +172,12 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("app.cash.turbine:turbine:1.2.0")
-    testImplementation("io.mockk:mockk:1.13.13")
+    testImplementation("io.mockk:mockk:1.13.14")
+    testImplementation("org.mockito:mockito-core:5.16.1")
+    testImplementation("org.mockito.kotlin:mockito-kotlin:5.6.0")
 
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.3.1")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }
 

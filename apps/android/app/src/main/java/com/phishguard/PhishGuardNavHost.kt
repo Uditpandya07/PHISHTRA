@@ -13,6 +13,9 @@
 package com.phishguard
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -35,6 +38,11 @@ import com.phishguard.ui.threat.ThreatDashboardScreen
 import com.phishguard.ui.vpn.VpnAppSelectionScreen
 import com.phishguard.ui.vpn.VpnConflictResolutionScreen
 import com.phishguard.ui.vpn.VpnStatsScreen
+import com.phishguard.vpn.BlockingEngineStats
+import com.phishguard.vpn.PhishGuardVpnService
+import com.phishguard.vpn.UnknownDomainPolicy
+import com.phishguard.vpn.VpnConflictResult
+import com.phishguard.vpn.VpnConflictType
 
 /**
  * Navigation route constants.
@@ -232,37 +240,80 @@ fun PhishGuardNavHost(
 
         // ── VPN Onboarding Screen (S17-T3) ───────────────────────────────────
         composable(Routes.VPN_ONBOARDING) {
+            val context = LocalContext.current
             VpnOnboardingScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onBack = { navController.popBackStack() },
                 onMaybeLater = { navController.popBackStack() },
-                onNavigateToVpnConfig = { navController.navigate(Routes.VPN_APP_SELECTION) }
+                onEnableVpn = {
+                    val permissionIntent = android.net.VpnService.prepare(context)
+                    if (permissionIntent != null) {
+                        context.startActivity(permissionIntent)
+                    } else {
+                        PhishGuardVpnService.start(context)
+                    }
+                }
             )
         }
 
         // ── VPN App Selection Screen (S17-T5) ────────────────────────────────
         composable(Routes.VPN_APP_SELECTION) {
+            val context = LocalContext.current
+            val selectedApps = remember { mutableStateOf(emptySet<String>()) }
+            val apps = remember {
+                context.packageManager.getInstalledApplications(0)
+                    .associate { appInfo ->
+                        appInfo.packageName to context.packageManager.getApplicationLabel(appInfo).toString()
+                    }
+                    .toSortedMap()
+            }
             VpnAppSelectionScreen(
-                onNavigateBack = { navController.popBackStack() }
+                apps = apps,
+                selectedApps = selectedApps.value,
+                onToggleApp = { packageName ->
+                    selectedApps.value = if (packageName in selectedApps.value) {
+                        selectedApps.value - packageName
+                    } else {
+                        selectedApps.value + packageName
+                    }
+                },
+                onBack = { navController.popBackStack() }
             )
         }
 
         // ── VPN Conflict Resolution Screen (S17-T6) ──────────────────────────
         composable(Routes.VPN_CONFLICT_RESOLUTION) {
+            val context = LocalContext.current
             VpnConflictResolutionScreen(
-                onNavigateBack = { navController.popBackStack() },
-                onNavigateToVpnSettings = {
-                    // Open system VPN settings
-                    navController.context.startActivity(
-                        android.content.Intent(android.provider.Settings.ACTION_VPN_SETTINGS)
-                    )
-                }
+                conflictResult = VpnConflictResult(
+                    hasConflict = true,
+                    conflictType = VpnConflictType.ANOTHER_VPN_ACTIVE,
+                    description = "Another VPN is active. Android allows only one VPN connection at a time."
+                ),
+                onReplaceVpn = {
+                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_VPN_SETTINGS))
+                },
+                onKeepExisting = { navController.popBackStack() },
+                onBack = { navController.popBackStack() }
             )
         }
 
         // ── VPN Stats Screen (S17-T7) ────────────────────────────────────────
         composable(Routes.VPN_STATS) {
+            val context = LocalContext.current
+            val stats = remember {
+                (context.applicationContext as? PhishGuardApp)
+                    ?.urlBlockingEngine
+                    ?.getStats()
+                    ?: BlockingEngineStats(
+                        blocklistSize = 0,
+                        allowlistSize = 0,
+                        unknownDomainPolicy = UnknownDomainPolicy.PASS_THROUGH
+                    )
+            }
             VpnStatsScreen(
-                onNavigateBack = { navController.popBackStack() }
+                stats = stats,
+                onBack = { navController.popBackStack() },
+                onRefresh = {}
             )
         }
     }

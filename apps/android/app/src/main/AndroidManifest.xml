@@ -25,6 +25,7 @@
       Only requested when user activates QR scanning.
     -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!--
       Notification listener — required for proactive URL scanning (S12-T3).
@@ -50,6 +51,7 @@
     -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <!--
       RECEIVE_BOOT_COMPLETED — restart notification listener after device reboot.
@@ -64,19 +66,20 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!--
-      No INTERNET permission — the scanner is 100% offline.
-      Only the licensing service (optional) makes network calls.
+      INTERNET permission — required for VPN service and licensing.
+      The scanner itself is 100% offline.
     -->
-    <uses-permission android:name="android.permission.INTERNET"
-        tools:node="remove"
-        tools:targetApi="26" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!--
-      No ACCESS_NETWORK_STATE — no network dependency.
+      ACCESS_NETWORK_STATE — required by VpnService for connectivity checks.
     -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"
-        tools:node="remove"
-        tools:targetApi="26" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!--
+      QUERY_ALL_PACKAGES — required to list installed apps for monitoring configuration.
+    -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <application
         android:name=".PhishGuardApp"
@@ -120,7 +123,12 @@
         <activity
             android:name=".ui.qr.QrScannerActivity"
             android:exported="false"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:theme="@style/Theme.PhishGuard" />
+
+        <activity
+            android:name=".ui.vpn.VpnStatsActivity"
+            android:exported="false"
             android:theme="@style/Theme.PhishGuard" />
 
         <!-- ── Notification Listener Service (S12-T3) ────────────────────── -->
@@ -135,6 +143,26 @@
         </service>
 
         <!-- ── Screen Monitor Accessibility Service (S15-T1) ────────────── -->
+        <!--
+          AccessibilityService API usage policy compliance:
+          This service is used exclusively for phishing URL detection on screen.
+          It does NOT perform any of the following prohibited uses:
+          - Ad blocking or ad fraud detection
+          - UI automation or macro recording
+          - Keylogging or credential harvesting
+          - Data collection for analytics or advertising
+          - Screen recording or screenshot capture
+          - Unauthorized modification of device settings
+
+          Privacy safeguards:
+          - Only URL patterns are extracted from screen text
+          - Non-URL text is immediately discarded (never stored)
+          - All processing is 100% offline (no data leaves the device)
+          - Sensitive apps (banking, password managers) are auto-excluded
+          - The app's own UI is never monitored (infinite loop prevention)
+          - Monitoring pauses in incognito/private browser tabs
+          - No screen content is stored in database, logs, or shared preferences
+        -->
         <service
             android:name=".scanner.ScreenMonitorAccessibilityService"
             android:exported="true"
@@ -149,10 +177,48 @@
         </service>
 
         <!-- ── Threat Badge Overlay Service (S15-T3) ────────────────────── -->
+        <!--
+          Play Store Special Use Declaration:
+          This foreground service displays real-time color-coded threat badges
+          (shield icons) over other apps using SYSTEM_ALERT_WINDOW permission.
+          Badges indicate phishing risk levels (Safe/Low/Medium/High/Critical)
+          for URLs detected on screen via the Accessibility Service.
+          The overlay is touch-transparent and does not interfere with app usage.
+          No user data is collected, transmitted, or stored by this service.
+        -->
         <service
             android:name=".scanner.ThreatBadgeOverlayService"
             android:exported="false"
-            android:label="@string/threat_badge_overlay_label" />
+            android:foregroundServiceType="specialUse"
+            android:label="@string/threat_badge_overlay_label">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="on_device_phishing_threat_badge_overlay" />
+        </service>
+
+        <!-- ── VPN Service (S17-T1) ─────────────────────────────────────── -->
+        <!--
+          Play Store Special Use Declaration:
+          This foreground service implements a local VPN (VpnService) that
+          intercepts DNS queries and TLS SNI handshakes to detect and block
+          phishing URLs before they load in any browser. All processing is
+          performed 100% offline on-device. No browsing data, packet contents,
+          or user activity is logged, transmitted, or stored.
+          The persistent notification informs the user that VPN protection is active.
+        -->
+        <service
+            android:name=".vpn.PhishGuardVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse"
+            android:label="@string/app_name">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="on_device_phishing_url_blocking_vpn" />
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
 
         <!-- ── Boot Receiver (restart notification listener) ─────────────── -->
         <receiver
@@ -179,19 +245,30 @@
             android:name=".scanner.NotificationTapInterceptor"
             android:exported="false" />
 
+        <receiver
+            android:name=".vpn.VpnBroadcastReceiver"
+            android:exported="false" />
+
         <!-- ── Mark All as Read Receiver (S16-T5) ───────────────────────── -->
         <receiver
             android:name=".scanner.MarkAllAsReadReceiver"
             android:exported="false" />
 
         <!-- ── Blocked URL Overlay Activity (S16-T3) ────────────────────── -->
+        <!--
+          Uses Theme.PhishGuard.BlockedOverlay to appear as a system-level
+          dialog on top of whatever app is currently in the foreground
+          (e.g., the browser). The semi-transparent background with dimming
+          ensures the browser content is visible behind the warning card.
+        -->
         <activity
             android:name=".ui.blocked.BlockedUrlOverlayActivity"
             android:exported="false"
-            android:theme="@style/Theme.PhishGuard"
+            android:theme="@style/Theme.PhishGuard.BlockedOverlay"
             android:excludeFromRecents="true"
             android:taskAffinity=""
-            android:launchMode="singleTask" />
+            android:launchMode="singleTask"
+            android:noHistory="true" />
 
         <!-- ── WorkManager initialisation ────────────────────────────────── -->
         <provider

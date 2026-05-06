@@ -20,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.rememberNavController
 import com.phishguard.scanner.ScanContext
-import com.phishguard.scanner.ScannerService
 import com.phishguard.ui.theme.PhishGuardTheme
 
 class MainActivity : ComponentActivity() {

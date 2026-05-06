@@ -22,9 +22,7 @@
 -dontwarn androidx.compose.**
 
 # ── No telemetry: strip any analytics SDKs if accidentally included ──────────
--assumenosideeffects class com.google.firebase.analytics.FirebaseAnalytics {
-    *;
-}
+-dontwarn com.google.firebase.**
 
 # ── General Android rules ────────────────────────────────────────────────────
 -keepattributes *Annotation*
