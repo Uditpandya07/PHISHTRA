@@ -65,7 +65,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -110,11 +109,15 @@ fun ScannerScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     // Navigate to result screen when View Details is clicked
+    // Consume the navigation ID after triggering to prevent re-navigation
+    // when the user returns from the result screen (back button loop fix)
     LaunchedEffect(uiState.lastScanHistoryId) {
         uiState.lastScanHistoryId?.let { scanId ->
+            viewModel.onNavigatedToResult()
             onNavigateToResult(scanId)
         }
     }
+
 
     Scaffold(
         topBar = {

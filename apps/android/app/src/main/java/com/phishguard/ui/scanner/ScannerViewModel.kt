@@ -183,23 +183,46 @@ class ScannerViewModel(
      * Handle View Details action — navigates to the full result screen.
      *
      * S13-T1: View Details action button.
+     *
+     * Uses the scan result's rawJson to find the matching history entry.
+     * Falls back to searching by normalizedUrl if rawJson lookup fails.
+     * After setting the navigation ID, the LaunchedEffect in ScannerScreen
+     * will trigger navigation. The ID is consumed (reset to null) after
+     * navigation to prevent re-navigation when returning from the result screen.
      */
     fun onViewDetailsClicked() {
-        // The navigation is handled by the UI layer via onNavigateToResult callback.
-        // This method is a placeholder for any ViewModel-side logic needed.
-        // The last scan history ID is stored in the state for navigation.
         val result = _uiState.value.scanResult ?: return
         viewModelScope.launch {
-            // Find the history entry for this scan result
-            val historyEntry = database.scanHistoryDao()
-                .getMostRecentByUrl(result.normalizedUrl)
-            if (historyEntry != null) {
-                _uiState.value = _uiState.value.copy(
-                    lastScanHistoryId = historyEntry.id
-                )
+            try {
+                // First try to find the history entry by rawJson match
+                // This is more reliable than URL matching since normalizedUrl
+                // may only contain the host name
+                val allHistory = database.scanHistoryDao().getPaginated(50, 0)
+                val historyEntry = allHistory.firstOrNull { entry ->
+                    entry.resultJson == result.rawJson
+                } ?: database.scanHistoryDao()
+                    .getMostRecentByUrl(result.normalizedUrl)
+
+                if (historyEntry != null) {
+                    _uiState.value = _uiState.value.copy(
+                        lastScanHistoryId = historyEntry.id
+                    )
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("ScannerVM", "Failed to find history entry: ${e.message}")
             }
         }
     }
+
+    /**
+     * Consume the last scan history ID after navigation has been triggered.
+     * This prevents the LaunchedEffect from re-triggering navigation when
+     * the user returns from the result screen.
+     */
+    fun onNavigatedToResult() {
+        _uiState.value = _uiState.value.copy(lastScanHistoryId = null)
+    }
+
 
     /**
      * Handle Allow Domain action — adds the domain to the allowlist.
@@ -269,7 +292,11 @@ class ScannerViewModel(
     class Factory : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val app = PhishGuardApp.instance
+            val app = try {
+                PhishGuardApp.instance
+            } catch (e: Exception) {
+                throw IllegalStateException("PhishGuardApp not initialized yet", e)
+            }
             return ScannerViewModel(app.database, app.scannerService) as T
         }
     }
