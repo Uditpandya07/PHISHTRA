@@ -17,7 +17,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import require_admin_key
+from src.auth import AdminRole, require_role
 from src.database import get_session
 from src.services.analytics import get_analytics_summary
 
@@ -33,14 +33,14 @@ router = APIRouter(prefix="/api/v1/admin", tags=["analytics"])
         "Returns aggregated license usage statistics for the admin dashboard. "
         "Includes total activations, active/expired/revoked/regenerated counts, "
         "total regenerations, expiry distribution by days-remaining buckets, "
-        "and tier distribution. Requires admin API key. "
+        "and tier distribution. Requires admin authentication. "
         "No individual scan data or user content is ever exposed."
     ),
-    dependencies=[Depends(require_admin_key)],
 )
 async def analytics(
     session: AsyncSession = Depends(get_session),
+    _admin = Depends(require_role(AdminRole.ADMIN, AdminRole.READ_ONLY)),
 ) -> dict[str, Any]:
     """Return aggregate license analytics for admin dashboard."""
-    logger.info("Admin analytics requested")
+    logger.info("Admin analytics requested by user '%s'", _admin.sub)
     return await get_analytics_summary(session)

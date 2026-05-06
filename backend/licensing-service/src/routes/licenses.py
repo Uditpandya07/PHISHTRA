@@ -13,7 +13,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import require_admin_key
+from src.auth import AdminRole, authenticate_admin, require_role
 from src.audit import AuditEvent, record_audit_event
 from src.database import get_session
 from src.rate_limit import limiter
@@ -45,14 +45,14 @@ router = APIRouter(prefix="/api/v1/licenses", tags=["licenses"])
     summary="Generate a new license key",
     description="Creates a new cryptographically random UUID license key. "
     "Optionally tied to a payment transaction ID (stub). "
-    "Rate-limited to 10 requests per minute. Requires admin API key.",
+    "Rate-limited. Requires admin authentication.",
 )
 @limiter.limit("10/minute")
 async def generate_license(
     request: Request,
     req: GenerateLicenseRequest,
     session: AsyncSession = Depends(get_session),
-    _admin: None = Depends(require_admin_key),
+    _admin = Depends(require_role(AdminRole.ADMIN)),
 ) -> GenerateLicenseResponse:
     result = await license_service.generate_license(req, session)
     # RULE-S3: Audit log for license generation
@@ -75,7 +75,7 @@ async def generate_license(
     summary="Validate a license key",
     description="Validates a license key + device fingerprint pair. Returns "
     "validity status, days remaining, and optional block reason. "
-    "Rate-limited to 30 requests per minute.",
+    "Rate-limited to prevent brute-force attacks.",
 )
 @limiter.limit("30/minute")
 async def validate_license(
@@ -179,15 +179,15 @@ async def regenerate_license(
     response_model=RevokeLicenseResponse,
     status_code=status.HTTP_200_OK,
     summary="Revoke a license key (admin)",
-    description="Admin action to revoke a license key. Requires admin API key. "
-    "Rate-limited to 20 requests per minute.",
+    description="Admin action to revoke a license key. Requires admin authentication. "
+    "Rate-limited.",
 )
 @limiter.limit("20/minute")
 async def revoke_license(
     request: Request,
     req: RevokeLicenseRequest,
     session: AsyncSession = Depends(get_session),
-    _admin: None = Depends(require_admin_key),
+    _admin = Depends(require_role(AdminRole.ADMIN)),
 ) -> RevokeLicenseResponse:
     result = await license_service.revoke_license(req, session)
     # RULE-S3: Audit log for license revocation
@@ -210,14 +210,14 @@ async def revoke_license(
     "the manual override flow when a user genuinely changes devices "
     "(e.g., lost phone, upgraded laptop). "
     "The expiry_date is preserved so the user doesn't lose remaining time. "
-    "Requires admin API key.",
+    "Requires admin authentication.",
 )
 @limiter.limit("10/minute")
 async def unbind_device(
     request: Request,
     req: UnbindLicenseRequest,
     session: AsyncSession = Depends(get_session),
-    _admin: None = Depends(require_admin_key),
+    _admin = Depends(require_role(AdminRole.ADMIN)),
 ) -> UnbindLicenseResponse:
     result = await license_service.unbind_device(req, session)
     # RULE-S3: Audit log for device unbinding
@@ -238,7 +238,7 @@ async def unbind_device(
     response_model=list[LicenseResponse],
     summary="List licenses (admin)",
     description="List all licenses with optional status filter and pagination. "
-    "Requires admin API key.",
+    "Requires admin authentication.",
 )
 async def list_licenses(
     request: Request,
@@ -246,7 +246,7 @@ async def list_licenses(
     limit: int = Query(100, ge=1, le=1000),
     status: str | None = Query(None, description="Filter by status"),
     session: AsyncSession = Depends(get_session),
-    _admin: None = Depends(require_admin_key),
+    _admin = Depends(require_role(AdminRole.ADMIN, AdminRole.SUPPORT, AdminRole.READ_ONLY)),
 ) -> list[LicenseResponse]:
     return await license_service.list_licenses(session, skip=skip, limit=limit, status_filter=status)
 
