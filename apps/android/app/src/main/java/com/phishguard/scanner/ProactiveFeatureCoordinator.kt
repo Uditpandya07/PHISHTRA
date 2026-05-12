@@ -960,7 +960,7 @@ class ProactiveFeatureCoordinator(
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
             ) ?: return false
 
-            val componentName = "${context.packageName}/.scanner.ScreenMonitorAccessibilityService"
+            val componentName = "${context.packageName}/com.phishguard.scanner.ScreenMonitorAccessibilityService"
             return enabledServices.split(':').any { it.equals(componentName, ignoreCase = true) }
         } catch (e: Exception) {
             return false
@@ -977,7 +977,7 @@ class ProactiveFeatureCoordinator(
                 "enabled_notification_listeners"
             ) ?: return false
 
-            val componentName = "${context.packageName}/.scanner.NotificationListenerService"
+            val componentName = "${context.packageName}/com.phishguard.scanner.NotificationListenerService"
             return enabledListeners.split(':').any { it.equals(componentName, ignoreCase = true) }
         } catch (e: Exception) {
             return false
