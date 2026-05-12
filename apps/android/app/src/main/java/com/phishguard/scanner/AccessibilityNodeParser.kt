@@ -23,10 +23,12 @@
 package com.phishguard.scanner
 
 import android.graphics.Rect
+import android.graphics.Paint
 import android.os.Build
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import com.phishguard.BuildConfig
+import android.text.InputType
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 
@@ -83,30 +85,9 @@ class AccessibilityNodeParser(
 ) {
 
     private val TAG = "AccessibilityNodeParser"
+    private val textMeasurePaint = Paint()
 
-    /**
-     * URL regex pattern optimized for UI text.
-     *
-     * This pattern handles:
-     * - Standard http/https URLs
-     * - URLs with query parameters, fragments, ports
-     * - URLs with authentication
-     * - URLs with special characters
-     * - Internationalized domain names (Unicode characters)
-     * - URLs without scheme (www. prefixed)
-     * - Domain names that look like URLs (e.g., "paypa1-secure.com")
-     *   which Chrome's accessibility tree exposes without the https:// prefix
-     *
-     * The pattern is case-insensitive and matches URLs that may be
-     * surrounded by punctuation, whitespace, or other text.
-     */
-    private val urlPattern: Pattern = Pattern.compile(
-        "https?://[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%\\p{L}]+[\\w\\-~\\p{L}]" +
-                "|www\\.[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%\\p{L}]+[\\w\\-~\\p{L}]" +
-                "|[\\w\\-]+\\.[\\w\\-]+\\.[\\w\\-]{2,}(?:/[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%\\p{L}]*[\\w\\-~\\p{L}])?" +
-                "|[\\w\\-]{2,}\\.[\\w\\-]{2,}(?:/[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%\\p{L}]*[\\w\\-~\\p{L}])?",
-        Pattern.CASE_INSENSITIVE
-    )
+
 
     /** Set of visited node references to prevent circular traversal. */
     private val visitedNodes = ConcurrentHashMap.newKeySet<Int>()
@@ -229,64 +210,15 @@ class AccessibilityNodeParser(
         }
 
         try {
-            // ── BUG-4: Chrome URL Extraction with Multi-Layer Fallback ────────
-            // Chrome's accessibility tree varies significantly across Android
-            // versions, Chrome versions, and emulator configurations. We use a
-            // multi-layer fallback strategy:
-            //
-            // Layer 1: Direct resource ID search (manual recursive traversal)
-            // Layer 2: Platform API findAccessibilityNodeInfosByViewId()
-            // Layer 3: Platform API findAccessibilityNodeInfosByText()
-            // Layer 4: Window title extraction (root node text/description)
-            // Layer 5: Aggregated text collection from all visible nodes
-            //
-            // Each layer is tried in order until URLs are found.
-            if (sourcePackage == "com.android.chrome") {
-                // Layer 1: Direct resource ID search (manual recursive traversal)
-                var urlBarNode = findNodeByResourceId(rootNode, CHROME_URL_BAR_IDS)
-                if (urlBarNode != null) {
-                    extractUrlFromNode(urlBarNode, sourcePackage, urls)
-                    urlBarNode.recycle()
-                }
-
-                // Layer 2: Platform API findAccessibilityNodeInfosByViewId()
-                if (urls.isEmpty()) {
-                    urlBarNode = findChromeUrlBarByViewIdApi(rootNode)
-                    if (urlBarNode != null) {
-                        extractUrlFromNode(urlBarNode, sourcePackage, urls)
-                        urlBarNode.recycle()
-                    }
-                }
-
-                // Layer 3: Platform API findAccessibilityNodeInfosByText()
-                if (urls.isEmpty()) {
-                    urlBarNode = findChromeUrlBarByTextSearch(rootNode)
-                    if (urlBarNode != null) {
-                        extractUrlFromNode(urlBarNode, sourcePackage, urls)
-                        urlBarNode.recycle()
-                    }
-                }
-
-                // Layer 4: Window title extraction
-                if (urls.isEmpty()) {
-                    val titleUrls = extractUrlFromChromeWindowTitle(rootNode, sourcePackage)
-                    urls.addAll(titleUrls)
-                }
-
-                // Layer 5: Aggregated text collection from all visible nodes
-                if (urls.isEmpty()) {
-                    val aggregatedUrls = extractUrlsFromAggregatedText(rootNode, sourcePackage)
-                    urls.addAll(aggregatedUrls)
-                }
-
-                if (BuildConfig.DEBUG && urls.isEmpty()) {
-                    Log.w(TAG, "BUG-4: All Chrome URL extraction layers failed — no URLs found")
-                }
-            }
-
-            // Then do the full recursive traversal for any remaining URLs
-            // (this also finds URLs in non-Chrome apps and additional links on the page)
+            // S18-T10: Single-pass traversal optimization.
+            // Previously, this performed up to 5 full traversals of the 
+            // accessibility tree. Now, all Chrome-specific fallbacks and
+            // deep text scanning are handled in a single recursive pass.
             traverseNode(rootNode, sourcePackage, urls)
+
+            if (BuildConfig.DEBUG && urls.isEmpty() && sourcePackage == "com.android.chrome") {
+                Log.w(TAG, "BUG-4: Chrome URL extraction failed — no URLs found")
+            }
         } catch (e: SecurityException) {
             Log.w(TAG, "Security exception during node traversal: ${e.message}")
         } catch (e: Exception) {
@@ -539,6 +471,34 @@ class AccessibilityNodeParser(
         try {
             if (!node.isVisibleToUser) return
 
+            // ── PRIVACY: Sensitive Field Exclusion (Audit H5) ───────────────
+            // Never process password fields. We check:
+            // 1. node.isPassword (standard platform flag)
+            // 2. inputType variation flags (common for custom IMEs/WebViews)
+            // 3. contentDescription for 'password' or 'pin' (last resort)
+            val isPassword = node.isPassword || (node.inputType and 
+                (InputType.TYPE_TEXT_VARIATION_PASSWORD or 
+                 InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or 
+                 InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) != 0
+            
+            val contentDesc = node.contentDescription?.toString()?.lowercase() ?: ""
+            val isLikelySensitive = isPassword || 
+                contentDesc.contains("password") || 
+                contentDesc.contains("pin code")
+
+            if (isLikelySensitive) {
+                if (BuildConfig.DEBUG) {
+                    Log.v(TAG, "Skipping sensitive node: isPassword=$isPassword, desc='$contentDesc'")
+                }
+                return
+            }
+
+            // Skip nodes that are marked as sensitive or contain non-URL text
+            // that shouldn't be processed (e.g., credit card fields, PIN entries).
+            // While we can't detect all sensitive fields, skipping password
+            // fields is the baseline requirement for a market-ready app.
+
+
             // Collect text from this node
             val text = node.text?.toString()
             if (text != null && text.isNotBlank()) {
@@ -629,51 +589,31 @@ class AccessibilityNodeParser(
             // Only process visible nodes (viewport-aware)
             if (!node.isVisibleToUser) return
 
+            // PG-PERF: Pre-compute bounds once per node to reuse across logic layers
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+
             // ── PG-B4: Chrome-specific url_bar targeting ──────────────────────
-            // When processing Chrome, check if this node is the url_bar by
-            // its resource ID. Chrome's accessibility tree often returns empty
-            // text nodes for FrameLayout parents, but the url_bar node itself
-            // reliably contains the current page URL.
             if (sourcePackage == "com.android.chrome") {
                 val viewId = node.viewIdResourceName
                 if (viewId != null && viewId in CHROME_URL_BAR_IDS) {
-                    // This is the Chrome address bar — extract URL with priority
-                    val bounds = Rect()
-                    node.getBoundsInScreen(bounds)
-
                     // PG-B4: Try text first, then fall back to contentDescription
-                    val urlText = node.text?.toString()
+                    val urlText = node.text?.toString() ?: node.contentDescription?.toString()
                     if (urlText != null && urlText.isNotBlank()) {
                         val foundUrls = findUrlsInText(urlText, bounds, sourcePackage)
                         urls.addAll(foundUrls)
-                        if (BuildConfig.DEBUG) {
-                            Log.d(TAG, "Chrome url_bar text: '$urlText' → ${foundUrls.size} URL(s)")
-                        }
-                    } else {
-                        // PG-B4: Fallback — extract from contentDescription
-                        // Chrome sometimes exposes the URL only in contentDescription
-                        // when the text property is null (e.g., during page transitions)
-                        val descText = node.contentDescription?.toString()
-                        if (descText != null && descText.isNotBlank()) {
-                            val foundUrls = findUrlsInText(descText, bounds, sourcePackage)
-                            urls.addAll(foundUrls)
-                            if (BuildConfig.DEBUG) {
-                                Log.d(TAG, "Chrome url_bar contentDescription fallback: '$descText' → ${foundUrls.size} URL(s)")
-                            }
+                        if (BuildConfig.DEBUG && foundUrls.isNotEmpty()) {
+                            Log.d(TAG, "Chrome url_bar detected: '$urlText' → ${foundUrls.size} URL(s)")
                         }
                     }
-                    // Don't return here — continue traversal to find other URLs
-                    // on the page (e.g., links in the content area)
                 }
             }
 
             // Extract text from this node
+
             val text = extractNodeText(node)
             if (text != null && text.isNotBlank()) {
-                // Detect URLs in the text
-                val bounds = Rect()
-                node.getBoundsInScreen(bounds)
-
+                // Detect URLs in the text (PG-PERF: reused pre-computed bounds)
                 val foundUrls = findUrlsInText(text, bounds, sourcePackage)
                 urls.addAll(foundUrls)
             }
@@ -681,9 +621,7 @@ class AccessibilityNodeParser(
             // Process content descriptions (accessibility labels)
             val contentDescription = node.contentDescription?.toString()
             if (contentDescription != null && contentDescription.isNotBlank()) {
-                val bounds = Rect()
-                node.getBoundsInScreen(bounds)
-
+                // PG-PERF: reused pre-computed bounds
                 val foundUrls = findUrlsInText(contentDescription, bounds, sourcePackage)
                 urls.addAll(foundUrls)
             }
@@ -767,10 +705,12 @@ class AccessibilityNodeParser(
         bounds: Rect,
         sourcePackage: String
     ): List<ScreenUrlPosition> {
-        if (text.isBlank()) return emptyList()
+        // PG-PERF: Skip regex if text is blank or does not contain a dot.
+        // Most UI labels (Buttons, Headers) do not contain dots.
+        if (text.isBlank() || !text.contains('.')) return emptyList()
 
         val urls = mutableListOf<ScreenUrlPosition>()
-        val matcher = urlPattern.matcher(text)
+        val matcher = URL_PATTERN.matcher(text)
 
         while (matcher.find()) {
             val url = matcher.group()
@@ -787,7 +727,7 @@ class AccessibilityNodeParser(
                 urls.add(
                     ScreenUrlPosition(
                         url = cleanedUrl,
-                        bounds = Rect(bounds),
+                        bounds = estimateUrlBounds(text, cleanedUrl, bounds),
                         sourcePackage = sourcePackage,
                         sourceText = text
                     )
@@ -796,6 +736,83 @@ class AccessibilityNodeParser(
         }
 
         return urls
+    }
+
+    private fun estimateUrlBounds(text: String, url: String, nodeBounds: Rect): Rect {
+        if (nodeBounds.width() <= 0 || nodeBounds.height() <= 0 || text.isBlank()) return Rect(nodeBounds)
+
+        // ── Task 8.9.3: Multi-line Coordinate Mapping ─────────────────────
+        // Handle multi-line text (common in message bubbles and WebViews) by
+        // splitting the text into lines and identifying the specific line
+        // containing the target URL.
+        val lines = text.split("\n")
+        var targetLineIndex = -1
+        var charOffset = 0
+        val urlStart = text.indexOf(url, ignoreCase = true)
+        
+        if (urlStart < 0) return Rect(nodeBounds)
+        
+        // Find which line the URL start position belongs to
+        var currentPos = 0
+        for (i in lines.indices) {
+            val lineLength = lines[i].length + 1 // +1 for the newline character
+            if (urlStart >= currentPos && urlStart < currentPos + lineLength) {
+                targetLineIndex = i
+                charOffset = urlStart - currentPos
+                break
+            }
+            currentPos += lineLength
+        }
+        
+        if (targetLineIndex == -1) return Rect(nodeBounds)
+        
+        val lineText = lines[targetLineIndex]
+        val totalLines = lines.size
+        
+        // ── Vertical Positioning ──────────────────────────────────────────
+        // Calculate the relative vertical position based on the line index.
+        val lineHeight = nodeBounds.height().toFloat() / totalLines
+        val top = nodeBounds.top + (targetLineIndex * lineHeight)
+        val bottom = top + lineHeight
+        
+        // ── Horizontal Positioning ────────────────────────────────────────
+        // Use a consistent text size for ratio calculations within the line.
+        textMeasurePaint.textSize = 16f
+        
+        val startInLine = charOffset
+        val before = lineText.substring(0, startInLine.coerceAtMost(lineText.length))
+        val urlInLine = lineText.substring(startInLine.coerceAtMost(lineText.length), 
+                                         (startInLine + url.length).coerceAtMost(lineText.length))
+        
+        val lineFullWidth = textMeasurePaint.measureText(lineText).coerceAtLeast(1f)
+        val beforeWidth = textMeasurePaint.measureText(before)
+        val urlWidth = textMeasurePaint.measureText(urlInLine)
+        
+        val startRatio = beforeWidth / lineFullWidth
+        val endRatio = (beforeWidth + urlWidth) / lineFullWidth
+        
+        // Heuristic: Estimate alignment and padding.
+        // For message bubbles and lists, we assume a standard horizontal padding.
+        val density = if (nodeBounds.width() > 0) nodeBounds.width() / 360f else 2f
+        val horizontalPadding = 12f * density 
+        
+        val availableWidth = (nodeBounds.width() - 2 * horizontalPadding).coerceAtLeast(1f)
+        val leftOffset = nodeBounds.left + horizontalPadding
+        
+        val startX = leftOffset + (startRatio * availableWidth)
+        val endX = leftOffset + (endRatio * availableWidth)
+        
+        // For Chrome URL bar specifically (Task 8.9.3.2)
+        val isLikelyUrlBar = nodeBounds.top < 200 && nodeBounds.width() > 500
+        val finalStartX = if (isLikelyUrlBar) startX + (32f * density) else startX
+        val finalEndX = if (isLikelyUrlBar) endX + (32f * density) else endX
+
+        return Rect(
+            finalStartX.toInt().coerceIn(nodeBounds.left, nodeBounds.right),
+            top.toInt().coerceIn(nodeBounds.top, nodeBounds.bottom),
+            finalEndX.toInt().coerceIn(finalStartX.toInt() + 1, nodeBounds.right),
+            bottom.toInt().coerceIn(top.toInt() + 1, nodeBounds.bottom)
+        )
     }
 
     /**
@@ -902,6 +919,18 @@ class AccessibilityNodeParser(
             '.', ',', '!', '?', ';', ':',
             ')', ']', '}', '>',
             '\'', '"', '`'
+        )
+
+        /**
+         * URL regex pattern optimized for UI text (Audit M2).
+         * Moved to companion object to avoid per-instance compilation.
+         */
+        private val URL_PATTERN: Pattern = Pattern.compile(
+            "https?://[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%\\p{L}]+[\\w\\-~\\p{L}]" +
+                    "|www\\.[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%\\p{L}]+[\\w\\-~\\p{L}]" +
+                    "|[\\w\\-]+\\.[\\w\\-]+\\.[\\w\\-]{2,}(?:/[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%\\p{L}]*[\\w\\-~\\p{L}])?" +
+                    "|[\\w\\-]{2,}\\.[\\w\\-]{2,}(?:/[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%\\p{L}]*[\\w\\-~\\p{L}])?",
+            Pattern.CASE_INSENSITIVE
         )
     }
 }
