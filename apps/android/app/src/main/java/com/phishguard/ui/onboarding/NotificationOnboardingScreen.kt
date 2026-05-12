@@ -191,6 +191,9 @@ fun NotificationOnboardingScreen(
             PrivacyBullet(
                 text = "You can disable notification scanning at any time"
             )
+            PrivacyBullet(
+                text = "If a chat app hides message previews, Android may not expose the URL to PhishGuard"
+            )
 
             Spacer(modifier = Modifier.height(32.dp))
 
