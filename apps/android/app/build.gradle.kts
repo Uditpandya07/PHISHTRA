@@ -20,15 +20,15 @@ ksp {
 
 android {
     namespace = "com.phishguard"
-    compileSdk = 37
+    compileSdk = 35
     ndkVersion = "30.0.14904198"
 
     defaultConfig {
         applicationId = "com.phishguard"
         minSdk = 26
-        targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        targetSdk = 35
+        versionCode = 2
+        versionName = "0.2.0-rc1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -77,11 +77,20 @@ android {
         jvmTarget = "17"
     }
 
+    // ── Unit test configuration ──────────────────────────────────────────────
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+        unitTests.all {
+            it.maxHeapSize = "2g"
+        }
+    }
+
     // ── Build features ───────────────────────────────────────────────────────
     buildFeatures {
         compose = true
         buildConfig = true
     }
+
 
     // ── Source sets ──────────────────────────────────────────────────────────
     sourceSets {
@@ -174,11 +183,18 @@ dependencies {
     testImplementation("app.cash.turbine:turbine:1.2.0")
     testImplementation("io.mockk:mockk:1.13.14")
     testImplementation("org.mockito:mockito-core:5.16.1")
-    testImplementation("org.mockito.kotlin:mockito-kotlin:5.6.0")
+    testImplementation("org.mockito.kotlin:mockito-kotlin:5.4.0")
+    testImplementation("androidx.test.ext:junit-ktx:1.2.1")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 
-    androidTestImplementation("androidx.test.ext:junit:1.3.1")
+
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+
+    // ── Material Components (for XML layouts) ──────────────────────────────
+    implementation("com.google.android.material:material:1.12.0")
 }
 
 // ── Task: Build Rust native libraries for Android ───────────────────────────
