@@ -270,6 +270,23 @@
             android:launchMode="singleTask"
             android:noHistory="true" />
 
+        <activity
+            android:name=".ui.blocked.PreClickShieldActivity"
+            android:exported="true"
+            android:theme="@style/Theme.PhishGuard.BlockedOverlay"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleTask"
+            android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+        </activity>
+
         <!-- ── WorkManager initialisation ────────────────────────────────── -->
         <provider
             android:name="androidx.startup.InitializationProvider"
