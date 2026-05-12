@@ -11,6 +11,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 
 class VpnPacketForwarderTest {
 
@@ -105,14 +106,16 @@ class VpnPacketForwarderTest {
     @Test
     fun `inspectPacket handles TCP SYN packet`() {
         val forwarder = VpnPacketForwarder()
-        // TCP SYN packet to port 443 (HTTPS)
+        // TCP SYN packet to port 443 (TLS) — use a non-DoH IP to avoid DoH blocking
         val tcpSyn = buildTcpPacket(
             sourcePort = 12345,
             destPort = 443,
             flags = 0x02, // SYN
             payload = byteArrayOf()
         )
-        val ipPacket = buildIpPacket(6, tcpSyn) // TCP
+        // Use a custom IP packet with a non-DoH destination IP (example.com = 93.184.216.34)
+        val ipPacket = buildIpPacketWithDest(6, tcpSyn, byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()))
+
 
         val action = forwarder.inspectPacket(ipPacket) { domain ->
             false
@@ -122,6 +125,7 @@ class VpnPacketForwarderTest {
         assertTrue("TCP SYN to 443 should be inspected",
             action is PacketAction.PassThrough || action is PacketAction.Forward)
     }
+
 
     @Test
     fun `inspectPacket handles TCP packet to non-443 port`() {
@@ -250,6 +254,33 @@ class VpnPacketForwarderTest {
     }
 
     /**
+     * Build a minimal IP packet with a custom destination IP.
+     */
+    private fun buildIpPacketWithDest(
+        protocol: Int,
+        payload: ByteArray,
+        destIp: ByteArray
+    ): ByteArray {
+        val totalLength = 20 + payload.size
+        val header = byteArrayOf(
+            0x45,       // Version 4, IHL 5
+            0x00,       // DSCP/ECN
+            (totalLength shr 8).toByte(),
+            totalLength.toByte(), // Total length
+            0x00, 0x00, // Identification
+            0x00, 0x00, // Flags/Fragment offset
+            0x40,       // TTL
+            protocol.toByte(), // Protocol
+            0x00, 0x00, // Header checksum (placeholder)
+            0x0A, 0x00, 0x00, 0x01, // Source IP: 10.0.0.1
+            destIp[0], destIp[1], destIp[2], destIp[3]  // Custom Dest IP
+        )
+
+        return header + payload
+    }
+
+
+    /**
      * Build a DNS query packet (UDP payload).
      */
     private fun buildDnsQueryPacket(domain: String): ByteArray {
@@ -323,4 +354,475 @@ class VpnPacketForwarderTest {
 
         return bytes.toByteArray()
     }
+
+    // ── Fragment Reassembly Integration Tests (Sprint 2, Task 2.1 — P5) ────────
+
+    @Test
+    fun `readPacket returns null for jumbo frame exceeding 9000 bytes`() {
+        val forwarder = VpnPacketForwarder()
+        // Build a packet with total length > 9000
+        val header = ByteBuffer.allocate(20)
+        header.put(0x45.toByte())
+        header.put(0x00.toByte())
+        header.putShort(9001.toShort()) // Total length = 9001 (exceeds max)
+        header.putShort(0x1234.toShort()) // ID
+        header.putShort(0x0000.toShort()) // Flags + offset
+        header.put(64.toByte()) // TTL
+        header.put(17.toByte()) // UDP
+        header.putShort(0x0000.toShort()) // Checksum
+        header.put(byteArrayOf(10, 0, 0, 1)) // Source IP
+        header.put(byteArrayOf(10, 0, 0, 2)) // Dest IP
+
+        val largePacket = ByteArray(9001)
+        System.arraycopy(header.array(), 0, largePacket, 0, 20)
+
+        val stream = ByteArrayInputStream(largePacket)
+        val result = forwarder.readPacket(stream)
+        assertNull("Jumbo frame > 9000 bytes should return null", result)
+    }
+
+    @Test
+    fun `readPacket accepts jumbo frame up to 9000 bytes`() {
+        val forwarder = VpnPacketForwarder()
+        // Build a packet with total length = 9000
+        val header = ByteBuffer.allocate(20)
+        header.put(0x45.toByte())
+        header.put(0x00.toByte())
+        header.putShort(9000.toShort()) // Total length = 9000 (at max)
+        header.putShort(0x1234.toShort()) // ID
+        header.putShort(0x0000.toShort()) // Flags + offset
+        header.put(64.toByte()) // TTL
+        header.put(17.toByte()) // UDP
+        header.putShort(0x0000.toShort()) // Checksum
+        header.put(byteArrayOf(10, 0, 0, 1)) // Source IP
+        header.put(byteArrayOf(10, 0, 0, 2)) // Dest IP
+
+        val largePacket = ByteArray(9000)
+        System.arraycopy(header.array(), 0, largePacket, 0, 20)
+
+        val stream = ByteArrayInputStream(largePacket)
+        val result = forwarder.readPacket(stream)
+        assertNotNull("Jumbo frame of 9000 bytes should be accepted", result)
+        assertEquals("Packet should be 9000 bytes", 9000, result!!.size)
+    }
+
+    @Test
+    fun `readPacket passes non-fragmented packets through normally`() {
+        val forwarder = VpnPacketForwarder()
+        // Build a normal non-fragmented UDP packet
+        val payload = "TESTPACKET".toByteArray()
+        val totalLength = 20 + 8 + payload.size // IP + UDP + payload
+
+        val packet = ByteBuffer.allocate(totalLength)
+        // IP header
+        packet.put(0x45.toByte())
+        packet.put(0x00.toByte())
+        packet.putShort(totalLength.toShort())
+        packet.putShort(0x1234.toShort()) // ID
+        packet.putShort(0x0000.toShort()) // No fragmentation
+        packet.put(64.toByte()) // TTL
+        packet.put(17.toByte()) // UDP
+        packet.putShort(0x0000.toShort()) // Checksum
+        packet.put(byteArrayOf(10, 0, 0, 1)) // Source IP
+        packet.put(byteArrayOf(10, 0, 0, 2)) // Dest IP
+        // UDP header
+        packet.putShort(12345.toShort()) // Source port
+        packet.putShort(53.toShort()) // Dest port (DNS)
+        packet.putShort((8 + payload.size).toShort()) // UDP length
+        packet.putShort(0x0000.toShort()) // Checksum
+        // Payload
+        packet.put(payload)
+
+        val stream = ByteArrayInputStream(packet.array())
+        val result = forwarder.readPacket(stream)
+        assertNotNull("Non-fragmented packet should pass through", result)
+        assertEquals("Packet size should match", totalLength, result!!.size)
+    }
+
+    @Test
+    fun `getIpReassembler returns valid instance`() {
+        val forwarder = VpnPacketForwarder()
+        val reassembler = forwarder.getIpReassembler()
+        assertNotNull("IpReassembler instance should not be null", reassembler)
+        assertEquals("Initial buffer count should be 0", 0, reassembler.activeBufferCount)
+    }
+
+    @Test
+    fun `clearFragmentBuffers clears all fragment data`() {
+        val forwarder = VpnPacketForwarder()
+        val reassembler = forwarder.getIpReassembler()
+
+        // Add a fragment to create a buffer
+        val payload = "TESTDATA".toByteArray()
+        val fragment = ByteBuffer.allocate(20 + payload.size)
+        fragment.put(0x45.toByte())
+        fragment.put(0x00.toByte())
+        fragment.putShort((20 + payload.size).toShort())
+        fragment.putShort(0x1234.toShort()) // ID
+        fragment.putShort(0x2000.toShort()) // MF=1, offset=0
+        fragment.put(64.toByte()) // TTL
+        fragment.put(17.toByte()) // UDP
+        fragment.putShort(0x0000.toShort()) // Checksum
+        fragment.put(byteArrayOf(10, 0, 0, 1)) // Source IP
+        fragment.put(byteArrayOf(10, 0, 0, 2)) // Dest IP
+        fragment.put(payload)
+
+        // Read the fragment through the forwarder
+        val stream = ByteArrayInputStream(fragment.array())
+        val result = forwarder.readPacket(stream)
+        assertNull("Single fragment should not complete reassembly", result)
+
+        // Verify buffer was created
+        assertTrue("Buffer count should be > 0 after fragment", reassembler.activeBufferCount > 0)
+
+        // Clear fragment buffers
+        forwarder.clearFragmentBuffers()
+        assertEquals("Buffer count should be 0 after clear", 0, reassembler.activeBufferCount)
+    }
+
+    // ── TcpForwarder Integration Tests (Sprint 3, Task 3.1 — P2) ────────────────
+
+    @Test
+    fun `getTcpForwarder returns valid instance`() {
+        val forwarder = VpnPacketForwarder()
+        val tcpForwarder = forwarder.getTcpForwarder()
+        assertNotNull("TcpForwarder instance should not be null", tcpForwarder)
+    }
+
+    @Test
+    fun `forwardPacket returns null for empty packet`() {
+        val forwarder = VpnPacketForwarder()
+        val result = forwarder.forwardPacket(byteArrayOf())
+        assertNull("Empty packet should return null", result)
+    }
+
+    @Test
+    fun `forwardPacket returns null for packet too small for IP header`() {
+        val forwarder = VpnPacketForwarder()
+        val smallPacket = byteArrayOf(0x45, 0x00, 0x00, 0x14) // Only 4 bytes
+        val result = forwarder.forwardPacket(smallPacket)
+        assertNull("Packet too small for IP header should return null", result)
+    }
+
+    @Test
+    fun `forwardPacket returns null for non-TCP non-UDP protocol`() {
+        val forwarder = VpnPacketForwarder()
+        // ICMP packet (protocol 1)
+        val icmpPacket = buildIpPacket(1, byteArrayOf(0x08, 0x00, 0x00, 0x00))
+        val result = forwarder.forwardPacket(icmpPacket)
+        assertNull("Non-TCP/UDP packet should return null", result)
+    }
+
+    @Test
+    fun `forwardPacket handles TCP packet`() {
+        val forwarder = VpnPacketForwarder()
+        // TCP SYN packet to port 80 (HTTP) — should be forwarded
+        val tcpSyn = buildTcpPacket(
+            sourcePort = 12345,
+            destPort = 80,
+            flags = 0x02, // SYN
+            payload = byteArrayOf()
+        )
+        val ipPacket = buildIpPacket(6, tcpSyn)
+
+        val result = forwarder.forwardPacket(ipPacket)
+        // May return null if no network is available in test environment
+        // This is expected — the test verifies the method doesn't crash
+        // and returns a valid result or null gracefully
+        assertNotNull("TCP SYN packet should be processed by forwarder", result)
+    }
+
+    @Test
+    fun `forwardPacket handles UDP packet`() {
+        val forwarder = VpnPacketForwarder()
+        // UDP packet to port 12345 (non-DNS, non-QUIC) — should be forwarded
+        val udpPayload = byteArrayOf(0x00, 0x01, 0x02, 0x03)
+        val udpHeader = byteArrayOf(
+            0x12, 0x34, // Source port
+            0x30, 0x39, // Dest port: 12345
+            ((udpPayload.size + 8) shr 8).toByte(),
+            (udpPayload.size + 8).toByte(), // UDP length
+            0x00, 0x00  // Checksum
+        )
+        val ipPacket = buildIpPacket(17, udpHeader + udpPayload)
+
+        val result = forwarder.forwardPacket(ipPacket)
+        // May return null if no network is available in test environment
+        assertNotNull("UDP packet should be processed by forwarder", result)
+    }
+
+    @Test
+    fun `cleanupIdleForwarderConnections returns zero when no connections`() {
+        val forwarder = VpnPacketForwarder()
+        val cleanedUp = forwarder.cleanupIdleForwarderConnections()
+        assertEquals("No connections to clean up should return 0", 0, cleanedUp)
+    }
+
+    @Test
+    fun `clearAllState clears forwarder connections`() {
+        val forwarder = VpnPacketForwarder()
+        val tcpForwarder = forwarder.getTcpForwarder()
+
+        // Send a TCP packet to create a forwarder connection
+        val tcpSyn = buildTcpPacket(
+            sourcePort = 12345,
+            destPort = 80,
+            flags = 0x02, // SYN
+            payload = byteArrayOf()
+        )
+        val ipPacket = buildIpPacket(6, tcpSyn)
+        forwarder.forwardPacket(ipPacket)
+
+        // Clear all state
+        forwarder.clearAllState()
+
+        // Verify forwarder connections are cleared
+        val cleanedUp = tcpForwarder.cleanupIdleConnections()
+        assertEquals("All forwarder connections should be cleared", 0, cleanedUp)
+    }
+
+    @Test
+    fun `forwardPacket handles TCP packet with payload`() {
+        val forwarder = VpnPacketForwarder()
+        // TCP ACK packet with HTTP GET payload to port 80
+        val httpGet = "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n".toByteArray()
+        val tcpPacket = buildTcpPacket(
+            sourcePort = 12345,
+            destPort = 80,
+            flags = 0x18, // ACK + PSH
+            payload = httpGet
+        )
+        val ipPacket = buildIpPacket(6, tcpPacket)
+
+        val result = forwarder.forwardPacket(ipPacket)
+        // May return null if no network is available in test environment
+        assertNotNull("TCP packet with HTTP payload should be processed by forwarder", result)
+    }
+
+    @Test
+    fun `forwardPacket handles TCP packet with invalid IP header length`() {
+        val forwarder = VpnPacketForwarder()
+        // Packet with IHL = 0 (invalid)
+        val invalidPacket = byteArrayOf(
+            0x40, 0x00, // Version 4, IHL 0 (invalid)
+            0x00, 0x14, // Total length = 20
+            0x00, 0x00, // ID
+            0x00, 0x00, // Flags/offset
+            0x40,       // TTL
+            0x06,       // TCP
+            0x00, 0x00, // Checksum
+            0x0A, 0x00, 0x00, 0x01, // Source IP
+            0x08, 0x08, 0x08, 0x08  // Dest IP
+        )
+        val result = forwarder.forwardPacket(invalidPacket)
+        assertNull("Packet with invalid IP header length should return null", result)
+    }
+
+    // ── Connection Tracker Integration Tests (Sprint 3, Task 3.2 — P12) ─────────
+
+    @Test
+    fun `getConnectionTracker returns valid instance`() {
+        val forwarder = VpnPacketForwarder()
+        val tracker = forwarder.getConnectionTracker()
+        assertNotNull("ConnectionTracker instance should not be null", tracker)
+    }
+
+    @Test
+    fun `setRstPacketSender configures connection tracker`() {
+        val forwarder = VpnPacketForwarder()
+        var rstSent = false
+        forwarder.setRstPacketSender { packet ->
+            rstSent = true
+        }
+        // Verify the sender was set by aborting a connection
+        val tracker = forwarder.getConnectionTracker()
+        tracker.trackConnection(
+            clientIp = byteArrayOf(10, 0, 0, 1),
+            clientPort = 12345,
+            serverIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()),
+            serverPort = 443,
+            clientSeqNum = 1000,
+            domainName = "evil.com"
+        )
+        val aborted = tracker.abortAllConnectionsToDomain("evil.com")
+        assertTrue("Should abort connections", aborted > 0)
+        assertTrue("RST packet sender should have been called", rstSent)
+    }
+
+    @Test
+    fun `abortConnectionsToDomain aborts connections to blocked domain`() {
+        val forwarder = VpnPacketForwarder()
+        var rstSent = false
+        forwarder.setRstPacketSender { packet ->
+            rstSent = true
+        }
+
+        // Track a connection through the forwarder
+        forwarder.trackTcpConnection(
+            clientIp = byteArrayOf(10, 0, 0, 1),
+            clientPort = 12345,
+            serverIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()),
+            serverPort = 443,
+            seqNum = 1000,
+            domainName = "evil.com"
+        )
+
+        // Abort connections to the domain
+        val aborted = forwarder.abortConnectionsToDomain("evil.com")
+        assertTrue("Should abort connections to blocked domain", aborted > 0)
+        assertTrue("RST packets should be sent", rstSent)
+    }
+
+    @Test
+    fun `abortConnectionsToDomain returns zero for unknown domain`() {
+        val forwarder = VpnPacketForwarder()
+
+        forwarder.trackTcpConnection(
+            clientIp = byteArrayOf(10, 0, 0, 1),
+            clientPort = 12345,
+            serverIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()),
+            serverPort = 443,
+            seqNum = 1000,
+            domainName = "example.com"
+        )
+
+        val aborted = forwarder.abortConnectionsToDomain("unknown.com")
+        assertEquals("Should not abort connections for unknown domain", 0, aborted)
+    }
+
+    @Test
+    fun `updateTcpConnectionDomain updates domain for tracked connection`() {
+        val forwarder = VpnPacketForwarder()
+        var rstSent = false
+        forwarder.setRstPacketSender { packet ->
+            rstSent = true
+        }
+
+        // Track without domain
+        forwarder.trackTcpConnection(
+            clientIp = byteArrayOf(10, 0, 0, 1),
+            clientPort = 12345,
+            serverIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()),
+            serverPort = 443,
+            seqNum = 1000
+        )
+
+        // Update with domain
+        forwarder.updateTcpConnectionDomain(
+            clientIp = byteArrayOf(10, 0, 0, 1),
+            clientPort = 12345,
+            serverIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()),
+            serverPort = 443,
+            domainName = "evil.com"
+        )
+
+        // Abort connections to the domain
+        val aborted = forwarder.abortConnectionsToDomain("evil.com")
+        assertTrue("Should abort connection with updated domain", aborted > 0)
+        assertTrue("RST packets should be sent", rstSent)
+    }
+
+    @Test
+    fun `cleanupStaleConnections returns zero when no stale connections`() {
+        val forwarder = VpnPacketForwarder()
+
+        forwarder.trackTcpConnection(
+            clientIp = byteArrayOf(10, 0, 0, 1),
+            clientPort = 12345,
+            serverIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()),
+            serverPort = 443,
+            seqNum = 1000,
+            domainName = "example.com"
+        )
+
+        val cleanedUp = forwarder.cleanupStaleConnections()
+        assertEquals("New connections should not be cleaned up", 0, cleanedUp)
+    }
+
+    @Test
+    fun `clearAllState clears connection tracker`() {
+        val forwarder = VpnPacketForwarder()
+
+        forwarder.trackTcpConnection(
+            clientIp = byteArrayOf(10, 0, 0, 1),
+            clientPort = 12345,
+            serverIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()),
+            serverPort = 443,
+            seqNum = 1000,
+            domainName = "example.com"
+        )
+
+        forwarder.clearAllState()
+
+        val aborted = forwarder.abortConnectionsToDomain("example.com")
+        assertEquals("Connections should be cleared after clearAllState", 0, aborted)
+    }
+
+    @Test
+    fun `abortConnectionsToDomain handles multiple connections to same domain`() {
+        val forwarder = VpnPacketForwarder()
+        var rstCount = 0
+        forwarder.setRstPacketSender { packet ->
+            rstCount++
+        }
+
+        // Track multiple connections to the same domain
+        forwarder.trackTcpConnection(
+            clientIp = byteArrayOf(10, 0, 0, 1),
+            clientPort = 12345,
+            serverIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()),
+            serverPort = 443,
+            seqNum = 1000,
+            domainName = "evil.com"
+        )
+        forwarder.trackTcpConnection(
+            clientIp = byteArrayOf(10, 0, 0, 1),
+            clientPort = 12346,
+            serverIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()),
+            serverPort = 443,
+            seqNum = 2000,
+            domainName = "evil.com"
+        )
+
+        val aborted = forwarder.abortConnectionsToDomain("evil.com")
+        assertEquals("Should abort all connections to domain", 2, aborted)
+        assertTrue("RST packets should be sent for all connections", rstCount > 0)
+    }
+
+    @Test
+    fun `abortConnectionsToDomain does not affect connections to other domains`() {
+        val forwarder = VpnPacketForwarder()
+        var rstCount = 0
+        forwarder.setRstPacketSender { packet ->
+            rstCount++
+        }
+
+        // Track connections to different domains
+        forwarder.trackTcpConnection(
+            clientIp = byteArrayOf(10, 0, 0, 1),
+            clientPort = 12345,
+            serverIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()),
+            serverPort = 443,
+            seqNum = 1000,
+            domainName = "evil.com"
+        )
+        forwarder.trackTcpConnection(
+            clientIp = byteArrayOf(10, 0, 0, 1),
+            clientPort = 12346,
+            serverIp = byteArrayOf(142.toByte(), 250.toByte(), 80.toByte(), 46.toByte()),
+            serverPort = 443,
+            seqNum = 2000,
+            domainName = "google.com"
+        )
+
+        // Abort only evil.com
+        val aborted = forwarder.abortConnectionsToDomain("evil.com")
+        assertEquals("Should abort only evil.com connections", 1, aborted)
+
+        // google.com connections should still be tracked
+        val googleAborted = forwarder.abortConnectionsToDomain("google.com")
+        assertEquals("Google connections should still be tracked", 1, googleAborted)
+    }
 }
+
+
