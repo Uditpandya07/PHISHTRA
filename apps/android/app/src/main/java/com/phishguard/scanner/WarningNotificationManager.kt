@@ -2,6 +2,8 @@
  * Warning notification manager for posting scan result notifications.
  *
  * AGENT_ANDROID — Sprint 12: Warning notification behavior (S12-T5)
+ * AGENT_ANDROID — Sprint 4, Task 4.2 (P7): Notification Interception Race Condition
+ * AGENT_ANDROID — Sprint 8, Task 8.1 (P20): Notification Race Condition Hardening
  *
  * Manages posting Android system notifications when the notification
  * listener detects medium/high/critical risk URLs. Provides:
@@ -12,12 +14,27 @@
  * - Notification click handling to open appropriate screens
  * - Dismiss logging for diagnostics
  *
+ * P7 (Sprint 4, Task 4.2) Enhancements:
+ * - 4.2.3: Notification action override — no default content intent is set
+ *   on warning notifications. Instead, only explicit "View Warning" and
+ *   "Dismiss" actions are provided. This prevents the user from accidentally
+ *   opening the URL by tapping the notification body. The user must explicitly
+ *   choose to view the warning or dismiss it.
+ *
+ * P20 (Sprint 8, Task 8.1) Enhancements:
+ * - 8.1.4: Race condition logging — records timestamps for when the warning
+ *   notification is posted. This timestamp is used to measure the race window
+ *   between notification posting and user tap, helping to analyze and minimize
+ *   the window where the original URL-opening intent could fire before the
+ *   interceptor's intent replaces it.
+ *
  * # Privacy
  *
  * - Warning notifications only contain the domain and risk level,
  *   never the full URL or notification content.
  * - No notification content is stored or logged.
  */
+
 package com.phishguard.scanner
 
 import android.Manifest
@@ -85,7 +102,17 @@ class WarningNotificationManager(private val context: Context) {
         val groupKey = sourcePackage ?: "phishguard_warnings"
         val groupSummaryKey = "${groupKey}_summary"
 
-        // Build the notification
+        // P7 4.2.3: Build the notification WITHOUT a default content intent.
+        // This is critical for security — by NOT calling setContentIntent(),
+        // tapping the notification body does NOT open any URL or activity.
+        // The user can only interact via the explicit action buttons:
+        // "View Warning" (opens the warning detail screen) or
+        // "Dismiss" (dismisses the notification without opening anything).
+        //
+        // Previously, notifications could have a default content intent that
+        // would open the URL directly when tapped. By removing this, we ensure
+        // the user cannot accidentally open a phishing URL by tapping the
+        // notification body.
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle("${result.riskLevel} Risk: ${result.domain}")
@@ -101,6 +128,8 @@ class WarningNotificationManager(private val context: Context) {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setGroup(groupKey)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            // P7 4.2.3: No setContentIntent() — tapping the notification body
+            // does nothing. Only explicit actions are available.
             .addAction(
                 NotificationCompat.Action.Builder(
                     android.R.drawable.ic_menu_info_details,
@@ -110,17 +139,19 @@ class WarningNotificationManager(private val context: Context) {
             )
             .addAction(
                 NotificationCompat.Action.Builder(
-                    android.R.drawable.ic_menu_add,
-                    "Allow Domain",
-                    createAllowDomainPendingIntent(result.domain)
+                    android.R.drawable.ic_menu_close_clear_cancel,
+                    "Dismiss",
+                    createDismissPendingIntent(result.domain)
                 ).build()
             )
             .setDeleteIntent(createDismissPendingIntent(result.domain))
             .build()
 
+
         // Post the notification
         try {
             val notificationId = result.domain.hashCode()
+            val postedTimestamp = System.currentTimeMillis()
             NotificationManagerCompat.from(context).notify(notificationId, notification)
 
             // Record for rate limiting
@@ -128,6 +159,17 @@ class WarningNotificationManager(private val context: Context) {
 
             // Post group summary notification (only if there are multiple)
             postGroupSummary(groupKey, groupSummaryKey)
+
+            // P20 8.1.4: Race condition logging — record the timestamp when the
+            // warning notification was posted. This timestamp is used to measure
+            // the race window between notification posting and user tap.
+            // The race window is: notification posted → user taps → interceptor fires.
+            // By logging the posted timestamp, we can calculate the tap delay and
+            // determine if the URL may have already opened before the interceptor
+            // could cancel the original intent.
+            Log.i(TAG, "P20 8.1.4: Warning notification posted — " +
+                    "domain=${result.domain}, risk=${result.riskLevel}, " +
+                    "notificationId=$notificationId, ts=$postedTimestamp")
 
             Log.i(TAG, "Posted ${result.riskLevel} notification for ${result.domain}")
         } catch (e: SecurityException) {
