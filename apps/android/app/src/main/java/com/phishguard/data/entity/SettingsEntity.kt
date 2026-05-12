@@ -80,7 +80,7 @@ data class SettingsEntity(
         const val DEFAULT_TELEMETRY_OPT_OUT = "true"
 
         // ── Screen Monitoring defaults (S15-T1) ─────────────────────────────
-        const val DEFAULT_SCREEN_MONITORING_ENABLED = "false"
+        const val DEFAULT_SCREEN_MONITORING_ENABLED = "true"
         const val DEFAULT_SCREEN_MONITORING_THREAT_ONLY_MODE = "true"
 
         // ── Screen Monitoring Performance defaults (S15-T6) ─────────────────
@@ -178,11 +178,78 @@ data class SettingsEntity(
         const val KEY_FEATURE_COORDINATION_ENABLED = "feature_coordination_enabled"
         const val KEY_QUICK_ENABLE_ONBOARDING_SHOWN = "quick_enable_onboarding_shown"
 
+        // ── QUIC Blocking (Sprint 1, Task 1.1 — P1) ────────────────────────────────
+        const val KEY_QUIC_BLOCKING_ENABLED = "quic_blocking_enabled"
+
+        // ── DoH/DoT Blocking (Sprint 1, Task 1.2 — P3) ──────────────────────────────
+        const val KEY_DOH_BLOCKING_ENABLED = "doh_blocking_enabled"
+        const val KEY_DOT_BLOCKING_ENABLED = "dot_blocking_enabled"
+
         // ── Cross-Feature Integration defaults (S18-T1) ──────────────────────────────
-        const val DEFAULT_NOTIFICATION_PROTECTION_ENABLED = "false"
-        const val DEFAULT_VPN_BLOCKER_ENABLED = "false"
+
+        const val DEFAULT_NOTIFICATION_PROTECTION_ENABLED = "true"
+        const val DEFAULT_VPN_BLOCKER_ENABLED = "true"
         const val DEFAULT_SHARED_CACHE_TTL_MINUTES = "5"
         const val DEFAULT_FEATURE_COORDINATION_ENABLED = "true"
         const val DEFAULT_QUICK_ENABLE_ONBOARDING_SHOWN = "false"
+
+        // ── QUIC Blocking defaults (Sprint 1, Task 1.1 — P1) ───────────────────────
+        const val DEFAULT_QUIC_BLOCKING_ENABLED = "true"
+
+        // ── DNS Sinkhole Configuration (Sprint 1, Task 1.3 — P13) ────────────────────
+        const val KEY_SINKHOLE_IP = "sinkhole_ip"
+        const val KEY_SINKHOLE_SERVER_ENABLED = "sinkhole_server_enabled"
+
+        // ── DNS Sinkhole defaults (Sprint 1, Task 1.3 — P13) ─────────────────────────
+        const val DEFAULT_SINKHOLE_IP = "0.0.0.0"
+        const val DEFAULT_SINKHOLE_SERVER_ENABLED = "true"
+
+        // ── Pre-Click Shield (Sprint 6, Task 6.1 — P11) ────────────────────────────────
+        const val KEY_PRE_CLICK_SHIELD_ENABLED = "pre_click_shield_enabled"
+        const val KEY_PRE_CLICK_SHIELD_DEBOUNCE_MS = "pre_click_shield_debounce_ms"
+        const val KEY_PRE_CLICK_SHIELD_MAX_CONCURRENT = "pre_click_shield_max_concurrent"
+        const val KEY_PRE_CLICK_SHIELD_CACHE_TTL_MS = "pre_click_shield_cache_ttl_ms"
+        const val KEY_PRE_CLICK_SHIELD_THREAT_ONLY_MODE = "pre_click_shield_threat_only_mode"
+        const val KEY_PRE_CLICK_SHIELD_PRE_CLICK_BLOCKING = "pre_click_shield_pre_click_blocking"
+        const val KEY_PRE_CLICK_SHIELD_MAX_NODES_PER_SCAN = "pre_click_shield_max_nodes_per_scan"
+        const val KEY_PRE_CLICK_SHIELD_SCAN_TIMEOUT_MS = "pre_click_shield_scan_timeout_ms"
+
+        // ── Pre-Click Shield defaults (Sprint 6, Task 6.1 — P11) ───────────────────────
+        const val DEFAULT_PRE_CLICK_SHIELD_ENABLED = "true"
+        const val DEFAULT_PRE_CLICK_SHIELD_DEBOUNCE_MS = "300"
+        const val DEFAULT_PRE_CLICK_SHIELD_MAX_CONCURRENT = "3"
+        const val DEFAULT_PRE_CLICK_SHIELD_CACHE_TTL_MS = "300000"
+        const val DEFAULT_PRE_CLICK_SHIELD_THREAT_ONLY_MODE = "false"
+        const val DEFAULT_PRE_CLICK_SHIELD_PRE_CLICK_BLOCKING = "true"
+        const val DEFAULT_PRE_CLICK_SHIELD_MAX_NODES_PER_SCAN = "500"
+        const val DEFAULT_PRE_CLICK_SHIELD_SCAN_TIMEOUT_MS = "5000"
+
+        // ── Threat Scorer / False-Positive Reduction (Sprint 8, Task 8.7 — P27) ─────────
+        const val KEY_THREAT_SCORER_ENABLED = "threat_scorer_enabled"
+        const val KEY_TRUSTED_DOMAINS = "trusted_domains"
+        const val KEY_USER_FEEDBACK_JSON = "user_feedback_json"
+        const val KEY_MIN_FEEDBACK_FOR_ADJUSTMENT = "min_feedback_for_adjustment"
+        const val KEY_MAX_FEEDBACK_ADJUSTMENT = "max_feedback_adjustment"
+        const val KEY_MAX_WARNINGS_PER_DOMAIN = "max_warnings_per_domain"
+        const val KEY_MAX_TOTAL_WARNINGS_PER_HOUR = "max_total_warnings_per_hour"
+        const val KEY_DOMAIN_WARNING_WINDOW_MINUTES = "domain_warning_window_minutes"
+        const val KEY_WARNING_FATIGUE_ENABLED = "warning_fatigue_enabled"
+        const val KEY_CONFIDENCE_SCORING_ENABLED = "confidence_scoring_enabled"
+        const val KEY_REPUTATION_TIERS_ENABLED = "reputation_tiers_enabled"
+        const val KEY_EXPLAINABLE_DETECTION_ENABLED = "explainable_detection_enabled"
+
+        // ── Threat Scorer defaults (Sprint 8, Task 8.7 — P27) ───────────────────────────
+        const val DEFAULT_THREAT_SCORER_ENABLED = "true"
+        const val DEFAULT_TRUSTED_DOMAINS = ""
+        const val DEFAULT_USER_FEEDBACK_JSON = ""
+        const val DEFAULT_MIN_FEEDBACK_FOR_ADJUSTMENT = "3"
+        const val DEFAULT_MAX_FEEDBACK_ADJUSTMENT = "20"
+        const val DEFAULT_MAX_WARNINGS_PER_DOMAIN = "3"
+        const val DEFAULT_MAX_TOTAL_WARNINGS_PER_HOUR = "10"
+        const val DEFAULT_DOMAIN_WARNING_WINDOW_MINUTES = "10"
+        const val DEFAULT_WARNING_FATIGUE_ENABLED = "true"
+        const val DEFAULT_CONFIDENCE_SCORING_ENABLED = "true"
+        const val DEFAULT_REPUTATION_TIERS_ENABLED = "true"
+        const val DEFAULT_EXPLAINABLE_DETECTION_ENABLED = "true"
     }
 }

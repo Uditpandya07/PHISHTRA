@@ -69,12 +69,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val deepLinkRoute = intent?.getStringExtra("route")
+            android.util.Log.d("PhishGuardMainActivity", "onCreate: deepLinkRoute=$deepLinkRoute")
+
             PhishGuardTheme {
+                android.util.Log.d("PhishGuardMainActivity", "Inside PhishGuardTheme")
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
+                    android.util.Log.d("PhishGuardMainActivity", "Rendering PhishGuardNavHost")
                     PhishGuardNavHost(navController = navController)
+                    
+                    // Handle deep link route if provided
+                    LaunchedEffect(deepLinkRoute) {
+                        android.util.Log.d("PhishGuardMainActivity", "LaunchedEffect: navigating to $deepLinkRoute")
+                        if (deepLinkRoute != null) {
+                            navController.navigate(deepLinkRoute)
+                        }
+                    }
                 }
             }
         }

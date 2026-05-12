@@ -12,9 +12,16 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.phishguard.data.entity.SettingsEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 @Dao
 interface SettingsDao {
+
+    /** Observe a boolean setting value as a Flow. */
+    fun observeBoolean(key: String, defaultValue: Boolean = true): Flow<Boolean> {
+        return getSettingFlow(key).map { it?.value?.toBooleanStrictOrNull() ?: defaultValue }
+    }
+
 
     /** Insert or replace a setting value. */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -46,6 +53,11 @@ interface SettingsDao {
         return getSetting(key)?.value?.toIntOrNull() ?: defaultValue
     }
 
+    /** Get a long setting value, defaulting to the given default. */
+    suspend fun getLong(key: String, defaultValue: Long = 0L): Long {
+        return getSetting(key)?.value?.toLongOrNull() ?: defaultValue
+    }
+
     /** Get a string setting value, defaulting to the given default. */
     suspend fun getString(key: String, defaultValue: String = ""): String {
         return getSetting(key)?.value ?: defaultValue
@@ -58,6 +70,11 @@ interface SettingsDao {
 
     /** Set an integer setting value. */
     suspend fun setInt(key: String, value: Int) {
+        setSetting(SettingsEntity(key = key, value = value.toString()))
+    }
+
+    /** Set a long setting value. */
+    suspend fun setLong(key: String, value: Long) {
         setSetting(SettingsEntity(key = key, value = value.toString()))
     }
 

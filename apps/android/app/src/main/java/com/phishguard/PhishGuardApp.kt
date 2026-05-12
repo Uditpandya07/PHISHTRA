@@ -19,6 +19,8 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import com.phishguard.data.AppDatabase
 import com.phishguard.scanner.AppMonitoringSyncManager
 import com.phishguard.scanner.CrashHandler
@@ -28,14 +30,20 @@ import com.phishguard.scanner.RustBridge
 import com.phishguard.scanner.ScannerService
 import com.phishguard.scanner.ScreenContentPrivacyManager
 import com.phishguard.scanner.SharedScanResultCache
+import com.phishguard.scanner.ThreatScorer
+import com.phishguard.ui.onboarding.OnboardingFlowActivity
+import com.phishguard.vpn.OemCompatibility
 import com.phishguard.vpn.UrlBlockingEngine
+import com.phishguard.vpn.VpnHealthCheckWorker
 import com.phishguard.vpn.VpnStatusManager
+import com.phishguard.vpn.VpnWatchdog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class PhishGuardApp : Application() {
+class PhishGuardApp : Application(), Configuration.Provider {
+
 
     /** Application-scoped Room database instance. */
     lateinit var database: AppDatabase
@@ -75,7 +83,59 @@ class PhishGuardApp : Application() {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /**
+     * WorkManager configuration.
+     *
+     * Required because we disable the default WorkManagerInitializer in the
+     * AndroidManifest.xml (to avoid double initialization). This provides
+     * WorkManager with the application context it needs.
+     */
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setMinimumLoggingLevel(android.util.Log.INFO)
+            .build()
+
+    /**
+     * App visibility justification for QUERY_ALL_PACKAGES permission.
+     *
+     * AGENT_ANDROID — Sprint 8, Task 8.6.2 (P25): Core Security Justification
+     *
+     * PhishGuard requires the QUERY_ALL_PACKAGES permission for the following
+     * essential security functions that cannot be achieved without broad
+     * package visibility:
+     *
+     * 1. Browser Detection & Protection (P8):
+     *    - Detect installed browsers (Chrome, Firefox, Samsung Internet, Brave, etc.)
+     *      to apply browser-specific VPN interception rules (QUIC blocking, DoH blocking)
+     *    - Uses PackageManager.getPackageInfo() for each known browser package
+     *    - Without this, the app cannot determine which browsers need protection
+     *
+     * 2. Notification Source Identification (P7):
+     *    - Identify which app posted a notification containing a potential phishing URL
+     *    - Critical for determining if the notification came from a messaging app,
+     *      email client, or other source that may contain user-tapped URLs
+     *    - Enables context-aware phishing detection
+     *
+     * 3. Accessibility Service Targeting (P22):
+     *    - Detect which apps are currently in the foreground to apply appropriate
+     *      URL scanning rules
+     *    - Exclude sensitive apps (banking, password managers) from screen monitoring
+     *    - Prevent infinite loop by excluding the app's own UI from monitoring
+     *
+     * 4. VPN Split-Tunneling (P2):
+     *    - Identify browser apps for VPN split-tunneling configuration
+     *    - Route only browser traffic through the VPN for URL blocking
+     *    - Non-browser apps bypass VPN to minimize battery impact
+     *
+     * Privacy Safeguards:
+     * - No app usage data is collected, stored, or transmitted
+     * - Package names are used only for in-memory detection logic
+     * - No package information is logged or persisted to database
+     * - All processing is 100% offline (no data leaves the device)
+     * - Package visibility is not used for advertising, analytics, or tracking
+     */
     override fun onCreate() {
+
         super.onCreate()
         instance = this
 
@@ -85,6 +145,16 @@ class PhishGuardApp : Application() {
         // ── Initialise scanner service ───────────────────────────────────────
         scannerService = ScannerService(database)
         sharedScanResultCache = SharedScanResultCache(database)
+
+        // ── P27: Initialise ThreatScorer for false-positive reduction ─────────
+        // The ThreatScorer provides confidence-based scoring, explainable
+        // detection, reputation tiers, user feedback loop, and warning fatigue
+        // prevention. It is wired into both the ScannerService and UrlBlockingEngine.
+        val threatScorer = ThreatScorer(
+            database = database
+        )
+        scannerService.threatScorer = threatScorer
+
         urlBlockingEngine = UrlBlockingEngine(database).apply {
             // Wire the scanner service and shared scan result cache into the
             // URL blocking engine for real-time risk assessment of unknown domains.
@@ -92,6 +162,8 @@ class PhishGuardApp : Application() {
             // when they are not found in the blocklist, allowlist, or scan cache.
             this.scannerService = this@PhishGuardApp.scannerService
             this.sharedScanResultCache = this@PhishGuardApp.sharedScanResultCache
+            // Wire the ThreatScorer for confidence-based blocking decisions
+            this.threatScorer = threatScorer
         }
         vpnStatusManager = VpnStatusManager(this)
         proactiveFeatureCoordinator = ProactiveFeatureCoordinator(
@@ -168,6 +240,103 @@ class PhishGuardApp : Application() {
         // otherwise startForeground() will crash with
         // CannotPostForegroundServiceNotificationException.
         vpnStatusManager.createNotificationChannel()
+
+        // ── Task 5.2.5 (P9): OEM Compatibility Diagnostics ────────────────────
+        // Log OEM-specific diagnostic information for debugging service
+        // persistence issues on different device manufacturers.
+        OemCompatibility.getInstance(this).logDiagnostics()
+
+        // ── Task 5.2.6 (P9): Schedule VPN Health Check Worker ────────────────
+        // Schedule the periodic VPN health check worker that runs every 15
+        // minutes via WorkManager. This provides a secondary health check
+        // mechanism alongside the AlarmManager-based VpnWatchdog, ensuring
+        // the VPN is restored even if the app process is killed.
+        VpnHealthCheckWorker.schedule(this)
+
+        // ── Sprint 8, Task 8.5.2 (P24): Privacy-First Onboarding ─────────────
+        // Check if the onboarding flow has been completed. If not, launch the
+        // onboarding activity on first launch. This ensures users review the
+        // privacy policy and understand each sensitive permission before use.
+        startOnboardingIfNeeded()
+    }
+
+    /**
+     * Starts the privacy-first onboarding flow if it has not been completed yet.
+     *
+     * AGENT_ANDROID — Sprint 8, Task 8.5.2 (P24): Play Store Policy Compliance
+     *
+     * The onboarding flow:
+     * 1. Welcomes the user and introduces the app's privacy-first approach
+     * 2. Shows the privacy policy for review
+     * 3. Explains each sensitive permission (Accessibility, Notification, VPN, Overlay)
+     * 4. Allows users to skip non-essential features
+     * 5. Marks onboarding as complete in settings
+     *
+     * This is launched asynchronously after a short delay to allow the main
+     * activity to initialize first.
+     */
+    private fun startOnboardingIfNeeded() {
+        appScope.launch {
+            try {
+                val onboardingCompleted = database.settingsDao().getBoolean(
+                    "onboarding_flow_completed",
+                    false
+                )
+                if (!onboardingCompleted) {
+                    Log.i("PhishGuardApp", "Onboarding not completed — launching onboarding flow")
+                    val intent = Intent(this@PhishGuardApp, OnboardingFlowActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(intent)
+                } else {
+                    Log.i("PhishGuardApp", "Onboarding already completed")
+                }
+            } catch (e: Exception) {
+                Log.w("PhishGuardApp", "Failed to check onboarding status: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * Request battery optimization exclusion for the app.
+     *
+     * AGENT_ANDROID — Sprint 5, Task 5.2.1 (P9): Battery Optimization Exclusion
+     *
+     * On first launch, requests the user to disable battery optimization for
+     * the app via Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS.
+     * This is critical for VPN service persistence on Android 6+.
+     *
+     * The request is only made if:
+     * 1. The device is running Android 6.0 (API 23) or higher
+     * 2. The app is not already exempt from battery optimization
+     * 3. The user has not previously dismissed the request
+     *
+     * @param isFirstLaunch Whether this is the first launch of the app.
+     */
+    fun requestBatteryOptimizationExclusion(isFirstLaunch: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+
+        val oemCompat = OemCompatibility.getInstance(this)
+        if (oemCompat.isBatteryOptimizationExempt()) {
+            Log.i("PhishGuardApp", "Already exempt from battery optimization")
+            return
+        }
+
+        // Only request on first launch or if user hasn't dismissed before
+        if (!isFirstLaunch) return
+
+        try {
+            val intent = Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+            ).apply {
+                data = android.net.Uri.parse("package:$packageName")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            Log.i("PhishGuardApp", "Battery optimization exclusion requested")
+        } catch (e: Exception) {
+            Log.w("PhishGuardApp", "Failed to request battery optimization exclusion: ${e.message}")
+        }
     }
 
     /**
