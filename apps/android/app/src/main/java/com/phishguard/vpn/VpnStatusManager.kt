@@ -82,6 +82,12 @@ class VpnStatusManager(
         const val ACTION_STOP_VPN = "com.phishguard.action.STOP_VPN"
         const val ACTION_VIEW_STATS = "com.phishguard.action.VIEW_STATS"
         const val ACTION_VIEW_SETTINGS = "com.phishguard.action.VIEW_SETTINGS"
+        const val CHANNEL_ID_ALERTS = "phishguard_alerts"
+        const val NOTIFICATION_ID_BLOCKING_ALERT = 2001
+
+        /** S18-T8: Proactive Badge Controls */
+        const val ACTION_PAUSE_BADGES = "com.phishguard.action.PAUSE_BADGES"
+        const val ACTION_RESUME_BADGES = "com.phishguard.action.RESUME_BADGES"
     }
 
     private val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -109,6 +115,10 @@ class VpnStatusManager(
 
     /** Error message when status is ERROR. */
     var errorMessage: String? = null
+
+    /** Whether threat badges are currently paused (S18-T8). */
+    var isBadgesPaused: Boolean = false
+        private set
 
     // ── Statistics ─────────────────────────────────────────────────────────────
 
@@ -312,6 +322,18 @@ class VpnStatusManager(
             setShowBadge(false)
         }
         notificationManager.createNotificationChannel(channel)
+
+        // Create Alert channel (High Importance for Full-Screen Intent)
+        val alertChannel = NotificationChannel(
+            CHANNEL_ID_ALERTS,
+            "Security Alerts",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Shows PhishGuard security warnings"
+            setBypassDnd(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        notificationManager.createNotificationChannel(alertChannel)
     }
 
     /**
@@ -363,6 +385,14 @@ class VpnStatusManager(
      */
     fun onVpnResumed() {
         updateState(VpnState.CONNECTED, "VPN resumed")
+    }
+
+    /**
+     * Set the badge pause state and update notification.
+     */
+    fun setBadgesPaused(paused: Boolean) {
+        isBadgesPaused = paused
+        updateNotification()
     }
 
     /**
@@ -478,8 +508,25 @@ class VpnStatusManager(
         when (status) {
             VpnStatus.ACTIVE -> {
                 builder.addAction(android.R.drawable.ic_media_pause, "Pause VPN", pauseIntent)
-                builder.addAction(android.R.drawable.ic_menu_info_details, "View Stats", statsIntent)
-                builder.addAction(android.R.drawable.ic_menu_manage, "Settings", settingsIntent)
+                
+                // ── S18-T8: Badge Pause Toggle ──────────────────────────────
+                if (isBadgesPaused) {
+                    val resumeBadgesIntent = PendingIntent.getBroadcast(
+                        context, 10,
+                        Intent(ACTION_RESUME_BADGES).setPackage(context.packageName),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    builder.addAction(android.R.drawable.ic_media_play, "Show Badges", resumeBadgesIntent)
+                } else {
+                    val pauseBadgesIntent = PendingIntent.getBroadcast(
+                        context, 11,
+                        Intent(ACTION_PAUSE_BADGES).setPackage(context.packageName),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    builder.addAction(android.R.drawable.ic_media_pause, "Hide Badges", pauseBadgesIntent)
+                }
+                
+                builder.addAction(android.R.drawable.ic_menu_info_details, "Stats", statsIntent)
             }
             VpnStatus.PAUSED -> {
                 builder.addAction(android.R.drawable.ic_media_play, "Resume VPN", resumeIntent)
@@ -516,5 +563,55 @@ class VpnStatusManager(
             VpnStatus.ERROR -> 0xFFF44336.toInt() // Red
             VpnStatus.DISABLED -> 0xFF9E9E9E.toInt() // Grey
         }
+    }
+
+    /**
+     * Show a high-priority blocking notification with a full-screen intent.
+     * This is used to bypass Android 12+ background activity launch restrictions
+     * by using the setFullScreenIntent pattern.
+     *
+     * @param detectedUrl The full URL that was blocked.
+     * @param domain The domain name that was blocked.
+     * @param riskLevel The risk level (CRITICAL, HIGH, etc).
+     * @param explanationSummary Brief explanation of why it was blocked.
+     * @param sourcePackage The app package that attempted to load the URL.
+     * @param scanResultJson Complete scan result for detailed display.
+     */
+    fun showBlockingNotification(
+        detectedUrl: String,
+        domain: String,
+        riskLevel: String,
+        explanationSummary: String,
+        sourcePackage: String,
+        scanResultJson: String
+    ) {
+        val intent = Intent(context, com.phishguard.ui.blocked.BlockedUrlOverlayActivity::class.java).apply {
+            putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_DETECTED_URL, detectedUrl)
+            putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_DOMAIN, domain)
+            putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_RISK_LEVEL, riskLevel)
+            putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_EXPLANATION_SUMMARY, explanationSummary)
+            putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_SOURCE_APP, "PhishGuard VPN")
+            putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_SCAN_RESULT_JSON, scanResultJson)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+        }
+
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            domain.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID_ALERTS)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("PhishGuard Blocked a Site")
+            .setContentText("Warning: $domain is unsafe and has been blocked.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM) // High priority category
+            .setFullScreenIntent(pendingIntent, true) // Force full-screen overlay launch
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+
+        notificationManager.notify(NOTIFICATION_ID_BLOCKING_ALERT, builder.build())
     }
 }
