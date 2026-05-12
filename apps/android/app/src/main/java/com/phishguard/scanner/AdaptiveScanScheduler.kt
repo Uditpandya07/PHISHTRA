@@ -593,26 +593,17 @@ class AdaptiveScanScheduler(private val context: Context) {
     companion object {
         // ── Scan Intervals ────────────────────────────────────────────────────
 
-        /** Active typing scan interval: 1 second. */
-        const val ACTIVE_TYPING_INTERVAL_MS = 1000L
+        /** Active typing scan interval: 0.5 seconds. */
+        const val ACTIVE_TYPING_INTERVAL_MS = 500L
 
         /**
-         * Default static screen scan interval: 2 seconds.
-         *
-         * ── BUG: Adaptive Scheduling Latency ─────────────────────────────
-         * Previously set to 5000ms (5 seconds). If a URL was typed and the
-         * event fell within the scheduler's "quiet" window, it could take
-         * up to 5 seconds to trigger a fresh scan of the screen content.
-         *
-         * Reduced to 2000ms (2 seconds) to ensure badge detection latency
-         * stays under 2 seconds for static screens. Combined with the new
-         * notifyContentChanged() method, content changes now trigger an
-         * immediate scan rather than waiting for the interval.
+         * Default static screen scan interval: 0.5 seconds.
+         * Reduced to 500ms to ensure badge detection latency stays low.
          */
-        const val DEFAULT_STATIC_INTERVAL_MS = 2000L
+        const val DEFAULT_STATIC_INTERVAL_MS = 500L
 
-        /** Extended static screen scan interval (after 10+ consecutive static scans): 10 seconds. */
-        const val STATIC_SCAN_INTERVAL_LONG_MS = 8000L
+        /** Extended static screen scan interval (after 10+ consecutive static scans): 2 seconds. */
+        const val STATIC_SCAN_INTERVAL_LONG_MS = 2000L
 
         /** Extended static screen scan interval (after 10+ consecutive static scans): 15 seconds. */
         const val STATIC_SCAN_INTERVAL_EXTENDED_MS = 15000L
