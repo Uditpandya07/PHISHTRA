@@ -510,7 +510,11 @@ class BadgePositionManager(
         left = left.coerceIn(0, screenWidth - badgeSize)
         top = top.coerceIn(0, screenHeight - badgeSize)
 
-        return Rect(left, top, left + badgeSize, top + badgeSize)
+        val result = Rect(left, top, left + badgeSize, top + badgeSize)
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "calculateBadgePosition: urlBounds=${urlBounds.toShortString()} -> badgeBounds=${result.toShortString()} (screen: ${screenWidth}x${screenHeight})")
+        }
+        return result
     }
 
     /**

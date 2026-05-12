@@ -35,6 +35,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 
 /**
  * Renders threat badges using Android Canvas API.
@@ -91,6 +92,18 @@ class CanvasBadgeRenderer(
         style = Paint.Style.STROKE
         strokeWidth = 1.5f
         strokeCap = Paint.Cap.ROUND
+    }
+
+    /** Paint for compact warning banner backgrounds. */
+    private val bannerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+
+    /** Paint for compact warning banner text. */
+    private val bannerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textSize = 14f * density
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
 
     // ── Color Definitions ──────────────────────────────────────────────────────
@@ -194,6 +207,48 @@ class CanvasBadgeRenderer(
 
             else -> drawHourglass(canvas, cx, cy, symbolRadius)
         }
+    }
+
+    /**
+     * Render a compact screen-level warning strip. This avoids fragile
+     * pixel-perfect URL alignment while still giving immediate context.
+     */
+    fun renderWarningBanner(
+        canvas: Canvas,
+        bounds: Rect,
+        riskLevel: String,
+        visibleThreatCount: Int
+    ) {
+        // High-visibility background
+        val color = when (riskLevel) {
+            BadgePositionManager.RISK_PENDING -> 0xFF37474F.toInt() // Blue Grey 800
+            else -> 0xFFE65100.toInt() // Deep Orange 900
+        }
+
+        bannerPaint.color = color
+        bannerPaint.style = android.graphics.Paint.Style.FILL
+        canvas.drawRect(bounds, bannerPaint)
+
+        // Bottom border
+        bannerPaint.color = 0x40FFFFFF.toInt()
+        canvas.drawRect(bounds.left.toFloat(), bounds.bottom - 2f, bounds.right.toFloat(), bounds.bottom.toFloat(), bannerPaint)
+
+        val label = when (riskLevel) {
+            BadgePositionManager.RISK_CRITICAL,
+            BadgePositionManager.RISK_HIGH,
+            BadgePositionManager.RISK_BLOCKED -> "PhishGuard: dangerous link detected"
+            BadgePositionManager.RISK_MEDIUM -> "PhishGuard: suspicious link detected"
+            else -> "PhishGuard: checking visible links..."
+        }
+        val countSuffix = if (visibleThreatCount > 1) " ($visibleThreatCount)" else ""
+        val text = label + countSuffix
+        
+        bannerTextPaint.color = android.graphics.Color.WHITE
+        bannerTextPaint.isFakeBoldText = true
+        
+        val x = bounds.left + (16f * density)
+        val baseline = bounds.centerY() - ((bannerTextPaint.descent() + bannerTextPaint.ascent()) / 2f)
+        canvas.drawText(text, x, baseline, bannerTextPaint)
     }
 
     // ── Shield Drawing ─────────────────────────────────────────────────────────

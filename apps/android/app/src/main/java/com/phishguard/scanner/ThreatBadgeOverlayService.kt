@@ -40,6 +40,7 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.view.Choreographer
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -156,16 +157,7 @@ class ThreatBadgeOverlayService : Service() {
         /** Extra key for list of risk levels (ArrayList<String>). */
         const val EXTRA_RISK_LEVELS = "risk_levels"
 
-        /** Overlay refresh interval in milliseconds (30 FPS). */
-        private const val REFRESH_INTERVAL_MS = 33L
 
-        /**
-         * Low-RAM / mid-range device overlay refresh interval (10 FPS).
-         * Used when ActivityManager.isLowRamDevice() returns true (PG-PERF).
-         * This reduces CPU/GPU load on devices like Samsung A12 by drawing
-         * badges at 10 FPS instead of 30 FPS.
-         */
-        private const val LOW_RAM_REFRESH_INTERVAL_MS = 100L
 
         /** Badge size in dp (density-independent pixels). */
         private const val BADGE_SIZE_DP = 24
@@ -196,34 +188,23 @@ class ThreatBadgeOverlayService : Service() {
     /** Threat summary popup for badge tap handling. */
     private var threatSummaryPopup: ThreatSummaryPopup? = null
 
-    /** Handler for periodic overlay refresh. */
-    private val refreshHandler = Handler(Looper.getMainLooper())
-
-    /**
-     * The actual refresh interval used, determined at runtime.
-     * Defaults to REFRESH_INTERVAL_MS (33ms = 30 FPS).
-     * On low-RAM devices, uses LOW_RAM_REFRESH_INTERVAL_MS (100ms = 10 FPS).
-     */
-    private var effectiveRefreshIntervalMs: Long = REFRESH_INTERVAL_MS
-
-    /** Refresh runnable for continuous rendering. */
-    private val refreshRunnable = object : Runnable {
-        override fun run() {
+    /** Choreographer frame callback for continuous rendering. */
+    private val frameCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
             val manager = badgePositionManager
-            // ── PERF: Conditional Rendering ─────────────────────────────────
-            // Stop the refresh loop entirely when there are no active badges.
-            // This prevents the full-screen transparent overlay from being
-            // redrawn 30+ times per second when there's nothing to display,
-            // saving significant CPU/GPU resources on mobile devices.
             if (manager == null || !manager.hasActiveBadges()) {
-                // No badges to render — skip this frame and reschedule
-                // with a longer poll interval (500ms) to check if badges
-                // appear later, rather than burning CPU at 30 FPS.
-                refreshHandler.postDelayed(this, IDLE_POLL_INTERVAL_MS)
                 return
             }
             overlayView?.invalidate()
-            refreshHandler.postDelayed(this, effectiveRefreshIntervalMs)
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    /** Expose invalidate to RealtimeOverlaySyncEngine. */
+    fun invalidateOverlay() {
+        overlayView?.invalidate()
+        if (isRunning && badgePositionManager?.hasActiveBadges() == true) {
+            Choreographer.getInstance().postFrameCallback(frameCallback)
         }
     }
 
@@ -251,19 +232,15 @@ class ThreatBadgeOverlayService : Service() {
         // ── PG-PERF: Low-Performance Profile ──────────────────────────────
         // Check if this is a low-RAM device (e.g., Samsung A12).
         // If so, reduce overlay refresh rate from 30 FPS to 10 FPS to
-        // reduce CPU/GPU load on mid-range devices.
+        // Check if device is low-RAM
         val activityManager = getSystemService(ACTIVITY_SERVICE) as? ActivityManager
         val isLowRamDevice = activityManager?.isLowRamDevice ?: false
         if (isLowRamDevice) {
-            effectiveRefreshIntervalMs = LOW_RAM_REFRESH_INTERVAL_MS
-            Log.i(TAG, "Low-RAM device detected — reducing overlay refresh to " +
-                    "${1000 / LOW_RAM_REFRESH_INTERVAL_MS} FPS " +
-                    "(interval=${LOW_RAM_REFRESH_INTERVAL_MS}ms)")
+            Log.i(TAG, "Low-RAM device detected")
         }
 
         if (BuildConfig.DEBUG) {
-            Log.d(TAG, "ThreatBadgeOverlayService created (density=$displayDensity, " +
-                    "refreshInterval=${effectiveRefreshIntervalMs}ms)")
+            Log.d(TAG, "ThreatBadgeOverlayService created (density=$displayDensity)")
         }
     }
 
@@ -574,7 +551,9 @@ class ThreatBadgeOverlayService : Service() {
         )
 
         // Create the overlay view
-        overlayView = OverlayView(this)
+        overlayView = OverlayView(this).apply {
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        }
 
         // Add the overlay to WindowManager
         val params = WindowManager.LayoutParams(
@@ -605,7 +584,7 @@ class ThreatBadgeOverlayService : Service() {
             isRunning = true
 
             // Start refresh loop
-            refreshHandler.post(refreshRunnable)
+            Choreographer.getInstance().postFrameCallback(frameCallback)
 
             if (BuildConfig.DEBUG) {
                 Log.d(TAG, "Overlay started on ${screenWidth}x${screenHeight} " +
@@ -622,7 +601,7 @@ class ThreatBadgeOverlayService : Service() {
      * Stop the overlay window.
      */
     private fun stopOverlay() {
-        refreshHandler.removeCallbacks(refreshRunnable)
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
 
         overlayView?.let { view ->
             try {
