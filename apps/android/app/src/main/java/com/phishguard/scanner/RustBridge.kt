@@ -2,6 +2,7 @@
  * JNI bridge to the Rust native scanner library (pg-ffi).
  *
  * AGENT_ANDROID — Sprint 11: JNI integration (RustBridge.kt)
+ * AGENT_ANDROID — Sprint 6, Task 6.2.5 (P14): Reduce JNI Overhead
  *
  * This class provides the Kotlin interface to the Rust FFI layer defined in
  * `crates/pg-ffi/src/ffi.rs`. It loads the native `libpg_ffi.so` library
@@ -29,12 +30,22 @@
  * - No network calls are made by the native scanner.
  * - Input URLs are not logged or persisted by the native layer.
  * - Scan results are returned as JSON strings for the Kotlin layer to process.
+ *
+ * # Performance (Task 6.2.5)
+ *
+ * - Scan results are cached with a 5-minute TTL and 500-entry max to reduce
+ *   redundant JNI calls for the same URL.
+ * - Batch scanning is preferred over single URL scanning when multiple URLs
+ *   need to be scanned (e.g., screen content scanning).
+ * - The cache is thread-safe and uses LRU eviction.
  */
 package com.phishguard.scanner
 
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * JNI bridge to the Rust pg-ffi native library.
@@ -49,11 +60,93 @@ object RustBridge {
     /** Whether the scanner has been initialised. */
     private var scannerInitialised = false
 
+    // ── Task 6.2.5 (P14): Scan Result Cache ─────────────────────────────────────
+    // Caches scan results to reduce redundant JNI calls for the same URL.
+    // This is particularly effective during:
+    // - Screen content scanning (same URLs visible across multiple scan cycles)
+    // - Notification scanning (same URL appearing in multiple notifications)
+    // - Clipboard monitoring (same URL pasted multiple times)
+    //
+    // Cache configuration:
+    // - TTL: 5 minutes (300,000 ms)
+    // - Max entries: 500
+    // - Eviction: LRU via LinkedHashMap access-ordering
+    // - Thread-safe via @Synchronized
+
+    /** Scan result cache entry. */
+    private data class CachedScanResult(
+        val result: String,
+        val timestampMs: Long
+    )
+
+    /** Scan result cache. Key: normalized URL (lowercase). */
+    private val scanResultCache = LinkedHashMap<String, CachedScanResult>(
+        16, 0.75f, true  // access-order=true for LRU
+    )
+
+    /** Max scan result cache size. */
+    private const val SCAN_CACHE_MAX_SIZE = 500
+
+    /** Scan result cache TTL in milliseconds (5 minutes). */
+    private const val SCAN_CACHE_TTL_MS = 300_000L
+
+    /**
+     * Get a cached scan result for the given URL.
+     * Returns null if the URL is not in the cache or the entry has expired.
+     */
+    @Synchronized
+    private fun getCachedResult(url: String): String? {
+        val normalizedUrl = url.lowercase()
+        val entry = scanResultCache[normalizedUrl] ?: return null
+        val now = System.currentTimeMillis()
+        if (now - entry.timestampMs > SCAN_CACHE_TTL_MS) {
+            scanResultCache.remove(normalizedUrl)
+            return null
+        }
+        return entry.result
+    }
+
+    /**
+     * Cache a scan result for the given URL.
+     */
+    @Synchronized
+    private fun cacheResult(url: String, result: String) {
+        val normalizedUrl = url.lowercase()
+        // Enforce max cache size by removing oldest entry if at capacity
+        if (scanResultCache.size >= SCAN_CACHE_MAX_SIZE) {
+            val oldest = scanResultCache.entries.firstOrNull()
+            if (oldest != null) {
+                scanResultCache.remove(oldest.key)
+            }
+        }
+        scanResultCache[normalizedUrl] = CachedScanResult(result, System.currentTimeMillis())
+    }
+
+    /**
+     * Clear the scan result cache.
+     */
+    @Synchronized
+    fun clearCache() {
+        scanResultCache.clear()
+        Log.d(TAG, "Scan result cache cleared")
+    }
+
+    /**
+     * Get the current size of the scan result cache.
+     */
+    @Synchronized
+    fun getCacheSize(): Int = scanResultCache.size
+
+
     /**
      * Load the native library and initialise the scanner.
      *
-     * Safe to call multiple times — subsequent calls are no-ops.
+     * ── PG-B1: Synchronized Initialization ────────────────────────────────────
+     * Uses @Synchronized to prevent a TOCTOU (Time-of-check to Time-of-use) race
+     * where multiple threads could attempt to load the library and initialise
+     * the native scanner simultaneously, causing memory corruption or crashes.
      */
+    @Synchronized
     fun initScanner() {
         if (scannerInitialised) return
 
@@ -98,6 +191,7 @@ object RustBridge {
      * Scan a single URL and return the result as a JSON string.
      *
      * This is a safe wrapper that handles memory management automatically.
+     * Results are cached with a 5-minute TTL to reduce redundant JNI calls.
      *
      * @param url The URL to scan.
      * @param context Numeric scan context (0=Background, 1=BrowserClick,
@@ -110,14 +204,26 @@ object RustBridge {
             return """{"error":"Scanner not initialised","error_type":"Internal"}"""
         }
 
+        // PG-PERF: Consult cache regardless of context (Audit H3)
+        val cached = getCachedResult(url)
+        if (cached != null) {
+            return cached
+        }
+
         val ptr = nScanUrl(url, context.toByte())
-        return safeFreeString(ptr)
+        val result = safeFreeString(ptr)
+
+        // PG-PERF: Cache all results (Audit H3)
+        cacheResult(url, result)
+
+        return result
     }
 
     /**
      * Scan multiple URLs in a single batch call.
      *
      * This is a safe wrapper that handles memory management automatically.
+     * Individual URL results are cached with a 5-minute TTL.
      *
      * @param batchJson JSON string containing a BatchScanInput payload:
      *                  `{"entries":[{"url":"...","context":1},...]}`
@@ -129,7 +235,31 @@ object RustBridge {
         }
 
         val ptr = nScanBatch(batchJson)
-        return safeFreeString(ptr)
+        val result = safeFreeString(ptr)
+
+        // ── PG-B2: Consistent Cache Update ────────────────────────────────────
+        // Parse entire batch first, then update cache. This avoids partial
+        // updates if an exception occurs during parsing (Audit M1).
+        try {
+            val json = org.json.JSONObject(result)
+            val results = json.optJSONArray("results")
+            if (results != null) {
+                val tempCache = mutableMapOf<String, String>()
+                for (i in 0 until results.length()) {
+                    val entry = results.getJSONObject(i)
+                    val url = entry.optString("url", "")
+                    if (url.isNotEmpty()) {
+                        tempCache[url] = entry.toString()
+                    }
+                }
+                // Bulk insert into synchronized cache
+                tempCache.forEach { (url, data) -> cacheResult(url, data) }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to update scan cache from batch: ${e.message}")
+        }
+
+        return result
     }
 
     /**
@@ -154,6 +284,7 @@ object RustBridge {
         withContext(Dispatchers.Default) {
             scanBatch(batchJson)
         }
+
 
     // ── Native methods ──────────────────────────────────────────────────────
 

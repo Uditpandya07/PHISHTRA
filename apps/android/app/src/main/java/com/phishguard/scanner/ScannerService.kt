@@ -26,6 +26,7 @@
 package com.phishguard.scanner
 
 import android.util.Log
+import com.phishguard.BuildConfig
 import com.phishguard.data.AppDatabase
 import com.phishguard.data.entity.ScanHistoryEntity
 import com.phishguard.data.entity.SettingsEntity
@@ -47,6 +48,7 @@ object ScanContext {
     const val SMS = 5
     const val SHARE = 6
     const val MANUAL_ENTRY = 7
+    const val VPN_INTERCEPTION = 8
 
     fun label(context: Int): String = when (context) {
         BACKGROUND -> "Background"
@@ -57,6 +59,7 @@ object ScanContext {
         SMS -> "SMS"
         SHARE -> "Share"
         MANUAL_ENTRY -> "Manual"
+        VPN_INTERCEPTION -> "VPN Interception"
         else -> "Unknown"
     }
 }
@@ -69,6 +72,12 @@ object ScanContext {
 class ScannerService(private val database: AppDatabase) {
 
     private val TAG = "ScannerService"
+
+    /**
+     * Threat scorer for confidence-based scoring and false-positive reduction.
+     * Set by PhishGuardApp after initialization.
+     */
+    var threatScorer: ThreatScorer? = null
 
     /**
      * Result of a URL scan, parsed from the Rust scanner JSON output.
@@ -93,6 +102,10 @@ class ScannerService(private val database: AppDatabase) {
     /**
      * Scan a URL and return the parsed result.
      *
+     * Integrates the ThreatScorer for confidence-based scoring,
+     * explainable detection, reputation tiers, user feedback loop,
+     * and warning fatigue prevention.
+     *
      * @param url The URL to scan.
      * @param context Numeric scan context.
      * @return ScanResult with parsed fields, or null if scanning failed.
@@ -114,24 +127,86 @@ class ScannerService(private val database: AppDatabase) {
                 val allowBlockDao = database.allowBlockDao()
                 if (domain != null) {
                     if (allowBlockDao.isBlocked(domain) > 0) {
-                        Log.i(TAG, "Domain $domain is blocked — returning blocked result")
+                        if (BuildConfig.DEBUG) {
+                            Log.i(TAG, "Domain [redacted] is blocked — returning blocked result")
+                        }
                         return@withContext createBlockedResult(url, domain)
                     }
                     if (allowBlockDao.isAllowed(domain) > 0) {
-                        Log.i(TAG, "Domain $domain is allowed — returning allowed result")
+                        if (BuildConfig.DEBUG) {
+                            Log.i(TAG, "Domain [redacted] is allowed — returning allowed result")
+                        }
                         return@withContext createAllowedResult(url, domain)
                     }
                 }
 
-                // 4. Perform the scan via JNI
+                // 4. Threat Scorer Integration (P27) — confidence-based pre-check
+                val scorer = threatScorer
+                if (scorer != null && scorer.isEnabled() && domain != null) {
+                    val scoreResult = scorer.score(domain)
+
+                    // Check warning fatigue first
+                    if (scorer.isWarningFatigueActive(domain)) {
+                        if (BuildConfig.DEBUG) {
+                            Log.i(TAG, "Warning fatigue active — returning safe result")
+                        }
+                        return@withContext createFatigueResult(url, domain, scoreResult)
+                    }
+
+                    // Apply reputation tier action for early return
+                    when (scoreResult.action) {
+                        com.phishguard.scanner.ReputationAction.ALLOW_ALWAYS -> {
+                            // TRUSTED or LOW_RISK — return safe result immediately
+                            if (BuildConfig.DEBUG) {
+                                Log.i(TAG, "Domain is trusted (${scoreResult.reputationTier}) — skipping scan")
+                            }
+                            return@withContext createScoredSafeResult(url, domain, scoreResult)
+                        }
+                        com.phishguard.scanner.ReputationAction.BLOCK_WITH_OVERRIDE,
+                        com.phishguard.scanner.ReputationAction.BLOCK_NO_OVERRIDE -> {
+                            // HIGH_RISK or CRITICAL — return blocked result immediately
+                            if (BuildConfig.DEBUG) {
+                                Log.i(TAG, "Domain is critical (${scoreResult.reputationTier}) — blocking immediately")
+                            }
+                            return@withContext createScoredBlockedResult(url, domain, scoreResult)
+                        }
+                        com.phishguard.scanner.ReputationAction.WARN_WITH_DISMISS -> {
+                            // MEDIUM_RISK — proceed with scan for additional verification
+                            if (BuildConfig.DEBUG) {
+                                Log.i(TAG, "Domain is medium risk — proceeding with scan")
+                            }
+                        }
+                        com.phishguard.scanner.ReputationAction.NONE -> {
+                            // Unknown — proceed with scan
+                        }
+                    }
+                }
+
+                // 5. Perform the scan via JNI
                 val startTime = System.nanoTime()
                 val jsonResult = RustBridge.scanUrl(url, context)
                 val durationMs = (System.nanoTime() - startTime) / 1_000_000
 
-                // 5. Parse the JSON result
+                // 6. Parse the JSON result
                 val result = parseScanResult(jsonResult, url, domain, durationMs)
 
-                // 6. Store in history (if enabled)
+                // 7. If ThreatScorer is available, enhance the result with scoring
+                if (scorer != null && scorer.isEnabled() && domain != null && result != null) {
+                    // Record the scan result in the ThreatScorer for feedback loop
+                    scorer.recordScanResult(domain, result.riskLevel, result.riskScore)
+
+                    // If the scan result is safe but ThreatScorer had concerns, log it
+                    if (result.riskLevel.uppercase() == "SAFE" && domain != null) {
+                        val scoreResult = scorer.score(domain)
+                        if (scoreResult.confidenceLevel == com.phishguard.scanner.ConfidenceLevel.MEDIUM) {
+                            if (BuildConfig.DEBUG) {
+                                Log.i(TAG, "Domain scanned safe but has medium confidence — monitoring")
+                            }
+                        }
+                    }
+                }
+
+                // 8. Store in history (if enabled)
                 val settingsDao = database.settingsDao()
                 val historyEnabled = settingsDao.getBoolean(
                     SettingsEntity.KEY_HISTORY_ENABLED,
@@ -141,7 +216,7 @@ class ScannerService(private val database: AppDatabase) {
                     storeScanHistory(result, context)
                 }
 
-                // 7. Enforce retention policy
+                // 9. Enforce retention policy
                 if (historyEnabled) {
                     enforceRetentionPolicy()
                 }
@@ -445,8 +520,77 @@ class ScannerService(private val database: AppDatabase) {
     }
 
     /**
+     * Create a ScanResult for a domain with active warning fatigue.
+     *
+     * When warning fatigue is active, the result shows "Protected" instead
+     * of a full warning to prevent user desensitization.
+     */
+    private fun createFatigueResult(url: String, domain: String, scoreResult: ThreatScoreResult): ScanResult {
+        val fatigueExplanation = "Warning fatigue active — showing protected status. " +
+            "Domain confidence: ${scoreResult.confidenceLevel} (${scoreResult.confidenceScore}/100). " +
+            scoreResult.explanation
+        val isBlocked = scoreResult.action == com.phishguard.scanner.ReputationAction.BLOCK_NO_OVERRIDE || 
+                        scoreResult.action == com.phishguard.scanner.ReputationAction.BLOCK_WITH_OVERRIDE
+        return ScanResult(
+            riskLevel = "Protected",
+            riskScore = scoreResult.confidenceScore.toDouble(),
+            action = if (isBlocked) "Block" else "Allow",
+            domain = domain,
+            normalizedUrl = url,
+            ruleMatchCount = 0,
+            scanDurationMs = 0,
+            explanationSummary = fatigueExplanation,
+            matchedSignals = listOf("warning_fatigue_active"),
+            rawJson = """{"decision":{"risk_level":"Protected","action":"${if (isBlocked) "Block" else "Allow"}","confidence_score":${scoreResult.confidenceScore},"explanation":"$fatigueExplanation"}}"""
+        )
+    }
+
+    /**
+     * Create a ScanResult for a domain that was scored as safe by the ThreatScorer.
+     *
+     * Used when the reputation tier is TRUSTED or LOW_RISK, allowing the scan
+     * to be skipped entirely for performance.
+     */
+    private fun createScoredSafeResult(url: String, domain: String, scoreResult: ThreatScoreResult): ScanResult {
+        return ScanResult(
+            riskLevel = "Safe",
+            riskScore = scoreResult.confidenceScore.toDouble(),
+            action = "Allow",
+            domain = domain,
+            normalizedUrl = url,
+            ruleMatchCount = 0,
+            scanDurationMs = 0,
+            explanationSummary = scoreResult.explanation,
+            matchedSignals = listOf("reputation_tier:${scoreResult.reputationTier}"),
+            rawJson = """{"decision":{"risk_level":"Safe","action":"Allow","confidence_score":${scoreResult.confidenceScore},"reputation_tier":"${scoreResult.reputationTier}","explanation":"${scoreResult.explanation}"}}"""
+        )
+    }
+
+    /**
+     * Create a ScanResult for a domain that was scored as blocked by the ThreatScorer.
+     *
+     * Used when the reputation tier is HIGH_RISK or CRITICAL, blocking the domain
+     * immediately without waiting for a full scan.
+     */
+    private fun createScoredBlockedResult(url: String, domain: String, scoreResult: ThreatScoreResult): ScanResult {
+        return ScanResult(
+            riskLevel = "Blocked",
+            riskScore = scoreResult.confidenceScore.toDouble(),
+            action = "Block",
+            domain = domain,
+            normalizedUrl = url,
+            ruleMatchCount = 0,
+            scanDurationMs = 0,
+            explanationSummary = scoreResult.explanation,
+            matchedSignals = listOf("reputation_tier:${scoreResult.reputationTier}"),
+            rawJson = """{"decision":{"risk_level":"Blocked","action":"Block","confidence_score":${scoreResult.confidenceScore},"reputation_tier":"${scoreResult.reputationTier}","explanation":"${scoreResult.explanation}"}}"""
+        )
+    }
+
+    /**
      * Store a scan result in the history database.
      */
+
     private suspend fun storeScanHistory(result: ScanResult, context: Int) {
         try {
             val entity = ScanHistoryEntity(
