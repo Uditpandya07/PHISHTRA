@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Accessibility Service Onboarding Fragment.
+
+  AGENT_ANDROID — Sprint 8, Task 8.5.2 (P24): Play Store Policy Compliance
+
+  Explains the Accessibility Service usage with clear disclosure text.
+  Includes the required Play Store disclosure about scope of usage.
+-->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="32dp">
+
+        <!-- Icon -->
+        <TextView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginTop="16dp"
+            android:text="👁️"
+            android:textSize="36sp"
+            android:gravity="center" />
+
+        <!-- Title -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Screen Protection"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textColor="@android:color/black" />
+
+        <!-- Subtitle -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Real-time phishing URL detection on your screen"
+            android:textSize="14sp"
+            android:textColor="#666666" />
+
+        <!-- Description -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="PhishGuard uses the Accessibility Service to detect and warn you about phishing URLs displayed on your screen — just like our desktop extension."
+            android:textSize="14sp"
+            android:textColor="#444444"
+            android:lineSpacingExtra="4sp" />
+
+        <!-- Disclosure box - Required for Play Store compliance -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="vertical"
+            android:background="#FFF3E0"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="📋 Accessibility Service Disclosure"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#E65100" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="PhishGuard uses Accessibility Service solely to detect and warn about phishing URLs on screen. No keystrokes, passwords, or personal data are collected."
+                android:textSize="13sp"
+                android:textColor="#BF360C"
+                android:lineSpacingExtra="2sp" />
+
+        </LinearLayout>
+
+        <!-- What it does -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="What it does:"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#333333" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="• Scans visible text for URL patterns only\n• Shows color-coded threat badges next to unsafe URLs\n• All processing is 100% offline on your device"
+            android:textSize="13sp"
+            android:textColor="#555555"
+            android:lineSpacingExtra="3sp" />
+
+        <!-- What it does NOT do -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="What it does NOT do:"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#333333" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="• Does NOT read messages, passwords, or personal data\n• Does NOT store or transmit screen content\n• Does NOT monitor banking or password manager apps\n• Does NOT work in incognito/private browser tabs"
+            android:textSize="13sp"
+            android:textColor="#555555"
+            android:lineSpacingExtra="3sp" />
+
+    </LinearLayout>
+
+</ScrollView>

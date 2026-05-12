@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  VPN Service Onboarding Fragment.
+
+  AGENT_ANDROID — Sprint 8, Task 8.5.2 (P24): Play Store Policy Compliance
+
+  Explains the VPN Service usage with clear scope disclosure.
+  Emphasizes that this is a local VPN — no traffic leaves the device.
+-->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="32dp">
+
+        <!-- Icon -->
+        <TextView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginTop="16dp"
+            android:text="🛡️"
+            android:textSize="36sp"
+            android:gravity="center" />
+
+        <!-- Title -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="VPN Protection"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textColor="@android:color/black" />
+
+        <!-- Subtitle -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Block phishing URLs at the network level"
+            android:textSize="14sp"
+            android:textColor="#666666" />
+
+        <!-- Description -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="PhishGuard uses a local VPN (VpnService) to intercept DNS queries and TLS handshakes, blocking phishing URLs before they load in any browser or app."
+            android:textSize="14sp"
+            android:textColor="#444444"
+            android:lineSpacingExtra="4sp" />
+
+        <!-- Important: Local VPN only -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="vertical"
+            android:background="#E8F5E9"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🔒 Local VPN — Your Data Stays on Your Device"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#2E7D32" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="• The VPN runs entirely on your device\n• No traffic is routed through external servers\n• Only DNS query domains and TLS SNI hostnames are inspected\n• No packet contents, browsing data, or user activity is logged\n• All blocking decisions are made locally"
+                android:textSize="13sp"
+                android:textColor="#2E7D32"
+                android:lineSpacingExtra="3sp" />
+
+        </LinearLayout>
+
+        <!-- What it blocks -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="What it blocks:"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#333333" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="• Phishing URLs in any browser or app\n• DNS queries to known phishing domains\n• Encrypted DNS (DoH/DoT) bypass attempts\n• QUIC/HTTP3 protocol bypass attempts"
+            android:textSize="13sp"
+            android:textColor="#555555"
+            android:lineSpacingExtra="3sp" />
+
+    </LinearLayout>
+
+</ScrollView>

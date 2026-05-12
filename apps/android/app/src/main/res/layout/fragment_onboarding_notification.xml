@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Notification Listener Onboarding Fragment.
+
+  AGENT_ANDROID — Sprint 8, Task 8.5.2 (P24): Play Store Policy Compliance
+
+  Explains the Notification Listener Service usage with clear scope disclosure.
+-->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="32dp">
+
+        <!-- Icon -->
+        <TextView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginTop="16dp"
+            android:text="🔔"
+            android:textSize="36sp"
+            android:gravity="center" />
+
+        <!-- Title -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Notification Scanning"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textColor="@android:color/black" />
+
+        <!-- Subtitle -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Detect phishing URLs before you open them"
+            android:textSize="14sp"
+            android:textColor="#666666" />
+
+        <!-- Description -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="PhishGuard can scan URLs in your notifications from messaging and social media apps. When a phishing URL is detected, you'll receive an immediate warning before you can tap it."
+            android:textSize="14sp"
+            android:textColor="#444444"
+            android:lineSpacingExtra="4sp" />
+
+        <!-- Scope disclosure -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="vertical"
+            android:background="#E3F2FD"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🔍 Scope of Notification Access"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#1565C0" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="• Only URL patterns are extracted from notifications\n• Message content, sender names, and text are immediately discarded\n• No notification content is stored in local history\n• Only scan decision metadata (risk level, timestamp) is saved\n• You can disable scanning for any app at any time"
+                android:textSize="13sp"
+                android:textColor="#1565C0"
+                android:lineSpacingExtra="3sp" />
+
+        </LinearLayout>
+
+        <!-- Privacy note -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Your privacy is protected:"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#333333" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="✅ Notification content is never stored or transmitted\n✅ Only URLs are extracted — everything else is discarded\n✅ You choose which apps to monitor\n✅ You can disable notification scanning at any time"
+            android:textSize="13sp"
+            android:textColor="#555555"
+            android:lineSpacingExtra="3sp" />
+
+    </LinearLayout>
+
+</ScrollView>

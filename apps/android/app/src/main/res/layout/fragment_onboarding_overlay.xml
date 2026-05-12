@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Overlay Permission Onboarding Fragment.
+
+  AGENT_ANDROID — Sprint 8, Task 8.5.2 (P24): Play Store Policy Compliance
+
+  Explains the overlay (SYSTEM_ALERT_WINDOW) permission usage.
+-->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="32dp">
+
+        <!-- Icon -->
+        <TextView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginTop="16dp"
+            android:text="🏷️"
+            android:textSize="36sp"
+            android:gravity="center" />
+
+        <!-- Title -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Threat Badge Overlays"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textColor="@android:color/black" />
+
+        <!-- Subtitle -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="See threats right where they appear"
+            android:textSize="14sp"
+            android:textColor="#666666" />
+
+        <!-- Description -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="PhishGuard can show small color-coded shield badges next to unsafe URLs on your screen. These badges provide instant visual warnings without interrupting your workflow."
+            android:textSize="14sp"
+            android:textColor="#444444"
+            android:lineSpacingExtra="4sp" />
+
+        <!-- Scope disclosure -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="vertical"
+            android:background="#F3E5F5"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="📋 Overlay Usage Disclosure"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#7B1FA2" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="• Badges only display the risk level and domain name\n• The overlay is touch-transparent — it does not interfere with tapping\n• No screen content is captured or transmitted\n• You can disable overlay badges at any time\n• Fallback notifications work even without overlay permission"
+                android:textSize="13sp"
+                android:textColor="#7B1FA2"
+                android:lineSpacingExtra="3sp" />
+
+        </LinearLayout>
+
+        <!-- Color coding explanation -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Badge colors:"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#333333" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="🟢 Green — Safe URL\n🟡 Yellow — Suspicious URL\n🟠 Orange — High-risk URL\n🔴 Red — Dangerous phishing URL"
+            android:textSize="13sp"
+            android:textColor="#555555"
+            android:lineSpacingExtra="3sp" />
+
+        <!-- Skip option note -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="You can skip this permission and still receive warning notifications. You can enable overlay badges later from Settings."
+            android:textSize="12sp"
+            android:textColor="#888888"
+            android:lineSpacingExtra="2sp" />
+
+    </LinearLayout>
+
+</ScrollView>

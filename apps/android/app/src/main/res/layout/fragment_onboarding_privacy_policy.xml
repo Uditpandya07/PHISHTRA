@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Privacy Policy Review Onboarding Fragment.
+
+  AGENT_ANDROID — Sprint 8, Task 8.5.2 (P24): Play Store Policy Compliance
+
+  Second screen of the onboarding flow. Provides a summary of the privacy
+  policy and a link to view the full policy.
+-->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="32dp">
+
+        <!-- Title -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Privacy Policy"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textColor="@android:color/black" />
+
+        <!-- Summary -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Before we begin, please review how PhishGuard protects your privacy:"
+            android:textSize="14sp"
+            android:textColor="#444444"
+            android:lineSpacingExtra="4sp" />
+
+        <!-- Privacy points -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical"
+            android:background="#F5F5F5"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:text="✅ All scanning is 100% offline — no data leaves your device"
+                android:textSize="14sp"
+                android:textColor="#333333" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:text="✅ No personal data, browsing history, or notification content is collected"
+                android:textSize="14sp"
+                android:textColor="#333333" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:text="✅ No analytics, telemetry, or advertising SDKs are included"
+                android:textSize="14sp"
+                android:textColor="#333333" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:text="✅ Only URL patterns are extracted from screen content — non-URL text is immediately discarded"
+                android:textSize="14sp"
+                android:textColor="#333333" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="✅ You have full control — enable or disable any feature at any time"
+                android:textSize="14sp"
+                android:textColor="#333333" />
+
+        </LinearLayout>
+
+        <!-- Full privacy policy link -->
+        <TextView
+            android:id="@+id/full_privacy_policy_link"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="View Full Privacy Policy →"
+            android:textSize="14sp"
+            android:textColor="#0066CC"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <!-- Confirmation text -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="By continuing, you confirm that you have reviewed and understand PhishGuard's privacy practices."
+            android:textSize="12sp"
+            android:textColor="#888888"
+            android:lineSpacingExtra="2sp" />
+
+    </LinearLayout>
+
+</ScrollView>
