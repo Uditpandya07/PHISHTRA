@@ -90,6 +90,7 @@ fun ProactiveStatusDashboard(
     onNavigateToVpnOnboarding: () -> Unit = {},
     viewModel: ProactiveStatusViewModel = viewModel()
 ) {
+    android.util.Log.d("ProactiveDashboard", "ProactiveStatusDashboard composed")
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }

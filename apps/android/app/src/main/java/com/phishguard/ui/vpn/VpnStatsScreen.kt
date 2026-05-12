@@ -16,13 +16,17 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.phishguard.PhishGuardApp
+import com.phishguard.data.entity.SettingsEntity
 import com.phishguard.vpn.BlockingEngineStats
+import kotlinx.coroutines.launch
 
 /**
  * VPN statistics screen.
@@ -124,6 +128,83 @@ fun VpnStatsScreen(
                     DetailRow("Allowlist Size", stats.allowlistSize.toString())
                     DetailRow("Unknown Domain Policy", stats.unknownDomainPolicy.name.replace("_", " "))
                     DetailRow("Block Rate", calculateBlockRate(stats))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // ── QUIC Blocking Toggle (Sprint 1, Task 1.1 — P1) ────────────────
+            Card(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val scope = rememberCoroutineScope()
+                val settingsDao = PhishGuardApp.instance.database.settingsDao()
+                var quicBlockingEnabled by remember {
+                    mutableStateOf(true)
+                }
+
+                // Load initial state
+                LaunchedEffect(Unit) {
+                    quicBlockingEnabled = settingsDao.getBoolean(
+                        SettingsEntity.KEY_QUIC_BLOCKING_ENABLED,
+                        true
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Speed,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "QUIC Blocking",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Block QUIC (HTTP/3) to force TCP/TLS fallback for SNI inspection",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = quicBlockingEnabled,
+                            onCheckedChange = { enabled ->
+                                quicBlockingEnabled = enabled
+                                scope.launch {
+                                    settingsDao.setBoolean(
+                                        SettingsEntity.KEY_QUIC_BLOCKING_ENABLED,
+                                        enabled
+                                    )
+                                }
+                            }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = if (quicBlockingEnabled)
+                            "QUIC packets on UDP port 443 are detected and dropped. " +
+                                    "Browsers will fall back to TCP/TLS, allowing the VPN to " +
+                                    "inspect TLS Server Name Indication (SNI) for domain blocking."
+                        else
+                            "QUIC traffic is allowed through. Browsers may use HTTP/3 " +
+                                    "which bypasses TLS SNI inspection. Disable only if you " +
+                                    "experience issues with QUIC-dependent applications.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
