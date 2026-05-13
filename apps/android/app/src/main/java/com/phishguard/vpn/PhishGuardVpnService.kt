@@ -61,6 +61,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -328,7 +329,7 @@ class PhishGuardVpnService : VpnService() {
     override fun onCreate() {
         super.onCreate()
         connectionGate = PendingConnectionGate(
-            scanResultCache = PhishGuardApp.instance.scanResultCache,
+            scanResultCache = PhishGuardApp.instance.sharedScanResultCache,
             urlBlockingEngine = urlBlockingEngine
         )
         packetForwarder = VpnPacketForwarder(
@@ -946,26 +947,32 @@ class PhishGuardVpnService : VpnService() {
                 var packetsThisCycle = 0
                 while (packetsThisCycle < MAX_PACKETS_PER_CYCLE && isActive && isRunning.get()) {
                     val packet = packetForwarder.readPacket(inputStream) ?: break
+                    val protocol = packet[VpnPacketForwarder.IP_PROTOCOL].toInt() and 0xFF
+                    val dstIp = packetForwarder.extractDestinationIp(packet)
+                    val dstIpStr = if (dstIp != null) packetForwarder.ipToString(dstIp) else "unknown"
+                    
+                    android.util.Log.d("PhishGuardVpnService", "Read packet: ${packet.size} bytes, proto=$protocol, dst=$dstIpStr")
+
                     urlBlockingEngine.recordDataProcessed(packet.size.toLong())
 
                     val ipHeaderLength = ((packet[VpnPacketForwarder.IP_VERSION_IHL].toInt() and 0x0F) * 4)
-                    val protocol = packet[VpnPacketForwarder.IP_PROTOCOL].toInt() and 0xFF
+
                     val transportStart = ipHeaderLength
+
                     
-                    val isDns = protocol == VpnPacketForwarder.UDP_PROTOCOL && 
+                    val isDns = protocol == VpnPacketForwarder.PROTOCOL_UDP && 
                                 packetForwarder.isDnsPacket(packet, transportStart)
                     
-                    val isTcpHandshake = protocol == VpnPacketForwarder.TCP_PROTOCOL && 
+                    val isTcpHandshake = protocol == VpnPacketForwarder.PROTOCOL_TCP && 
                                          packetForwarder.isTcpHandshake(packet, transportStart)
 
                     if (isDns || isTcpHandshake) {
+                        android.util.Log.d("PhishGuardVpnService", "Detected DNS or TCP handshake, starting inspection (isDns=$isDns, isTcp=$isTcpHandshake)")
                         serviceScope.launch {
                             val decisionRef = arrayOf<BlockingDecision?>(null)
                             val action = packetForwarder.inspectPacket(packet) { domain ->
                                 val decision = urlBlockingEngine.makeDecision(domain)
-                                if (decision.shouldBlock) {
-                                    decisionRef[0] = decision
-                                }
+                                decisionRef[0] = decision // Capture decision regardless of block state
                                 decision.shouldBlock
                             }
                             handlePacketAction(action, packet, outputStream, decisionRef[0])
@@ -974,9 +981,7 @@ class PhishGuardVpnService : VpnService() {
                         val decisionRef = arrayOf<BlockingDecision?>(null)
                         val action = packetForwarder.inspectPacket(packet) { domain ->
                             val decision = urlBlockingEngine.makeDecision(domain)
-                            if (decision.shouldBlock) {
-                                decisionRef[0] = decision
-                            }
+                            decisionRef[0] = decision // Capture decision regardless of block state
                             decision.shouldBlock
                         }
                         handlePacketAction(action, packet, outputStream, decisionRef[0])
