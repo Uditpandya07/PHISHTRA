@@ -67,6 +67,8 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.nio.ByteBuffer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Result of packet inspection.
@@ -593,40 +595,17 @@ class VpnPacketForwarder(
      */
     fun readPacket(inputStream: InputStream): ByteArray? {
         return try {
-            // First, read the minimum IP header to get the total length
-            val headerBuffer = ByteArray(IP_HEADER_SIZE_MIN)
-            var headerBytesRead = 0
-            while (headerBytesRead < IP_HEADER_SIZE_MIN) {
-                val n = inputStream.read(headerBuffer, headerBytesRead, IP_HEADER_SIZE_MIN - headerBytesRead)
-                if (n < 0) return null
-                headerBytesRead += n
-            }
+            // TUN interface reads should be done in a single call to avoid discarding
+            // the rest of the packet. We use a buffer large enough for jumbo frames.
+            val buffer = ByteArray(MAX_JUMBO_FRAME_SIZE)
+            val bytesRead = inputStream.read(buffer)
+            
+            if (bytesRead < 0) return null
+            if (bytesRead < IP_HEADER_SIZE_MIN) return null
 
-            // Parse total length from IP header (bytes 2-3)
-            val totalLength = ((headerBuffer[2].toInt() and 0xFF) shl 8) or
-                    (headerBuffer[3].toInt() and 0xFF)
+            // Extract the actual packet data
+            val packetData = buffer.copyOf(bytesRead)
 
-            if (totalLength < IP_HEADER_SIZE_MIN) return null
-
-            // Validate packet size — support jumbo frames up to 9000 bytes (Task 2.1.3)
-            if (totalLength > MAX_JUMBO_FRAME_SIZE) {
-                Log.w(TAG, "Packet too large: $totalLength bytes (max: $MAX_JUMBO_FRAME_SIZE), dropping")
-                return null
-            }
-
-            // Read the rest of the packet
-            val remainingLength = totalLength - IP_HEADER_SIZE_MIN
-            val packetData = ByteArray(totalLength)
-            System.arraycopy(headerBuffer, 0, packetData, 0, IP_HEADER_SIZE_MIN)
-
-            if (remainingLength > 0) {
-                var remainingBytesRead = 0
-                while (remainingBytesRead < remainingLength) {
-                    val n = inputStream.read(packetData, IP_HEADER_SIZE_MIN + remainingBytesRead, remainingLength - remainingBytesRead)
-                    if (n < 0) return null
-                    remainingBytesRead += n
-                }
-            }
 
             // ── Fragment Detection and Reassembly (Task 2.1.2) ─────────────────
             // Check if the packet is an IP fragment. If so, pass it to the
@@ -843,8 +822,8 @@ class VpnPacketForwarder(
         }
 
         // Use connectionGate if available to hold query during scan
-        val shouldBlock = connectionGate?.waitForVerdict(dnsQuery.domainName)
-            ?: domainBlocker(dnsQuery.domainName)
+        val gateBlocked = connectionGate?.waitForVerdict(dnsQuery.domainName) ?: false
+        val shouldBlock = domainBlocker(dnsQuery.domainName) || gateBlocked
 
         return if (shouldBlock) {
             Log.w(TAG, "Blocking DNS query for: ${dnsQuery.domainName}")
@@ -917,8 +896,8 @@ class VpnPacketForwarder(
                 val dnsQuery = DnsPacketParser.parseTcpDnsQuery(tcpPayload)
                 if (dnsQuery != null) {
                     Log.i(TAG, "TCP DNS query intercepted: ${dnsQuery.domainName}")
-                    val shouldBlock = connectionGate?.waitForVerdict(dnsQuery.domainName)
-                        ?: domainBlocker(dnsQuery.domainName)
+                    val gateBlocked = connectionGate?.waitForVerdict(dnsQuery.domainName) ?: false
+                    val shouldBlock = domainBlocker(dnsQuery.domainName) || gateBlocked
 
                     return if (shouldBlock) {
                         Log.w(TAG, "Blocking TCP DNS query for: ${dnsQuery.domainName}")
@@ -981,8 +960,8 @@ class VpnPacketForwarder(
                 }
 
                 // Check if the domain should be blocked
-                val shouldBlock = connectionGate?.waitForVerdict(sni.serverName)
-                    ?: domainBlocker(sni.serverName)
+                val gateBlocked = connectionGate?.waitForVerdict(sni.serverName) ?: false
+                val shouldBlock = domainBlocker(sni.serverName) || gateBlocked
 
                 return if (shouldBlock) {
                     Log.w(TAG, "Blocking TLS connection to: ${sni.serverName}")
@@ -1026,9 +1005,9 @@ class VpnPacketForwarder(
     suspend fun forwardDnsQuery(queryPacket: ByteArray, transportStart: Int): ByteArray? = withContext(Dispatchers.IO) {
         val udpDataStart = transportStart + UDP_HEADER_SIZE
         val dnsPayload = queryPacket.copyOfRange(udpDataStart, queryPacket.size)
-        val dnsQuery = DnsPacketParser.parseQuery(dnsPayload) ?: return null
+        val dnsQuery = DnsPacketParser.parseQuery(dnsPayload) ?: return@withContext null
 
-        return try {
+        try {
             // Send DNS query to real DNS server
             val socket = DatagramSocket()
             socketProtector(socket)
@@ -1700,7 +1679,7 @@ class VpnPacketForwarder(
      * @param packetData The raw IP packet data.
      * @return The destination IP address as a byte array, or null if the packet is too small.
      */
-    private fun extractDestinationIp(packetData: ByteArray): ByteArray? {
+    internal fun extractDestinationIp(packetData: ByteArray): ByteArray? {
         if (packetData.size < IP_DST_ADDR + 4) return null
         return packetData.copyOfRange(IP_DST_ADDR, IP_DST_ADDR + 4)
     }
@@ -1756,7 +1735,7 @@ class VpnPacketForwarder(
     /**
      * Convert an IP byte array to a string representation.
      */
-    private fun ipToString(ip: ByteArray): String {
+    internal fun ipToString(ip: ByteArray): String {
         return "${ip[0].toInt() and 0xFF}.${ip[1].toInt() and 0xFF}." +
                 "${ip[2].toInt() and 0xFF}.${ip[3].toInt() and 0xFF}"
     }
