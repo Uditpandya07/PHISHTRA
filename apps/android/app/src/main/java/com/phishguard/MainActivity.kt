@@ -20,9 +20,24 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.rememberNavController
 import com.phishguard.scanner.ScanContext
+import androidx.compose.runtime.collectAsState
 import com.phishguard.ui.theme.PhishGuardTheme
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
 class MainActivity : ComponentActivity() {
+    private val _route = MutableStateFlow<String?>(null)
+    
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val route = intent.getStringExtra("route")
+        if (route != null) {
+            _route.value = route
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -30,6 +45,11 @@ class MainActivity : ComponentActivity() {
         val navigateToResult = intent?.getBooleanExtra("navigate_to_result", false) ?: false
         val scanResultJson = intent?.getStringExtra("scan_result_json")
         val domain = intent?.getStringExtra("domain")
+        
+        val initialRoute = intent?.getStringExtra("route")
+        if (initialRoute != null) {
+            _route.value = initialRoute
+        }
 
         enableEdgeToEdge()
         setContent {
@@ -69,8 +89,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val deepLinkRoute = intent?.getStringExtra("route")
-            android.util.Log.d("PhishGuardMainActivity", "onCreate: deepLinkRoute=$deepLinkRoute")
+            val deepLinkRoute = _route.asStateFlow().collectAsState().value
+            
+            android.util.Log.d("PhishGuardMainActivity", "Compose: deepLinkRoute=$deepLinkRoute")
 
             PhishGuardTheme {
                 android.util.Log.d("PhishGuardMainActivity", "Inside PhishGuardTheme")
@@ -86,6 +107,7 @@ class MainActivity : ComponentActivity() {
                         android.util.Log.d("PhishGuardMainActivity", "LaunchedEffect: navigating to $deepLinkRoute")
                         if (deepLinkRoute != null) {
                             navController.navigate(deepLinkRoute)
+                            _route.value = null // Clear after navigation
                         }
                     }
                 }
