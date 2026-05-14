@@ -154,10 +154,12 @@ object RustBridge {
             try {
                 System.loadLibrary("pg_ffi")
                 nativeLoaded = true
-                Log.i(TAG, "Native library libpg_ffi.so loaded successfully")
+                Log.i(TAG, "Native library 'libpg_ffi.so' loaded successfully")
             } catch (e: UnsatisfiedLinkError) {
-                Log.w(TAG, "Native library not available: ${e.message}. " +
-                        "Run './gradlew buildRustLibraries' to build it.")
+                Log.e(TAG, "CRITICAL: Could not load native library 'libpg_ffi.so'. Active scanning will be disabled. Error: ${e.message}")
+                return
+            } catch (e: Exception) {
+                Log.e(TAG, "Unexpected error loading native library: ${e.message}")
                 return
             }
         }
@@ -167,7 +169,7 @@ object RustBridge {
             scannerInitialised = true
             Log.i(TAG, "Scanner initialised successfully. Version: ${getVersion()}")
         } else {
-            Log.e(TAG, "Failed to initialise scanner (error code: $result)")
+            Log.e(TAG, "Failed to initialise scanner (error code: $result). Blocking will fallback to SAFE.")
         }
     }
 
