@@ -98,6 +98,8 @@ data class ProactiveFeaturesState(
     val anyFeatureActive: Boolean = false,
     /** Number of active features. */
     val activeFeatureCount: Int = 0,
+    /** Number of enabled features (in settings). */
+    val enabledCount: Int = 0,
     /** Total number of features. */
     val totalFeatureCount: Int = 5
 )
@@ -263,10 +265,10 @@ class ProactiveFeatureCoordinator(
         val settingsDao = database.settingsDao()
 
         val screenMonitoringEnabled = settingsDao.getBoolean(
-            SettingsEntity.KEY_SCREEN_MONITORING_ENABLED, false
+            SettingsEntity.KEY_SCREEN_MONITORING_ENABLED, true
         )
         val notificationProtectionEnabled = settingsDao.getBoolean(
-            SettingsEntity.KEY_NOTIFICATION_PROTECTION_ENABLED, false
+            SettingsEntity.KEY_NOTIFICATION_PROTECTION_ENABLED, true
         )
         val urlBlockerEnabled = settingsDao.getBoolean(
             SettingsEntity.KEY_VPN_BLOCKER_ENABLED, false
@@ -321,6 +323,9 @@ class ProactiveFeatureCoordinator(
         val activeFeatures = listOf(screenMonitoring, notificationProtection, urlBlocker, clipboardMonitoring, threatBadgeOverlay)
             .count { it.active }
 
+        val enabledFeatures = listOf(screenMonitoring, notificationProtection, urlBlocker, clipboardMonitoring, threatBadgeOverlay)
+            .count { it.enabled }
+
         _state.value = ProactiveFeaturesState(
             screenMonitoring = screenMonitoring,
             notificationProtection = notificationProtection,
@@ -328,7 +333,8 @@ class ProactiveFeatureCoordinator(
             clipboardMonitoring = clipboardMonitoring,
             threatBadgeOverlay = threatBadgeOverlay,
             anyFeatureActive = activeFeatures > 0,
-            activeFeatureCount = activeFeatures
+            activeFeatureCount = activeFeatures,
+            enabledCount = enabledFeatures
         )
     }
 
@@ -570,9 +576,14 @@ class ProactiveFeatureCoordinator(
             settingsDao.setBoolean(SettingsEntity.KEY_VPN_BLOCKER_ENABLED, true)
             settingsDao.setBoolean(SettingsEntity.KEY_CLIPBOARD_MONITORING_ENABLED, true)
             settingsDao.setBoolean(SettingsEntity.KEY_THREAT_BADGE_OVERLAY_ENABLED, true)
-            // BUG-9 FIX (Sprint 16): KEY_NOTIFICATION_PROTECTION_ENABLED is now the single
-            // source of truth. The deprecated KEY_NOTIFICATION_SCANNER_ENABLED is no longer
-            // written here. Backward compatibility is handled in NotificationListenerService.
+            
+            // Start all services
+            startScreenMonitorAccessibilityService()
+            startNotificationListenerService()
+            startVpnService()
+            startClipboardMonitor()
+            startThreatBadgeOverlay()
+            
             refreshAllFeatureStatesNow()
         }
     }
@@ -588,9 +599,14 @@ class ProactiveFeatureCoordinator(
             settingsDao.setBoolean(SettingsEntity.KEY_VPN_BLOCKER_ENABLED, false)
             settingsDao.setBoolean(SettingsEntity.KEY_CLIPBOARD_MONITORING_ENABLED, false)
             settingsDao.setBoolean(SettingsEntity.KEY_THREAT_BADGE_OVERLAY_ENABLED, false)
-            // BUG-9 FIX (Sprint 16): KEY_NOTIFICATION_PROTECTION_ENABLED is now the single
-            // source of truth. The deprecated KEY_NOTIFICATION_SCANNER_ENABLED is no longer
-            // written here. Backward compatibility is handled in NotificationListenerService.
+            
+            // Stop all services
+            stopScreenMonitorAccessibilityService()
+            stopNotificationListenerService()
+            stopVpnService()
+            stopClipboardMonitor()
+            stopThreatBadgeOverlay()
+            
             refreshAllFeatureStatesNow()
         }
     }

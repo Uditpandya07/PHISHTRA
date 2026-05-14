@@ -30,8 +30,11 @@ import com.phishguard.data.entity.SettingsEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ConcurrentHashMap
 import android.util.LruCache
@@ -110,8 +113,25 @@ class SharedScanResultCache(
     private val TAG = "SharedScanResultCache"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // Primary storage using LRU Cache
-    private val lruCache = LruCache<String, CachedScanResult>(MAX_CACHE_SIZE)
+    // Primary storage using LRU Cache with secondary index synchronization
+    private val lruCache = object : LruCache<String, CachedScanResult>(MAX_CACHE_SIZE) {
+        override fun entryRemoved(evicted: Boolean, key: String, oldValue: CachedScanResult, newValue: CachedScanResult?) {
+            if (evicted || newValue == null) {
+                // Clean up domain index
+                domainIndex[oldValue.domain]?.let { urls ->
+                    urls.remove(key)
+                    if (urls.isEmpty()) domainIndex.remove(oldValue.domain)
+                }
+                
+                // Clean up feature index
+                featureIndex[oldValue.sourceFeature]?.let { urls ->
+                    urls.remove(key)
+                    if (urls.isEmpty()) featureIndex.remove(oldValue.sourceFeature)
+                }
+            }
+            // Snapshot update will happen in the calling put() or via periodic cleanup
+        }
+    }
 
     // Lock-free snapshot for hot-path reads (AtomicReference to an immutable Map)
     private val readSnapshot = AtomicReference<Map<String, CachedScanResult>>(emptyMap())
@@ -131,6 +151,10 @@ class SharedScanResultCache(
 
     private val _cacheMisses = MutableStateFlow(0)
     val cacheMisses: StateFlow<Int> = _cacheMisses.asStateFlow()
+
+    // Deterministic event flow for new scan results
+    private val _scanResultEvents = MutableSharedFlow<String>(extraBufferCapacity = 64)
+    val scanResultEvents: SharedFlow<String> = _scanResultEvents.asSharedFlow()
 
     // Default TTL: 5 minutes
     private var defaultTtlMs: Long = 5 * 60 * 1000L
@@ -388,6 +412,9 @@ class SharedScanResultCache(
         // (Handled automatically by LruCache)
 
         _size.value = lruCache.size()
+        
+        // Notify subscribers (like PendingConnectionGate)
+        _scanResultEvents.tryEmit(normalizedDomain)
     }
 
     private fun updateSnapshot() {
@@ -543,7 +570,7 @@ class SharedScanResultCache(
             totalEntries = lruCache.size(),
             cacheHits = _cacheHits.value,
             cacheMisses = _cacheMisses.value,
-            hitRate = if (_cacheHits.value + _cacheMisses.value > 0) {
+            hitRate = if ((_cacheHits.value + _cacheMisses.value) > 0) {
                 _cacheHits.value.toDouble() / (_cacheHits.value + _cacheMisses.value).toDouble()
             } else {
                 0.0
