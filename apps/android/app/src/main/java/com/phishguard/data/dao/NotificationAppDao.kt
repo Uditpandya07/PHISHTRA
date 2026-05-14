@@ -97,8 +97,8 @@ interface NotificationAppDao {
     @Query("UPDATE notification_app_config SET last_scan_timestamp = :timestamp WHERE package_name = :packageName")
     suspend fun updateLastScanTimestamp(packageName: String, timestamp: Long)
 
-    /** Enable scanning for all non-system apps (also enables warning notifications and block-before-open). */
-    @Query("UPDATE notification_app_config SET scanning_enabled = 1, warning_notifications_enabled = 1, block_before_open_enabled = 1 WHERE is_system_app = 0")
+    /** Enable scanning for all apps (also enables warning notifications and block-before-open). */
+    @Query("UPDATE notification_app_config SET scanning_enabled = 1, warning_notifications_enabled = 1, block_before_open_enabled = 1")
     suspend fun enableAllNonSystemApps()
 
     /** Disable scanning for all apps (also disables warning notifications and block-before-open). */

@@ -139,95 +139,76 @@ class PhishGuardApp : Application(), Configuration.Provider {
         super.onCreate()
         instance = this
 
-        // ── Initialise Room database ────────────────────────────────────────
-        database = AppDatabase.create(this)
-
-        // ── Initialise scanner service ───────────────────────────────────────
-        scannerService = ScannerService(database)
-        sharedScanResultCache = SharedScanResultCache(database)
-
-        // ── P27: Initialise ThreatScorer for false-positive reduction ─────────
-        // The ThreatScorer provides confidence-based scoring, explainable
-        // detection, reputation tiers, user feedback loop, and warning fatigue
-        // prevention. It is wired into both the ScannerService and UrlBlockingEngine.
-        val threatScorer = ThreatScorer(
-            database = database
-        )
-        scannerService.threatScorer = threatScorer
-
-        urlBlockingEngine = UrlBlockingEngine(database).apply {
-            // Wire the scanner service and shared scan result cache into the
-            // URL blocking engine for real-time risk assessment of unknown domains.
-            // This enables the VPN to scan domains on-demand via the Rust scanner
-            // when they are not found in the blocklist, allowlist, or scan cache.
-            this.scannerService = this@PhishGuardApp.scannerService
-            this.sharedScanResultCache = this@PhishGuardApp.sharedScanResultCache
-            // Wire the ThreatScorer for confidence-based blocking decisions
-            this.threatScorer = threatScorer
-        }
+        // ── Synchronous Manager Initialisation ──────────────────────────
         vpnStatusManager = VpnStatusManager(this)
-        proactiveFeatureCoordinator = ProactiveFeatureCoordinator(
-            context = this,
-            database = database,
-            sharedCache = sharedScanResultCache,
-            urlBlockingEngine = urlBlockingEngine,
-            vpnStatusManager = vpnStatusManager
-        )
-        appScope.launch {
-            // Initialize the URL blocking engine (loads blocklist/allowlist from database)
-            urlBlockingEngine.initialize()
-            proactiveFeatureCoordinator.initialize()
-        }
+        appMonitoringSyncManager = AppMonitoringSyncManager(this)
+        pauseMonitoringNotificationManager = PauseMonitoringNotificationManager(this, appMonitoringSyncManager)
+        screenContentPrivacyManager = ScreenContentPrivacyManager(this)
 
-        // BUG-10/BUG-11 FIX (Sprint 17): Start the VPN service if VPN blocker
-        // was enabled before app restart. This is a fallback in case the
-        // ProactiveFeatureCoordinator fails to start the VPN service during
-        // initialization (e.g., if the database is not yet available).
-        //
-        // The coordinator's initialize() method will also attempt to start the
-        // VPN service, but this provides an additional safety net to ensure
-        // the VPN is running as early as possible in the app lifecycle.
         appScope.launch {
             try {
+                // ── Initialise Room database (Task 11.2) ────────────────────────
+                database = AppDatabase.create(this@PhishGuardApp)
+
+                // ── Initialise scanner services ─────────────────────────────────
+                scannerService = ScannerService(database)
+                sharedScanResultCache = SharedScanResultCache(database)
+
+                // ── ThreatScorer for risk-based decisions (P27) ────────────────
+                val threatScorer = ThreatScorer(database = database)
+                scannerService.threatScorer = threatScorer
+
+                // ── VPN Blocking Engine ─────────────────────────────────────────
+                urlBlockingEngine = UrlBlockingEngine(database).apply {
+                    this.scannerService = this@PhishGuardApp.scannerService
+                    this.sharedScanResultCache = this@PhishGuardApp.sharedScanResultCache
+                    this.threatScorer = threatScorer
+                }
+                
+                
+                
+                // ── Cross-feature Coordinator (S18-T1) ─────────────────────────
+                proactiveFeatureCoordinator = ProactiveFeatureCoordinator(
+                    context = this@PhishGuardApp,
+                    database = database,
+                    sharedCache = sharedScanResultCache,
+                    urlBlockingEngine = urlBlockingEngine,
+                    vpnStatusManager = vpnStatusManager
+                )
+
+                // Async component preparation
+                urlBlockingEngine.initialize()
+                proactiveFeatureCoordinator.initialize()
+
+                // ── Auto-start VPN if user-enabled (S17/S18) ────────────────────
                 val vpnEnabled = database.settingsDao().getBoolean(
                     com.phishguard.data.entity.SettingsEntity.KEY_VPN_BLOCKER_ENABLED,
                     false
                 )
-                if (vpnEnabled) {
-                    // Check if VPN permission has been granted
-                    if (android.net.VpnService.prepare(this@PhishGuardApp) == null) {
-                        val vpnIntent = Intent(
-                            this@PhishGuardApp,
-                            com.phishguard.vpn.PhishGuardVpnService::class.java
-                        ).apply {
-                            action = com.phishguard.vpn.PhishGuardVpnService.ACTION_START
-                        }
-                        startForegroundService(vpnIntent)
-                        Log.i("PhishGuardApp", "BUG-10: PhishGuardVpnService started during app init")
-                    } else {
-                        Log.w("PhishGuardApp", "BUG-10: VPN permission not granted during app init")
+                if (vpnEnabled && android.net.VpnService.prepare(this@PhishGuardApp) == null) {
+                    val vpnIntent = Intent(this@PhishGuardApp, com.phishguard.vpn.PhishGuardVpnService::class.java).apply {
+                        action = com.phishguard.vpn.PhishGuardVpnService.ACTION_START
                     }
+                    startForegroundService(vpnIntent)
+                    Log.i("PhishGuardApp", "Background init: VPN service auto-started")
                 }
+
+                // ── Rust Native Scanner & OEM Diagnostics ───────────────────────
+                RustBridge.initScanner()
+                OemCompatibility.getInstance(this@PhishGuardApp).logDiagnostics()
+
+                // ── App Monitoring (S15-T4) ──────────────────────────────────────
+                appMonitoringSyncManager.startObserving()
+                
+                Log.i("PhishGuardApp", "System-wide background initialization successfully completed")
             } catch (e: Exception) {
-                Log.w("PhishGuardApp", "BUG-10: Failed to start VPN during app init: ${e.message}")
+                Log.e("PhishGuardApp", "CRITICAL: Background initialization failed", e)
             }
         }
 
-        // ── Initialise Rust native scanner ───────────────────────────────────
-        RustBridge.initScanner()
 
         // ── Install local crash handler (S14-T5) ─────────────────────────────
         CrashHandler.install(this)
-
-        // ── Initialise monitoring managers (S15-T4) ──────────────────────────
-        appMonitoringSyncManager = AppMonitoringSyncManager(this)
-        pauseMonitoringNotificationManager = PauseMonitoringNotificationManager(
-            this,
-            appMonitoringSyncManager
-        )
-
-        // ── Initialise screen content privacy manager (S15-T7) ───────────────
-        screenContentPrivacyManager = ScreenContentPrivacyManager(this)
 
         // ── Create notification channels ─────────────────────────────────────
         createNotificationChannels()

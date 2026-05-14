@@ -101,8 +101,8 @@ interface AppMonitoringDao {
     @Query("UPDATE app_monitoring_config SET last_scan_timestamp = :timestamp WHERE package_name = :packageName")
     suspend fun updateLastScanTimestamp(packageName: String, timestamp: Long)
 
-    /** Enable monitoring for all non-sensitive, non-system apps (also enables badge display). */
-    @Query("UPDATE app_monitoring_config SET monitoring_enabled = 1, badge_display_enabled = 1 WHERE is_sensitive_app = 0 AND is_system_app = 0")
+    /** Enable monitoring for all non-sensitive apps (also enables badge display). */
+    @Query("UPDATE app_monitoring_config SET monitoring_enabled = 1, badge_display_enabled = 1 WHERE is_sensitive_app = 0")
     suspend fun enableAllNonSensitiveApps()
 
     /** Disable monitoring for all apps (also disables badge display). */
