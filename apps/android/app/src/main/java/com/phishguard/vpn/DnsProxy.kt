@@ -71,7 +71,7 @@ class DnsProxy(
         private set
 
     /** Callback to check if a domain should be blocked. */
-    var domainBlocker: ((String) -> Boolean)? = null
+    var domainBlocker: (suspend (String) -> Boolean)? = null
 
     /** Callback to get a sinkhole response for a blocked domain. */
     var sinkholeResponseProvider: ((DnsQuery) -> ByteArray)? = null
@@ -279,7 +279,9 @@ class DnsProxy(
      */
     private fun runUdpServer() {
         try {
-            val socket = DatagramSocket(localPort, localAddress)
+            val socket = DatagramSocket(null)
+            socket.reuseAddress = true
+            socket.bind(java.net.InetSocketAddress(localAddress, localPort))
             socket.soTimeout = 1000 // 1 second timeout for checking isRunning
             socketProtector?.invoke(socket)
 
@@ -326,7 +328,9 @@ class DnsProxy(
      */
     private fun runTcpServer() {
         try {
-            val serverSocket = ServerSocket(localPort, 50, localAddress)
+            val serverSocket = ServerSocket()
+            serverSocket.reuseAddress = true
+            serverSocket.bind(java.net.InetSocketAddress(localAddress, localPort))
             serverSocket.soTimeout = 1000 // 1 second timeout for checking isRunning
 
             while (isRunning && proxyScope.isActive) {
@@ -366,7 +370,7 @@ class DnsProxy(
      * TCP DNS messages have a 2-byte length prefix (in network byte order)
      * that specifies the length of the DNS message that follows (RFC 1035).
      */
-    private fun handleTcpDnsQuery(clientSocket: Socket) {
+    private suspend fun handleTcpDnsQuery(clientSocket: Socket) {
         try {
             val inputStream = clientSocket.getInputStream()
             val outputStream = clientSocket.getOutputStream()
@@ -455,7 +459,7 @@ class DnsProxy(
      * @param socket The UDP socket to send the response on.
      * @param isUdp Whether this is a UDP query (true) or TCP (false).
      */
-    private fun processDnsQuery(
+    private suspend fun processDnsQuery(
         queryData: ByteArray,
         clientAddress: InetAddress,
         clientPort: Int,

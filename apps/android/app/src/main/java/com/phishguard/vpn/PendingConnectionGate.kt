@@ -2,6 +2,7 @@ package com.phishguard.vpn
 
 import com.phishguard.scanner.SharedScanResultCache
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -33,11 +34,16 @@ class PendingConnectionGate(
         // 3. If not in cache, we wait (hold queue) up to timeoutMs
         val result = withTimeoutOrNull(timeoutMs) {
             var currentCache = scanResultCache.getByDomain(normalizedDomain)
-            while (currentCache == null) {
-                delay(50) // Poll every 50ms
-                currentCache = scanResultCache.getByDomain(normalizedDomain)
+            if (currentCache != null) return@withTimeoutOrNull isThreat(currentCache.riskLevel)
+            
+            // Collect events and check if our domain was updated
+            scanResultCache.scanResultEvents.first { updatedDomain ->
+                updatedDomain == normalizedDomain || updatedDomain.endsWith(".$normalizedDomain")
             }
-            isThreat(currentCache.riskLevel)
+            
+            // Re-fetch now that we know it was updated
+            currentCache = scanResultCache.getByDomain(normalizedDomain)
+            currentCache?.let { isThreat(it.riskLevel) } ?: false
         }
         
         return result ?: false

@@ -328,6 +328,9 @@ class PhishGuardVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        
+        // Configuration is now loaded asynchronously in startVpn()
+        // to avoid blocking the main thread during service creation.
         connectionGate = PendingConnectionGate(
             scanResultCache = PhishGuardApp.instance.sharedScanResultCache,
             urlBlockingEngine = urlBlockingEngine
@@ -348,19 +351,9 @@ class PhishGuardVpnService : VpnService() {
         // 3. Log detection results for diagnostics
         // 4. Update the overlay with browser-specific strategies
         browserDetector = BrowserDetector(this)
-
-        loadBrowserApps()
-        loadSplitTunnelMode()
-        loadQuicBlockingSetting()
-        loadDohDotBlockingSettings()
-        loadSinkholeSettings()
-
-        // ── Load Browser Profiles (Task 5.1.4 — P8) ─────────────────────────
-        // Detect installed browsers and apply browser-specific configuration
-        // profiles to the packet forwarder. This ensures that browser-specific
-        // interception rules are applied only for browsers that are actually
-        // present on the device.
-        loadBrowserProfiles()
+        
+        // Configuration is now loaded asynchronously in startVpn()
+        // to avoid blocking the main thread during service creation.
 
         // ── Initialize Authoritative Forwarder (Task 7.1 — P16) ─────────────
         // Initialize the authoritative TCP/IP forwarding stack that handles
@@ -394,11 +387,15 @@ class PhishGuardVpnService : VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_START -> startVpn()
-            ACTION_STOP -> stopVpn()
-            ACTION_PAUSE -> pauseVpn()
-            ACTION_RESUME -> resumeVpn()
+        val action = intent?.action ?: return START_STICKY
+        
+        serviceScope.launch {
+            when (action) {
+                ACTION_START -> startVpn()
+                ACTION_STOP -> stopVpn()
+                ACTION_PAUSE -> pauseVpn()
+                ACTION_RESUME -> resumeVpn()
+            }
         }
         return START_STICKY
     }
@@ -416,12 +413,20 @@ class PhishGuardVpnService : VpnService() {
 
     // ── VPN Start / Stop (with VpnStatusManager integration) ───────────────────
 
-    private fun startVpn() {
+    private suspend fun startVpn() {
         android.util.Log.i("PhishGuardVpnService", "startVpn called")
         if (isRunning.get()) {
             android.util.Log.i("PhishGuardVpnService", "VPN already running, skipping")
             return
         }
+
+        // Ensure configuration is loaded before starting
+        loadBrowserApps()
+        loadSplitTunnelMode()
+        loadQuicBlockingSetting()
+        loadDohDotBlockingSettings()
+        loadSinkholeSettings()
+        loadBrowserProfiles()
 
         // Check if VPN is already active
         if (isOtherVpnActive()) {
@@ -496,12 +501,10 @@ class PhishGuardVpnService : VpnService() {
 
             // ── Start Sinkhole Server (Task 1.3.3) ──────────────────────────
             android.util.Log.i("PhishGuardVpnService", "Starting Sinkhole Server...")
+            // The sinkhole server serves a branded "Blocked by PhishGuard" page
+            // when a browser connects to a sinkholed domain.
             startSinkholeServer()
             android.util.Log.i("PhishGuardVpnService", "Sinkhole Server started successfully")
-            // Start the local HTTP sinkhole server that serves a branded
-            // "Blocked by PhishGuard" page when a browser connects to a
-            // sinkholed domain.
-            startSinkholeServer()
 
             // ── Initialize Connection Tracker (Task 3.2 — P12) ──────────────
             // Set the RST packet sender callback so the ConnectionTracker can
@@ -1075,8 +1078,10 @@ class PhishGuardVpnService : VpnService() {
         splitTunnelMode = mode
         // Restart VPN to apply new configuration
         if (isRunning.get()) {
-            stopVpn()
-            startVpn()
+            serviceScope.launch {
+                stopVpn()
+                startVpn()
+            }
         }
     }
 
@@ -1212,19 +1217,14 @@ class PhishGuardVpnService : VpnService() {
         }
     }
 
-    private fun loadSplitTunnelMode() {
-        // Use runBlocking to load synchronously during onCreate(),
-        // preventing a race condition where startVpn() could be called
-        // before the split tunnel mode is loaded from the database.
-        // Previously this was launched on the IO dispatcher, which meant
-        // startVpn() could read splitTunnelMode before it was set.
+    private suspend fun loadSplitTunnelMode() {
+        // Asynchronously load split tunnel mode from database.
+        // This is now a suspend function called from the serviceScope during startup.
         try {
-            val modeStr = kotlinx.coroutines.runBlocking {
-                PhishGuardApp.instance.database.settingsDao().getString(
-                    SettingsEntity.KEY_VPN_SPLIT_TUNNEL_MODE,
-                    SplitTunnelMode.BROWSERS_ONLY.name
-                )
-            }
+            val modeStr = PhishGuardApp.instance.database.settingsDao().getString(
+                SettingsEntity.KEY_VPN_SPLIT_TUNNEL_MODE,
+                SplitTunnelMode.BROWSERS_ONLY.name
+            )
             splitTunnelMode = try {
                 SplitTunnelMode.valueOf(modeStr)
             } catch (e: Exception) {
@@ -1249,14 +1249,12 @@ class PhishGuardVpnService : VpnService() {
      * Uses runBlocking to load synchronously during onCreate(), ensuring the
      * setting is applied before packet processing begins.
      */
-    private fun loadQuicBlockingSetting() {
+    private suspend fun loadQuicBlockingSetting() {
         try {
-            val enabled = kotlinx.coroutines.runBlocking {
-                PhishGuardApp.instance.database.settingsDao().getBoolean(
-                    SettingsEntity.KEY_QUIC_BLOCKING_ENABLED,
-                    true // Enabled by default
-                )
-            }
+            val enabled = PhishGuardApp.instance.database.settingsDao().getBoolean(
+                SettingsEntity.KEY_QUIC_BLOCKING_ENABLED,
+                true // Enabled by default
+            )
             packetForwarder.setQuicBlockingEnabled(enabled)
             android.util.Log.i("PhishGuardVpnService", "QUIC blocking ${if (enabled) "enabled" else "disabled"} (from settings)")
         } catch (e: Exception) {
@@ -1284,6 +1282,10 @@ class PhishGuardVpnService : VpnService() {
      * - Socket protector to prevent infinite loop through the VPN
      */
     private fun startDnsProxy() {
+        if (dnsProxy?.isRunning == true) {
+            android.util.Log.i("PhishGuardVpnService", "DNS Proxy already running, skipping")
+            return
+        }
         try {
             val proxy = DnsProxy(
                 localAddress = java.net.InetAddress.getByName("10.0.0.2"),
@@ -1300,8 +1302,10 @@ class PhishGuardVpnService : VpnService() {
             )
 
             // Set the domain blocker callback — checks the UrlBlockingEngine
+            // and waits for the connection gate verdict for authoritative blocking.
             proxy.domainBlocker = { domain ->
-                urlBlockingEngine.shouldBlock(domain)
+                val gateVerdict = connectionGate.waitForVerdict(domain)
+                urlBlockingEngine.shouldBlock(domain) || gateVerdict
             }
 
             // Set the sinkhole response provider — generates sinkhole responses
@@ -1344,14 +1348,12 @@ class PhishGuardVpnService : VpnService() {
      * bypass of the local DNS proxy. The user can disable these via settings if
      * they experience issues with encrypted DNS services.
      */
-    private fun loadDohDotBlockingSettings() {
+    private suspend fun loadDohDotBlockingSettings() {
         try {
-            val dohEnabled = kotlinx.coroutines.runBlocking {
-                PhishGuardApp.instance.database.settingsDao().getBoolean(
-                    SettingsEntity.KEY_DOH_BLOCKING_ENABLED,
-                    true // Enabled by default
-                )
-            }
+            val dohEnabled = PhishGuardApp.instance.database.settingsDao().getBoolean(
+                SettingsEntity.KEY_DOH_BLOCKING_ENABLED,
+                true // Enabled by default
+            )
             packetForwarder.setDohBlockingEnabled(dohEnabled)
             android.util.Log.i("PhishGuardVpnService", "DoH blocking ${if (dohEnabled) "enabled" else "disabled"} (from settings)")
         } catch (e: Exception) {
@@ -1361,12 +1363,10 @@ class PhishGuardVpnService : VpnService() {
         }
 
         try {
-            val dotEnabled = kotlinx.coroutines.runBlocking {
-                PhishGuardApp.instance.database.settingsDao().getBoolean(
-                    SettingsEntity.KEY_DOT_BLOCKING_ENABLED,
-                    true // Enabled by default
-                )
-            }
+            val dotEnabled = PhishGuardApp.instance.database.settingsDao().getBoolean(
+                SettingsEntity.KEY_DOT_BLOCKING_ENABLED,
+                true // Enabled by default
+            )
             packetForwarder.setDotBlockingEnabled(dotEnabled)
             android.util.Log.i("PhishGuardVpnService", "DoT blocking ${if (dotEnabled) "enabled" else "disabled"} (from settings)")
         } catch (e: Exception) {
@@ -1389,14 +1389,12 @@ class PhishGuardVpnService : VpnService() {
      * Uses runBlocking to load synchronously during onCreate(), ensuring the
      * setting is applied before the VPN starts.
      */
-    private fun loadSinkholeSettings() {
+    private suspend fun loadSinkholeSettings() {
         try {
-            val ipStr = kotlinx.coroutines.runBlocking {
-                PhishGuardApp.instance.database.settingsDao().getString(
-                    SettingsEntity.KEY_SINKHOLE_IP,
-                    SettingsEntity.DEFAULT_SINKHOLE_IP
-                )
-            }
+            val ipStr = PhishGuardApp.instance.database.settingsDao().getString(
+                SettingsEntity.KEY_SINKHOLE_IP,
+                SettingsEntity.DEFAULT_SINKHOLE_IP
+            )
             sinkholeIp = try {
                 java.net.InetAddress.getByName(ipStr)
             } catch (e: Exception) {
@@ -1423,14 +1421,12 @@ class PhishGuardVpnService : VpnService() {
      * The server is only started if the sinkhole server is enabled in settings.
      * It runs on a daemon thread and is automatically stopped when the VPN stops.
      */
-    private fun startSinkholeServer() {
+    private suspend fun startSinkholeServer() {
         try {
-            val enabled = kotlinx.coroutines.runBlocking {
-                PhishGuardApp.instance.database.settingsDao().getBoolean(
-                    SettingsEntity.KEY_SINKHOLE_SERVER_ENABLED,
-                    true // Enabled by default
-                )
-            }
+            val enabled = PhishGuardApp.instance.database.settingsDao().getBoolean(
+                SettingsEntity.KEY_SINKHOLE_SERVER_ENABLED,
+                true // Enabled by default
+            )
 
             if (!enabled) {
                 android.util.Log.i("PhishGuardVpnService", "Sinkhole server disabled in settings")
