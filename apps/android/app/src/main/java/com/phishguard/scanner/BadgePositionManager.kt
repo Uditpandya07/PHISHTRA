@@ -48,7 +48,7 @@ import com.phishguard.BuildConfig
  *                 Default: 1.0f (mdpi baseline).
  */
 class BadgePositionManager(
-    private val badgeSize: Int = DEFAULT_BADGE_SIZE_PX,
+    val badgeSize: Int = DEFAULT_BADGE_SIZE_PX,
     private val badgeOffsetX: Int = DEFAULT_BADGE_OFFSET_X,
     private val badgeOffsetY: Int = DEFAULT_BADGE_OFFSET_Y,
     private val density: Float = 1.0f
@@ -78,7 +78,9 @@ class BadgePositionManager(
         val riskLevel: String,
         val isVisible: Boolean,
         val createdAtMs: Long,
-        val lastUpdatedMs: Long
+        val lastUpdatedMs: Long,
+        /** Node reference for coordinate synchronization. Only held during active sync. */
+        var nodeReference: android.view.accessibility.AccessibilityNodeInfo? = null
     ) {
         /** Get the center x coordinate of the badge. */
         val centerX: Int get() = badgeBounds.centerX()
@@ -243,13 +245,53 @@ class BadgePositionManager(
     }
 
     /**
-     * Update risk levels for multiple badges at once.
+     * Update the position of a badge directly.
      *
-     * @param riskUpdates Map of position ID -> risk level.
+     * @param positionId The position ID of the badge to update.
+     * @param newUrlBounds The new bounding box of the URL on screen.
+     * @return The updated BadgeState, or null if not found.
      */
-    fun updateBadgeRiskLevels(riskUpdates: Map<String, String>) {
-        for ((positionId, riskLevel) in riskUpdates) {
-            updateBadgeRiskLevel(positionId, riskLevel)
+    fun updateBadgePosition(positionId: String, newUrlBounds: Rect): BadgeState? {
+        val existing = activeBadges[positionId] ?: return null
+        
+        val newBadgeBounds = calculateBadgePosition(newUrlBounds)
+        val updated = existing.copy(
+            badgeBounds = newBadgeBounds,
+            urlBounds = Rect(newUrlBounds),
+            isVisible = isWithinViewport(newBadgeBounds),
+            lastUpdatedMs = System.currentTimeMillis()
+        )
+        // Keep the node reference
+        updated.nodeReference = existing.nodeReference
+        
+        activeBadges[positionId] = updated
+        return updated
+    }
+
+    /**
+     * Synchronize all badges by refreshing their node references and updating positions.
+     * This is the "hot path" for real-time overlay synchronization.
+     */
+    fun synchronizeAllBadges() {
+        val now = System.currentTimeMillis()
+        val tempRect = Rect()
+        
+        for (badge in activeBadges.values) {
+            val node = badge.nodeReference ?: continue
+            if (!node.refresh()) continue
+            
+            node.getBoundsInScreen(tempRect)
+            if (tempRect != badge.urlBounds) {
+                val newBadgeBounds = calculateBadgePosition(tempRect)
+                val updated = badge.copy(
+                    badgeBounds = newBadgeBounds,
+                    urlBounds = Rect(tempRect),
+                    isVisible = isWithinViewport(newBadgeBounds),
+                    lastUpdatedMs = now
+                )
+                updated.nodeReference = node
+                activeBadges[badge.positionId] = updated
+            }
         }
     }
 

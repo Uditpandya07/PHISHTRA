@@ -169,6 +169,10 @@ class ThreatBadgeOverlayService : Service() {
          * Once badges appear, the loop resumes at the normal refresh rate.
          */
         private const val IDLE_POLL_INTERVAL_MS = 500L
+
+        internal var instance: ThreatBadgeOverlayService? = null
+
+        fun getInstance(): ThreatBadgeOverlayService? = instance
     }
 
     // ── Service State ──────────────────────────────────────────────────────────
@@ -180,7 +184,8 @@ class ThreatBadgeOverlayService : Service() {
     private var overlayView: OverlayView? = null
 
     /** Badge position manager for tracking badge positions. */
-    private var badgePositionManager: BadgePositionManager? = null
+    internal var badgePositionManager: BadgePositionManager? = null
+        private set
 
     /** Canvas badge renderer for drawing badges. */
     private var badgeRenderer: CanvasBadgeRenderer? = null
@@ -196,7 +201,49 @@ class ThreatBadgeOverlayService : Service() {
                 return
             }
             overlayView?.invalidate()
+            updateOverlayState() // Ensure window flags match current state
             Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    /**
+     * Updates the overlay window's visibility and touchability flags
+     * based on whether there are active badges to display.
+     */
+    private fun updateOverlayState() {
+        val view = overlayView ?: return
+        val manager = badgePositionManager ?: return
+        
+        val hasBadges = manager.hasActiveBadges()
+        val params = view.layoutParams as? WindowManager.LayoutParams ?: return
+        
+        var changed = false
+        
+        // If no badges, make window non-touchable and minimal size
+        if (!hasBadges && !threatSummaryPopup!!.isVisible) {
+            if (params.width != 0 || params.height != 0) {
+                params.width = 0
+                params.height = 0
+                params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                changed = true
+            }
+        } else {
+            // Badges or popup present, make window full-screen and touchable
+            if (params.width != WindowManager.LayoutParams.MATCH_PARENT || 
+                params.height != WindowManager.LayoutParams.MATCH_PARENT) {
+                params.width = WindowManager.LayoutParams.MATCH_PARENT
+                params.height = WindowManager.LayoutParams.MATCH_PARENT
+                params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+                changed = true
+            }
+        }
+        
+        if (changed) {
+            try {
+                windowManager.updateViewLayout(view, params)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to update overlay layout: ${e.message}")
+            }
         }
     }
 
@@ -225,13 +272,19 @@ class ThreatBadgeOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         displayDensity = resources.displayMetrics.density
         badgeRenderer = CanvasBadgeRenderer(this, displayDensity)
 
+        // Initialize badgePositionManager immediately so it's available for coordinate syncing
+        // even if overlay permissions are pending.
+        badgePositionManager = BadgePositionManager(
+            badgeSize = (BadgePositionManager.DEFAULT_BADGE_SIZE_PX * displayDensity).toInt(),
+            density = displayDensity
+        )
+
         // ── PG-PERF: Low-Performance Profile ──────────────────────────────
-        // Check if this is a low-RAM device (e.g., Samsung A12).
-        // If so, reduce overlay refresh rate from 30 FPS to 10 FPS to
         // Check if device is low-RAM
         val activityManager = getSystemService(ACTIVITY_SERVICE) as? ActivityManager
         val isLowRamDevice = activityManager?.isLowRamDevice ?: false
@@ -272,6 +325,7 @@ class ThreatBadgeOverlayService : Service() {
 
     override fun onDestroy() {
         stopOverlay()
+        instance = null
         super.onDestroy()
 
         if (BuildConfig.DEBUG) {
@@ -340,6 +394,9 @@ class ThreatBadgeOverlayService : Service() {
             sourcePackage = sourcePackage,
             riskLevel = BadgePositionManager.RISK_PENDING
         )
+        
+        // Ensure overlay is visible/touchable now that we have a badge
+        updateOverlayState()
     }
 
     /**
@@ -487,6 +544,9 @@ class ThreatBadgeOverlayService : Service() {
             }
         }
 
+        // Ensure overlay is visible/touchable if we added any badges
+        updateOverlayState()
+
         if (BuildConfig.DEBUG) {
             Log.d(TAG, "Batch updated $count badge(s)")
         }
@@ -512,16 +572,8 @@ class ThreatBadgeOverlayService : Service() {
             screenHeight = displayMetrics.heightPixels
         }
 
-        // Calculate badge size in pixels: 24dp * density
-        val badgeSizePx = (BADGE_SIZE_DP * displayDensity).toInt()
-
-        // Initialize badge position manager with density-scaled badge size
-        badgePositionManager = BadgePositionManager(
-            badgeSize = badgeSizePx,
-            density = displayDensity
-        ).apply {
-            setScreenDimensions(screenWidth, screenHeight)
-        }
+        // Update screen dimensions on the existing manager
+        badgePositionManager?.setScreenDimensions(screenWidth, screenHeight)
 
         // Initialize threat summary popup
         threatSummaryPopup = ThreatSummaryPopup(
@@ -575,8 +627,10 @@ class ThreatBadgeOverlayService : Service() {
             gravity = Gravity.TOP or Gravity.START
             x = 0
             y = 0
-            width = WindowManager.LayoutParams.MATCH_PARENT
-            height = WindowManager.LayoutParams.MATCH_PARENT
+            // Start with 0x0 and NOT_TOUCHABLE if no badges (S18-T5 fix)
+            width = 0
+            height = 0
+            flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         }
 
         try {
@@ -588,7 +642,7 @@ class ThreatBadgeOverlayService : Service() {
 
             if (BuildConfig.DEBUG) {
                 Log.d(TAG, "Overlay started on ${screenWidth}x${screenHeight} " +
-                        "with badgeSize=${badgeSizePx}px (density=$displayDensity)")
+                        "with badgeSize=${badgePositionManager?.badgeSize}px (density=$displayDensity)")
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to add overlay view: ${e.message}", e)
@@ -834,6 +888,20 @@ class ThreatBadgeOverlayService : Service() {
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
             val popup = threatSummaryPopup ?: return false
+            val manager = badgePositionManager ?: return false
+
+            val x = event.x.toInt()
+            val y = event.y.toInt()
+
+            // ── BUG FIX: Correct Touch-Through Logic ────────────────────────
+            // To detect taps on badges without blocking the rest of the screen,
+            // we must return true for ACTION_DOWN only if the touch is on a
+            // badge or the popup. If we return false for ACTION_DOWN, we
+            // never get ACTION_UP. If we return true for everything, we
+            // block the underlying app.
+            
+            val tappedBadge = manager.getBadgeAtPoint(x, y)
+            val isOverPopup = popup.isVisible && popup.getBounds()?.contains(x, y) == true
 
             // If popup is visible, let it handle the touch first
             if (popup.isVisible) {
@@ -843,16 +911,10 @@ class ThreatBadgeOverlayService : Service() {
                 }
             }
 
-            // Handle badge taps
-            if (event.action == MotionEvent.ACTION_UP) {
-                performClick()
-                val x = event.x.toInt()
-                val y = event.y.toInt()
-
-                val manager = badgePositionManager ?: return false
-                val tappedBadge = manager.getBadgeAtPoint(x, y)
-
-                if (tappedBadge != null) {
+            // Handle badge interactions
+            if (tappedBadge != null || isOverPopup) {
+                if (event.action == MotionEvent.ACTION_UP && tappedBadge != null) {
+                    performClick()
                     // Show threat summary popup
                     popup.show(
                         badge = tappedBadge,
@@ -871,9 +933,9 @@ class ThreatBadgeOverlayService : Service() {
                             android.view.HapticFeedbackConstants.LONG_PRESS
                         )
                     }
-
-                    return true
+                    updateOverlayState() // Ensure popup state is reflected in window flags
                 }
+                return true // Consume touch for badges/popup
             }
 
             return false  // Don't consume touch — pass through to underlying app
