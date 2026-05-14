@@ -287,6 +287,7 @@ class UrlBlockingEngine(
             }
         }
 
+        Log.d(TAG, "Blocking decision for $normalizedDomain: ALLOWED (Reason: ${BlockingReason.DOMAIN_NOT_IN_LISTS})")
         return BlockingDecision(
             shouldBlock = false,
             reason = BlockingReason.DOMAIN_NOT_IN_LISTS,
