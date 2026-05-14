@@ -262,6 +262,16 @@ class ProactiveStatusViewModel(
     }
 
     /**
+     * Disable all proactive features.
+     */
+    fun disableAllProtections() {
+        coordinator?.disableAllFeatures()
+        _uiState.value = _uiState.value.copy(
+            successMessage = "All protections disabled"
+        )
+    }
+
+    /**
      * Dismiss the success message.
      */
     fun dismissSuccess() {

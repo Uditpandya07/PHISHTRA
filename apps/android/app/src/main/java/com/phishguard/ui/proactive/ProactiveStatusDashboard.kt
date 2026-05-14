@@ -262,25 +262,29 @@ fun ProactiveStatusDashboard(
                     )
                 }
 
-                // Quick Enable All button
+                // Bulk Actions
                 item {
-                    QuickEnableAllButton(
-                        enabled = !uiState.quickEnableInProgress && uiState.featuresState.activeFeatureCount < uiState.featuresState.totalFeatureCount,
+                    BulkActionButtons(
+                        enableEnabled = !uiState.quickEnableInProgress && uiState.featuresState.activeFeatureCount < uiState.featuresState.totalFeatureCount,
+                        disableEnabled = !uiState.quickEnableInProgress && uiState.featuresState.enabledCount > 0,
                         inProgress = uiState.quickEnableInProgress,
-                        onClick = {
+                        onEnableClick = {
                             viewModel.quickEnableAll()
-                            // Launch permission intents (system settings intents)
+                            // Get permission intents
                             val permissionIntents = viewModel.getQuickEnablePermissionIntents()
-                            permissionIntents.forEach { intent ->
+                            
+                            // Note: We don't start all intents at once because that would be chaotic.
+                            // The user can grant permissions via the individual cards.
+                            // But for "Enable All", we can at least start the first required one.
+                            if (permissionIntents.isNotEmpty()) {
                                 try {
-                                    context.startActivity(intent)
+                                    context.startActivity(permissionIntents.first())
                                 } catch (e: Exception) {
-                                    // Handle gracefully
+                                    Log.e("ProactiveDashboard", "Failed to start first permission intent: ${e.message}")
                                 }
                             }
+                            
                             // Also request POST_NOTIFICATIONS runtime permission (Android 13+)
-                            // This is a runtime permission, not a system settings intent,
-                            // so it must be requested via the ActivityResultLauncher
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 val hasPostPermission = ContextCompat.checkSelfPermission(
                                     context,
@@ -294,6 +298,9 @@ fun ProactiveStatusDashboard(
                                     }
                                 }
                             }
+                        },
+                        onDisableClick = {
+                            viewModel.disableAllProtections()
                         }
                     )
                 }
@@ -508,43 +515,81 @@ private fun ProtectionSummaryCard(
 }
 
 /**
- * Quick Enable All button.
+ * Bulk action buttons (Enable All / Disable All).
  */
 @Composable
-private fun QuickEnableAllButton(
-    enabled: Boolean,
+private fun BulkActionButtons(
+    enableEnabled: Boolean,
+    disableEnabled: Boolean,
     inProgress: Boolean,
-    onClick: () -> Unit
+    onEnableClick: () -> Unit,
+    onDisableClick: () -> Unit
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled && !inProgress,
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary
-        )
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (inProgress) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
-                color = MaterialTheme.colorScheme.onPrimary,
-                strokeWidth = 2.dp
+        // Enable All Button
+        Button(
+            onClick = onEnableClick,
+            enabled = enableEnabled && !inProgress,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Text("Enabling all protections...")
-        } else {
+        ) {
+            if (inProgress) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    "Enable All",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        // Disable All Button
+        OutlinedButton(
+            onClick = onDisableClick,
+            enabled = disableEnabled && !inProgress,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.error
+            ),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp, 
+                if (disableEnabled) MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+                else MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
+            )
+        ) {
             Icon(
-                imageVector = Icons.Default.PlayArrow,
+                imageVector = Icons.Default.Stop,
                 contentDescription = null,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
-                "Enable All Protections",
-                style = MaterialTheme.typography.titleSmall,
+                "Disable All",
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold
             )
         }

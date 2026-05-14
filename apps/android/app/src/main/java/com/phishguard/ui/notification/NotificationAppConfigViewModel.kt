@@ -185,7 +185,7 @@ class NotificationAppConfigViewModel(
                     NotificationAppConfig(
                         packageName = packageName,
                         appDisplayName = appName,
-                        scanningEnabled = isRecommended || !isSystemApp,
+                        scanningEnabled = true,
                         warningNotificationsEnabled = true,
                         blockBeforeOpenEnabled = true,
                         isRecommended = isRecommended,
