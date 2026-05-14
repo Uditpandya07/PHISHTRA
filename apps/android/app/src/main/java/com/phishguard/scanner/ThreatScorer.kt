@@ -155,7 +155,6 @@ enum class ReputationTier(
          */
         fun fromScore(score: Int): ReputationTier {
             return when {
-                score == 0 -> TRUSTED
                 score <= LOW_RISK_THRESHOLD -> LOW_RISK
                 score <= MEDIUM_RISK_THRESHOLD -> MEDIUM_RISK
                 score <= HIGH_RISK_THRESHOLD -> HIGH_RISK
@@ -1704,8 +1703,12 @@ class ThreatScorer(
             return ReputationAction.WARN_WITH_DISMISS
         }
 
-        // Low score allows
-        return ReputationAction.ALLOW_ALWAYS
+        // Low score only allows if it's explicitly TRUSTED, otherwise NONE (scan required)
+        return if (tier == ReputationTier.TRUSTED) {
+            ReputationAction.ALLOW_ALWAYS
+        } else {
+            ReputationAction.NONE
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────
