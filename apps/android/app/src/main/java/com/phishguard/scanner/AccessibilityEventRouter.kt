@@ -48,7 +48,8 @@ class AccessibilityEventRouter(
 
     private fun isPositionalEvent(event: AccessibilityEvent): Boolean {
         return event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED ||
-               event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+               event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+               event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
     }
 
     private fun isScanningEvent(event: AccessibilityEvent): Boolean {
