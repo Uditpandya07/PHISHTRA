@@ -17,21 +17,21 @@ object StreamingUrlParser {
 
         while (i < length) {
             // Find start of a URL
-            if (i + 7 <= length && text.substring(i, i + 7).equals("http://", ignoreCase = true)) {
+            if (i + 7 <= length && text.regionMatches(i, "http://", 0, 7, ignoreCase = true)) {
                 val start = i
                 i += 7
                 while (i < length && !text[i].isWhitespace() && text[i] != '<' && text[i] != '>' && text[i] != '"') {
                     i++
                 }
                 urls.add(text.substring(start, i))
-            } else if (i + 8 <= length && text.substring(i, i + 8).equals("https://", ignoreCase = true)) {
+            } else if (i + 8 <= length && text.regionMatches(i, "https://", 0, 8, ignoreCase = true)) {
                 val start = i
                 i += 8
                 while (i < length && !text[i].isWhitespace() && text[i] != '<' && text[i] != '>' && text[i] != '"') {
                     i++
                 }
                 urls.add(text.substring(start, i))
-            } else if (i + 4 <= length && text.substring(i, i + 4).equals("www.", ignoreCase = true)) {
+            } else if (i + 4 <= length && text.regionMatches(i, "www.", 0, 4, ignoreCase = true)) {
                 val start = i
                 i += 4
                 while (i < length && !text[i].isWhitespace() && text[i] != '<' && text[i] != '>' && text[i] != '"') {

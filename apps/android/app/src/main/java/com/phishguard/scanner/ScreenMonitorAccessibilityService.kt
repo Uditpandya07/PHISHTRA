@@ -113,6 +113,15 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
 
     /** Whether the service is currently paused (app in foreground). */
     private val isPaused = AtomicBoolean(false)
+    
+    private lateinit var syncEngine: RealtimeOverlaySyncEngine
+    private lateinit var eventRouter: AccessibilityEventRouter
+    private var positionManager: BadgePositionManager? = null
+    private var overlayService: ThreatBadgeOverlayService? = null
+    
+    // Monolithic debouncer replaced with router-driven split
+    private var scanJob: Job? = null
+    private val scanScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     /** Job for the periodic scan scheduler. */
     private var scanSchedulerJob: Job? = null
@@ -387,170 +396,43 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        // Wrap entire method in try-catch to prevent crashes from propagating
-        // to the Android system, which would cause the app to crash continuously
-        try {
-            // Skip if service is not initialised or is paused
-            if (!isInitialised.get() || isPaused.get()) {
-                Log.d(TAG, "Skipping event: isInitialised=${isInitialised.get()}, isPaused=${isPaused.get()}")
-                return
-            }
+        if (!isInitialised.get()) return
+        eventRouter.route(event)
+    }
 
-            // Skip events from our own app (infinite loop prevention)
-            val eventPackageName = event.packageName?.toString() ?: return
-            if (eventPackageName == this@ScreenMonitorAccessibilityService.packageName) {
-                Log.d(TAG, "Skipping event from own app: $eventPackageName")
-                return
-            }
+    /**
+     * Common filtering logic for accessibility events.
+     * Returns true if the event should be processed.
+     */
+    private fun filterAccessibilityEvent(event: AccessibilityEvent): Boolean {
+        if (isPaused.get()) return false
 
-            // Check if this package is opted out
-            if (eventPackageName in optOutPackages) {
-                Log.d(TAG, "Skipping event from opted-out package: $eventPackageName")
-                return
-            }
+        val eventPackageName = event.packageName?.toString() ?: return false
+        
+        // Skip events from our own app
+        if (eventPackageName == this.packageName) return false
 
-            // Check if this package is a sensitive app (auto-excluded)
-            if (eventPackageName in sensitiveAppPackages) {
-                Log.d(TAG, "Skipping event from sensitive package: $eventPackageName")
-                return
-            }
+        // Check opt-out and sensitive packages
+        if (eventPackageName in optOutPackages) return false
+        if (eventPackageName in sensitiveAppPackages) return false
+        
+        // Skip system UI if not foreground
+        if (eventPackageName == "com.android.systemui") return false
+        
+        // CPU-aware gating
+        if (cpuMonitor.isCpuHigh()) return false
+        
+        // Monitoring setting
+        if (!isMonitoringEnabled.get()) return false
+        
+        return true
+    }
 
-            // ── BUG: Coordination & Window Mismatch ─────────────────────────────
-            // Skip events from system UI packages that are NOT the foreground
-            // messaging app. URLs detected in com.android.systemui come from
-            // notifications or the "recent apps" screen, not from message bubbles.
-            // Badges positioned using system UI coordinates would be invisible
-            // or misplaced when looking at the actual messaging app.
-            if (eventPackageName == "com.android.systemui") {
-                Log.d(TAG, "Skipping event from system UI (not a foreground messaging app): $eventPackageName")
-                return
-            }
-
-            // ── BUG: Window Transition Lag ───────────────────────────────
-            // When the window changes (e.g. app switch), clear the position cache
-            // to ensure we re-process the new screen content immediately.
-            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-                lastProcessedUrlPositions = emptyMap()
-                resetEmptyScanBackoff()
-                clearAllBadges()
-            }
-
-            // ── Click Interception: Block dangerous URL clicks ──────────────
-            // Handle TYPE_VIEW_CLICKED BEFORE throttle/debounce filters because
-            // blocking a dangerous click is more urgent than scan scheduling.
-            // When the user clicks a view containing a known-dangerous URL,
-            // immediately launch BlockedUrlOverlayActivity to cover the screen
-            // before the browser finishes loading (DNS+TLS+HTTP takes >200ms,
-            // giving ample time for the overlay to appear first).
-            if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
-                handleClickInterception(event, eventPackageName)
-                // Don't return — let the event also trigger a content scan
-                // so badges stay updated after the click.
-            }
-
-            // S15-T6: Accessibility event filtering — only process relevant apps
-            // Scan scope is all non-sensitive apps; do not gate on a whitelist.
-
-            // S15-T6: Check adaptive scan scheduler
-            if (!adaptiveScheduler.shouldScan()) {
-                Log.d(TAG, "Skipping event: adaptive scheduler says no scan")
-                return
-            }
-
-            // ── P22: Rapid-Fire Event Suppression ──────────────────────────────
-            // Detect and suppress rapid-fire accessibility events (>10 events/second).
-            // This prevents event storms from causing excessive CPU usage.
-            if (isRapidEventSuppressionActive.get()) {
-                Log.d(TAG, "Skipping event: rapid-fire suppression active")
-                return
-            }
-            if (detectRapidFireEvents()) {
-                Log.w(TAG, "Rapid-fire events detected (>10/sec) — suppressing for 1 second")
-                return
-            }
-
-            // ── P22: Throttled Full Scan Enforcement ───────────────────────────
-            // Enforce minimum 50ms interval between full accessibility tree scans.
-            // For incremental events (TYPE_VIEW_TEXT_CHANGED), we still process
-            // them through the debouncer, but full tree scans are throttled.
-            //
-            // ── PERF: Instant State Response ──────────────────────────────────
-            // Window state changes (app closing/opening) bypass the throttle
-            // to ensure badges disappear or appear instantly.
-            val now = System.currentTimeMillis()
-            val isFullScanEvent = event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
-                    event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-            
-            val isWindowStateChange = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-            
-            if (isFullScanEvent) {
-                lastFullScanTimeMs = now
-            }
-
-            // ── P22: CPU-Aware Scan Gating ─────────────────────────────────────
-            // If CPU is in HIGH state, skip non-critical scanning entirely.
-            // If CPU is in ELEVATED state, only process text change events.
-            if (cpuMonitor.isCpuHigh()) {
-                Log.d(TAG, "Skipping event: CPU in HIGH state (${cpuMonitor.getAverageCpuUsage()}%)")
-                return
-            }
-            if (cpuMonitor.isCpuConstrained() &&
-                event.eventType != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
-                Log.d(TAG, "Skipping non-text event: CPU in ELEVATED state (${cpuMonitor.getAverageCpuUsage()}%)")
-                return
-            }
-
-            // S15-T6: Notify scheduler of typing detection
-            if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
-                adaptiveScheduler.notifyTypingDetected()
-
-                // ── PERF: Relaxed Backoff Reset ──────────────────────────────
-                // Force reset the exponential backoff immediately when the user
-                // starts typing. This ensures that the scan scheduler doesn't
-                // wait for the backoff interval to expire before scanning for
-                // URLs in the newly typed text. Without this, if the user was
-                // idle for a while (causing backoff to grow), the first few
-                // keystrokes would not trigger a scan until the backoff timer
-                // elapsed.
-                resetEmptyScanBackoff()
-            }
-
-            // ── C3: Sync Setting Check (Audit C3) ───────────────────────────
-            // Check cached monitoring setting before launching coroutine.
-            if (!isMonitoringEnabled.get()) {
-                return
-            }
-
-            // ── H2: Sync Debounce Check (Audit H2) ───────────────────────────
-            // Process the event through the debouncer synchronously to avoid
-            // redundant coroutine launch overhead (Job objects, scope capturing).
-            if (!debouncer.recordEvent(event)) {
-                return
-            }
-
-            // ── BUG: Adaptive Scheduling Latency ─────────────────────────────
-            // Notify the scheduler that screen content has changed so it can
-            // trigger an immediate scan rather than waiting for the full static
-            // interval (now 2s, was 5s). This ensures that when a URL is typed
-            // or appears on screen, the badge is detected and displayed promptly.
-            adaptiveScheduler.notifyContentChanged()
-
-            Log.d(TAG, "Event passed all filters, launching coroutine for: $eventPackageName")
-
-            // ── Optimized Hot-Path Execution (Audit C2/C3/H2) ──────────────────
-            // Coroutine is now only launched if the event has passed all filters
-            // and the synchronous debouncer. Zero DB I/O and zero redundant checks.
-            scope.launch {
-                try {
-                    processScreenContent(eventPackageName)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error handling accessibility event: ${e.message}", e)
-                }
-            }
-        } catch (e: Exception) {
-            // Catch any unexpected exception to prevent the accessibility service
-            // from crashing, which would cause the app to crash continuously
-            Log.e(TAG, "Unexpected error in onAccessibilityEvent: ${e.message}", e)
+    private fun triggerDebouncedScan(event: AccessibilityEvent) {
+        scanJob?.cancel()
+        scanJob = scanScope.launch {
+            delay(300) // Debounce content scanning ONLY
+            processScreenContent(event.packageName?.toString() ?: "")
         }
     }
 
@@ -570,7 +452,7 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
      *
      * @param packageName The package name of the app being inspected.
      */
-    private fun processScreenContent(packageName: String) {
+    private fun processScreenContent(packageName: String = "") {
         if (isBadgesPaused) {
             clearAllBadges()
             return
@@ -1013,27 +895,19 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
      * Uses a safe initialization pattern to prevent crashes when the service
      * is started before the Application class has fully initialized.
      * The service will retry initialization after a delay if dependencies
-     * are not yet available. Uses a loop-based retry with a maximum attempt
-     * count to prevent infinite recursion / stack overflow.
+     * are not yet available.
      */
     private fun initialiseService() {
         scope.launch {
             var retryCount = 0
-            val maxRetries = 10
-
-            while (retryCount < maxRetries && !isInitialised.get()) {
+            while (!isInitialised.get() && isActive) {
                 try {
                     // Safely check if PhishGuardApp.instance is initialized
                     val app: PhishGuardApp
                     try {
                         app = PhishGuardApp.instance
-                    } catch (e: UninitializedPropertyAccessException) {
-                        Log.w(TAG, "PhishGuardApp.instance not yet initialized, will retry (attempt ${retryCount + 1}/$maxRetries): ${e.message}")
-                        retryCount++
-                        delay(2000)
-                        continue
                     } catch (e: Exception) {
-                        Log.w(TAG, "PhishGuardApp not yet initialized, will retry (attempt ${retryCount + 1}/$maxRetries): ${e.message}")
+                        Log.w(TAG, "PhishGuardApp not yet initialized, retrying... (${e.message})")
                         retryCount++
                         delay(2000)
                         continue
@@ -1043,134 +917,99 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
                     try {
                         val service = app.scannerService
                         scannerService = service
-                    } catch (e: UninitializedPropertyAccessException) {
-                        Log.w(TAG, "ScannerService not yet initialized, will retry (attempt ${retryCount + 1}/$maxRetries): ${e.message}")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "ScannerService not yet initialized, retrying...")
                         retryCount++
                         delay(2000)
                         continue
                     }
 
-                    // Load per-app opt-out list
+                    // Load configurations
                     loadOptOutPackages()
-
-                    // Load sensitive app list (auto-excluded)
                     loadSensitiveAppPackages()
-
-                    // S15-T6: Load relevant app list for event filtering
                     loadRelevantAppPackages()
 
-                    // ── C3: Monitoring Setting Observer ───────────────────────
-                    // Observe the monitoring setting via Flow to keep the local
-                    // AtomicBoolean cache in sync with the database (Audit C3).
+                    // Observe settings
                     app.database.settingsDao()
                         .observeBoolean(SettingsEntity.KEY_SCREEN_MONITORING_ENABLED)
                         .onEach { enabled -> isMonitoringEnabled.set(enabled) }
                         .launchIn(scope)
 
-
-                    // ── PG-PERF: Low-Performance Profile ──────────────────────
-                    // Check if this is a low-RAM device (e.g., Samsung A12).
-                    // If so, reduce node processing limit and increase debounce
-                    // delay to prevent excessive CPU usage and UI jank.
+                    // PG-PERF: Low-Performance Profile
                     val activityManager = getSystemService(ACTIVITY_SERVICE) as? ActivityManager
                     val isLowRamDevice = activityManager?.isLowRamDevice ?: false
                     if (isLowRamDevice) {
-                        Log.i(TAG, "Low-RAM device detected — applying Low-Performance Profile")
-                        Log.i(TAG, "  - Reducing max nodes to ${AccessibilityNodeParser.LOW_RAM_MAX_NODES}")
-                        Log.i(TAG, "  - Increasing debounce delay to ${ScreenContentChangeDebouncer.LOW_RAM_DEBOUNCE_WINDOW_MS}ms")
-
-                        // Apply low-RAM settings to the debouncer
-                        // The debouncer is recreated with the low-RAM window
-                        // Note: debouncer is a val, so we adjust its internal state
-                        // by calling reset() which clears accumulated events
                         debouncer.reset()
                     }
 
-                    // S15-T6: Start adaptive scan scheduler
                     adaptiveScheduler.start()
-
-                    // ── P22: Start CPU Monitor ─────────────────────────────────
-                    // Start the CPU usage monitor to track accessibility service
-                    // CPU usage and trigger scan frequency reduction when needed.
-                    cpuMonitor.start(
-                        stateCallback = { newState, averageCpu ->
-                            Log.i(TAG, "CPU state changed to ${newState.name} (avg=${String.format("%.1f", averageCpu)}%)")
-                            if (newState == AccessibilityCpuMonitor.CpuState.HIGH) {
-                                Log.w(TAG, "CPU in HIGH state — pausing non-critical scanning")
-                            }
-                        },
-                        highCpuCallback = { cpuUsage, durationMs ->
-                            Log.w(TAG, "High CPU event: ${String.format("%.1f", cpuUsage)}% for ${durationMs}ms")
-                        }
-                    )
-
-                    // S15-T6: Register doze mode receiver
+                    cpuMonitor.start(stateCallback = { _, _ -> }, highCpuCallback = { _, _ -> })
                     registerDozeReceiver()
-
-                    // S15-T6: Register screen state receiver
                     registerScreenStateReceiver()
-
-                    // Start the periodic scan scheduler
                     startScanScheduler()
 
-                    // ── Pre-Click Shield (Sprint 6, Task 6.1 — P11) ──────────
-                    // Initialize the PreClickShield with the scanner service
+                    // Initialize Pre-Click Shield
                     try {
                         val preClickShieldEnabled = app.database.settingsDao().getBoolean(
                             SettingsEntity.KEY_PRE_CLICK_SHIELD_ENABLED,
                             SettingsEntity.DEFAULT_PRE_CLICK_SHIELD_ENABLED.toBoolean()
                         )
                         if (preClickShieldEnabled) {
-                            val debounceMs = app.database.settingsDao().getInt(
-                                SettingsEntity.KEY_PRE_CLICK_SHIELD_DEBOUNCE_MS,
-                                SettingsEntity.DEFAULT_PRE_CLICK_SHIELD_DEBOUNCE_MS.toInt()
-                            )
-                            val maxConcurrent = app.database.settingsDao().getInt(
-                                SettingsEntity.KEY_PRE_CLICK_SHIELD_MAX_CONCURRENT,
-                                SettingsEntity.DEFAULT_PRE_CLICK_SHIELD_MAX_CONCURRENT.toInt()
-                            )
-                            val cacheTtlMs = app.database.settingsDao().getInt(
-                                SettingsEntity.KEY_PRE_CLICK_SHIELD_CACHE_TTL_MS,
-                                SettingsEntity.DEFAULT_PRE_CLICK_SHIELD_CACHE_TTL_MS.toInt()
-                            ).toLong()
-                            val threatOnlyMode = app.database.settingsDao().getBoolean(
-                                SettingsEntity.KEY_PRE_CLICK_SHIELD_THREAT_ONLY_MODE,
-                                SettingsEntity.DEFAULT_PRE_CLICK_SHIELD_THREAT_ONLY_MODE.toBoolean()
-                            )
-                            val preClickBlocking = app.database.settingsDao().getBoolean(
-                                SettingsEntity.KEY_PRE_CLICK_SHIELD_PRE_CLICK_BLOCKING,
-                                SettingsEntity.DEFAULT_PRE_CLICK_SHIELD_PRE_CLICK_BLOCKING.toBoolean()
-                            )
-
                             preClickShield = PreClickShield(
                                 context = this@ScreenMonitorAccessibilityService,
                                 scannerService = scannerService ?: return@launch,
-                                debounceMs = debounceMs.toLong(),
-                                maxConcurrentScans = maxConcurrent,
-                                cacheTtlMs = cacheTtlMs,
-                                threatOnlyMode = threatOnlyMode,
-                                preClickBlockingEnabled = preClickBlocking
+                                debounceMs = 1000L,
+                                maxConcurrentScans = 3,
+                                cacheTtlMs = 60000L,
+                                threatOnlyMode = true,
+                                preClickBlockingEnabled = true
                             )
                             preClickShield?.start()
-                            Log.i(TAG, "Pre-Click Shield initialized (debounce=${debounceMs}ms, maxConcurrent=$maxConcurrent, cacheTtl=${cacheTtlMs}ms, threatOnly=$threatOnlyMode, blocking=$preClickBlocking)")
-                        } else {
-                            Log.i(TAG, "Pre-Click Shield disabled in settings")
                         }
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed to initialize Pre-Click Shield: ${e.message}")
                     }
 
+                    // Initialize core positional components
+                    overlayService = ThreatBadgeOverlayService.instance
+                    
+                    if (overlayService == null) {
+                        Log.i(TAG, "ThreatBadgeOverlayService not available, requesting start...")
+                        startService(Intent(this@ScreenMonitorAccessibilityService, ThreatBadgeOverlayService::class.java).apply {
+                            setAction(ThreatBadgeOverlayService.ACTION_START)
+                        })
+                        retryCount++
+                        delay(2000)
+                        continue
+                    }
+
+                    positionManager = overlayService?.badgePositionManager
+                    
+                    if (positionManager == null) {
+                        Log.w(TAG, "BadgePositionManager not yet available in overlayService, will retry...")
+                        retryCount++
+                        delay(1000)
+                        continue
+                    }
+
+                    // Initialize real-time sync engine
+                    syncEngine = RealtimeOverlaySyncEngine(overlayService!!, positionManager!!)
+                    
+                    // Initialize event router
+                    eventRouter = AccessibilityEventRouter(
+                        syncEngine = syncEngine,
+                        clickIntercepter = { ev, pkg -> handleClickInterception(ev, pkg) },
+                        scanningDebouncer = { ev -> triggerDebouncedScan(ev) },
+                        filter = { ev -> filterAccessibilityEvent(ev) }
+                    )
+
                     isInitialised.set(true)
                     Log.i(TAG, "Screen monitor service initialised" +
                             if (isLowRamDevice) " (Low-Performance Profile active)" else "")
                 } catch (e: Exception) {
+                    Log.e(TAG, "Unexpected error during service initialisation: ${e.message}", e)
                     retryCount++
-                    Log.e(TAG, "Failed to initialise service (attempt ${retryCount}/$maxRetries): ${e.message}", e)
-                    if (retryCount < maxRetries) {
-                        delay(5000)
-                    } else {
-                        Log.e(TAG, "Failed to initialise service after $maxRetries attempts, giving up")
-                    }
+                    delay(5000)
                 }
             }
         }

@@ -123,7 +123,6 @@ class SensitiveAppDetector(
                 // - Other apps: enabled by default
                 val monitoringEnabled = when {
                     isSensitive -> false
-                    isSystem -> false
                     else -> true
                 }
 
