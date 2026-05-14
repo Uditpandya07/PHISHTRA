@@ -561,92 +561,84 @@ class ThreatBadgeOverlayService : Service() {
      * Start the overlay window.
      */
     private fun startOverlay() {
-        if (overlayView != null) {
-            if (BuildConfig.DEBUG) {
-                Log.d(TAG, "Overlay view already exists — skipping creation")
-            }
-            return
-        }
-
+        if (overlayView != null) return
+        
         // Get screen dimensions if not already set
         if (screenWidth <= 0 || screenHeight <= 0) {
             val displayMetrics = resources.displayMetrics
             screenWidth = displayMetrics.widthPixels
             screenHeight = displayMetrics.heightPixels
         }
-
-        // Update screen dimensions on the existing manager
         badgePositionManager?.setScreenDimensions(screenWidth, screenHeight)
 
-        // Initialize threat summary popup
-        threatSummaryPopup = ThreatSummaryPopup(
-            context = this,
-            badgeRenderer = badgeRenderer!!,
-            onDismiss = {
-                // Popup dismissed — continue rendering badges
-            },
-            onViewDetails = {
-                // Open ResultScreen — will be handled by the activity
-                val intent = packageManager.getLaunchIntentForPackage(packageName)
-                if (intent != null) {
-                    intent.putExtra("open_result", true)
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivity(intent)
-                }
-            },
-            onAllowDomain = {
-                // Allow domain — will be handled by the activity
-                val intent = packageManager.getLaunchIntentForPackage(packageName)
-                if (intent != null) {
-                    intent.putExtra("allow_domain", true)
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivity(intent)
-                }
-            }
-        )
-
-        // Create the overlay view
-        overlayView = OverlayView(this).apply {
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        if (!hasOverlayPermission()) {
+            Log.e(TAG, "Cannot start overlay: SYSTEM_ALERT_WINDOW permission not granted")
+            return
         }
 
-        // Add the overlay to WindowManager
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            } else {
-                @Suppress("DEPRECATION")
-                WindowManager.LayoutParams.TYPE_PHONE
-            },
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                    WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = 0
-            y = 0
-            // Start with 0x0 and NOT_TOUCHABLE if no badges (S18-T5 fix)
-            width = 0
-            height = 0
-            flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        // Initialize threat summary popup (if needed)
+        if (threatSummaryPopup == null) {
+            threatSummaryPopup = ThreatSummaryPopup(
+                context = this,
+                badgeRenderer = badgeRenderer!!,
+                onDismiss = { },
+                onViewDetails = {
+                    val intent = packageManager.getLaunchIntentForPackage(packageName)
+                    if (intent != null) {
+                        intent.putExtra("open_result", true)
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                    }
+                },
+                onAllowDomain = {
+                    val intent = packageManager.getLaunchIntentForPackage(packageName)
+                    if (intent != null) {
+                        intent.putExtra("allow_domain", true)
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                    }
+                }
+            )
         }
 
         try {
+            // Create the overlay view
+            overlayView = OverlayView(this).apply {
+                setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            }
+
+            // Add the overlay to WindowManager
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WindowManager.LayoutParams.TYPE_PHONE
+                },
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = 0
+                y = 0
+                width = 0
+                height = 0
+                flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            }
+
             windowManager.addView(overlayView, params)
             isRunning = true
 
             // Start refresh loop
             Choreographer.getInstance().postFrameCallback(frameCallback)
 
-            if (BuildConfig.DEBUG) {
-                Log.d(TAG, "Overlay started on ${screenWidth}x${screenHeight} " +
-                        "with badgeSize=${badgePositionManager?.badgeSize}px (density=$displayDensity)")
-            }
+            Log.i(TAG, "Overlay started successfully on ${screenWidth}x${screenHeight}")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to add overlay view: ${e.message}", e)
             overlayView = null
