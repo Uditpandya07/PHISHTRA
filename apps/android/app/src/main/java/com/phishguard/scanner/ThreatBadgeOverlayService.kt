@@ -479,8 +479,11 @@ class ThreatBadgeOverlayService : Service() {
      * app's message bubble coordinates.
      */
     private fun handleBatchUpdate(intent: Intent) {
-        // Auto-start overlay if not already running
-        if (badgePositionManager == null) {
+        // Auto-start overlay if not already running (S18-T5 regression fix)
+        if (!isRunning || overlayView == null) {
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Auto-starting overlay from batch update")
+            }
             updateScreenDimensions(intent)
             startOverlay()
         }
