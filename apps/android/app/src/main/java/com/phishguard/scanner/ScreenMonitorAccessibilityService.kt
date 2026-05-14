@@ -942,11 +942,6 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
                         debouncer.reset()
                     }
 
-                    adaptiveScheduler.start()
-                    cpuMonitor.start(stateCallback = { _, _ -> }, highCpuCallback = { _, _ -> })
-                    registerDozeReceiver()
-                    registerScreenStateReceiver()
-                    startScanScheduler()
 
                     // Initialize Pre-Click Shield
                     try {
@@ -1003,8 +998,16 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
                         filter = { ev -> filterAccessibilityEvent(ev) }
                     )
 
+                    // ── Task 18.7: Finalize Initialization ─────────────────────
+                    // Start components only AFTER all dependencies are confirmed
+                    adaptiveScheduler.start()
+                    cpuMonitor.start(stateCallback = { _, _ -> }, highCpuCallback = { _, _ -> })
+                    registerDozeReceiver()
+                    registerScreenStateReceiver()
+                    startScanScheduler()
+
                     isInitialised.set(true)
-                    Log.i(TAG, "Screen monitor service initialised" +
+                    Log.i(TAG, "Screen monitor service initialised successfully" +
                             if (isLowRamDevice) " (Low-Performance Profile active)" else "")
                 } catch (e: Exception) {
                     Log.e(TAG, "Unexpected error during service initialisation: ${e.message}", e)
