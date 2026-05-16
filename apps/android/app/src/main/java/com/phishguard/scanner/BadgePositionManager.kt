@@ -268,32 +268,8 @@ class BadgePositionManager(
         return updated
     }
 
-    /**
-     * Synchronize all badges by refreshing their node references and updating positions.
-     * This is the "hot path" for real-time overlay synchronization.
-     */
-    fun synchronizeAllBadges() {
-        val now = System.currentTimeMillis()
-        val tempRect = Rect()
-        
-        for (badge in activeBadges.values) {
-            val node = badge.nodeReference ?: continue
-            if (!node.refresh()) continue
-            
-            node.getBoundsInScreen(tempRect)
-            if (tempRect != badge.urlBounds) {
-                val newBadgeBounds = calculateBadgePosition(tempRect)
-                val updated = badge.copy(
-                    badgeBounds = newBadgeBounds,
-                    urlBounds = Rect(tempRect),
-                    isVisible = isWithinViewport(newBadgeBounds),
-                    lastUpdatedMs = now
-                )
-                updated.nodeReference = node
-                activeBadges[badge.positionId] = updated
-            }
-        }
-    }
+    // Removed synchronizeAllBadges() - now handled by RealtimeOverlaySyncEngine
+    // to enforce one-way data flow and avoid binder overhead in the renderer.
 
     /**
      * Remove a badge by its position ID.
@@ -442,6 +418,13 @@ class BadgePositionManager(
 
     /**
      * Get all currently active badges.
+     *
+     * @return Collection of all BadgeState (no allocation).
+     */
+    fun getActiveBadgesValues(): Collection<BadgeState> = activeBadges.values
+
+    /**
+     * Get all currently active badges (allocates list).
      *
      * @return List of all BadgeState.
      */
