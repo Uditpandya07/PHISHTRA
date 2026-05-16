@@ -103,6 +103,10 @@ class ThreatBadgeOverlayService : Service() {
         /** Intent action for batched badge update (replaces N+1 startService calls). */
         const val ACTION_BATCH_UPDATE = "com.phishguard.action.BATCH_UPDATE_BADGES"
 
+        /** Intent action for heartbeat to keep service alive. */
+        const val ACTION_HEARTBEAT = "com.phishguard.action.HEARTBEAT"
+
+
         /** Extra key for URL string. */
         const val EXTRA_URL = "url"
 
@@ -190,50 +194,86 @@ class ThreatBadgeOverlayService : Service() {
     /** Canvas badge renderer for drawing badges. */
     private var badgeRenderer: CanvasBadgeRenderer? = null
 
-    /** Threat summary popup for badge tap handling. */
+    /**
+     * Threat summary popup for badge tap handling.
+     */
     private var threatSummaryPopup: ThreatSummaryPopup? = null
 
-    /** Choreographer frame callback for continuous rendering. */
-    private val frameCallback = object : Choreographer.FrameCallback {
-        override fun doFrame(frameTimeNanos: Long) {
-            val manager = badgePositionManager
-            if (manager == null || !manager.hasActiveBadges()) {
-                return
-            }
-            overlayView?.invalidate()
-            updateOverlayState() // Ensure window flags match current state
-            Choreographer.getInstance().postFrameCallback(this)
-        }
-    }
+    private var windowOffsetX = 0
+    private var windowOffsetY = 0
 
     /**
-     * Updates the overlay window's visibility and touchability flags
-     * based on whether there are active badges to display.
+     * Updates the overlay window's visibility, size, and touchability flags
+     * based on whether there are active badges or popups to display.
      */
     private fun updateOverlayState() {
         val view = overlayView ?: return
         val manager = badgePositionManager ?: return
+        val popup = threatSummaryPopup
         
         val hasBadges = manager.hasActiveBadges()
         val params = view.layoutParams as? WindowManager.LayoutParams ?: return
         
         var changed = false
         
-        // If no badges, make window non-touchable and minimal size
-        if (!hasBadges && !threatSummaryPopup!!.isVisible) {
+        if (popup?.isVisible == true) {
+            windowOffsetX = 0
+            windowOffsetY = 0
+            if (params.width != WindowManager.LayoutParams.MATCH_PARENT || params.height != WindowManager.LayoutParams.MATCH_PARENT || params.x != 0 || params.y != 0) {
+                params.x = 0
+                params.y = 0
+                params.width = WindowManager.LayoutParams.MATCH_PARENT
+                params.height = WindowManager.LayoutParams.MATCH_PARENT
+                params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+                changed = true
+            }
+        } else if (hasBadges) {
+            val activeBadges = manager.getActiveBadgesValues()
+            var minX = Int.MAX_VALUE
+            var minY = Int.MAX_VALUE
+            var maxX = Int.MIN_VALUE
+            var maxY = Int.MIN_VALUE
+            
+            for (badge in activeBadges) {
+                if (!badge.isVisible) continue
+                if (threatOnlyMode && badge.riskLevel !in BadgePositionManager.THREAT_RISK_LEVELS) continue
+                val b = badge.badgeBounds
+                if (b.left < minX) minX = b.left
+                if (b.top < minY) minY = b.top
+                if (b.right > maxX) maxX = b.right
+                if (b.bottom > maxY) maxY = b.bottom
+            }
+            
+            if (minX <= maxX && minY <= maxY) {
+                val newWidth = maxX - minX
+                val newHeight = maxY - minY
+                windowOffsetX = minX
+                windowOffsetY = minY
+                if (params.x != minX || params.y != minY || params.width != newWidth || params.height != newHeight) {
+                    params.x = minX
+                    params.y = minY
+                    params.width = newWidth
+                    params.height = newHeight
+                    params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+                    changed = true
+                }
+            } else {
+                windowOffsetX = 0
+                windowOffsetY = 0
+                if (params.width != 0 || params.height != 0) {
+                    params.width = 0
+                    params.height = 0
+                    params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                    changed = true
+                }
+            }
+        } else {
+            windowOffsetX = 0
+            windowOffsetY = 0
             if (params.width != 0 || params.height != 0) {
                 params.width = 0
                 params.height = 0
                 params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                changed = true
-            }
-        } else {
-            // Badges or popup present, make window full-screen and touchable
-            if (params.width != WindowManager.LayoutParams.MATCH_PARENT || 
-                params.height != WindowManager.LayoutParams.MATCH_PARENT) {
-                params.width = WindowManager.LayoutParams.MATCH_PARENT
-                params.height = WindowManager.LayoutParams.MATCH_PARENT
-                params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
                 changed = true
             }
         }
@@ -248,11 +288,13 @@ class ThreatBadgeOverlayService : Service() {
     }
 
     /** Expose invalidate to RealtimeOverlaySyncEngine. */
-    fun invalidateOverlay() {
-        overlayView?.invalidate()
-        if (isRunning && badgePositionManager?.hasActiveBadges() == true) {
-            Choreographer.getInstance().postFrameCallback(frameCallback)
+    fun invalidateOverlay(dirtyRegion: Rect? = null) {
+        if (dirtyRegion != null && !dirtyRegion.isEmpty) {
+            overlayView?.invalidate(dirtyRegion)
+        } else {
+            overlayView?.invalidate()
         }
+        updateOverlayState()
     }
 
     /** Whether the service is currently running. */
@@ -306,6 +348,10 @@ class ThreatBadgeOverlayService : Service() {
             when (intent.action) {
                 ACTION_START -> handleStart(intent)
                 ACTION_STOP -> handleStop()
+                ACTION_HEARTBEAT -> {
+                    // Issue 9: Aggressive heartbeat to keep service alive on aggressive OEMs
+                    if (BuildConfig.DEBUG) Log.d(TAG, "Heartbeat received")
+                }
                 ACTION_UPDATE_POSITIONS -> handleUpdatePositions(intent)
                 ACTION_UPDATE_RISK -> handleUpdateRisk(intent)
                 ACTION_REMOVE_URL -> handleRemoveUrl(intent)
@@ -313,6 +359,7 @@ class ThreatBadgeOverlayService : Service() {
                 ACTION_CLEAR_ALL -> handleClearAll()
                 ACTION_SET_THREAT_ONLY -> handleSetThreatOnly(intent)
                 ACTION_BATCH_UPDATE -> handleBatchUpdate(intent)
+
             }
         } catch (e: Exception) {
             Log.e(TAG, "Unhandled exception in onStartCommand: ${e.message}", e)
@@ -395,8 +442,7 @@ class ThreatBadgeOverlayService : Service() {
             riskLevel = BadgePositionManager.RISK_PENDING
         )
         
-        // Ensure overlay is visible/touchable now that we have a badge
-        updateOverlayState()
+        invalidateOverlay()
     }
 
     /**
@@ -422,6 +468,7 @@ class ThreatBadgeOverlayService : Service() {
             ) {
                 manager.removeBadge(positionId)
             }
+            invalidateOverlay()
         }
     }
 
@@ -432,6 +479,7 @@ class ThreatBadgeOverlayService : Service() {
         val manager = badgePositionManager ?: return
         val url = intent.getStringExtra(EXTRA_URL) ?: return
         manager.removeBadgesForUrl(url)
+        invalidateOverlay()
     }
 
     /**
@@ -441,13 +489,15 @@ class ThreatBadgeOverlayService : Service() {
         val manager = badgePositionManager ?: return
         val sourcePackage = intent.getStringExtra(EXTRA_PACKAGE) ?: return
         manager.removeBadgesForApp(sourcePackage)
+        invalidateOverlay()
     }
 
     /**
      * Handle the CLEAR_ALL action.
      */
-    private fun handleClearAll() {
+    fun handleClearAll() {
         badgePositionManager?.clearAll()
+        invalidateOverlay()
     }
 
     /**
@@ -459,6 +509,7 @@ class ThreatBadgeOverlayService : Service() {
         // If enabling threat-only mode, remove safe badges
         if (threatOnlyMode) {
             badgePositionManager?.removeSafeBadges()
+            invalidateOverlay()
         }
     }
 
@@ -504,6 +555,12 @@ class ThreatBadgeOverlayService : Service() {
             riskLevels.size
         )
 
+        // ── CRITICAL FIX: compute incoming set and remove stale badges ──
+        val incomingIds = positionIds.take(count).toSet()
+        manager.getAllBadges()
+            .filter { it.positionId !in incomingIds }
+            .forEach { manager.removeBadge(it.positionId) }
+
         for (i in 0 until count) {
             val positionId = positionIds[i]
             val url = urls[i]
@@ -547,8 +604,7 @@ class ThreatBadgeOverlayService : Service() {
             }
         }
 
-        // Ensure overlay is visible/touchable if we added any badges
-        updateOverlayState()
+        invalidateOverlay()
 
         if (BuildConfig.DEBUG) {
             Log.d(TAG, "Batch updated $count badge(s)")
@@ -635,8 +691,8 @@ class ThreatBadgeOverlayService : Service() {
             windowManager.addView(overlayView, params)
             isRunning = true
 
-            // Start refresh loop
-            Choreographer.getInstance().postFrameCallback(frameCallback)
+            // Ensure window flags match current state
+            updateOverlayState()
 
             Log.i(TAG, "Overlay started successfully on ${screenWidth}x${screenHeight}")
         } catch (e: Exception) {
@@ -646,11 +702,7 @@ class ThreatBadgeOverlayService : Service() {
         }
     }
 
-    /**
-     * Stop the overlay window.
-     */
     private fun stopOverlay() {
-        Choreographer.getInstance().removeFrameCallback(frameCallback)
 
         overlayView?.let { view ->
             try {
@@ -834,21 +886,8 @@ class ThreatBadgeOverlayService : Service() {
             val manager = badgePositionManager ?: return
             val popup = threatSummaryPopup ?: return
 
-            // ── PERF: Dirty Region Rendering ─────────────────────────────────
-            // Instead of drawing the full-screen transparent layer every frame,
-            // we only draw the "dirty" regions where badges actually exist.
-            // This is achieved by:
-            //   1. Saving the canvas state
-            //   2. Clipping to only the badge bounding boxes (union of all badges)
-            //   3. Drawing only within those clipped regions
-            //   4. Restoring the canvas state
-            //
-            // This avoids GPU composition of the entire transparent overlay,
-            // which is expensive on mobile devices. The transparent overlay
-            // layer is still present (it's the WindowManager view), but we
-            // only draw pixels where badges are located.
-            //
-            // For the popup, we draw it in its own clipped region.
+            canvas.save()
+            canvas.translate(-windowOffsetX.toFloat(), -windowOffsetY.toFloat())
 
             // Draw the popup first (behind badges)
             if (popup.isVisible) {
@@ -863,17 +902,18 @@ class ThreatBadgeOverlayService : Service() {
             }
 
             // Draw badges — only in their respective dirty regions
-            val badges = manager.getRenderableBadges(threatOnlyMode)
-            if (badges.isNotEmpty()) {
-                for (badge in badges) {
-                    canvas.save()
-                    // Clip to this badge's bounding box so we only draw
-                    // pixels within the badge area, not the full screen
-                    canvas.clipRect(badge.badgeBounds)
-                    badgeRenderer?.renderBadge(canvas, badge.badgeBounds, badge.riskLevel)
-                    canvas.restore()
-                }
+            val activeBadges = manager.getActiveBadgesValues()
+            for (badge in activeBadges) {
+                if (!badge.isVisible) continue
+                if (threatOnlyMode && badge.riskLevel !in BadgePositionManager.THREAT_RISK_LEVELS) continue
+                
+                canvas.save()
+                canvas.clipRect(badge.badgeBounds)
+                badgeRenderer?.renderBadge(canvas, badge.badgeBounds, badge.riskLevel)
+                canvas.restore()
             }
+
+            canvas.restore()
         }
 
         override fun performClick(): Boolean {
@@ -885,8 +925,8 @@ class ThreatBadgeOverlayService : Service() {
             val popup = threatSummaryPopup ?: return false
             val manager = badgePositionManager ?: return false
 
-            val x = event.x.toInt()
-            val y = event.y.toInt()
+            val x = event.x.toInt() + windowOffsetX
+            val y = event.y.toInt() + windowOffsetY
 
             // ── BUG FIX: Correct Touch-Through Logic ────────────────────────
             // To detect taps on badges without blocking the rest of the screen,
@@ -938,12 +978,7 @@ class ThreatBadgeOverlayService : Service() {
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
             super.onSizeChanged(w, h, oldw, oldh)
-
-            if (w > 0 && h > 0) {
-                screenWidth = w
-                screenHeight = h
-                badgePositionManager?.setScreenDimensions(w, h)
-            }
+            // Do not overwrite physical screen dimensions when the window is dynamically resized
         }
     }
 }
