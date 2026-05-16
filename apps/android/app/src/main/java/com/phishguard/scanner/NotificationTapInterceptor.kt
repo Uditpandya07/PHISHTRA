@@ -205,19 +205,270 @@ class NotificationTapInterceptor : BroadcastReceiver() {
             "mark.via.gp",
             "com.kiwibrowser.browser"
         )
+
+        /**
+         * In-memory cache of tracked notifications that contain phishing URLs.
+         * Maps notification key -> notification metadata.
+         * This is NOT persisted — notification content is never stored to disk.
+         */
+        private val trackedNotifications = ConcurrentHashMap<String, TrackedNotification>()
+
+        /**
+         * Set of notification keys that have been tapped (to prevent duplicate handling).
+         */
+        private val tappedNotifications = ConcurrentHashMap.newKeySet<String>()
+
+        /**
+         * P20 8.1.4: In-memory cache of race condition logs for diagnostics.
+         * Maps notification key -> RaceConditionLog.
+         * Max 100 entries to prevent memory leaks.
+         */
+        private val raceConditionLogs = ConcurrentHashMap<String, RaceConditionLog>()
+
+        /**
+         * Track a notification that contains a detected phishing URL.
+         * Called by NotificationListenerService when a scan result is received.
+         *
+         * P20 8.1.4: Records the notification received timestamp for race condition logging.
+         *
+         * @param notificationKey The unique key of the notification.
+         * @param detectedUrl The detected URL.
+         * @param domain The domain extracted from the URL.
+         * @param riskLevel The risk level of the scan result.
+         * @param explanationSummary The explanation summary.
+         * @param senderName The sender name from the notification.
+         * @param sourcePackage The source app package name.
+         * @param sourceApp The source app display name.
+         * @param scanResultJson The scan result JSON.
+         * @param notificationId The notification ID.
+         */
+        fun trackNotification(
+            notificationKey: String,
+            detectedUrl: String,
+            domain: String,
+            riskLevel: String,
+            explanationSummary: String,
+            senderName: String,
+            sourcePackage: String,
+            sourceApp: String,
+            scanResultJson: String,
+            notificationId: Int
+        ) {
+            // Prevent memory leaks by limiting tracked notifications
+            if (trackedNotifications.size >= MAX_TRACKED_NOTIFICATIONS) {
+                // Remove the oldest entry
+                val oldest = trackedNotifications.entries
+                    .minByOrNull { it.value.timestampMs }
+                oldest?.let { trackedNotifications.remove(it.key) }
+            }
+
+            trackedNotifications[notificationKey] = TrackedNotification(
+                notificationKey = notificationKey,
+                detectedUrl = detectedUrl,
+                domain = domain,
+                riskLevel = riskLevel,
+                explanationSummary = explanationSummary,
+                senderName = senderName,
+                sourcePackage = sourcePackage,
+                sourceApp = sourceApp,
+                scanResultJson = scanResultJson,
+                notificationId = notificationId
+            )
+
+            // P20 8.1.4: Record notification received timestamp for race condition logging
+            val now = System.currentTimeMillis()
+            raceConditionLogs[notificationKey] = RaceConditionLog(
+                notificationKey = notificationKey,
+                domain = domain,
+                notificationReceivedTimestamp = now
+            )
+            Log.d(TAG, "P20 8.1.4: Notification received — key=$notificationKey, domain=$domain, ts=$now")
+        }
+
+        /**
+         * P20 8.1.1: Record that the domain was blocked in the race condition log.
+         * Called by NotificationListenerService after synchronous pre-emptive blocking.
+         *
+         * @param notificationKey The unique key of the notification.
+         */
+        fun recordDomainBlocked(notificationKey: String) {
+            val log = raceConditionLogs[notificationKey]
+            if (log != null) {
+                val now = System.currentTimeMillis()
+                raceConditionLogs[notificationKey] = log.copy(
+                    domainBlockedTimestamp = now
+                )
+                Log.d(TAG, "P20 8.1.4: Domain blocked — key=$notificationKey, ts=$now")
+            }
+        }
+
+        /**
+         * Remove a tracked notification (e.g., when the notification is cancelled).
+         *
+         * @param notificationKey The unique key of the notification.
+         */
+        fun removeTrackedNotification(notificationKey: String) {
+            trackedNotifications.remove(notificationKey)
+            tappedNotifications.remove(notificationKey)
+            // Keep race condition log for diagnostics (cleaned up by clearAllTracked)
+        }
+
+        /**
+         * Check if a notification key is tracked (contains a phishing URL).
+         *
+         * @param notificationKey The unique key of the notification.
+         * @return true if the notification is tracked.
+         */
+        fun isTracked(notificationKey: String): Boolean {
+            return trackedNotifications.containsKey(notificationKey)
+        }
+
+        /**
+         * Get the tracked notification metadata for a notification key.
+         *
+         * @param notificationKey The unique key of the notification.
+         * @return The tracked notification metadata, or null if not tracked.
+         */
+        fun getTrackedNotification(notificationKey: String): TrackedNotification? {
+            return trackedNotifications[notificationKey]
+        }
+
+        /**
+         * P20 8.1.2: Create a PendingIntent for notification tap interception with
+         * enhanced cancellation timing.
+         *
+         * P7 4.2.1: Uses FLAG_CANCEL_CURRENT to cancel the original URL-opening
+         * intent and replace it with the interceptor's intent.
+         *
+         * P20 8.1.2: Uses FLAG_CANCEL_CURRENT AND FLAG_UPDATE_CURRENT simultaneously
+         * to ensure the original intent is cancelled before the interceptor intent
+         * can fire. The combination of both flags ensures:
+         * 1. FLAG_CANCEL_CURRENT: Cancels the existing PendingIntent so it cannot fire
+         * 2. FLAG_UPDATE_CURRENT: Updates the intent data so the new extras are used
+         * This eliminates the race window where the original intent could fire between
+         * cancellation and replacement.
+         *
+         * P7 4.2.4: Includes the notification posted timestamp in the intent
+         * so the tap handler can calculate the delay and determine if the URL
+         * may have already opened.
+         *
+         * @param context The application context.
+         * @param notificationKey The unique key of the notification.
+         * @param postedTimestampMs The timestamp when the notification was posted.
+         * @return A PendingIntent that triggers this receiver on tap.
+         */
+        fun createTapPendingIntent(
+            context: Context,
+            notificationKey: String,
+            postedTimestampMs: Long = System.currentTimeMillis()
+        ): PendingIntent {
+            // P20 8.1.2: Record intent cancellation timestamp for race condition logging
+            val now = System.currentTimeMillis()
+            val log = raceConditionLogs[notificationKey]
+            if (log != null) {
+                raceConditionLogs[notificationKey] = log.copy(
+                    intentCancelledTimestamp = now
+                )
+                Log.d(TAG, "P20 8.1.4: Intent cancelled — key=$notificationKey, ts=$now")
+            }
+
+            val intent = Intent(context, NotificationTapInterceptor::class.java).apply {
+                action = ACTION_NOTIFICATION_TAPPED
+                putExtra(EXTRA_NOTIFICATION_KEY, notificationKey)
+                putExtra(EXTRA_NOTIFICATION_POSTED_TIMESTAMP, postedTimestampMs)
+            }
+
+            // P20 8.1.2: Use FLAG_CANCEL_CURRENT | FLAG_UPDATE_CURRENT simultaneously.
+            // FLAG_CANCEL_CURRENT cancels the original PendingIntent so it cannot fire.
+            // FLAG_UPDATE_CURRENT ensures the new intent data is used for the replacement.
+            // Using both flags together eliminates the race window between cancellation
+            // and replacement, ensuring the original URL-opening intent never fires.
+            return PendingIntent.getBroadcast(
+                context,
+                REQUEST_CODE_TAP + notificationKey.hashCode(),
+                intent,
+                FLAG_IMMUTABLE or FLAG_CANCEL_CURRENT or FLAG_UPDATE_CURRENT
+            )
+        }
+
+        /**
+         * Create a PendingIntent for notification dismissal tracking.
+         *
+         * @param context The application context.
+         * @param notificationKey The unique key of the notification.
+         * @return A PendingIntent that triggers this receiver on dismiss.
+         */
+        fun createDismissPendingIntent(
+            context: Context,
+            notificationKey: String
+        ): PendingIntent {
+            val intent = Intent(context, NotificationTapInterceptor::class.java).apply {
+                action = ACTION_NOTIFICATION_DISMISSED
+                putExtra(EXTRA_NOTIFICATION_KEY, notificationKey)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                REQUEST_CODE_DISMISS + notificationKey.hashCode(),
+                intent,
+                FLAG_IMMUTABLE or FLAG_UPDATE_CURRENT
+            )
+        }
+
+        /**
+         * Check if a notification from the app's own package should be ignored.
+         *
+         * Uses safe access to PhishGuardApp.instance to prevent
+         * UninitializedPropertyAccessException crashes when called before
+         * the Application class has fully initialized.
+         *
+         * @param packageName The package name of the notification source.
+         * @return true if the notification should be ignored (infinite loop prevention).
+         */
+        fun isOwnNotification(packageName: String): Boolean {
+            return try {
+                packageName == PhishGuardApp.instance.packageName
+            } catch (e: Exception) {
+                // PhishGuardApp.instance not yet initialized — assume not own notification
+                false
+            }
+        }
+
+        /**
+         * P20 8.1.4: Get the race condition log for a notification key.
+         *
+         * @param notificationKey The unique key of the notification.
+         * @return The race condition log, or null if not found.
+         */
+        fun getRaceConditionLog(notificationKey: String): RaceConditionLog? {
+            return raceConditionLogs[notificationKey]
+        }
+
+        /**
+         * P20 8.1.4: Get all race condition logs for diagnostics.
+         *
+         * @return A copy of all race condition logs.
+         */
+        fun getAllRaceConditionLogs(): Map<String, RaceConditionLog> {
+            return raceConditionLogs.toMap()
+        }
+
+        /**
+         * Clear all tracked notifications (e.g., when the service is stopped).
+         */
+        fun clearAllTracked() {
+            trackedNotifications.clear()
+            tappedNotifications.clear()
+            raceConditionLogs.clear()
+        }
+
+        /**
+         * Get the number of currently tracked notifications.
+         */
+        fun getTrackedCount(): Int {
+            return trackedNotifications.size
+        }
     }
 
-    /**
-     * In-memory cache of tracked notifications that contain phishing URLs.
-     * Maps notification key -> notification metadata.
-     * This is NOT persisted — notification content is never stored to disk.
-     */
-    private val trackedNotifications = ConcurrentHashMap<String, TrackedNotification>()
-
-    /**
-     * Set of notification keys that have been tapped (to prevent duplicate handling).
-     */
-    private val tappedNotifications = ConcurrentHashMap.newKeySet<String>()
 
     /**
      * Metadata for a tracked notification containing a phishing URL.
@@ -275,201 +526,6 @@ class NotificationTapInterceptor : BroadcastReceiver() {
         }
     }
 
-    /**
-     * P20 8.1.4: In-memory cache of race condition logs for diagnostics.
-     * Maps notification key -> RaceConditionLog.
-     * Max 100 entries to prevent memory leaks.
-     */
-    private val raceConditionLogs = ConcurrentHashMap<String, RaceConditionLog>()
-
-    /**
-     * Track a notification that contains a detected phishing URL.
-     * Called by NotificationListenerService when a scan result is received.
-     *
-     * P20 8.1.4: Records the notification received timestamp for race condition logging.
-     *
-     * @param notificationKey The unique key of the notification.
-     * @param detectedUrl The detected URL.
-     * @param domain The domain extracted from the URL.
-     * @param riskLevel The risk level of the scan result.
-     * @param explanationSummary The explanation summary.
-     * @param senderName The sender name from the notification.
-     * @param sourcePackage The source app package name.
-     * @param sourceApp The source app display name.
-     * @param scanResultJson The scan result JSON.
-     * @param notificationId The notification ID.
-     */
-    fun trackNotification(
-        notificationKey: String,
-        detectedUrl: String,
-        domain: String,
-        riskLevel: String,
-        explanationSummary: String,
-        senderName: String,
-        sourcePackage: String,
-        sourceApp: String,
-        scanResultJson: String,
-        notificationId: Int
-    ) {
-        // Prevent memory leaks by limiting tracked notifications
-        if (trackedNotifications.size >= MAX_TRACKED_NOTIFICATIONS) {
-            // Remove the oldest entry
-            val oldest = trackedNotifications.entries
-                .minByOrNull { it.value.timestampMs }
-            oldest?.let { trackedNotifications.remove(it.key) }
-        }
-
-        trackedNotifications[notificationKey] = TrackedNotification(
-            notificationKey = notificationKey,
-            detectedUrl = detectedUrl,
-            domain = domain,
-            riskLevel = riskLevel,
-            explanationSummary = explanationSummary,
-            senderName = senderName,
-            sourcePackage = sourcePackage,
-            sourceApp = sourceApp,
-            scanResultJson = scanResultJson,
-            notificationId = notificationId
-        )
-
-        // P20 8.1.4: Record notification received timestamp for race condition logging
-        val now = System.currentTimeMillis()
-        raceConditionLogs[notificationKey] = RaceConditionLog(
-            notificationKey = notificationKey,
-            domain = domain,
-            notificationReceivedTimestamp = now
-        )
-        Log.d(TAG, "P20 8.1.4: Notification received — key=$notificationKey, domain=$domain, ts=$now")
-    }
-
-    /**
-     * P20 8.1.1: Record that the domain was blocked in the race condition log.
-     * Called by NotificationListenerService after synchronous pre-emptive blocking.
-     *
-     * @param notificationKey The unique key of the notification.
-     */
-    fun recordDomainBlocked(notificationKey: String) {
-        val log = raceConditionLogs[notificationKey]
-        if (log != null) {
-            val now = System.currentTimeMillis()
-            raceConditionLogs[notificationKey] = log.copy(
-                domainBlockedTimestamp = now
-            )
-            Log.d(TAG, "P20 8.1.4: Domain blocked — key=$notificationKey, ts=$now")
-        }
-    }
-
-    /**
-     * Remove a tracked notification (e.g., when the notification is cancelled).
-     *
-     * @param notificationKey The unique key of the notification.
-     */
-    fun removeTrackedNotification(notificationKey: String) {
-        trackedNotifications.remove(notificationKey)
-        tappedNotifications.remove(notificationKey)
-        // Keep race condition log for diagnostics (cleaned up by clearAllTracked)
-    }
-
-    /**
-     * Check if a notification key is tracked (contains a phishing URL).
-     *
-     * @param notificationKey The unique key of the notification.
-     * @return true if the notification is tracked.
-     */
-    fun isTracked(notificationKey: String): Boolean {
-        return trackedNotifications.containsKey(notificationKey)
-    }
-
-    /**
-     * Get the tracked notification metadata for a notification key.
-     *
-     * @param notificationKey The unique key of the notification.
-     * @return The tracked notification metadata, or null if not tracked.
-     */
-    fun getTrackedNotification(notificationKey: String): TrackedNotification? {
-        return trackedNotifications[notificationKey]
-    }
-
-    /**
-     * P20 8.1.2: Create a PendingIntent for notification tap interception with
-     * enhanced cancellation timing.
-     *
-     * P7 4.2.1: Uses FLAG_CANCEL_CURRENT to cancel the original URL-opening
-     * intent and replace it with the interceptor's intent.
-     *
-     * P20 8.1.2: Uses FLAG_CANCEL_CURRENT AND FLAG_UPDATE_CURRENT simultaneously
-     * to ensure the original intent is cancelled before the interceptor intent
-     * can fire. The combination of both flags ensures:
-     * 1. FLAG_CANCEL_CURRENT: Cancels the existing PendingIntent so it cannot fire
-     * 2. FLAG_UPDATE_CURRENT: Updates the intent data so the new extras are used
-     * This eliminates the race window where the original intent could fire between
-     * cancellation and replacement.
-     *
-     * P7 4.2.4: Includes the notification posted timestamp in the intent
-     * so the tap handler can calculate the delay and determine if the URL
-     * may have already opened.
-     *
-     * @param context The application context.
-     * @param notificationKey The unique key of the notification.
-     * @param postedTimestampMs The timestamp when the notification was posted.
-     * @return A PendingIntent that triggers this receiver on tap.
-     */
-    fun createTapPendingIntent(
-        context: Context,
-        notificationKey: String,
-        postedTimestampMs: Long = System.currentTimeMillis()
-    ): PendingIntent {
-        // P20 8.1.2: Record intent cancellation timestamp for race condition logging
-        val now = System.currentTimeMillis()
-        val log = raceConditionLogs[notificationKey]
-        if (log != null) {
-            raceConditionLogs[notificationKey] = log.copy(
-                intentCancelledTimestamp = now
-            )
-            Log.d(TAG, "P20 8.1.4: Intent cancelled — key=$notificationKey, ts=$now")
-        }
-
-        val intent = Intent(context, NotificationTapInterceptor::class.java).apply {
-            action = ACTION_NOTIFICATION_TAPPED
-            putExtra(EXTRA_NOTIFICATION_KEY, notificationKey)
-            putExtra(EXTRA_NOTIFICATION_POSTED_TIMESTAMP, postedTimestampMs)
-        }
-
-        // P20 8.1.2: Use FLAG_CANCEL_CURRENT | FLAG_UPDATE_CURRENT simultaneously.
-        // FLAG_CANCEL_CURRENT cancels the original PendingIntent so it cannot fire.
-        // FLAG_UPDATE_CURRENT ensures the new intent data is used for the replacement.
-        // Using both flags together eliminates the race window between cancellation
-        // and replacement, ensuring the original URL-opening intent never fires.
-        return PendingIntent.getBroadcast(
-            context,
-            REQUEST_CODE_TAP + notificationKey.hashCode(),
-            intent,
-            FLAG_IMMUTABLE or FLAG_CANCEL_CURRENT or FLAG_UPDATE_CURRENT
-        )
-    }
-
-    /**
-     * Create a PendingIntent for notification dismissal tracking.
-     *
-     * @param context The application context.
-     * @param notificationKey The unique key of the notification.
-     * @return A PendingIntent that triggers this receiver on dismiss.
-     */
-    fun createDismissPendingIntent(
-        context: Context,
-        notificationKey: String
-    ): PendingIntent {
-        val intent = Intent(context, NotificationTapInterceptor::class.java).apply {
-            action = ACTION_NOTIFICATION_DISMISSED
-            putExtra(EXTRA_NOTIFICATION_KEY, notificationKey)
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            REQUEST_CODE_DISMISS + notificationKey.hashCode(),
-            intent,
-            FLAG_IMMUTABLE or FLAG_UPDATE_CURRENT
-        )
-    }
 
     /**
      * Handle the broadcast intent.
@@ -478,6 +534,7 @@ class NotificationTapInterceptor : BroadcastReceiver() {
      * - ACTION_NOTIFICATION_DISMISSED: Log the dismissal.
      */
     override fun onReceive(context: Context, intent: Intent) {
+        // Now accesses companion object maps — persists across instances ✓
         when (intent.action) {
             ACTION_NOTIFICATION_TAPPED -> {
                 handleNotificationTapped(context, intent)
@@ -682,13 +739,10 @@ class NotificationTapInterceptor : BroadcastReceiver() {
      */
     private fun injectRstPackets(context: Context, domain: String) {
         try {
-            // Use PhishGuardVpnService to abort connections to the domain
-            val vpnService = PhishGuardVpnService()
-            val abortedCount = vpnService.abortConnectionsToDomain(domain)
-            Log.i(TAG, "P20 8.1.3: Injected RST packets for domain=$domain, " +
-                    "connections aborted=$abortedCount")
+            PhishGuardVpnService.getInstance()?.abortConnectionsToDomain(domain)
+                ?: Log.w(TAG, "VPN service not running, cannot inject RST for $domain")
         } catch (e: Exception) {
-            Log.w(TAG, "P20 8.1.3: Failed to inject RST packets for domain=$domain: ${e.message}")
+            Log.w(TAG, "Failed to inject RST for $domain: ${e.message}")
         }
     }
 
@@ -729,57 +783,4 @@ class NotificationTapInterceptor : BroadcastReceiver() {
         }
     }
 
-    /**
-     * Check if a notification from the app's own package should be ignored.
-     *
-     * Uses safe access to PhishGuardApp.instance to prevent
-     * UninitializedPropertyAccessException crashes when called before
-     * the Application class has fully initialized.
-     *
-     * @param packageName The package name of the notification source.
-     * @return true if the notification should be ignored (infinite loop prevention).
-     */
-    fun isOwnNotification(packageName: String): Boolean {
-        return try {
-            packageName == PhishGuardApp.instance.packageName
-        } catch (e: Exception) {
-            // PhishGuardApp.instance not yet initialized — assume not own notification
-            false
-        }
-    }
-
-    /**
-     * P20 8.1.4: Get the race condition log for a notification key.
-     *
-     * @param notificationKey The unique key of the notification.
-     * @return The race condition log, or null if not found.
-     */
-    fun getRaceConditionLog(notificationKey: String): RaceConditionLog? {
-        return raceConditionLogs[notificationKey]
-    }
-
-    /**
-     * P20 8.1.4: Get all race condition logs for diagnostics.
-     *
-     * @return A copy of all race condition logs.
-     */
-    fun getAllRaceConditionLogs(): Map<String, RaceConditionLog> {
-        return raceConditionLogs.toMap()
-    }
-
-    /**
-     * Clear all tracked notifications (e.g., when the service is stopped).
-     */
-    fun clearAllTracked() {
-        trackedNotifications.clear()
-        tappedNotifications.clear()
-        raceConditionLogs.clear()
-    }
-
-    /**
-     * Get the number of currently tracked notifications.
-     */
-    fun getTrackedCount(): Int {
-        return trackedNotifications.size
-    }
 }
