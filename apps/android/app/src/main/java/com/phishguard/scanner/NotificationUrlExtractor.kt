@@ -67,87 +67,45 @@ class NotificationUrlExtractor {
     /**
      * Extract unique URLs from a notification's title and body.
      *
-     * Privacy: extracted URLs are returned for scanning. The original
-     * notification text is discarded immediately after URL extraction.
-     * No notification content is persisted.
+     * PRIORITY 7: Delayed String creation. Keep extraction tokenized until
+     * the actual threat scanning stage to reduce GC churn in burst notifications.
      *
      * @param sbn The StatusBarNotification to extract URLs from.
-     * @return A set of unique URLs found in the notification.
+     * @return A set of unique materialized URL strings.
      */
     fun extractUrls(sbn: StatusBarNotification): Set<String> {
         val urls = mutableSetOf<String>()
         val extras = sbn.notification.extras
 
-        // Extract from title
-        val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
-        if (title != null) {
-            urls.addAll(findUrlsInText(title))
-        }
+        // Extract from all possible text fields without materializing strings prematurely
+        val fields = listOf(
+            android.app.Notification.EXTRA_TITLE,
+            android.app.Notification.EXTRA_TEXT,
+            android.app.Notification.EXTRA_SUB_TEXT,
+            android.app.Notification.EXTRA_INFO_TEXT,
+            android.app.Notification.EXTRA_BIG_TEXT
+        )
 
-        // Extract from body text
-        val text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
-        if (text != null) {
-            urls.addAll(findUrlsInText(text))
-        }
-
-        // Extract from sub text
-        val subText = extras.getCharSequence(android.app.Notification.EXTRA_SUB_TEXT)?.toString()
-        if (subText != null) {
-            urls.addAll(findUrlsInText(subText))
-        }
-
-        // Extract from info text
-        val infoText = extras.getCharSequence(android.app.Notification.EXTRA_INFO_TEXT)?.toString()
-        if (infoText != null) {
-            urls.addAll(findUrlsInText(infoText))
-        }
-
-        // Extract from big text (expanded notification style)
-        val bigText = extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString()
-        if (bigText != null) {
-            urls.addAll(findUrlsInText(bigText))
-        }
-
-        // Debug-only logging (never log notification content in release)
-        if (BuildConfig.DEBUG) {
-            Log.d(TAG, "Extracted ${urls.size} unique URL(s) from notification " +
-                    "(pkg=${sbn.packageName}, id=${sbn.id})")
-        }
-
-        return urls
-    }
-
-    /**
-     * Find all http/https URLs in a text string.
-     *
-     * Handles:
-     * - Multiple URLs in a single text
-     * - URLs with trailing punctuation (periods, parentheses, etc.)
-     * - URLs in mixed-language text
-     * - URLs with special characters
-     *
-     * @param text The text to search for URLs.
-     * @return A list of unique URLs found in the text.
-     */
-    fun findUrlsInText(text: String): List<String> {
-        if (text.isBlank()) return emptyList()
-
-        val urls = mutableListOf<String>()
-        val matcher = urlPattern.matcher(text)
-
-        while (matcher.find()) {
-            val url = matcher.group()
-
-            // Clean trailing punctuation that might be part of surrounding text
-            val cleanedUrl = cleanTrailingPunctuation(url)
-
-            // Validate the extracted URL
-            if (isValidUrl(cleanedUrl)) {
-                urls.add(cleanedUrl)
+        for (field in fields) {
+            val cs = extras.getCharSequence(field)
+            if (cs != null && cs.isNotEmpty()) {
+                val tokens = StreamingUrlParser.extractUrls(cs)
+                for (token in tokens) {
+                    // Materialize ONLY when we are sure we have a URL token
+                    val materialized = token.materialize(cs).toString()
+                    val cleaned = cleanTrailingPunctuation(materialized)
+                    if (isValidUrl(cleaned)) {
+                        urls.add(cleaned)
+                    }
+                }
             }
         }
 
-        return urls.distinct()
+        if (BuildConfig.DEBUG && urls.isNotEmpty()) {
+            Log.d(TAG, "Extracted ${urls.size} URL(s) from notification (pkg=${sbn.packageName})")
+        }
+
+        return urls
     }
 
     /**
