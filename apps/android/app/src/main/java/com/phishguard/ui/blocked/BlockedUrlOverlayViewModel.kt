@@ -368,12 +368,13 @@ class BlockedUrlOverlayViewModel(
 
         when (riskLevel) {
             "Medium" -> {
-                // Medium risk: proceed immediately
+                PhishGuardApp.instance.proactiveFeatureCoordinator?.onDomainAllowed(state.domain, "BlockedUrlOverlay")
                 _uiState.value = _uiState.value.copy(hasContinued = true)
             }
             "High", "Critical", "Blocked" -> {
                 // High/Critical risk: require checkbox + cooldown + valid token
                 if (state.riskAcknowledged && state.overrideAvailable && !state.tokenExpired) {
+                    PhishGuardApp.instance.proactiveFeatureCoordinator?.onDomainAllowed(state.domain, "BlockedUrlOverlay")
                     _uiState.value = _uiState.value.copy(hasContinued = true)
                 }
             }
@@ -392,6 +393,7 @@ class BlockedUrlOverlayViewModel(
      */
     fun onAllowDomain() {
         val state = _uiState.value
+        PhishGuardApp.instance.proactiveFeatureCoordinator?.onDomainAllowed(state.domain, "BlockedUrlOverlay")
         viewModelScope.launch {
             try {
                 val allowBlockDao = database.allowBlockDao()
