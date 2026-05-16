@@ -4,10 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,6 +31,7 @@ import kotlinx.coroutines.withContext
 class PreClickShieldActivity : ComponentActivity() {
 
     companion object {
+        private const val TAG = "PreClickShieldActivity"
         const val EXTRA_URL = "extra_url"
         const val EXTRA_PACKAGE = "extra_package"
 
@@ -49,8 +52,6 @@ class PreClickShieldActivity : ComponentActivity() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
             )
-            win.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) // Let touches pass through if needed, wait, we WANT to block touches!
-            win.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
             win.attributes = win.attributes.apply {
                 dimAmount = 0.2f
             }
@@ -99,9 +100,15 @@ class PreClickShieldActivity : ComponentActivity() {
                     blockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                     startActivity(blockIntent)
                 } else {
-                    // Safe or timeout - do nothing and let the original browser intent proceed.
-                    // Only re-launch if we are absolutely sure the first one was lost (rare).
-                    // For now, we trust the VPN as the authoritative secondary layer.
+                    // ── FIX: Re-launch the original browser intent for safe/unknown URLs ──
+                    try {
+                        val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(browserIntent)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to open safe URL: ${e.message}")
+                    }
                 }
                 finish()
             }
@@ -114,7 +121,8 @@ fun PreClickShieldContent() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.2f)),
+            .background(Color.Black.copy(alpha = 0.4f))
+            .clickable(enabled = true) { /* consume all taps */ },
         contentAlignment = Alignment.Center
     ) {
         CircularProgressIndicator(color = Color.White)
