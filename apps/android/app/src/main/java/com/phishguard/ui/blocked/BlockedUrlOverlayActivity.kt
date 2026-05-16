@@ -263,7 +263,28 @@ class BlockedUrlOverlayActivity : ComponentActivity() {
         setContent {
             BlockedUrlOverlayContent(
                 viewModel = viewModel,
-                onGoBack = { finish() },
+                onGoBack = {
+                    if (sourcePackage.contains("chrome") || sourcePackage.contains("browser") || sourcePackage.contains("firefox") || sourcePackage.contains("edge")) {
+                        try {
+                            val blankIntent = Intent(Intent.ACTION_VIEW, Uri.parse("about:blank")).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                setPackage(sourcePackage.ifBlank { "com.android.chrome" })
+                            }
+                            startActivity(blankIntent)
+                        } catch (e: Exception) {
+                            try {
+                                val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                                    addCategory(Intent.CATEGORY_HOME)
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                startActivity(homeIntent)
+                            } catch (e2: Exception) {
+                                // Ignore
+                            }
+                        }
+                    }
+                    finish()
+                },
                 onViewDetails = { finish() }
             )
         }
