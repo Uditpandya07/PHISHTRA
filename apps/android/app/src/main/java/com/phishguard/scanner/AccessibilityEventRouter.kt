@@ -12,7 +12,7 @@ import android.util.Log
  * AGENT_ANDROID — Sprint 18: Pipeline Decoupling (S18-T3)
  */
 class AccessibilityEventRouter(
-    private val syncEngine: RealtimeOverlaySyncEngine,
+    private var syncEngine: RealtimeOverlaySyncEngine?,
     private val clickIntercepter: (AccessibilityEvent, String) -> Unit,
     private val scanningDebouncer: (AccessibilityEvent) -> Unit,
     private val filter: (AccessibilityEvent) -> Boolean
@@ -28,6 +28,16 @@ class AccessibilityEventRouter(
 
         val packageName = event.packageName?.toString() ?: ""
 
+        // Dynamically initialize syncEngine if it was null during service startup
+        if (syncEngine == null) {
+            val overlayService = ThreatBadgeOverlayService.instance
+            val positionManager = overlayService?.badgePositionManager
+            if (overlayService != null && positionManager != null) {
+                syncEngine = RealtimeOverlaySyncEngine(overlayService, positionManager)
+                Log.i(TAG, "Sync engine dynamically initialized in router")
+            }
+        }
+
         // 1. CLICK INTERCEPTION (Immediate Response)
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             clickIntercepter(event, packageName)
@@ -36,7 +46,7 @@ class AccessibilityEventRouter(
         // 2. POSITIONAL PIPELINE (Deterministic Hot Path)
         // This path MUST NEVER: debounce, scan, batch, or await JNI/network.
         if (isPositionalEvent(event)) {
-            syncEngine.handlePositionalEvent(event)
+            syncEngine?.handlePositionalEvent(event)
         }
 
         // 3. SCANNING PIPELINE (Async Content Path)
