@@ -79,15 +79,17 @@ object FeatureSource {
     const val SHARE_TARGET = "share_target"
     const val QR_SCANNER = "qr_scanner"
     const val MANUAL_SCANNER = "manual_scanner"
+    const val SCREEN_MONITOR = "screen_monitor"
 
     fun label(source: String): String = when (source) {
-        ACCESSIBILITY_SERVICE -> "Screen Monitoring"
+        ACCESSIBILITY_SERVICE -> "Accessibility Service"
         NOTIFICATION_LISTENER -> "Notification Protection"
         VPN_BLOCKER -> "URL Blocker"
         CLIPBOARD_MONITOR -> "Clipboard Monitoring"
         SHARE_TARGET -> "Share Target"
         QR_SCANNER -> "QR Scanner"
         MANUAL_SCANNER -> "Manual Scanner"
+        SCREEN_MONITOR -> "Screen Monitoring"
         else -> "Unknown"
     }
 }
