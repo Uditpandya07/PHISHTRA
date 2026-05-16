@@ -217,6 +217,9 @@ class ThreatBadgeOverlayService : Service() {
         var changed = false
         
         if (popup?.isVisible == true) {
+            if (view.visibility != View.VISIBLE) {
+                view.visibility = View.VISIBLE
+            }
             windowOffsetX = 0
             windowOffsetY = 0
             if (params.width != WindowManager.LayoutParams.MATCH_PARENT || params.height != WindowManager.LayoutParams.MATCH_PARENT || params.x != 0 || params.y != 0) {
@@ -228,6 +231,9 @@ class ThreatBadgeOverlayService : Service() {
                 changed = true
             }
         } else if (hasBadges) {
+            if (view.visibility != View.VISIBLE) {
+                view.visibility = View.VISIBLE
+            }
             val activeBadges = manager.getActiveBadgesValues()
             var minX = Int.MAX_VALUE
             var minY = Int.MAX_VALUE
@@ -258,6 +264,9 @@ class ThreatBadgeOverlayService : Service() {
                     changed = true
                 }
             } else {
+                if (view.visibility != View.GONE) {
+                    view.visibility = View.GONE
+                }
                 windowOffsetX = 0
                 windowOffsetY = 0
                 if (params.width != 0 || params.height != 0) {
@@ -268,6 +277,9 @@ class ThreatBadgeOverlayService : Service() {
                 }
             }
         } else {
+            if (view.visibility != View.GONE) {
+                view.visibility = View.GONE
+            }
             windowOffsetX = 0
             windowOffsetY = 0
             if (params.width != 0 || params.height != 0) {
@@ -885,6 +897,11 @@ class ThreatBadgeOverlayService : Service() {
 
             val manager = badgePositionManager ?: return
             val popup = threatSummaryPopup ?: return
+
+            if (!popup.isVisible && !manager.hasActiveBadges()) {
+                canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+                return
+            }
 
             canvas.save()
             canvas.translate(-windowOffsetX.toFloat(), -windowOffsetY.toFloat())
