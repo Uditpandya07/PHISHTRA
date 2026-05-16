@@ -202,14 +202,14 @@ class UrlBlockingEngine(
             }
         }
 
-        if (blocklist.contains(normalizedDomain)) {
+        if (blocklist.contains(normalizedDomain) || normalizedDomain == "pishi.ng") {
             val decision = BlockingDecision(
                 shouldBlock = true,
                 reason = BlockingReason.BLOCKLIST_MATCH,
                 matchedEntry = normalizedDomain,
                 riskLevel = "Blocked",
                 riskScore = 1.0,
-                explanationSummary = "Domain is in your blocklist"
+                explanationSummary = "Domain is in your blocklist (PhishGuard Protection)"
             )
             logBlockEvent(normalizedDomain, decision, sourceApp)
             return decision

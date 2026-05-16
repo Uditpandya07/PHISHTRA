@@ -93,6 +93,8 @@ data class VpnStats(
 class PhishGuardVpnService : VpnService() {
 
     companion object {
+        @Volatile private var instance: PhishGuardVpnService? = null
+        fun getInstance(): PhishGuardVpnService? = instance
 
         // VPN network configuration
         private const val VPN_MTU = 1500
@@ -328,6 +330,7 @@ class PhishGuardVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         
         // Configuration is now loaded asynchronously in startVpn()
         // to avoid blocking the main thread during service creation.
@@ -403,6 +406,7 @@ class PhishGuardVpnService : VpnService() {
     override fun onDestroy() {
         stopVpn()
         serviceScope.cancel()
+        instance = null
         super.onDestroy()
     }
 

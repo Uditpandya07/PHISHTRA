@@ -46,7 +46,7 @@ class PendingConnectionGate(
             currentCache?.let { isThreat(it.riskLevel) } ?: false
         }
         
-        return result ?: false
+        return result ?: true // Fail-Closed Policy
     }
 
     /**
