@@ -389,6 +389,9 @@ class ProactiveFeatureCoordinator(
         )
     }
 
+    /** In-memory set of user-allowed domains for zero-latency verification. */
+    private val inMemoryAllowedDomains = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     /**
      * Handle a scan result from any proactive feature.
      *
@@ -405,21 +408,68 @@ class ProactiveFeatureCoordinator(
     fun onScanResult(
         url: String,
         result: ScannerService.ScanResult,
-        sourceFeature: String
+        sourceFeature: String,
+        sourcePackage: String = ""
     ) {
+        val normalizedDomain = result.domain.lowercase().trim()
+        if (inMemoryAllowedDomains.contains(normalizedDomain)) {
+            sharedCache.put(
+                url = url,
+                domain = result.domain,
+                riskLevel = "Allowed",
+                riskScore = 0.0,
+                action = "Allow",
+                explanationSummary = "Domain allowed by user via in-memory allowlist",
+                matchedSignals = emptyList(),
+                sourceFeature = sourceFeature,
+                rawJson = """{"decision":{"risk_level":"Allowed","action":"Allow"}}"""
+            )
+            Log.i(TAG, "Skipping blocking — domain ${result.domain} is in in-memory allowlist")
+            return
+        }
+
         // 1. Store in shared cache
         sharedCache.putFromScanResult(url, result, sourceFeature)
 
         // 2. If VPN blocker is active, update blocklist for unsafe results
+        val riskLevel = result.riskLevel.uppercase()
         if (_state.value.urlBlocker.active && urlBlockingEngine != null) {
-            val riskLevel = result.riskLevel.uppercase()
-            if (riskLevel in listOf("HIGH", "CRITICAL", "DANGEROUS")) {
+            if (riskLevel in listOf("HIGH", "CRITICAL", "DANGEROUS", "BLOCKED")) {
                 urlBlockingEngine.blockDomain(
                     domain = result.domain,
                     riskLevel = riskLevel,
                     source = sourceFeature
                 )
                 Log.i(TAG, "VPN blocklist updated: ${result.domain} (risk: $riskLevel, source: $sourceFeature)")
+            }
+        }
+
+        // If the URL is actively loaded in Chrome/Browser (not a messaging app), proactively launch the blocking page
+        if (sourcePackage.contains("chrome") || sourcePackage.contains("browser") || sourcePackage.contains("firefox") || sourcePackage.contains("edge")) {
+            if (riskLevel in listOf("HIGH", "CRITICAL", "DANGEROUS", "BLOCKED")) {
+                scope.launch {
+                    try {
+                        val isAllowed = inMemoryAllowedDomains.contains(normalizedDomain) || (database.allowBlockDao().getByDomain(result.domain)?.let { !it.isBlocked } ?: false)
+                        if (!isAllowed) {
+                            val overlayIntent = com.phishguard.ui.blocked.BlockedUrlOverlayActivity.createIntent(
+                                context = context,
+                                detectedUrl = url,
+                                domain = result.domain,
+                                riskLevel = result.riskLevel,
+                                explanationSummary = result.explanationSummary,
+                                sourcePackage = sourcePackage,
+                                sourceApp = "PhishGuard Browser Protection",
+                                scanResultJson = result.rawJson
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(overlayIntent)
+                            Log.i(TAG, "Proactively launched BlockedUrlOverlayActivity for browser navigation to ${result.domain}")
+                        } else {
+                            Log.i(TAG, "Skipping BlockedUrlOverlayActivity launch — domain ${result.domain} is in allowlist")
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed to launch BlockedUrlOverlayActivity: ${e.message}", e)
+                    }
+                }
             }
         }
 
@@ -444,6 +494,9 @@ class ProactiveFeatureCoordinator(
      * @param sourceFeature The feature that initiated the allow action.
      */
     fun onDomainAllowed(domain: String, sourceFeature: String) {
+        val normalizedDomain = domain.lowercase().trim()
+        inMemoryAllowedDomains.add(normalizedDomain)
+
         // Update VPN blocker allowlist
         if (_state.value.urlBlocker.active && urlBlockingEngine != null) {
             urlBlockingEngine.allowDomain(domain, "user:$sourceFeature")
