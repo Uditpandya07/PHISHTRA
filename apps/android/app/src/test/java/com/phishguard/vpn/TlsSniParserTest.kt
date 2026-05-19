@@ -23,7 +23,7 @@ class TlsSniParserTest {
     // ── Test 1: TLS 1.2 ClientHello SNI extraction ────────────────────────────
 
     @Test
-    fun `test TLS 1_2 ClientHello SNI extraction`() {
+    fun `test TLS 1_2 ClientHello SNI extraction`() = kotlinx.coroutines.runBlocking {
         val clientHello = createTls12ClientHello("example.com")
         val sni = TlsSniParser.extractSni(clientHello)
 
@@ -34,7 +34,7 @@ class TlsSniParserTest {
     }
 
     @Test
-    fun `test TLS 1_2 ClientHello with different domain`() {
+    fun `test TLS 1_2 ClientHello with different domain`() = kotlinx.coroutines.runBlocking {
         val clientHello = createTls12ClientHello("phishing-site.com")
         val sni = TlsSniParser.extractSni(clientHello)
 
@@ -43,7 +43,7 @@ class TlsSniParserTest {
     }
 
     @Test
-    fun `test TLS 1_2 ClientHello with subdomain`() {
+    fun `test TLS 1_2 ClientHello with subdomain`() = kotlinx.coroutines.runBlocking {
         val clientHello = createTls12ClientHello("sub.example.com")
         val sni = TlsSniParser.extractSni(clientHello)
 
@@ -54,7 +54,7 @@ class TlsSniParserTest {
     // ── Test 2: TLS 1.3 ClientHello SNI extraction ────────────────────────────
 
     @Test
-    fun `test TLS 1_3 ClientHello SNI extraction`() {
+    fun `test TLS 1_3 ClientHello SNI extraction`() = kotlinx.coroutines.runBlocking {
         val clientHello = createTls13ClientHello("example.com")
         val sni = TlsSniParser.extractSni(clientHello)
 
@@ -65,7 +65,7 @@ class TlsSniParserTest {
     }
 
     @Test
-    fun `test TLS 1_3 ClientHello with different domain`() {
+    fun `test TLS 1_3 ClientHello with different domain`() = kotlinx.coroutines.runBlocking {
         val clientHello = createTls13ClientHello("google.com")
         val sni = TlsSniParser.extractSni(clientHello)
 
@@ -76,7 +76,7 @@ class TlsSniParserTest {
     // ── Test 3: ECH detection ──────────────────────────────────────────────────
 
     @Test
-    fun `test ECH detection blocks connection`() {
+    fun `test ECH detection blocks connection`() = kotlinx.coroutines.runBlocking {
         val clientHello = createEchClientHello("example.com")
         val sni = TlsSniParser.extractSni(clientHello)
 
@@ -85,7 +85,7 @@ class TlsSniParserTest {
     }
 
     @Test
-    fun `test ECH with inner SNI is detected`() {
+    fun `test ECH with inner SNI is detected`() = kotlinx.coroutines.runBlocking {
         val clientHello = createEchWithInnerSniClientHello()
         val sni = TlsSniParser.extractSni(clientHello)
 
@@ -96,7 +96,7 @@ class TlsSniParserTest {
     // ── Test 4: Partial TLS record buffering ───────────────────────────────────
 
     @Test
-    fun `test partial TLS record detection`() {
+    fun `test partial TLS record detection`() = kotlinx.coroutines.runBlocking {
         // A partial TLS record (only 3 bytes of a 5-byte header)
         val partialRecord = byteArrayOf(
             0x16, // Content type: Handshake
@@ -108,7 +108,7 @@ class TlsSniParserTest {
     }
 
     @Test
-    fun `test complete TLS record is not partial`() {
+    fun `test complete TLS record is not partial`() = kotlinx.coroutines.runBlocking {
         // A complete TLS record header (5 bytes)
         val completeRecord = byteArrayOf(
             0x16, // Content type: Handshake
@@ -121,7 +121,7 @@ class TlsSniParserTest {
     }
 
     @Test
-    fun `test non-TLS data is not partial`() {
+    fun `test non-TLS data is not partial`() = kotlinx.coroutines.runBlocking {
         // HTTP data (not TLS)
         val httpData = "GET / HTTP/1.1\r\n".toByteArray()
 
@@ -132,21 +132,21 @@ class TlsSniParserTest {
     // ── Test 5: TLS ClientHello detection ──────────────────────────────────────
 
     @Test
-    fun `test TLS ClientHello detection`() {
+    fun `test TLS ClientHello detection`() = kotlinx.coroutines.runBlocking {
         val clientHello = createTls12ClientHello("example.com")
         assertTrue("Should detect TLS ClientHello", 
             TlsSniParser.isTlsClientHello(clientHello))
     }
 
     @Test
-    fun `test non-TLS data is not ClientHello`() {
+    fun `test non-TLS data is not ClientHello`() = kotlinx.coroutines.runBlocking {
         val httpData = "GET / HTTP/1.1\r\n".toByteArray()
         assertFalse("HTTP data should not be detected as TLS ClientHello", 
             TlsSniParser.isTlsClientHello(httpData))
     }
 
     @Test
-    fun `test empty data is not ClientHello`() {
+    fun `test empty data is not ClientHello`() = kotlinx.coroutines.runBlocking {
         assertFalse("Empty data should not be detected as TLS ClientHello", 
             TlsSniParser.isTlsClientHello(ByteArray(0)))
     }
@@ -154,7 +154,7 @@ class TlsSniParserTest {
     // ── Test 6: Invalid TLS packets ────────────────────────────────────────────
 
     @Test
-    fun `test invalid TLS packet returns invalid SNI`() {
+    fun `test invalid TLS packet returns invalid SNI`() = kotlinx.coroutines.runBlocking {
         val invalidData = byteArrayOf(0x00, 0x01, 0x02, 0x03, 0x04)
         val sni = TlsSniParser.extractSni(invalidData)
 
@@ -163,14 +163,14 @@ class TlsSniParserTest {
     }
 
     @Test
-    fun `test empty data returns invalid SNI`() {
+    fun `test empty data returns invalid SNI`() = kotlinx.coroutines.runBlocking {
         val sni = TlsSniParser.extractSni(ByteArray(0))
 
         assertFalse("Empty data should return invalid SNI", sni.isValid)
     }
 
     @Test
-    fun `test truncated TLS record returns invalid SNI`() {
+    fun `test truncated TLS record returns invalid SNI`() = kotlinx.coroutines.runBlocking {
         // Only the TLS record header, no handshake data
         val truncatedRecord = byteArrayOf(
             0x16, // Content type: Handshake
@@ -185,7 +185,7 @@ class TlsSniParserTest {
     // ── Test 7: Fragmented ClientHello ─────────────────────────────────────────
 
     @Test
-    fun `test fragmented ClientHello first fragment`() {
+    fun `test fragmented ClientHello first fragment`() = kotlinx.coroutines.runBlocking {
         // First fragment of a ClientHello (contains partial handshake header)
         val fragment1 = byteArrayOf(
             0x16, // Content type: Handshake
@@ -212,7 +212,7 @@ class TlsSniParserTest {
     // ── Test 8: Multiple TLS records in one packet ─────────────────────────────
 
     @Test
-    fun `test multiple TLS records in one packet`() {
+    fun `test multiple TLS records in one packet`() = kotlinx.coroutines.runBlocking {
         // Create a packet with a ClientHello followed by another TLS record
         val clientHello = createTls12ClientHello("example.com")
         val secondRecord = byteArrayOf(
@@ -231,7 +231,7 @@ class TlsSniParserTest {
     // ── Test 9: TLS record + next protocol data ────────────────────────────────
 
     @Test
-    fun `test TLS record followed by application data`() {
+    fun `test TLS record followed by application data`() = kotlinx.coroutines.runBlocking {
         // Create a packet with a ClientHello followed by HTTP/2 data
         val clientHello = createTls12ClientHello("example.com")
         val appData = byteArrayOf(
@@ -250,7 +250,7 @@ class TlsSniParserTest {
     // ── Test 10: SNI with no server name extension ─────────────────────────────
 
     @Test
-    fun `test ClientHello without SNI extension`() {
+    fun `test ClientHello without SNI extension`() = kotlinx.coroutines.runBlocking {
         val clientHello = createClientHelloWithoutSni()
         val sni = TlsSniParser.extractSni(clientHello)
 
@@ -261,7 +261,7 @@ class TlsSniParserTest {
     // ── Test 11: SNI with empty server name ────────────────────────────────────
 
     @Test
-    fun `test ClientHello with empty SNI`() {
+    fun `test ClientHello with empty SNI`() = kotlinx.coroutines.runBlocking {
         val clientHello = createClientHelloWithEmptySni()
         val sni = TlsSniParser.extractSni(clientHello)
 
@@ -271,7 +271,7 @@ class TlsSniParserTest {
     // ── Test 12: TLS 1.2 session resumption ────────────────────────────────────
 
     @Test
-    fun `test TLS 1_2 session resumption`() {
+    fun `test TLS 1_2 session resumption`() = kotlinx.coroutines.runBlocking {
         // Session resumption uses a shorter ClientHello
         val clientHello = createTls12SessionResumption("example.com")
         val sni = TlsSniParser.extractSni(clientHello)
@@ -283,7 +283,7 @@ class TlsSniParserTest {
     // ── Test 13: TLS 1.3 with supported_versions extension ─────────────────────
 
     @Test
-    fun `test TLS 1_3 with supported versions extension`() {
+    fun `test TLS 1_3 with supported versions extension`() = kotlinx.coroutines.runBlocking {
         val clientHello = createTls13ClientHello("example.com")
         val sni = TlsSniParser.extractSni(clientHello)
 

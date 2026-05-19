@@ -30,14 +30,14 @@ class TcpStreamReassemblerTest {
     private val serverPort = 443
 
     @Before
-    fun setUp() {
+    fun setUp() = kotlinx.coroutines.runBlocking {
         reassembler = TcpStreamReassembler()
     }
 
     // ── Test 1: In-order segments ──────────────────────────────────────────────
 
     @Test
-    fun `test in-order segments are reassembled correctly`() {
+    fun `test in-order segments are reassembled correctly`() = kotlinx.coroutines.runBlocking {
         // Simulate a TLS ClientHello split across 3 in-order TCP segments
         val segment1 = createTlsRecord(0, byteArrayOf(0x01, 0x02, 0x03))
         val segment2 = createTlsRecord(3, byteArrayOf(0x04, 0x05, 0x06))
@@ -62,7 +62,7 @@ class TcpStreamReassemblerTest {
     }
 
     @Test
-    fun `test in-order segments produce correct reassembled data`() {
+    fun `test in-order segments produce correct reassembled data`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
         
         // Add data in order
@@ -79,7 +79,7 @@ class TcpStreamReassemblerTest {
     // ── Test 2: Out-of-order segments ──────────────────────────────────────────
 
     @Test
-    fun `test out-of-order segments are buffered and reassembled`() {
+    fun `test out-of-order segments are buffered and reassembled`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
 
         // Add data out of order: segment 2 arrives before segment 1
@@ -98,7 +98,7 @@ class TcpStreamReassemblerTest {
     }
 
     @Test
-    fun `test out-of-order segments with gap remain buffered`() {
+    fun `test out-of-order segments with gap remain buffered`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
 
         // Add segment 2 (seq 1006) before segment 1 (seq 1000)
@@ -120,7 +120,7 @@ class TcpStreamReassemblerTest {
     // ── Test 3: Retransmitted segments ─────────────────────────────────────────
 
     @Test
-    fun `test retransmitted segments are handled correctly`() {
+    fun `test retransmitted segments are handled correctly`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
 
         // Add segment 1
@@ -134,7 +134,7 @@ class TcpStreamReassemblerTest {
     }
 
     @Test
-    fun `test retransmitted segments with different data are replaced`() {
+    fun `test retransmitted segments with different data are replaced`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
 
         // Add segment 1
@@ -151,7 +151,7 @@ class TcpStreamReassemblerTest {
     // ── Test 4: Stale connection cleanup ───────────────────────────────────────
 
     @Test
-    fun `test stale connections are cleaned up after timeout`() {
+    fun `test stale connections are cleaned up after timeout`() = kotlinx.coroutines.runBlocking {
         // Create a connection
         val conn = createConnection()
         reassembler.addData(conn, 1000L, byteArrayOf(0x01, 0x02, 0x03))
@@ -171,7 +171,7 @@ class TcpStreamReassemblerTest {
     }
 
     @Test
-    fun `test active connections are not cleaned up`() {
+    fun `test active connections are not cleaned up`() = kotlinx.coroutines.runBlocking {
         // Create a connection
         val conn = createConnection()
         reassembler.addData(conn, 1000L, byteArrayOf(0x01, 0x02, 0x03))
@@ -187,7 +187,7 @@ class TcpStreamReassemblerTest {
     // ── Test 5: LRU eviction ──────────────────────────────────────────────────
 
     @Test
-    fun `test LRU eviction at max connections`() {
+    fun `test LRU eviction at max connections`() = kotlinx.coroutines.runBlocking {
         // Create connections up to the max
         for (i in 0 until TcpStreamReassembler.MAX_CONCURRENT_CONNECTIONS) {
             val ip = byteArrayOf(192.toByte(), 168.toByte(), 1, (i % 256).toByte())
@@ -223,7 +223,7 @@ class TcpStreamReassemblerTest {
     // ── Test 6: Partial TLS record buffering ───────────────────────────────────
 
     @Test
-    fun `test partial TLS record is buffered`() {
+    fun `test partial TLS record is buffered`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
 
         // Create a partial TLS record (only header, no body)
@@ -244,7 +244,7 @@ class TcpStreamReassemblerTest {
     }
 
     @Test
-    fun `test partial TLS record completed with second segment`() {
+    fun `test partial TLS record completed with second segment`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
 
         // Create a partial TLS record (header only)
@@ -269,7 +269,7 @@ class TcpStreamReassemblerTest {
     // ── Test 7: Multiple TLS records in one packet ─────────────────────────────
 
     @Test
-    fun `test multiple TLS records in one packet`() {
+    fun `test multiple TLS records in one packet`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
 
         // Create two TLS records in one packet
@@ -293,7 +293,7 @@ class TcpStreamReassemblerTest {
     // ── Test 8: Connection tracking ────────────────────────────────────────────
 
     @Test
-    fun `test connection tracking with SYN flag`() {
+    fun `test connection tracking with SYN flag`() = kotlinx.coroutines.runBlocking {
         val conn = reassembler.getOrCreateConnection(
             clientIp, serverIp, clientPort, serverPort,
             1000L, 0x02 // SYN flag
@@ -305,7 +305,7 @@ class TcpStreamReassemblerTest {
     }
 
     @Test
-    fun `test connection tracking with SYN-ACK flag`() {
+    fun `test connection tracking with SYN-ACK flag`() = kotlinx.coroutines.runBlocking {
         // First create with SYN
         val conn = reassembler.getOrCreateConnection(
             clientIp, serverIp, clientPort, serverPort,
@@ -322,7 +322,7 @@ class TcpStreamReassemblerTest {
     }
 
     @Test
-    fun `test connection tracking with FIN flag`() {
+    fun `test connection tracking with FIN flag`() = kotlinx.coroutines.runBlocking {
         val conn = reassembler.getOrCreateConnection(
             clientIp, serverIp, clientPort, serverPort,
             1000L, 0x02 // SYN flag
@@ -338,7 +338,7 @@ class TcpStreamReassemblerTest {
     }
 
     @Test
-    fun `test connection tracking with RST flag`() {
+    fun `test connection tracking with RST flag`() = kotlinx.coroutines.runBlocking {
         val conn = reassembler.getOrCreateConnection(
             clientIp, serverIp, clientPort, serverPort,
             1000L, 0x02 // SYN flag
@@ -356,7 +356,7 @@ class TcpStreamReassemblerTest {
     // ── Test 9: Connection removal ─────────────────────────────────────────────
 
     @Test
-    fun `test connection removal`() {
+    fun `test connection removal`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
         assertEquals("Should have 1 connection", 1, reassembler.getActiveConnectionCount())
 
@@ -367,7 +367,7 @@ class TcpStreamReassemblerTest {
     // ── Test 10: Clear all connections ─────────────────────────────────────────
 
     @Test
-    fun `test clear all connections`() {
+    fun `test clear all connections`() = kotlinx.coroutines.runBlocking {
         createConnection()
         createConnectionWithDifferentIp()
 
@@ -380,7 +380,7 @@ class TcpStreamReassemblerTest {
     // ── Test 11: Statistics tracking ───────────────────────────────────────────
 
     @Test
-    fun `test statistics tracking`() {
+    fun `test statistics tracking`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
         reassembler.addData(conn, 1000L, byteArrayOf(0x01, 0x02, 0x03))
 
@@ -393,14 +393,14 @@ class TcpStreamReassemblerTest {
     // ── Test 12: Empty data handling ───────────────────────────────────────────
 
     @Test
-    fun `test empty data is ignored`() {
+    fun `test empty data is ignored`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
         val result = reassembler.addData(conn, 1000L, ByteArray(0))
         assertNull("Empty data should return null", result)
     }
 
     @Test
-    fun `test data on closed connection is ignored`() {
+    fun `test data on closed connection is ignored`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
         conn.isClosed = true
         val result = reassembler.addData(conn, 1000L, byteArrayOf(0x01, 0x02, 0x03))
@@ -410,7 +410,7 @@ class TcpStreamReassemblerTest {
     // ── Test 13: Max reassembly size ───────────────────────────────────────────
 
     @Test
-    fun `test max reassembly size is respected`() {
+    fun `test max reassembly size is respected`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
         
         // Add data that exceeds the max reassembly size
@@ -429,7 +429,7 @@ class TcpStreamReassemblerTest {
     // ── Test 14: Should run cleanup ────────────────────────────────────────────
 
     @Test
-    fun `test shouldRunCleanup returns true after interval`() {
+    fun `test shouldRunCleanup returns true after interval`() = kotlinx.coroutines.runBlocking {
         assertFalse("Should not need cleanup immediately", reassembler.shouldRunCleanup())
     }
 
