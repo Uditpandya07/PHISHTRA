@@ -29,7 +29,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.runBlocking
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -173,19 +172,20 @@ class UrlBlockingEngine(
                 return decision
             }
 
+            if (scorer.isTrustedDomain(normalizedDomain)) {
+                val decision = BlockingDecision(
+                    shouldBlock = false,
+                    reason = BlockingReason.ALLOWLIST_MATCH,
+                    matchedEntry = normalizedDomain,
+                    riskLevel = scoreResult.confidenceLevel.name,
+                    riskScore = scoreResult.confidenceScore.toDouble(),
+                    explanationSummary = scoreResult.explanation
+                )
+                logBlockEvent(normalizedDomain, decision, sourceApp)
+                return decision
+            }
+
             when (scoreResult.action) {
-                ReputationAction.ALLOW_ALWAYS -> {
-                    val decision = BlockingDecision(
-                        shouldBlock = false,
-                        reason = BlockingReason.SCAN_SAFE,
-                        matchedEntry = normalizedDomain,
-                        riskLevel = scoreResult.confidenceLevel.name,
-                        riskScore = scoreResult.confidenceScore.toDouble(),
-                        explanationSummary = scoreResult.explanation
-                    )
-                    logBlockEvent(normalizedDomain, decision, sourceApp)
-                    return decision
-                }
                 ReputationAction.BLOCK_WITH_OVERRIDE, ReputationAction.BLOCK_NO_OVERRIDE -> {
                     val decision = BlockingDecision(
                         shouldBlock = true,

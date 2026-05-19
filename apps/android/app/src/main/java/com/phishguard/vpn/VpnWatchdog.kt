@@ -30,11 +30,11 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import androidx.work.Constraints
+import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
-import androidx.work.Worker
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -686,7 +686,7 @@ class VpnWatchdog private constructor(
 class VpnHealthCheckWorker(
     context: Context,
     workerParams: WorkerParameters
-) : Worker(context, workerParams) {
+) : CoroutineWorker(context, workerParams) {
 
     companion object {
         private const val TAG = "VpnHealthCheckWorker"
@@ -730,7 +730,7 @@ class VpnHealthCheckWorker(
         }
     }
 
-    override fun doWork(): Result {
+    override suspend fun doWork(): Result {
         Log.i(TAG, "VPN health check worker executing")
 
         try {
@@ -740,12 +740,10 @@ class VpnHealthCheckWorker(
 
             if (currentState == VpnState.DISCONNECTED || currentState == VpnState.ERROR) {
                 // Check if VPN should be running
-                val vpnEnabled = kotlinx.coroutines.runBlocking {
-                    app.database.settingsDao().getBoolean(
-                        com.phishguard.data.entity.SettingsEntity.KEY_VPN_BLOCKER_ENABLED,
-                        false
-                    )
-                }
+                val vpnEnabled = app.database.settingsDao().getBoolean(
+                    com.phishguard.data.entity.SettingsEntity.KEY_VPN_BLOCKER_ENABLED,
+                    false
+                )
 
                 if (vpnEnabled) {
                     Log.w(TAG, "VPN should be running but is ${currentState.name}. Attempting restart.")
