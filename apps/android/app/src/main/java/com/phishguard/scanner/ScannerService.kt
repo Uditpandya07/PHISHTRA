@@ -127,9 +127,10 @@ class ScannerService(private val database: AppDatabase) {
                 // 3. Check allowlist/blocklist
                 val allowBlockDao = database.allowBlockDao()
                 if (domain != null) {
-                    if (domain.lowercase() == "pishi.ng") {
+                    val lowerDomain = domain.lowercase()
+                    if (lowerDomain == "pishi.ng" || lowerDomain.endsWith(".pishi.ng")) {
                         if (BuildConfig.DEBUG) {
-                            Log.i(TAG, "Test domain pishi.ng detected — returning blocked result")
+                            Log.i(TAG, "Test domain $domain detected — returning blocked result")
                         }
                         return@withContext createBlockedResult(normalizedUrl, domain)
                     }
@@ -160,15 +161,15 @@ class ScannerService(private val database: AppDatabase) {
                         return@withContext createFatigueResult(normalizedUrl, domain, scoreResult)
                     }
 
-                    // Apply reputation tier action for early return
-                    when (scoreResult.action) {
-                        com.phishguard.scanner.ReputationAction.ALLOW_ALWAYS -> {
-                            // TRUSTED or LOW_RISK — return safe result immediately
-                            if (BuildConfig.DEBUG) {
-                                Log.i(TAG, "Domain is trusted (${scoreResult.reputationTier}) — skipping scan")
-                            }
-                            return@withContext createScoredSafeResult(url, domain, scoreResult)
+                    // Apply reputation tier action for early return ONLY if explicitly known trusted or critical
+                    if (scorer.isTrustedDomain(domain)) {
+                        if (BuildConfig.DEBUG) {
+                            Log.i(TAG, "Domain is explicitly trusted (${scoreResult.reputationTier}) — skipping scan")
                         }
+                        return@withContext createScoredSafeResult(url, domain, scoreResult)
+                    }
+
+                    when (scoreResult.action) {
                         com.phishguard.scanner.ReputationAction.BLOCK_WITH_OVERRIDE,
                         com.phishguard.scanner.ReputationAction.BLOCK_NO_OVERRIDE -> {
                             // HIGH_RISK or CRITICAL — return blocked result immediately
@@ -177,14 +178,11 @@ class ScannerService(private val database: AppDatabase) {
                             }
                             return@withContext createScoredBlockedResult(normalizedUrl, domain, scoreResult)
                         }
-                        com.phishguard.scanner.ReputationAction.WARN_WITH_DISMISS -> {
-                            // MEDIUM_RISK — proceed with scan for additional verification
+                        else -> {
+                            // Unknown, LOW_RISK, or MEDIUM_RISK — proceed with JNI scan
                             if (BuildConfig.DEBUG) {
-                                Log.i(TAG, "Domain is medium risk — proceeding with scan")
+                                Log.i(TAG, "Domain reputation is ${scoreResult.reputationTier} — proceeding with JNI scan")
                             }
-                        }
-                        com.phishguard.scanner.ReputationAction.NONE -> {
-                            // Unknown — proceed with scan
                         }
                     }
                 }
@@ -262,7 +260,8 @@ class ScannerService(private val database: AppDatabase) {
                     val domain = extractDomain(url)
                     val allowBlockDao = database.allowBlockDao()
                     if (domain != null) {
-                        if (domain.lowercase() == "pishi.ng") {
+                        val lowerDomain = domain.lowercase()
+                        if (lowerDomain == "pishi.ng" || lowerDomain.endsWith(".pishi.ng")) {
                             results[index] = createBlockedResult(url, domain)
                             return@forEachIndexed
                         }
