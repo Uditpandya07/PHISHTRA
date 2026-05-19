@@ -39,6 +39,7 @@ import com.phishguard.data.entity.SettingsEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -378,6 +379,7 @@ class ThreatScorer(
     private val database: AppDatabase
 ) {
     private val TAG = "ThreatScorer"
+    private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // ── Scoring Factors ──────────────────────────────────────────────────────
 
@@ -1444,10 +1446,13 @@ class ThreatScorer(
      * Persist user feedback to the database.
      */
     private fun persistFeedback() {
-        try {
-            val jsonArray = org.json.JSONArray()
-            for ((_, feedbackList) in feedbackStore) {
-                for (feedback in feedbackList) {
+        val snapshot = feedbackStore.values
+            .flatMap { feedbackList -> feedbackList.toList() }
+
+        persistenceScope.launch {
+            try {
+                val jsonArray = org.json.JSONArray()
+                for (feedback in snapshot) {
                     val obj = org.json.JSONObject()
                     obj.put("domain", feedback.domain)
                     obj.put("isFalsePositive", feedback.isFalsePositive)
@@ -1456,17 +1461,14 @@ class ThreatScorer(
                     obj.put("sourceFeature", feedback.sourceFeature)
                     jsonArray.put(obj)
                 }
-            }
 
-            // Use runBlocking for synchronous persistence
-            kotlinx.coroutines.runBlocking {
                 database.settingsDao().putString(
                     SettingsEntity.KEY_USER_FEEDBACK_JSON,
                     jsonArray.toString()
                 )
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to persist feedback: ${e.message}")
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to persist feedback: ${e.message}")
         }
     }
 
