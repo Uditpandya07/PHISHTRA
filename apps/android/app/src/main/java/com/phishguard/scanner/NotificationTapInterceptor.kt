@@ -81,6 +81,48 @@ class NotificationTapInterceptor : BroadcastReceiver() {
             null
         }
 
+    // Instance delegates retained for compatibility with callers/tests that
+    // construct the receiver directly instead of using companion access.
+    fun trackNotification(
+        notificationKey: String,
+        detectedUrl: String,
+        domain: String,
+        riskLevel: String,
+        explanationSummary: String,
+        senderName: String,
+        sourcePackage: String,
+        sourceApp: String,
+        scanResultJson: String,
+        notificationId: Int
+    ) = Companion.trackNotification(
+        notificationKey,
+        detectedUrl,
+        domain,
+        riskLevel,
+        explanationSummary,
+        senderName,
+        sourcePackage,
+        sourceApp,
+        scanResultJson,
+        notificationId
+    )
+
+    fun recordDomainBlocked(notificationKey: String) = Companion.recordDomainBlocked(notificationKey)
+    fun removeTrackedNotification(notificationKey: String) = Companion.removeTrackedNotification(notificationKey)
+    fun isTracked(notificationKey: String): Boolean = Companion.isTracked(notificationKey)
+    fun getTrackedNotification(notificationKey: String): TrackedNotification? =
+        Companion.getTrackedNotification(notificationKey)
+    fun createTapPendingIntent(
+        context: Context,
+        notificationKey: String,
+        postedTimestampMs: Long = System.currentTimeMillis()
+    ): PendingIntent = Companion.createTapPendingIntent(context, notificationKey, postedTimestampMs)
+    fun getRaceConditionLog(notificationKey: String): RaceConditionLog? =
+        Companion.getRaceConditionLog(notificationKey)
+    fun getAllRaceConditionLogs(): Map<String, RaceConditionLog> = Companion.getAllRaceConditionLogs()
+    fun clearAllTracked() = Companion.clearAllTracked()
+    fun getTrackedCount(): Int = Companion.getTrackedCount()
+
     companion object {
         private const val TAG = "NotificationTapInterceptor"
 
