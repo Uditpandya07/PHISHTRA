@@ -3,6 +3,8 @@
  *
  * AGENT_ANDROID — Sprint 11: ScannerService
  * AGENT_ANDROID — Sprint 13: Scanner screen (S13-T1)
+ * UI Enhancement: Animated empty state, risk border accent, scan-duration pill,
+ *                 animateItemPlacement on history, relative timestamps, brand TopAppBar.
  *
  * Main screen where users can type or paste a URL for manual scanning.
  * Displays scan results with risk level badges and action buttons.
@@ -25,12 +27,22 @@
  */
 package com.phishguard.ui.scanner
 
+import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,9 +53,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
@@ -64,6 +78,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -73,6 +88,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
@@ -118,11 +135,26 @@ fun ScannerScreen(
         }
     }
 
-
     Scaffold(
         topBar = {
+            // UI Enhancement #9: Brand TopAppBar with shield icon + bold text
             TopAppBar(
-                title = { Text("PhishGuard") },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Shield,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            "PhishGuard",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                },
                 actions = {
                     IconButton(onClick = onNavigateToHistory) {
                         Icon(Icons.Default.History, contentDescription = "Scan History")
@@ -251,13 +283,16 @@ fun ScannerScreen(
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.height(8.dp))
+                // UI Enhancement #6: animateItemPlacement for smooth insertions
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    items(uiState.recentHistory) { entry ->
-                        HistoryItem(entry = entry, onClick = {
-                            onNavigateToResult(entry.id)
-                        })
+                    items(uiState.recentHistory, key = { it.id }) { entry ->
+                        HistoryItem(
+                            entry = entry,
+                            modifier = Modifier.animateItem(),
+                            onClick = { onNavigateToResult(entry.id) }
+                        )
                     }
                 }
             } else if (uiState.scanResult == null && uiState.scanError == null) {
@@ -270,11 +305,31 @@ fun ScannerScreen(
 
 /**
  * Empty state shown when no scans have been performed yet.
- *
- * S13-T1: Empty state with illustration and message.
+ * UI Enhancement #3: Animated pulsing shield + gradient-tinted icon.
  */
 @Composable
 private fun EmptyScannerState() {
+    // UI Enhancement #3: Pulsing scale animation on the shield icon
+    val infiniteTransition = rememberInfiniteTransition(label = "shield_pulse")
+    val scale by infiniteTransition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "shield_scale"
+    )
+    val iconAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.30f,
+        targetValue = 0.55f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "shield_alpha"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -288,10 +343,12 @@ private fun EmptyScannerState() {
             Icon(
                 imageVector = Icons.Default.Shield,
                 contentDescription = null,
-                modifier = Modifier.size(72.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                modifier = Modifier
+                    .size(80.dp)
+                    .scale(scale),
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = iconAlpha)
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = "No scans yet",
                 style = MaterialTheme.typography.titleMedium,
@@ -312,7 +369,6 @@ private fun EmptyScannerState() {
 
 /**
  * Error card displayed when a scan fails.
- *
  * S13-T1: Error state with retry option.
  */
 @Composable
@@ -367,9 +423,8 @@ private fun ErrorCard(
 
 /**
  * Card displaying a scan result with risk level badge and action buttons.
- *
- * S13-T1: Result card with risk level, matched signals count, explanation
- * summary, and action buttons (View Details, Allow Domain, Block Domain).
+ * UI Enhancement #4: left-side colored border accent.
+ * UI Enhancement #5: scan duration pill badge.
  */
 @Composable
 private fun ScanResultCard(
@@ -380,16 +435,23 @@ private fun ScanResultCard(
 ) {
     val riskColor = when (result.riskLevel) {
         "Safe", "Low", "Allowed" -> RiskSafe
-        "Medium" -> RiskMedium
-        "High" -> RiskHigh
-        "Critical", "Blocked" -> RiskCritical
-        else -> MaterialTheme.colorScheme.outline
+        "Medium"                 -> RiskMedium
+        "High"                   -> RiskHigh
+        "Critical", "Blocked"    -> RiskCritical
+        else                     -> MaterialTheme.colorScheme.outline
     }
 
+    // UI Enhancement #4: prominent left-border accent for instant risk level recognition
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                width = 4.dp,
+                color = riskColor,
+                shape = MaterialTheme.shapes.medium
+            ),
         colors = CardDefaults.cardColors(
-            containerColor = riskColor.copy(alpha = 0.1f)
+            containerColor = riskColor.copy(alpha = 0.08f)
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -439,13 +501,9 @@ private fun ScanResultCard(
                 )
             }
 
-            // ── Scan duration ───────────────────────────────────────────────
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "${result.scanDurationMs}ms",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            // UI Enhancement #5: scan duration pill badge
+            Spacer(modifier = Modifier.height(8.dp))
+            ScanDurationPill(durationMs = result.scanDurationMs)
 
             // ── Action buttons ──────────────────────────────────────────────
             Spacer(modifier = Modifier.height(12.dp))
@@ -479,11 +537,11 @@ private fun ScanResultCard(
                 }
 
                 // Block Domain button
-                OutlinedButton(
+                Button(
                     onClick = onBlockDomain,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = RiskCritical
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RiskCritical
                     )
                 ) {
                     Text("Block", style = MaterialTheme.typography.labelMedium)
@@ -494,23 +552,66 @@ private fun ScanResultCard(
 }
 
 /**
- * A single history item in the recent scans list.
+ * UI Enhancement #5: pill-shaped scan duration badge with a clock icon.
  */
 @Composable
-private fun HistoryItem(entry: ScanHistoryEntity, onClick: () -> Unit) {
+private fun ScanDurationPill(durationMs: Long) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.AccessTime,
+                contentDescription = null,
+                modifier = Modifier.size(12.dp)
+            )
+            Text(
+                text = "${durationMs}ms",
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+    }
+}
+
+/**
+ * A single history item in the recent scans list.
+ * UI Enhancement #10: slightly tinted surfaceVariant background.
+ * UI Enhancement #12: relative timestamp ("2 min ago").
+ */
+@Composable
+private fun HistoryItem(
+    entry: ScanHistoryEntity,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     val riskColor = when (entry.riskLevel) {
         "Safe", "Low", "Allowed" -> RiskSafe
-        "Medium" -> RiskMedium
-        "High" -> RiskHigh
-        "Critical", "Blocked" -> RiskCritical
-        else -> MaterialTheme.colorScheme.outline
+        "Medium"                 -> RiskMedium
+        "High"                   -> RiskHigh
+        "Critical", "Blocked"    -> RiskCritical
+        else                     -> MaterialTheme.colorScheme.outline
     }
+
+    // UI Enhancement #12: relative timestamp
+    val relativeTime = DateUtils.getRelativeTimeSpanString(
+        entry.scannedAt,
+        System.currentTimeMillis(),
+        DateUtils.MINUTE_IN_MILLIS,
+        DateUtils.FORMAT_ABBREV_RELATIVE
+    ).toString()
 
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            // UI Enhancement #10: primary-tinted surface for depth hierarchy
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
         )
     ) {
         Row(
@@ -519,6 +620,7 @@ private fun HistoryItem(entry: ScanHistoryEntity, onClick: () -> Unit) {
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Risk colour indicator bar on the left
             Icon(
                 Icons.Default.Shield,
                 contentDescription = null,
@@ -534,8 +636,9 @@ private fun HistoryItem(entry: ScanHistoryEntity, onClick: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                // UI Enhancement #12: show relative time instead of scan context label
                 Text(
-                    text = entry.scanContextLabel,
+                    text = relativeTime,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
