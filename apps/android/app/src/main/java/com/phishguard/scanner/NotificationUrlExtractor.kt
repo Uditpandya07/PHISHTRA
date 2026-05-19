@@ -108,6 +108,14 @@ class NotificationUrlExtractor {
         return urls
     }
 
+    /** Convenience extractor retained for callers/tests operating on raw text. */
+    fun findUrlsInText(text: CharSequence): List<String> {
+        return StreamingUrlParser.extractUrls(text)
+            .map { token -> cleanTrailingPunctuation(token.materialize(text).toString()) }
+            .filter(::isValidUrl)
+            .distinct()
+    }
+
     /**
      * Check if a URL has already been scanned recently.
      *
