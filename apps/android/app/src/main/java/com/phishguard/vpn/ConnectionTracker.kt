@@ -373,8 +373,9 @@ class ConnectionTracker {
      * @param domain The domain whose connections should be aborted.
      * @return The number of connections aborted.
      */
-    fun abortAllConnectionsToDomain(domain: String): Int {
-        val normalizedDomain = domain.lowercase().trim()
+    fun abortAllConnectionsToDomain(domain: String?): Int {
+        val normalizedDomain = domain?.lowercase()?.trim().orEmpty()
+        if (normalizedDomain.isEmpty()) return 0
         var abortedCount = 0
 
         synchronized(domainConnections) {

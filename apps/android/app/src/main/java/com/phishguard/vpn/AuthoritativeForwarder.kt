@@ -194,6 +194,20 @@ private data class AuthUdpKey(
 }
 
 /**
+ * Key for identifying an IP address in the blocked IPs set.
+ */
+private data class AuthIpKey(val ip: ByteArray) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (javaClass != other?.javaClass) return false
+        other as AuthIpKey
+        return ip.contentEquals(other.ip)
+    }
+
+    override fun hashCode(): Int = ip.contentHashCode()
+}
+
+/**
  * Result of a forwarding operation.
  */
 sealed class ForwardResult {
@@ -319,6 +333,9 @@ class AuthoritativeForwarder(
 
     /** Map of UDP session key to DatagramSocket for receiving responses. */
     private val udpSockets = ConcurrentHashMap<AuthUdpKey, DatagramSocket>()
+
+    /** Set of blocked destination IPs to ensure no packets are processed after a block decision is made. */
+    private val blockedIps = ConcurrentHashMap.newKeySet<AuthIpKey>()
 
     /** Atomic counter for connection IDs. */
     private val connectionIdCounter = AtomicLong(0)
@@ -578,6 +595,15 @@ class AuthoritativeForwarder(
             return ForwardResult.Dropped("Invalid IP header length")
         }
 
+        // Check if destination IP is blocked
+        if (packetData.size >= IP_DST_ADDR + 4) {
+            val dstIp = packetData.copyOfRange(IP_DST_ADDR, IP_DST_ADDR + 4)
+            if (blockedIps.contains(AuthIpKey(dstIp))) {
+                Log.w(TAG, "Dropping packet to blocked IP: ${ipToString(dstIp)}")
+                return ForwardResult.Dropped("Destination IP is blocked")
+            }
+        }
+
         val transportStart = ipHeaderLength
 
         return when (protocol) {
@@ -696,6 +722,7 @@ class AuthoritativeForwarder(
             cleanupUdpSession(key)
         }
         udpSessions.clear()
+        blockedIps.clear()
 
         totalTcpForwarded.set(0)
         totalUdpForwarded.set(0)
@@ -1578,6 +1605,7 @@ class AuthoritativeForwarder(
      * @return The number of connections terminated.
      */
     fun abortConnectionsToIp(serverIp: ByteArray): Int {
+        blockedIps.add(AuthIpKey(serverIp))
         var terminated = 0
         val keysToRemove = mutableListOf<AuthTcpKey>()
 
@@ -1668,5 +1696,13 @@ class AuthoritativeForwarder(
         val result = ((sum.inv()) and 0xFFFF).toShort()
         // If computed checksum is zero, return 0xFFFF as per RFC 768
         return if (result == 0.toShort()) 0xFFFF.toShort() else result
+    }
+
+    /**
+     * Convert an IP byte array to a string representation.
+     */
+    private fun ipToString(ip: ByteArray): String {
+        return "${ip[0].toInt() and 0xFF}.${ip[1].toInt() and 0xFF}." +
+                "${ip[2].toInt() and 0xFF}.${ip[3].toInt() and 0xFF}"
     }
 }
