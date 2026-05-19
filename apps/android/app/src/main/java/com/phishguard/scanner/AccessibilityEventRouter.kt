@@ -18,13 +18,25 @@ class AccessibilityEventRouter(
     private val filter: (AccessibilityEvent) -> Boolean
 ) {
     private val TAG = "AccessibilityRouter"
+    private var lastSpatialRefreshMs = 0L
+    private val spatialDebounceHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val spatialDebounceRunnable = Runnable {
+        syncEngine?.handlePositionalSnapshots(
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            collectSpatialSnapshots()
+        )
+    }
 
     /**
      * Routes an incoming accessibility event to the correct pipeline.
      */
     fun route(event: AccessibilityEvent) {
         // 0. COMMON FILTERING (Package exclusions, sensitive apps, etc.)
-        if (!filter(event)) return
+        if (!filter(event)) {
+            // When switching to an excluded or sensitive package, clear any visible threat overlays immediately
+            ThreatBadgeOverlayService.instance?.handleClearAll()
+            return
+        }
 
         val packageName = event.packageName?.toString() ?: ""
 
@@ -46,7 +58,26 @@ class AccessibilityEventRouter(
         // 2. POSITIONAL PIPELINE (Deterministic Hot Path)
         // This path MUST NEVER: debounce, scan, batch, or await JNI/network.
         if (isPositionalEvent(event)) {
-            syncEngine?.handlePositionalEvent(event)
+            val now = System.currentTimeMillis()
+            val minIntervalMs = when (event.eventType) {
+                AccessibilityEvent.TYPE_VIEW_SCROLLED -> 32L
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> 80L
+                else -> 0L
+            }
+            
+            if (minIntervalMs > 0 && now - lastSpatialRefreshMs < minIntervalMs) {
+                // Event is too frequent, schedule it for later to avoid dropping the final state
+                spatialDebounceHandler.removeCallbacks(spatialDebounceRunnable)
+                spatialDebounceHandler.postDelayed(spatialDebounceRunnable, minIntervalMs)
+            } else {
+                // Process immediately and clear any pending scheduled callbacks
+                spatialDebounceHandler.removeCallbacks(spatialDebounceRunnable)
+                lastSpatialRefreshMs = now
+                syncEngine?.handlePositionalSnapshots(
+                    event.eventType,
+                    collectSpatialSnapshots()
+                )
+            }
         }
 
         // 3. SCANNING PIPELINE (Async Content Path)
@@ -68,5 +99,24 @@ class AccessibilityEventRouter(
                event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED ||
                event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED ||
                event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
+    }
+
+    private fun collectSpatialSnapshots(): List<RealtimeOverlaySyncEngine.SpatialSnapshot> {
+        val manager = ThreatBadgeOverlayService.instance?.badgePositionManager ?: return emptyList()
+        val tempRect = android.graphics.Rect()
+
+        return manager.getAllBadges().map { badge ->
+            val node = badge.nodeReference
+            val visible = node != null && node.refresh() && node.isVisibleToUser
+            if (visible) {
+                node?.getBoundsInScreen(tempRect)
+            }
+
+            RealtimeOverlaySyncEngine.SpatialSnapshot(
+                positionId = badge.positionId,
+                bounds = if (visible) android.graphics.Rect(tempRect) else android.graphics.Rect(badge.urlBounds),
+                isVisible = visible
+            )
+        }
     }
 }
