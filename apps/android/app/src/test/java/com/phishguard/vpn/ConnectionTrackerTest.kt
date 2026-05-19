@@ -20,7 +20,7 @@ class ConnectionTrackerTest {
     private val sentRstPackets = mutableListOf<ByteArray>()
 
     @Before
-    fun setUp() {
+    fun setUp() = kotlinx.coroutines.runBlocking {
         tracker = ConnectionTracker()
         sentRstPackets.clear()
         tracker.rstPacketSender = { packet ->
@@ -31,7 +31,7 @@ class ConnectionTrackerTest {
     // ── Connection Tracking ─────────────────────────────────────────────────────
 
     @Test
-    fun `trackConnection creates new connection and returns ID`() {
+    fun `trackConnection creates new connection and returns ID`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34) // example.com
         val connectionId = tracker.trackConnection(
@@ -47,7 +47,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `trackConnection returns same ID for duplicate connection`() {
+    fun `trackConnection returns same ID for duplicate connection`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -58,7 +58,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `trackConnection handles multiple connections to different servers`() {
+    fun `trackConnection handles multiple connections to different servers`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val server1 = byteArrayOf(93, 184.toByte(), 216.toByte(), 34) // example.com
         val server2 = byteArrayOf(142.toByte(), 250.toByte(), 80, 46) // google.com
@@ -70,7 +70,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `trackConnection handles connection without domain name`() {
+    fun `trackConnection handles connection without domain name`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -88,7 +88,7 @@ class ConnectionTrackerTest {
     // ── Domain Name Mapping ─────────────────────────────────────────────────────
 
     @Test
-    fun `updateConnectionDomain associates domain with existing connection`() {
+    fun `updateConnectionDomain associates domain with existing connection`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -104,7 +104,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `updateConnectionDomain handles non-existent connection gracefully`() {
+    fun `updateConnectionDomain handles non-existent connection gracefully`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -119,7 +119,7 @@ class ConnectionTrackerTest {
     // ── RST Packet Generation ───────────────────────────────────────────────────
 
     @Test
-    fun `abortAllConnectionsToDomain sends RST packets with correct seq slash ack numbers`() {
+    fun `abortAllConnectionsToDomain sends RST packets with correct seq slash ack numbers`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -145,7 +145,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `abortAllConnectionsToDomain sends bidirectional RST packets`() {
+    fun `abortAllConnectionsToDomain sends bidirectional RST packets`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -175,7 +175,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `abortAllConnectionsToDomain sends 3 RST packets with intervals`() {
+    fun `abortAllConnectionsToDomain sends 3 RST packets with intervals`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -191,7 +191,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `abortAllConnectionsToDomain returns zero for unknown domain`() {
+    fun `abortAllConnectionsToDomain returns zero for unknown domain`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -202,7 +202,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `abortAllConnectionsToDomain aborts all connections to domain`() {
+    fun `abortAllConnectionsToDomain aborts all connections to domain`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -215,7 +215,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `abortAllConnectionsToDomain removes connections after abort`() {
+    fun `abortAllConnectionsToDomain removes connections after abort`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -232,7 +232,7 @@ class ConnectionTrackerTest {
     // ── Stale Connection Cleanup ────────────────────────────────────────────────
 
     @Test
-    fun `cleanupStaleConnections removes idle connections`() {
+    fun `cleanupStaleConnections removes idle connections`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -245,7 +245,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `cleanupStaleConnections returns zero when no connections`() {
+    fun `cleanupStaleConnections returns zero when no connections`() = kotlinx.coroutines.runBlocking {
         val cleanedUp = tracker.cleanupStaleConnections()
         assertEquals("No connections to clean up", 0, cleanedUp)
     }
@@ -253,7 +253,7 @@ class ConnectionTrackerTest {
     // ── RST Packet Sender ───────────────────────────────────────────────────────
 
     @Test
-    fun `rstPacketSender is called when aborting connections`() {
+    fun `rstPacketSender is called when aborting connections`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -265,7 +265,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `abortAllConnectionsToDomain handles null rstPacketSender gracefully`() {
+    fun `abortAllConnectionsToDomain handles null rstPacketSender gracefully`() = kotlinx.coroutines.runBlocking {
         val trackerWithoutSender = ConnectionTracker()
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
@@ -280,7 +280,7 @@ class ConnectionTrackerTest {
     // ── Edge Cases ──────────────────────────────────────────────────────────────
 
     @Test
-    fun `trackConnection handles null domain name`() {
+    fun `trackConnection handles null domain name`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -297,7 +297,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `trackConnection handles empty domain name`() {
+    fun `trackConnection handles empty domain name`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -314,7 +314,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `trackConnection handles zero sequence number`() {
+    fun `trackConnection handles zero sequence number`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -331,7 +331,7 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `trackConnection handles maximum port values`() {
+    fun `trackConnection handles maximum port values`() = kotlinx.coroutines.runBlocking {
         val clientIp = byteArrayOf(10, 0, 0, 1)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)
 
@@ -348,20 +348,20 @@ class ConnectionTrackerTest {
     }
 
     @Test
-    fun `abortAllConnectionsToDomain handles empty domain`() {
+    fun `abortAllConnectionsToDomain handles empty domain`() = kotlinx.coroutines.runBlocking {
         val aborted = tracker.abortAllConnectionsToDomain("")
         assertEquals("Empty domain should return 0", 0, aborted)
     }
 
     @Test
-    fun `abortAllConnectionsToDomain handles null domain`() {
+    fun `abortAllConnectionsToDomain handles null domain`() = kotlinx.coroutines.runBlocking {
         // Should not crash with null domain
         val aborted = tracker.abortAllConnectionsToDomain(null as String)
         assertEquals("Null domain should return 0", 0, aborted)
     }
 
     @Test
-    fun `trackConnection handles multiple connections from different clients`() {
+    fun `trackConnection handles multiple connections from different clients`() = kotlinx.coroutines.runBlocking {
         val client1 = byteArrayOf(10, 0, 0, 1)
         val client2 = byteArrayOf(10, 0, 0, 2)
         val serverIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34)

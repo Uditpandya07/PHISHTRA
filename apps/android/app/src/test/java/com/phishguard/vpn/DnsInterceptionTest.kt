@@ -31,7 +31,7 @@ class DnsInterceptionTest {
     private lateinit var packetForwarder: VpnPacketForwarder
 
     @Before
-    fun setUp() {
+    fun setUp() = kotlinx.coroutines.runBlocking {
         packetForwarder = VpnPacketForwarder(
             dnsServer = InetAddress.getByName("1.1.1.1"),
             dnsPort = 53,
@@ -50,7 +50,7 @@ class DnsInterceptionTest {
      * Acceptance Criteria: DoH queries to known providers are blocked.
      */
     @Test
-    fun testDohProviderIpDetection() {
+    fun testDohProviderIpDetection() = kotlinx.coroutines.runBlocking {
         // Test Cloudflare DoH IPs
         assertTrue("Cloudflare 1.1.1.1 should be detected as DoH provider",
             DnsProxy.isDohProviderIp(byteArrayOf(1, 1, 1, 1)))
@@ -90,7 +90,7 @@ class DnsInterceptionTest {
      * Acceptance Criteria: TCP 443 packets to known DoH IPs are dropped.
      */
     @Test
-    fun testDohBlockingOnTcp443() {
+    fun testDohBlockingOnTcp443() = kotlinx.coroutines.runBlocking {
         // Build a mock TCP packet to Cloudflare (1.1.1.1) on port 443
         val packet = buildMockTcpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
@@ -111,7 +111,7 @@ class DnsInterceptionTest {
      * Acceptance Criteria: Non-DoH TCP 443 traffic passes through.
      */
     @Test
-    fun testNonDohTrafficNotBlocked() {
+    fun testNonDohTrafficNotBlocked() = kotlinx.coroutines.runBlocking {
         // Build a mock TCP packet to a non-DoH IP on port 443
         val packet = buildMockTcpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
@@ -135,7 +135,7 @@ class DnsInterceptionTest {
      * Acceptance Criteria: UDP port 853 packets are dropped.
      */
     @Test
-    fun testDotBlockingOnUdp853() {
+    fun testDotBlockingOnUdp853() = kotlinx.coroutines.runBlocking {
         // Build a mock UDP packet to port 853
         val packet = buildMockUdpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
@@ -156,7 +156,7 @@ class DnsInterceptionTest {
      * Acceptance Criteria: TCP port 853 packets are blocked.
      */
     @Test
-    fun testDotBlockingOnTcp853() {
+    fun testDotBlockingOnTcp853() = kotlinx.coroutines.runBlocking {
         // Build a mock TCP packet to port 853
         val packet = buildMockTcpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
@@ -177,7 +177,7 @@ class DnsInterceptionTest {
      * Acceptance Criteria: Non-DoT traffic passes through.
      */
     @Test
-    fun testNonDotTrafficNotBlocked() {
+    fun testNonDotTrafficNotBlocked() = kotlinx.coroutines.runBlocking {
         // Build a mock UDP packet to port 53 (normal DNS)
         val packet = buildMockUdpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
@@ -200,7 +200,7 @@ class DnsInterceptionTest {
      * Acceptance Criteria: TCP DNS queries are parsed and the domain name extracted.
      */
     @Test
-    fun testTcpDnsQueryParsing() {
+    fun testTcpDnsQueryParsing() = kotlinx.coroutines.runBlocking {
         // Build a TCP DNS query for "example.com"
         val dnsQuery = buildDnsQuery("example.com")
         val tcpDnsMessage = ByteBuffer.allocate(2 + dnsQuery.size)
@@ -218,7 +218,7 @@ class DnsInterceptionTest {
      * Acceptance Criteria: Invalid TCP DNS queries return null.
      */
     @Test
-    fun testInvalidTcpDnsQuery() {
+    fun testInvalidTcpDnsQuery() = kotlinx.coroutines.runBlocking {
         // Empty data
         val emptyQuery = DnsPacketParser.parseTcpDnsQuery(byteArrayOf())
         assertNull("Empty TCP DNS query should return null", emptyQuery)
@@ -238,7 +238,7 @@ class DnsInterceptionTest {
      * Acceptance Criteria: No DNS entry is cached longer than 300 seconds.
      */
     @Test
-    fun testDnsTtlCapping() {
+    fun testDnsTtlCapping() = kotlinx.coroutines.runBlocking {
         // Build a DNS response with a high TTL (86400 seconds = 24 hours)
         val query = DnsPacketParser.parseQuery(buildDnsQuery("example.com"))!!
         val response = DnsPacketParser.generateNxdomainResponse(query)
@@ -259,7 +259,7 @@ class DnsInterceptionTest {
      * Acceptance Criteria: Low TTL values are not increased.
      */
     @Test
-    fun testDnsTtlCappingPreservesLowTtl() {
+    fun testDnsTtlCappingPreservesLowTtl() = kotlinx.coroutines.runBlocking {
         // Build a DNS response with a low TTL (60 seconds)
         val query = DnsPacketParser.parseQuery(buildDnsQuery("example.com"))!!
         val response = DnsPacketParser.generateNxdomainResponse(query)
@@ -278,7 +278,7 @@ class DnsInterceptionTest {
      * Test that DnsProxy correctly blocks domains via the domainBlocker callback.
      */
     @Test
-    fun testDnsProxyDomainBlocking() {
+    fun testDnsProxyDomainBlocking() = kotlinx.coroutines.runBlocking {
         val proxy = DnsProxy(
             localAddress = InetAddress.getByName("127.0.0.1"),
             localPort = 0, // Use random port for testing
@@ -305,7 +305,7 @@ class DnsInterceptionTest {
      * Test that DnsProxy correctly identifies DoH providers.
      */
     @Test
-    fun testDnsProxyDohProviderDetection() {
+    fun testDnsProxyDohProviderDetection() = kotlinx.coroutines.runBlocking {
         val proxy = DnsProxy()
 
         assertTrue("1.1.1.1 should be DoH provider", proxy.isDohProvider("1.1.1.1"))
@@ -327,7 +327,7 @@ class DnsInterceptionTest {
      * Acceptance Criteria: DNS servers are configured to 10.0.0.2.
      */
     @Test
-    fun testVpnDnsConfiguration() {
+    fun testVpnDnsConfiguration() = kotlinx.coroutines.runBlocking {
         // Verify the DNS_SERVERS constant in PhishGuardVpnService
         // This is a compile-time check that the DNS is set to 10.0.0.2
         // The actual test would need to verify the VPN builder configuration

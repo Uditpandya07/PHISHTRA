@@ -81,7 +81,7 @@ class IpReassemblerTest {
     // ── Fragment Detection Tests ────────────────────────────────────────────────
 
     @Test
-    fun `isFragment returns false for non-fragmented packet`() {
+    fun `isFragment returns false for non-fragmented packet`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         // MF=0, offset=0 → not a fragment
         val packet = buildIpPacket(flagsAndOffset = 0x0000)
@@ -89,7 +89,7 @@ class IpReassemblerTest {
     }
 
     @Test
-    fun `isFragment returns true when MF flag is set`() {
+    fun `isFragment returns true when MF flag is set`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         // MF=1 (0x2000), offset=0 → fragment
         val packet = buildIpPacket(flagsAndOffset = 0x2000)
@@ -97,7 +97,7 @@ class IpReassemblerTest {
     }
 
     @Test
-    fun `isFragment returns true when fragment offset is non-zero`() {
+    fun `isFragment returns true when fragment offset is non-zero`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         // MF=0, offset=1 (in 8-byte units = 8 bytes) → fragment
         val packet = buildIpPacket(flagsAndOffset = 0x0001)
@@ -105,7 +105,7 @@ class IpReassemblerTest {
     }
 
     @Test
-    fun `isFragment returns false for too-short packet`() {
+    fun `isFragment returns false for too-short packet`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         val shortPacket = byteArrayOf(0x45, 0x00, 0x00, 0x14) // Only 4 bytes
         assertFalse("Too-short packet should not be detected as fragment", reassembler.isFragment(shortPacket))
@@ -114,7 +114,7 @@ class IpReassemblerTest {
     // ── Fragment Reassembly Tests ───────────────────────────────────────────────
 
     @Test
-    fun `addFragment returns null for single fragment with MF set`() {
+    fun `addFragment returns null for single fragment with MF set`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         val payload = "HELLO".toByteArray()
         // Fragment 0 with MF=1 → more fragments expected
@@ -126,7 +126,7 @@ class IpReassemblerTest {
     }
 
     @Test
-    fun `addFragment reassembles two fragments correctly`() {
+    fun `addFragment reassembles two fragments correctly`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         val payload1 = "HELLO".toByteArray()
         val payload2 = "WORLD".toByteArray()
@@ -171,7 +171,7 @@ class IpReassemblerTest {
     }
 
     @Test
-    fun `addFragment reassembles three fragments correctly`() {
+    fun `addFragment reassembles three fragments correctly`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         val data1 = "AAAAAAAABBBBBBBB".toByteArray() // 16 bytes
         val data2 = "CCCCCCCC".toByteArray() // 8 bytes
@@ -197,7 +197,7 @@ class IpReassemblerTest {
     }
 
     @Test
-    fun `addFragment handles out-of-order fragments`() {
+    fun `addFragment handles out-of-order fragments`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         val data1 = "AAAAAAAA".toByteArray() // 8 bytes
         val data2 = "BBBBBBBB".toByteArray() // 8 bytes
@@ -216,7 +216,7 @@ class IpReassemblerTest {
     }
 
     @Test
-    fun `addFragment handles duplicate fragment by replacing`() {
+    fun `addFragment handles duplicate fragment by replacing`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         val data1 = "AAAAAAAA".toByteArray()
         val data2 = "BBBBBBBB".toByteArray()
@@ -240,7 +240,7 @@ class IpReassemblerTest {
     // ── Non-Fragmented Packet Tests ─────────────────────────────────────────────
 
     @Test
-    fun `non-fragmented packets are not affected by reassembler`() {
+    fun `non-fragmented packets are not affected by reassembler`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         val payload = "NONFRAGMENTED".toByteArray()
         val packet = buildIpPacket(flagsAndOffset = 0x0000, payload = payload)
@@ -252,7 +252,7 @@ class IpReassemblerTest {
     // ── Fragment Timeout Tests ──────────────────────────────────────────────────
 
     @Test
-    fun `incomplete fragments timeout after 5 seconds`() {
+    fun `incomplete fragments timeout after 5 seconds`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         val payload = "TIMEOUT".toByteArray()
         val fragment = buildIpPacket(flagsAndOffset = 0x2000, payload = payload)
@@ -268,12 +268,12 @@ class IpReassemblerTest {
     // ── Fragment Eviction Tests ─────────────────────────────────────────────────
 
     @Test
-    fun `max fragment buffers is 500`() {
+    fun `max fragment buffers is 500`() = kotlinx.coroutines.runBlocking {
         assertEquals("Max fragment buffers should be 500", 500, IpReassembler.MAX_FRAGMENT_BUFFERS)
     }
 
     @Test
-    fun `eviction clears oldest buffers when limit exceeded`() {
+    fun `eviction clears oldest buffers when limit exceeded`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         val payload = "DATADATA".toByteArray()
 
@@ -293,12 +293,12 @@ class IpReassemblerTest {
     // ── Jumbo Frame Tests ───────────────────────────────────────────────────────
 
     @Test
-    fun `jumbo frame up to 9000 bytes is supported`() {
+    fun `jumbo frame up to 9000 bytes is supported`() = kotlinx.coroutines.runBlocking {
         assertEquals("Max jumbo frame size should be 9000", 9000, IpReassembler.MAX_JUMBO_FRAME_SIZE)
     }
 
     @Test
-    fun `reassembled packet size is validated against jumbo frame limit`() {
+    fun `reassembled packet size is validated against jumbo frame limit`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         // Create a fragment that would result in a packet > 9000 bytes
         val largePayload = ByteArray(9001) // 9001 bytes payload
@@ -311,19 +311,19 @@ class IpReassemblerTest {
     // ── Fragment Flood Detection Tests ──────────────────────────────────────────
 
     @Test
-    fun `flood threshold is 100 fragments per minute`() {
+    fun `flood threshold is 100 fragments per minute`() = kotlinx.coroutines.runBlocking {
         assertEquals("Flood threshold should be 100", 100, IpReassembler.FRAGMENT_FLOOD_THRESHOLD)
     }
 
     @Test
-    fun `flood window is 60 seconds`() {
+    fun `flood window is 60 seconds`() = kotlinx.coroutines.runBlocking {
         assertEquals("Flood window should be 60000ms", 60000L, IpReassembler.FRAGMENT_FLOOD_WINDOW_MS)
     }
 
     // ── Clear Tests ─────────────────────────────────────────────────────────────
 
     @Test
-    fun `clear removes all buffers and resets statistics`() {
+    fun `clear removes all buffers and resets statistics`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         val payload = "CLEARTEST".toByteArray()
         val fragment = buildIpPacket(flagsAndOffset = 0x2000, payload = payload)
@@ -340,7 +340,7 @@ class IpReassemblerTest {
     // ── Helper Method Tests ─────────────────────────────────────────────────────
 
     @Test
-    fun `getFragmentOffset returns correct offset`() {
+    fun `getFragmentOffset returns correct offset`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         // offset = 5 (5 * 8 = 40 bytes)
         val packet = buildIpPacket(flagsAndOffset = 0x0005)
@@ -348,21 +348,21 @@ class IpReassemblerTest {
     }
 
     @Test
-    fun `getFragmentOffset returns 0 for non-fragmented packet`() {
+    fun `getFragmentOffset returns 0 for non-fragmented packet`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         val packet = buildIpPacket(flagsAndOffset = 0x0000)
         assertEquals("Non-fragmented packet should have offset 0", 0, reassembler.getFragmentOffset(packet))
     }
 
     @Test
-    fun `hasMoreFragments returns true when MF flag is set`() {
+    fun `hasMoreFragments returns true when MF flag is set`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         val packet = buildIpPacket(flagsAndOffset = 0x2000)
         assertTrue("Packet with MF flag should have more fragments", reassembler.hasMoreFragments(packet))
     }
 
     @Test
-    fun `hasMoreFragments returns false when MF flag is not set`() {
+    fun `hasMoreFragments returns false when MF flag is not set`() = kotlinx.coroutines.runBlocking {
         val reassembler = IpReassembler()
         val packet = buildIpPacket(flagsAndOffset = 0x0000)
         assertFalse("Packet without MF flag should not have more fragments", reassembler.hasMoreFragments(packet))
