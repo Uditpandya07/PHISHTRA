@@ -202,11 +202,21 @@ class ThreatBadgeOverlayService : Service() {
     private var windowOffsetX = 0
     private var windowOffsetY = 0
 
+    /** Handler bound to the main looper — used to marshal UI mutations from background threads. */
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     /**
      * Updates the overlay window's visibility, size, and touchability flags
      * based on whether there are active badges or popups to display.
      */
-    private fun updateOverlayState() {
+    internal fun updateOverlayState() {
+        // BUG FIX — Bug 1a: View.setVisibility() requires the main thread.
+        // OverlayDispatchWorker calls this from Dispatchers.Default after scan completion.
+        // Re-post to main and return immediately so the background thread is never stalled.
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { updateOverlayState() }
+            return
+        }
         val view = overlayView ?: return
         val manager = badgePositionManager ?: return
         val popup = threatSummaryPopup
@@ -289,8 +299,16 @@ class ThreatBadgeOverlayService : Service() {
 
     /** Expose invalidate to RealtimeOverlaySyncEngine. */
     fun invalidateOverlay(dirtyRegion: Rect? = null) {
+        // BUG FIX — Bug 1b: tail call to updateOverlayState() also mutates View visibility.
+        // Entire method must run on main thread; re-post if called from a worker thread.
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { invalidateOverlay(dirtyRegion) }
+            return
+        }
         if (dirtyRegion != null && !dirtyRegion.isEmpty) {
-            overlayView?.invalidate(dirtyRegion)
+            overlayView?.postInvalidate(
+                dirtyRegion.left, dirtyRegion.top, dirtyRegion.right, dirtyRegion.bottom
+            )
         } else {
             overlayView?.invalidate()
         }
@@ -298,7 +316,7 @@ class ThreatBadgeOverlayService : Service() {
     }
 
     /** Whether the service is currently running. */
-    private var isRunning: Boolean = false
+    internal var isRunning: Boolean = false
 
     /** Whether threat-only mode is enabled (default: true). */
     private var threatOnlyMode: Boolean = true
@@ -940,7 +958,7 @@ class ThreatBadgeOverlayService : Service() {
 
             // If popup is visible, let it handle the touch first
             if (popup.isVisible) {
-                if (popup.handleTouchEvent(event)) {
+                if (popup.handleTouchEvent(event, windowOffsetX, windowOffsetY)) {
                     if (event.action == MotionEvent.ACTION_UP) performClick()
                     return true
                 }
