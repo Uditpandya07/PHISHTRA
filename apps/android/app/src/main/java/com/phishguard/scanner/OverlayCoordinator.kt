@@ -50,6 +50,11 @@ class OverlayCoordinator(
     fun processScreenContent(rootNode: AccessibilityNodeInfo, packageName: String) {
         try {
             Log.d(TAG, "Processing screen content for $packageName")
+            if (packageName == context.packageName) {
+                Log.d(TAG, "Ignoring screen content for PhishGuard app itself")
+                dispatchWorker.dispatch(emptyList(), emptyList(), force = true)
+                return
+            }
             // 1. Extraction (Immediate)
             val urls = extractionWorker.extractUrls(rootNode, packageName)
             Log.d(TAG, "Extracted ${urls.size} URLs from $packageName")
@@ -81,7 +86,7 @@ class OverlayCoordinator(
                 analysisWorker.analyze(urlsToScan, packageName)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error processing screen content: ${e.message}")
+            Log.e(TAG, "Error processing screen content", e)
         }
     }
 
