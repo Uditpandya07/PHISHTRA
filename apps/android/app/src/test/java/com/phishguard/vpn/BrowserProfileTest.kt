@@ -43,7 +43,7 @@ class BrowserProfileTest {
     // ── Chrome Profile Tests ──────────────────────────────────────────────────
 
     @Test
-    fun `chrome profile correctly identifies Chrome traffic`() {
+    fun `chrome profile correctly identifies Chrome traffic`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.CHROME
 
         assertEquals("com.android.chrome", profile.packageName)
@@ -61,7 +61,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `chrome profile has correct DoH provider IPs`() {
+    fun `chrome profile has correct DoH provider IPs`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.CHROME
 
         val dohIps = profile.getAllDohProviderIps()
@@ -75,7 +75,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `chrome beta profile has correct configuration`() {
+    fun `chrome beta profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.CHROME_BETA
 
         assertEquals("com.chrome.beta", profile.packageName)
@@ -86,7 +86,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `chrome dev profile has correct configuration`() {
+    fun `chrome dev profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.CHROME_DEV
 
         assertEquals("com.chrome.dev", profile.packageName)
@@ -97,7 +97,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `chromium profile has correct configuration`() {
+    fun `chromium profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.CHROMIUM
 
         assertEquals("org.chromium.chrome", profile.packageName)
@@ -111,7 +111,7 @@ class BrowserProfileTest {
     // ── Firefox Profile Tests ─────────────────────────────────────────────────
 
     @Test
-    fun `firefox profile correctly identifies Firefox traffic`() {
+    fun `firefox profile correctly identifies Firefox traffic`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.FIREFOX
 
         assertEquals("org.mozilla.firefox", profile.packageName)
@@ -127,7 +127,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `firefox profile has correct DoH provider IPs`() {
+    fun `firefox profile has correct DoH provider IPs`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.FIREFOX
 
         val dohIps = profile.getAllDohProviderIps()
@@ -138,7 +138,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `firefox beta profile has correct configuration`() {
+    fun `firefox beta profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.FIREFOX_BETA
 
         assertEquals("org.mozilla.firefox_beta", profile.packageName)
@@ -149,7 +149,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `firefox focus profile has correct configuration`() {
+    fun `firefox focus profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.FIREFOX_FOCUS
 
         assertEquals("org.mozilla.focus", profile.packageName)
@@ -161,7 +161,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `firefox klar profile has correct configuration`() {
+    fun `firefox klar profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.FIREFOX_KLAR
 
         assertEquals("org.mozilla.klar", profile.packageName)
@@ -175,7 +175,7 @@ class BrowserProfileTest {
     // ── Samsung Internet Profile Tests ────────────────────────────────────────
 
     @Test
-    fun `samsung internet profile correctly identifies Samsung traffic`() {
+    fun `samsung internet profile correctly identifies Samsung traffic`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.SAMSUNG_INTERNET
 
         assertEquals("com.samsung.android.browser", profile.packageName)
@@ -191,7 +191,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `samsung internet legacy profile has correct configuration`() {
+    fun `samsung internet legacy profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.SAMSUNG_INTERNET_LEGACY
 
         assertEquals("com.sec.android.app.sbrowser", profile.packageName)
@@ -206,7 +206,7 @@ class BrowserProfileTest {
     // ── Brave Profile Tests ───────────────────────────────────────────────────
 
     @Test
-    fun `brave profile correctly identifies Brave traffic`() {
+    fun `brave profile correctly identifies Brave traffic`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.BRAVE
 
         assertEquals("com.brave.browser", profile.packageName)
@@ -220,7 +220,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `brave beta profile has correct configuration`() {
+    fun `brave beta profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.BRAVE_BETA
 
         assertEquals("com.brave.browser_beta", profile.packageName)
@@ -235,7 +235,7 @@ class BrowserProfileTest {
     // ── Other Browser Profile Tests ───────────────────────────────────────────
 
     @Test
-    fun `edge profile has correct configuration`() {
+    fun `edge profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.EDGE
 
         assertEquals("com.microsoft.emmx", profile.packageName)
@@ -247,7 +247,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `opera profile has correct configuration`() {
+    fun `opera profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.OPERA
 
         assertEquals("com.opera.browser", profile.packageName)
@@ -258,7 +258,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `opera mini profile does not block QUIC`() {
+    fun `opera mini profile does not block QUIC`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.OPERA_MINI
 
         assertEquals("com.opera.mini.native", profile.packageName)
@@ -269,7 +269,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `duckduckgo profile has correct configuration`() {
+    fun `duckduckgo profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.DUCKDUCKGO
 
         assertEquals("com.duckduckgo.mobile.android", profile.packageName)
@@ -279,7 +279,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `vivaldi profile has correct configuration`() {
+    fun `vivaldi profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.VIVALDI
 
         assertEquals("com.vivaldi.browser", profile.packageName)
@@ -290,7 +290,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `kiwi profile has correct configuration`() {
+    fun `kiwi profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.KIWI
 
         assertEquals("com.kiwibrowser.browser", profile.packageName)
@@ -302,7 +302,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `yandex profile has Yandex-specific DoH IPs`() {
+    fun `yandex profile has Yandex-specific DoH IPs`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.YANDEX
 
         assertEquals("com.yandex.browser", profile.packageName)
@@ -316,7 +316,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `ecosia profile has correct configuration`() {
+    fun `ecosia profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.ECOSIA
 
         assertEquals("com.ecosia.android", profile.packageName)
@@ -327,7 +327,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `default browser profile has correct configuration`() {
+    fun `default browser profile has correct configuration`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.DEFAULT_BROWSER
 
         assertEquals("com.android.browser", profile.packageName)
@@ -339,7 +339,7 @@ class BrowserProfileTest {
     // ── Profile Map and ALL_PROFILES Tests ────────────────────────────────────
 
     @Test
-    fun `ALL_PROFILES contains all browser profiles`() {
+    fun `ALL_PROFILES contains all browser profiles`() = kotlinx.coroutines.runBlocking {
         val allProfiles = BrowserProfile.ALL_PROFILES
 
         assertTrue("Should contain Chrome", allProfiles.any { it.packageName == "com.android.chrome" })
@@ -369,7 +369,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `PROFILE_MAP contains all profiles from ALL_PROFILES`() {
+    fun `PROFILE_MAP contains all profiles from ALL_PROFILES`() = kotlinx.coroutines.runBlocking {
         val profileMap = BrowserProfile.PROFILE_MAP
 
         for (profile in BrowserProfile.ALL_PROFILES) {
@@ -386,7 +386,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `PROFILE_MAP has same size as ALL_PROFILES`() {
+    fun `PROFILE_MAP has same size as ALL_PROFILES`() = kotlinx.coroutines.runBlocking {
         assertEquals(
             "PROFILE_MAP should have same size as ALL_PROFILES",
             BrowserProfile.ALL_PROFILES.size,
@@ -395,7 +395,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `ALL_PROFILES has no duplicate package names`() {
+    fun `ALL_PROFILES has no duplicate package names`() = kotlinx.coroutines.runBlocking {
         val packageNames = BrowserProfile.ALL_PROFILES.map { it.packageName }
         val uniquePackageNames = packageNames.toSet()
         assertEquals(
@@ -408,7 +408,7 @@ class BrowserProfileTest {
     // ── Browser Engine Detection Tests ────────────────────────────────────────
 
     @Test
-    fun `chromium-based browsers are correctly identified`() {
+    fun `chromium-based browsers are correctly identified`() = kotlinx.coroutines.runBlocking {
         val chromiumBrowsers = listOf(
             BrowserProfile.CHROME,
             BrowserProfile.CHROME_BETA,
@@ -434,7 +434,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `gecko-based browsers are correctly identified`() {
+    fun `gecko-based browsers are correctly identified`() = kotlinx.coroutines.runBlocking {
         val geckoBrowsers = listOf(
             BrowserProfile.FIREFOX,
             BrowserProfile.FIREFOX_BETA,
@@ -452,7 +452,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `samsung browsers are correctly identified`() {
+    fun `samsung browsers are correctly identified`() = kotlinx.coroutines.runBlocking {
         val samsungBrowsers = listOf(
             BrowserProfile.SAMSUNG_INTERNET,
             BrowserProfile.SAMSUNG_INTERNET_LEGACY
@@ -467,7 +467,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `non-chromium browsers are not identified as chromium`() {
+    fun `non-chromium browsers are not identified as chromium`() = kotlinx.coroutines.runBlocking {
         val nonChromiumBrowsers = listOf(
             BrowserProfile.FIREFOX,
             BrowserProfile.SAMSUNG_INTERNET,
@@ -486,7 +486,7 @@ class BrowserProfileTest {
     // ── Browser Capability Tests ──────────────────────────────────────────────
 
     @Test
-    fun `chrome has speculative preconnect capability`() {
+    fun `chrome has speculative preconnect capability`() = kotlinx.coroutines.runBlocking {
         val browsersWithPreconnect = listOf(
             BrowserProfile.CHROME,
             BrowserProfile.CHROME_BETA,
@@ -507,7 +507,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `firefox has HTTPS-only mode capability`() {
+    fun `firefox has HTTPS-only mode capability`() = kotlinx.coroutines.runBlocking {
         val browsersWithHttpsOnly = listOf(
             BrowserProfile.FIREFOX,
             BrowserProfile.FIREFOX_BETA,
@@ -525,7 +525,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `brave has shield compatibility capability`() {
+    fun `brave has shield compatibility capability`() = kotlinx.coroutines.runBlocking {
         val browsersWithShield = listOf(
             BrowserProfile.BRAVE,
             BrowserProfile.BRAVE_BETA
@@ -544,7 +544,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `samsung internet has Samsung DNS capability`() {
+    fun `samsung internet has Samsung DNS capability`() = kotlinx.coroutines.runBlocking {
         val browsersWithSamsungDns = listOf(
             BrowserProfile.SAMSUNG_INTERNET,
             BrowserProfile.SAMSUNG_INTERNET_LEGACY
@@ -565,7 +565,7 @@ class BrowserProfileTest {
     // ── Browser Profile Version Info Tests ────────────────────────────────────
 
     @Test
-    fun `browser profile version info defaults to zero and null`() {
+    fun `browser profile version info defaults to zero and null`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.CHROME
 
         assertEquals("Default versionCode should be 0", 0, profile.versionCode)
@@ -573,7 +573,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `browser profile copy with version info works correctly`() {
+    fun `browser profile copy with version info works correctly`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.CHROME.copy(
             versionCode = 120,
             versionName = "120.0.6099.144"
@@ -588,7 +588,7 @@ class BrowserProfileTest {
     // ── Combined DoH Provider IP Tests ────────────────────────────────────────
 
     @Test
-    fun `getAllDohProviderIps includes standard DoH IPs`() {
+    fun `getAllDohProviderIps includes standard DoH IPs`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.CHROME
 
         val dohIps = profile.getAllDohProviderIps()
@@ -602,7 +602,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `getAllDohProviderIps includes browser-specific DoH IPs`() {
+    fun `getAllDohProviderIps includes browser-specific DoH IPs`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.YANDEX
 
         val dohIps = profile.getAllDohProviderIps()
@@ -611,7 +611,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `getAllDohProviderIps does not have duplicates`() {
+    fun `getAllDohProviderIps does not have duplicates`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.CHROME
 
         val dohIps = profile.getAllDohProviderIps()
@@ -625,7 +625,7 @@ class BrowserProfileTest {
     // ── Browser Profile toString Tests ────────────────────────────────────────
 
     @Test
-    fun `browser profile toString includes key information`() {
+    fun `browser profile toString includes key information`() = kotlinx.coroutines.runBlocking {
         val profile = BrowserProfile.CHROME.copy(
             versionCode = 120,
             versionName = "120.0.6099.144"
@@ -642,7 +642,7 @@ class BrowserProfileTest {
     // ── Browser Profile isInstalled Tests (requires mock Context) ─────────────
 
     @Test
-    fun `isInstalled returns true when package is found`() {
+    fun `isInstalled returns true when package is found`() = kotlinx.coroutines.runBlocking {
         val mockContext = mock(Context::class.java)
         val mockPackageManager = mock(PackageManager::class.java)
         val mockPackageInfo = PackageInfo()
@@ -655,7 +655,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `isInstalled returns false when package is not found`() {
+    fun `isInstalled returns false when package is not found`() = kotlinx.coroutines.runBlocking {
         val mockContext = mock(Context::class.java)
         val mockPackageManager = mock(PackageManager::class.java)
 
@@ -668,7 +668,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `getVersionInfo returns null when package is not found`() {
+    fun `getVersionInfo returns null when package is not found`() = kotlinx.coroutines.runBlocking {
         val mockContext = mock(Context::class.java)
         val mockPackageManager = mock(PackageManager::class.java)
 
@@ -681,7 +681,7 @@ class BrowserProfileTest {
     }
 
     @Test
-    fun `getVersionInfo returns version info when package is found`() {
+    fun `getVersionInfo returns version info when package is found`() = kotlinx.coroutines.runBlocking {
         val mockContext = mock(Context::class.java)
         val mockPackageManager = mock(PackageManager::class.java)
         val mockPackageInfo = PackageInfo().apply {

@@ -26,7 +26,7 @@ class AdversarialTestSuite {
     private val chromeProfile = BrowserProfile.CHROME
 
     @Before
-    fun setUp() {
+    fun setUp() = kotlinx.coroutines.runBlocking {
         forwarder = VpnPacketForwarder(
             dnsServer = InetAddress.getByName("1.1.1.1"),
             dnsPort = 53,
@@ -44,7 +44,7 @@ class AdversarialTestSuite {
      * Verify that packets with invalid checksums are dropped.
      */
     @Test
-    fun testInvalidIpChecksum() {
+    fun testInvalidIpChecksum() = kotlinx.coroutines.runBlocking {
         val packet = createValidUdpPacket()
         // Corrupt IP checksum
         packet[10] = (packet[10].toInt() xor 0xFF).toByte()
@@ -59,7 +59,7 @@ class AdversarialTestSuite {
      * Verify that overlapping fragments do not lead to memory corruption or bypass.
      */
     @Test
-    fun testOverlappingFragments() {
+    fun testOverlappingFragments() = kotlinx.coroutines.runBlocking {
         val id = 1234
         val srcIp = byteArrayOf(10, 0, 0, 2)
         val dstIp = byteArrayOf(8, 8, 8, 8)
@@ -82,7 +82,7 @@ class AdversarialTestSuite {
      * Verify that a TLS ClientHello spread across multiple IP fragments is correctly inspected.
      */
     @Test
-    fun testFragmentedTlsHandshake() {
+    fun testFragmentedTlsHandshake() = kotlinx.coroutines.runBlocking {
         // Construct a TLS ClientHello
         val sni = "malicious-phish.com"
         val clientHello = createTlsClientHello(sni)
@@ -113,7 +113,7 @@ class AdversarialTestSuite {
      * Verify that the VPN handles a large number of half-open connections correctly.
      */
     @Test
-    fun testHalfOpenExploitation() {
+    fun testHalfOpenExploitation() = kotlinx.coroutines.runBlocking {
         val forwarder = AuthoritativeForwarder()
         
         // Create many SYN packets without ACKs
@@ -131,7 +131,7 @@ class AdversarialTestSuite {
      * Verify that when a QUIC packet is blocked, the enforcer expects a TCP fallback.
      */
     @Test
-    fun testQuicFallbackVerification() {
+    fun testQuicFallbackVerification() = kotlinx.coroutines.runBlocking {
         val enforcer = forwarder.getQuicDowngradeEnforcer()
         val dstIp = "93.184.216.34"
         
@@ -152,7 +152,7 @@ class AdversarialTestSuite {
      * Verify that the blocking engine correctly handles bulk URL detection.
      */
     @Test
-    fun testBulkPhishingDetection() {
+    fun testBulkPhishingDetection() = kotlinx.coroutines.runBlocking {
         // We need a database to initialize UrlBlockingEngine
         // In unit tests, we should mock it or use an in-memory one
         val mockDb = io.mockk.mockk<com.phishguard.data.AppDatabase>(relaxed = true)

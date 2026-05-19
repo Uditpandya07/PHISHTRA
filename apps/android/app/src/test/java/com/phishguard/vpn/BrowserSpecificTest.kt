@@ -20,7 +20,7 @@ class BrowserSpecificTest {
     private val chromeProfile = BrowserProfile.CHROME
 
     @Before
-    fun setUp() {
+    fun setUp() = kotlinx.coroutines.runBlocking {
         forwarder = VpnPacketForwarder(
             browserProfiles = listOf(chromeProfile)
         )
@@ -30,7 +30,7 @@ class BrowserSpecificTest {
      * Test Task 8.8.1: Custom Tabs Interception.
      */
     @Test
-    fun testChromeCustomTabsInterception() {
+    fun testChromeCustomTabsInterception() = kotlinx.coroutines.runBlocking {
         val interceptor = CustomTabsInterceptor(null)
         
         // 1. Detect Chrome package
@@ -49,7 +49,7 @@ class BrowserSpecificTest {
      * Test Task 8.8.2: Enhanced QUIC Mitigation.
      */
     @Test
-    fun testQuicMitigationFeatures() {
+    fun testQuicMitigationFeatures() = kotlinx.coroutines.runBlocking {
         val quicBlocker = QuicBlocker()
         
         // 1. Test 0-RTT Detection (Task 8.8.2.2)
@@ -84,7 +84,7 @@ class BrowserSpecificTest {
      * Test Task 8.8.3: Isolated Renderer Handling.
      */
     @Test
-    fun testIsolatedRendererAssociation() {
+    fun testIsolatedRendererAssociation() = kotlinx.coroutines.runBlocking {
         // Isolated process UIDs on Android are in range 99000..99999
         val isolatedUid = 99123
         
@@ -100,7 +100,7 @@ class BrowserSpecificTest {
      * Test Task 8.8.1.3: VPN Integration.
      */
     @Test
-    fun testVpnPacketForwarderIntegration() {
+    fun testVpnPacketForwarderIntegration() = kotlinx.coroutines.runBlocking {
         // This test ensures the forwarder uses the new profile properties
         assertTrue(chromeProfile.handleCustomTabsInterception)
         assertTrue(chromeProfile.enableEnhancedQuicMitigation)

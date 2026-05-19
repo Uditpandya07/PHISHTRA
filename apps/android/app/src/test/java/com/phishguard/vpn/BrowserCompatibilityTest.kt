@@ -37,7 +37,7 @@ class BrowserCompatibilityTest {
     private lateinit var packetForwarder: VpnPacketForwarder
 
     @Before
-    fun setUp() {
+    fun setUp() = kotlinx.coroutines.runBlocking {
         packetForwarder = VpnPacketForwarder(
             dnsServer = InetAddress.getByName("1.1.1.1"),
             dnsPort = 53,
@@ -55,7 +55,7 @@ class BrowserCompatibilityTest {
      * forcing fallback to TCP/TLS.
      */
     @Test
-    fun testChromeQuicBlocking() {
+    fun testChromeQuicBlocking() = kotlinx.coroutines.runBlocking {
         // Chrome QUIC Initial packet
         val quicPayload = byteArrayOf(
             0xC0.toByte(), 0x00, 0x00, 0x00, 0x01, // QUIC v1 Initial
@@ -84,7 +84,7 @@ class BrowserCompatibilityTest {
      * Chrome often preconnects to multiple origins simultaneously.
      */
     @Test
-    fun testChromeSpeculativePreconnect() {
+    fun testChromeSpeculativePreconnect() = kotlinx.coroutines.runBlocking {
         // Simulate Chrome preconnecting to multiple origins
         val origins = listOf(
             byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()), // example.com
@@ -113,7 +113,7 @@ class BrowserCompatibilityTest {
      * Test that Chrome's DoH traffic to Google DNS is blocked.
      */
     @Test
-    fun testChromeDohBlocking() {
+    fun testChromeDohBlocking() = kotlinx.coroutines.runBlocking {
         // Chrome uses 8.8.8.8 and 8.8.4.4 for DoH
         val dohIps = listOf(
             byteArrayOf(8, 8, 8, 8),
@@ -142,7 +142,7 @@ class BrowserCompatibilityTest {
      * to non-DoH IPs after QUIC is blocked.
      */
     @Test
-    fun testChromeTcpFallbackAfterQuicBlocking() {
+    fun testChromeTcpFallbackAfterQuicBlocking() = kotlinx.coroutines.runBlocking {
         // After QUIC is blocked, Chrome should fall back to TCP/TLS
         val tcpSyn = buildTcpPacket(
             sourcePort = 12345,
@@ -166,7 +166,7 @@ class BrowserCompatibilityTest {
      * Test that Firefox's default DoH (Cloudflare) is blocked.
      */
     @Test
-    fun testFirefoxDohBlocking() {
+    fun testFirefoxDohBlocking() = kotlinx.coroutines.runBlocking {
         // Firefox uses Cloudflare DoH by default (1.1.1.1, 1.0.0.1)
         val dohIps = listOf(
             byteArrayOf(1, 1, 1, 1),
@@ -194,7 +194,7 @@ class BrowserCompatibilityTest {
      * Firefox in HTTPS-only mode will refuse HTTP connections.
      */
     @Test
-    fun testFirefoxHttpsOnlyMode() {
+    fun testFirefoxHttpsOnlyMode() = kotlinx.coroutines.runBlocking {
         // Firefox HTTPS-only mode means all traffic should be on port 443
         val tlsClientHello = createTls12ClientHello("mozilla.org")
         val tcpPacket = buildTcpPacket(
@@ -217,7 +217,7 @@ class BrowserCompatibilityTest {
      * Test that Firefox DNS over HTTPS queries are detected and blocked.
      */
     @Test
-    fun testFirefoxDohQueryDetection() {
+    fun testFirefoxDohQueryDetection() = kotlinx.coroutines.runBlocking {
         // Firefox sends DNS queries as HTTPS POST requests to DoH providers
         val httpPostQuery = "POST /dns-query HTTP/1.1\r\nHost: 1.1.1.1\r\n\r\n".toByteArray()
         val tcpPacket = buildTcpPacket(
@@ -243,7 +243,7 @@ class BrowserCompatibilityTest {
      * Samsung devices may use Samsung DNS servers.
      */
     @Test
-    fun testSamsungInternetSamsungDns() {
+    fun testSamsungInternetSamsungDns() = kotlinx.coroutines.runBlocking {
         // Samsung DNS servers
         val samsungDnsServers = listOf(
             byteArrayOf(210.toByte(), 118, 0, 10),
@@ -272,7 +272,7 @@ class BrowserCompatibilityTest {
      * Test that Samsung Internet traffic on port 443 is handled correctly.
      */
     @Test
-    fun testSamsungInternetHttpsTraffic() {
+    fun testSamsungInternetHttpsTraffic() = kotlinx.coroutines.runBlocking {
         val tlsClientHello = createTls12ClientHello("samsung.com")
         val tcpPacket = buildTcpPacket(
             sourcePort = 12345,
@@ -296,7 +296,7 @@ class BrowserCompatibilityTest {
      * with VPN packet processing.
      */
     @Test
-    fun testBraveShieldCompatibility() {
+    fun testBraveShieldCompatibility() = kotlinx.coroutines.runBlocking {
         // Brave shields may modify DNS behavior - ensure our VPN still works
         val dnsQuery = buildDnsQuery("brave-test.com")
         val packet = buildMockUdpPacket(
@@ -321,7 +321,7 @@ class BrowserCompatibilityTest {
      * Brave automatically upgrades HTTP to HTTPS when possible.
      */
     @Test
-    fun testBraveHttpsUpgrading() {
+    fun testBraveHttpsUpgrading() = kotlinx.coroutines.runBlocking {
         // Brave may send HTTPS requests even for HTTP URLs
         val tlsClientHello = createTls12ClientHello("example.com")
         val tcpPacket = buildTcpPacket(
@@ -343,7 +343,7 @@ class BrowserCompatibilityTest {
      * Test that Brave's aggressive QUIC usage is blocked.
      */
     @Test
-    fun testBraveQuicBlocking() {
+    fun testBraveQuicBlocking() = kotlinx.coroutines.runBlocking {
         // Brave uses QUIC similarly to Chrome
         val quicPayload = byteArrayOf(
             0xC0.toByte(), 0x00, 0x00, 0x00, 0x01,
@@ -370,7 +370,7 @@ class BrowserCompatibilityTest {
      * Test that WebView (in-app browser) traffic is intercepted correctly.
      */
     @Test
-    fun testWebViewTrafficInterception() {
+    fun testWebViewTrafficInterception() = kotlinx.coroutines.runBlocking {
         // WebView is used by many apps for in-app browsing
         val dnsQuery = buildDnsQuery("webview-content.com")
         val packet = buildMockUdpPacket(
@@ -393,7 +393,7 @@ class BrowserCompatibilityTest {
      * Test that WebView HTTPS traffic is inspected for SNI.
      */
     @Test
-    fun testWebViewHttpsSniExtraction() {
+    fun testWebViewHttpsSniExtraction() = kotlinx.coroutines.runBlocking {
         val tlsClientHello = createTls12ClientHello("webview-app.com")
         val tcpPacket = buildTcpPacket(
             sourcePort = 12345,
@@ -416,7 +416,7 @@ class BrowserCompatibilityTest {
      * Test that all browsers' DNS queries are handled consistently.
      */
     @Test
-    fun testCrossBrowserDnsConsistency() {
+    fun testCrossBrowserDnsConsistency() = kotlinx.coroutines.runBlocking {
         val testDomains = listOf(
             "chrome-test.com",
             "firefox-test.com",
@@ -449,7 +449,7 @@ class BrowserCompatibilityTest {
      * Test that all browsers' allowed domains are forwarded consistently.
      */
     @Test
-    fun testCrossBrowserAllowedDomains() {
+    fun testCrossBrowserAllowedDomains() = kotlinx.coroutines.runBlocking {
         val allowedDomains = listOf(
             "safe-chrome.com",
             "safe-firefox.com",
@@ -481,7 +481,7 @@ class BrowserCompatibilityTest {
      * Test that BrowserProfile correctly identifies Chrome traffic patterns.
      */
     @Test
-    fun testBrowserProfileChromeDetection() {
+    fun testBrowserProfileChromeDetection() = kotlinx.coroutines.runBlocking {
         val chromeProfile = BrowserProfile.ALL_PROFILES.find { it.displayName == "Chrome" }
         assertNotNull("Chrome profile should exist", chromeProfile)
         assertEquals("Chrome should block QUIC", true, chromeProfile?.blockQuic)
@@ -494,7 +494,7 @@ class BrowserCompatibilityTest {
      * Test that BrowserProfile correctly identifies Firefox traffic patterns.
      */
     @Test
-    fun testBrowserProfileFirefoxDetection() {
+    fun testBrowserProfileFirefoxDetection() = kotlinx.coroutines.runBlocking {
         val firefoxProfile = BrowserProfile.ALL_PROFILES.find { it.displayName == "Firefox" }
         assertNotNull("Firefox profile should exist", firefoxProfile)
         assertEquals("Firefox should not block QUIC", false, firefoxProfile?.blockQuic)
@@ -507,7 +507,7 @@ class BrowserCompatibilityTest {
      * Test that BrowserProfile correctly identifies Samsung Internet.
      */
     @Test
-    fun testBrowserProfileSamsungDetection() {
+    fun testBrowserProfileSamsungDetection() = kotlinx.coroutines.runBlocking {
         val samsungProfile = BrowserProfile.ALL_PROFILES.find { it.displayName == "Samsung Internet" }
         assertNotNull("Samsung Internet profile should exist", samsungProfile)
         assertTrue("Samsung Internet should have custom DNS handling",
@@ -518,7 +518,7 @@ class BrowserCompatibilityTest {
      * Test that BrowserProfile correctly identifies Brave.
      */
     @Test
-    fun testBrowserProfileBraveDetection() {
+    fun testBrowserProfileBraveDetection() = kotlinx.coroutines.runBlocking {
         val braveProfile = BrowserProfile.ALL_PROFILES.find { it.displayName == "Brave" }
         assertNotNull("Brave profile should exist", braveProfile)
         assertEquals("Brave should block QUIC", true, braveProfile?.blockQuic)
