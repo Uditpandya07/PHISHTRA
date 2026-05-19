@@ -19,7 +19,7 @@ class VpnSplitTunnelManagerTest {
     private lateinit var mockContext: Context
 
     @Before
-    fun setUp() {
+    fun setUp() = kotlinx.coroutines.runBlocking {
         mockContext = mock(Context::class.java)
         splitTunnelManager = VpnSplitTunnelManager(mockContext)
     }
@@ -27,13 +27,13 @@ class VpnSplitTunnelManagerTest {
     // ── Initial State ──────────────────────────────────────────────────────────
 
     @Test
-    fun `initial mode is BROWSERS_ONLY`() {
+    fun `initial mode is BROWSERS_ONLY`() = kotlinx.coroutines.runBlocking {
         assertEquals("Initial mode should be BROWSERS_ONLY",
             SplitTunnelMode.BROWSERS_ONLY, splitTunnelManager.mode)
     }
 
     @Test
-    fun `initial mode is correctly set`() {
+    fun `initial mode is correctly set`() = kotlinx.coroutines.runBlocking {
         assertEquals("Mode should be BROWSERS_ONLY",
             SplitTunnelMode.BROWSERS_ONLY, splitTunnelManager.mode)
     }
@@ -41,7 +41,7 @@ class VpnSplitTunnelManagerTest {
     // ── Mode Changes ───────────────────────────────────────────────────────────
 
     @Test
-    fun `setMode changes to ALL_APPS`() {
+    fun `setMode changes to ALL_APPS`() = kotlinx.coroutines.runBlocking {
         splitTunnelManager.mode = SplitTunnelMode.ALL_APPS
 
         assertEquals("Mode should be ALL_APPS",
@@ -49,7 +49,7 @@ class VpnSplitTunnelManagerTest {
     }
 
     @Test
-    fun `setMode changes to CUSTOM`() {
+    fun `setMode changes to CUSTOM`() = kotlinx.coroutines.runBlocking {
         splitTunnelManager.mode = SplitTunnelMode.CUSTOM
 
         assertEquals("Mode should be CUSTOM",
@@ -57,7 +57,7 @@ class VpnSplitTunnelManagerTest {
     }
 
     @Test
-    fun `setMode changes back to BROWSERS_ONLY`() {
+    fun `setMode changes back to BROWSERS_ONLY`() = kotlinx.coroutines.runBlocking {
         splitTunnelManager.mode = SplitTunnelMode.ALL_APPS
         splitTunnelManager.mode = SplitTunnelMode.BROWSERS_ONLY
 
@@ -68,7 +68,7 @@ class VpnSplitTunnelManagerTest {
     // ── Custom App Selection ───────────────────────────────────────────────────
 
     @Test
-    fun `addCustomApp adds app to selection`() {
+    fun `addCustomApp adds app to selection`() = kotlinx.coroutines.runBlocking {
         splitTunnelManager.mode = SplitTunnelMode.CUSTOM
         splitTunnelManager.addCustomApp("com.example.app")
 
@@ -77,7 +77,7 @@ class VpnSplitTunnelManagerTest {
     }
 
     @Test
-    fun `removeCustomApp removes app from selection`() {
+    fun `removeCustomApp removes app from selection`() = kotlinx.coroutines.runBlocking {
         splitTunnelManager.mode = SplitTunnelMode.CUSTOM
         splitTunnelManager.addCustomApp("com.example.app")
         splitTunnelManager.removeCustomApp("com.example.app")
@@ -87,7 +87,7 @@ class VpnSplitTunnelManagerTest {
     }
 
     @Test
-    fun `addCustomApp does not add duplicate`() {
+    fun `addCustomApp does not add duplicate`() = kotlinx.coroutines.runBlocking {
         splitTunnelManager.mode = SplitTunnelMode.CUSTOM
         splitTunnelManager.addCustomApp("com.example.app")
         splitTunnelManager.addCustomApp("com.example.app")
@@ -97,14 +97,14 @@ class VpnSplitTunnelManagerTest {
     }
 
     @Test
-    fun `removeCustomApp handles non-existent app gracefully`() {
+    fun `removeCustomApp handles non-existent app gracefully`() = kotlinx.coroutines.runBlocking {
         splitTunnelManager.mode = SplitTunnelMode.CUSTOM
         // Should not throw
         splitTunnelManager.removeCustomApp("com.example.app")
     }
 
     @Test
-    fun `clearCustomApps removes all custom apps`() {
+    fun `clearCustomApps removes all custom apps`() = kotlinx.coroutines.runBlocking {
         splitTunnelManager.mode = SplitTunnelMode.CUSTOM
         splitTunnelManager.addCustomApp("com.example.app1")
         splitTunnelManager.addCustomApp("com.example.app2")
@@ -120,7 +120,7 @@ class VpnSplitTunnelManagerTest {
     // ── Edge Cases ─────────────────────────────────────────────────────────────
 
     @Test
-    fun `configureBuilder with BROWSERS_ONLY does not throw`() {
+    fun `configureBuilder with BROWSERS_ONLY does not throw`() = kotlinx.coroutines.runBlocking {
         // Cannot test VpnService.Builder without Android context,
         // but should not throw when called
         splitTunnelManager.mode = SplitTunnelMode.BROWSERS_ONLY
@@ -131,14 +131,14 @@ class VpnSplitTunnelManagerTest {
     }
 
     @Test
-    fun `configureBuilder with ALL_APPS does not throw`() {
+    fun `configureBuilder with ALL_APPS does not throw`() = kotlinx.coroutines.runBlocking {
         splitTunnelManager.mode = SplitTunnelMode.ALL_APPS
         assertEquals("Mode should be ALL_APPS",
             SplitTunnelMode.ALL_APPS, splitTunnelManager.mode)
     }
 
     @Test
-    fun `configureBuilder with CUSTOM does not throw`() {
+    fun `configureBuilder with CUSTOM does not throw`() = kotlinx.coroutines.runBlocking {
         splitTunnelManager.mode = SplitTunnelMode.CUSTOM
         splitTunnelManager.addCustomApp("com.example.app")
         assertEquals("Mode should be CUSTOM",
@@ -146,7 +146,7 @@ class VpnSplitTunnelManagerTest {
     }
 
     @Test
-    fun `rapid mode changes do not cause issues`() {
+    fun `rapid mode changes do not cause issues`() = kotlinx.coroutines.runBlocking {
         for (i in 1..10) {
             splitTunnelManager.mode = SplitTunnelMode.BROWSERS_ONLY
             splitTunnelManager.mode = SplitTunnelMode.ALL_APPS

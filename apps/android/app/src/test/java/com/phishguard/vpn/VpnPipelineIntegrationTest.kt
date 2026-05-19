@@ -38,7 +38,7 @@ class VpnPipelineIntegrationTest {
     private lateinit var packetForwarder: VpnPacketForwarder
 
     @Before
-    fun setUp() {
+    fun setUp() = kotlinx.coroutines.runBlocking {
         packetForwarder = VpnPacketForwarder(
             dnsServer = InetAddress.getByName("1.1.1.1"),
             dnsPort = 53,
@@ -59,7 +59,7 @@ class VpnPipelineIntegrationTest {
      * 4. TTL is set to 0 to prevent caching
      */
     @Test
-    fun testFullDnsPipelineBlockedDomain() {
+    fun testFullDnsPipelineBlockedDomain() = kotlinx.coroutines.runBlocking {
         // Build a DNS query for a blocked domain
         val dnsQuery = buildDnsQuery("phishing-blocked.com")
         val packet = buildMockUdpPacket(
@@ -114,7 +114,7 @@ class VpnPipelineIntegrationTest {
      * 3. Query is forwarded to the real DNS server
      */
     @Test
-    fun testFullDnsPipelineAllowedDomain() {
+    fun testFullDnsPipelineAllowedDomain() = kotlinx.coroutines.runBlocking {
         val dnsQuery = buildDnsQuery("safe-example.com")
         val packet = buildMockUdpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
@@ -137,7 +137,7 @@ class VpnPipelineIntegrationTest {
      * Test that QUIC packets on UDP 443 are dropped by the pipeline.
      */
     @Test
-    fun testQuicBlockingPipeline() {
+    fun testQuicBlockingPipeline() = kotlinx.coroutines.runBlocking {
         val quicPayload = byteArrayOf(
             0xC0.toByte(), 0x00, 0x00, 0x00, 0x01, // QUIC Initial header
             0x01.toByte(), 0x01.toByte(), 0x00.toByte(), 0x00.toByte()
@@ -163,7 +163,7 @@ class VpnPipelineIntegrationTest {
      * Test that DoH traffic to known providers is blocked by the pipeline.
      */
     @Test
-    fun testDohBlockingPipeline() {
+    fun testDohBlockingPipeline() = kotlinx.coroutines.runBlocking {
         val packet = buildMockTcpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
             dstIp = byteArrayOf(1, 1, 1, 1), // Cloudflare DoH
@@ -184,7 +184,7 @@ class VpnPipelineIntegrationTest {
      * Test that DoT traffic on port 853 is blocked by the pipeline.
      */
     @Test
-    fun testDotBlockingPipeline() {
+    fun testDotBlockingPipeline() = kotlinx.coroutines.runBlocking {
         val packet = buildMockUdpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
             dstIp = byteArrayOf(1, 1, 1, 1),
@@ -205,7 +205,7 @@ class VpnPipelineIntegrationTest {
      * Test that TLS SNI is extracted correctly through the pipeline.
      */
     @Test
-    fun testTlsSniExtractionPipeline() {
+    fun testTlsSniExtractionPipeline() = kotlinx.coroutines.runBlocking {
         // Build a TCP SYN packet with TLS ClientHello to a non-DoH IP
         val clientHello = createTls12ClientHello("example.com")
         val tcpPacket = buildTcpPacket(
@@ -230,7 +230,7 @@ class VpnPipelineIntegrationTest {
      * Test that fragmented IP packets are correctly reassembled through the pipeline.
      */
     @Test
-    fun testIpFragmentReassemblyPipeline() {
+    fun testIpFragmentReassemblyPipeline() = kotlinx.coroutines.runBlocking {
         val reassembler = packetForwarder.getIpReassembler()
         val data1 = "FIRSTHALF".toByteArray() // 9 bytes
         val data2 = "SECONDHALF".toByteArray() // 10 bytes
@@ -264,7 +264,7 @@ class VpnPipelineIntegrationTest {
      * Test that TCP stream reassembly works through the pipeline.
      */
     @Test
-    fun testTcpStreamReassemblyPipeline() {
+    fun testTcpStreamReassemblyPipeline() = kotlinx.coroutines.runBlocking {
         val streamReassembler = packetForwarder.getTcpStreamReassembler()
 
         // Create a TCP connection key
@@ -297,7 +297,7 @@ class VpnPipelineIntegrationTest {
      * Test that connection tracking and abort works through the pipeline.
      */
     @Test
-    fun testConnectionTrackingAndAbortPipeline() {
+    fun testConnectionTrackingAndAbortPipeline() = kotlinx.coroutines.runBlocking {
         var rstSent = false
         packetForwarder.setRstPacketSender { packet ->
             rstSent = true
@@ -325,7 +325,7 @@ class VpnPipelineIntegrationTest {
      * Test that clearAllState cleans up all pipeline components.
      */
     @Test
-    fun testPipelineCleanup() {
+    fun testPipelineCleanup() = kotlinx.coroutines.runBlocking {
         val reassembler = packetForwarder.getIpReassembler()
         val tracker = packetForwarder.getConnectionTracker()
 
@@ -359,7 +359,7 @@ class VpnPipelineIntegrationTest {
      * Test that multiple blocked domains all receive sinkhole responses.
      */
     @Test
-    fun testMultipleBlockedDomainsPipeline() {
+    fun testMultipleBlockedDomainsPipeline() = kotlinx.coroutines.runBlocking {
         val blockedDomains = listOf("phishing-1.com", "phishing-2.com", "phishing-3.com")
 
         for (domain in blockedDomains) {
@@ -397,7 +397,7 @@ class VpnPipelineIntegrationTest {
      * Test that the pipeline correctly handles a mix of blocked and allowed domains.
      */
     @Test
-    fun testMixedBlockedAndAllowedDomainsPipeline() {
+    fun testMixedBlockedAndAllowedDomainsPipeline() = kotlinx.coroutines.runBlocking {
         val blockedDomain = "blocked.com"
         val allowedDomain = "allowed.com"
 
@@ -439,7 +439,7 @@ class VpnPipelineIntegrationTest {
      * Test that non-DNS, non-QUIC UDP traffic passes through the pipeline.
      */
     @Test
-    fun testNonDnsUdpTrafficPipeline() {
+    fun testNonDnsUdpTrafficPipeline() = kotlinx.coroutines.runBlocking {
         val udpPayload = byteArrayOf(0x01, 0x02, 0x03, 0x04, 0x05)
         val udpHeader = byteArrayOf(
             0x12, 0x34, // Source port
@@ -462,7 +462,7 @@ class VpnPipelineIntegrationTest {
      * Test that ICMP traffic passes through the pipeline.
      */
     @Test
-    fun testIcmpTrafficPipeline() {
+    fun testIcmpTrafficPipeline() = kotlinx.coroutines.runBlocking {
         val icmpPacket = buildIpPacket(1, byteArrayOf(0x08, 0x00, 0x00, 0x00))
 
         val action = packetForwarder.inspectPacket(icmpPacket) { false }
@@ -477,7 +477,7 @@ class VpnPipelineIntegrationTest {
      * Test that empty packets pass through the pipeline without crashing.
      */
     @Test
-    fun testEmptyPacketPipeline() {
+    fun testEmptyPacketPipeline() = kotlinx.coroutines.runBlocking {
         val action = packetForwarder.inspectPacket(byteArrayOf()) { false }
         assertTrue("Empty packet should pass through",
             action is PacketAction.PassThrough)
@@ -489,7 +489,7 @@ class VpnPipelineIntegrationTest {
      * Test the read-process-write cycle of the pipeline.
      */
     @Test
-    fun testReadWritePipeline() {
+    fun testReadWritePipeline() = kotlinx.coroutines.runBlocking {
         val outputStream = ByteArrayOutputStream()
 
         // Build a valid IP packet

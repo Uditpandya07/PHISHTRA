@@ -18,7 +18,7 @@ class VpnPacketForwarderTest {
     // ── Packet Reading ─────────────────────────────────────────────────────────
 
     @Test
-    fun `readPacket returns null for empty stream`() {
+    fun `readPacket returns null for empty stream`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val emptyStream = ByteArrayInputStream(byteArrayOf())
 
@@ -27,7 +27,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `readPacket reads valid IP packet`() {
+    fun `readPacket reads valid IP packet`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val ipPacket = buildIpPacket(
             protocol = 17, // UDP
@@ -42,7 +42,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `readPacket reads multiple packets`() {
+    fun `readPacket reads multiple packets`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val packet1 = buildIpPacket(17, byteArrayOf(0x01))
         val packet2 = buildIpPacket(6, byteArrayOf(0x02)) // TCP
@@ -61,7 +61,7 @@ class VpnPacketForwarderTest {
     // ── Packet Inspection ──────────────────────────────────────────────────────
 
     @Test
-    fun `inspectPacket identifies DNS query`() {
+    fun `inspectPacket identifies DNS query`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // UDP packet to port 53 (DNS)
         val dnsQuery = buildDnsQueryPacket("example.com")
@@ -76,7 +76,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `inspectPacket blocks DNS query for blocked domain`() {
+    fun `inspectPacket blocks DNS query for blocked domain`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val dnsQuery = buildDnsQueryPacket("evil.com")
         val ipPacket = buildIpPacket(17, dnsQuery)
@@ -90,7 +90,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `inspectPacket passes through non-DNS non-TLS traffic`() {
+    fun `inspectPacket passes through non-DNS non-TLS traffic`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // ICMP packet (protocol 1) — should pass through
         val icmpPacket = buildIpPacket(1, byteArrayOf(0x08, 0x00, 0x00, 0x00))
@@ -104,7 +104,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `inspectPacket handles TCP SYN packet`() {
+    fun `inspectPacket handles TCP SYN packet`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // TCP SYN packet to port 443 (TLS) — use a non-DoH IP to avoid DoH blocking
         val tcpSyn = buildTcpPacket(
@@ -128,7 +128,7 @@ class VpnPacketForwarderTest {
 
 
     @Test
-    fun `inspectPacket handles TCP packet to non-443 port`() {
+    fun `inspectPacket handles TCP packet to non-443 port`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // TCP packet to port 80 (HTTP) — not inspected for TLS
         val tcpPacket = buildTcpPacket(
@@ -148,7 +148,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `inspectPacket handles invalid IP packet`() {
+    fun `inspectPacket handles invalid IP packet`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // Invalid packet (too short for IP header)
         val invalidPacket = byteArrayOf(0x45, 0x00, 0x00, 0x01)
@@ -162,7 +162,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `inspectPacket handles empty packet`() {
+    fun `inspectPacket handles empty packet`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
 
         val action = forwarder.inspectPacket(byteArrayOf()) { domain ->
@@ -176,7 +176,7 @@ class VpnPacketForwarderTest {
     // ── Packet Forwarding ──────────────────────────────────────────────────────
 
     @Test
-    fun `forwardDnsQuery returns response for valid DNS query`() {
+    fun `forwardDnsQuery returns response for valid DNS query`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val dnsQuery = buildDnsQueryPacket("example.com")
         val ipPacket = buildIpPacket(17, dnsQuery)
@@ -190,7 +190,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `writePacket writes to output stream`() {
+    fun `writePacket writes to output stream`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val outputStream = ByteArrayOutputStream()
         val packet = byteArrayOf(0x01, 0x02, 0x03, 0x04)
@@ -202,7 +202,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `writePacket handles empty packet`() {
+    fun `writePacket handles empty packet`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val outputStream = ByteArrayOutputStream()
 
@@ -213,7 +213,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `writePacket handles multiple packets`() {
+    fun `writePacket handles multiple packets`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val outputStream = ByteArrayOutputStream()
         val packet1 = byteArrayOf(0x01, 0x02)
@@ -358,7 +358,7 @@ class VpnPacketForwarderTest {
     // ── Fragment Reassembly Integration Tests (Sprint 2, Task 2.1 — P5) ────────
 
     @Test
-    fun `readPacket returns null for jumbo frame exceeding 9000 bytes`() {
+    fun `readPacket returns null for jumbo frame exceeding 9000 bytes`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // Build a packet with total length > 9000
         val header = ByteBuffer.allocate(20)
@@ -382,7 +382,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `readPacket accepts jumbo frame up to 9000 bytes`() {
+    fun `readPacket accepts jumbo frame up to 9000 bytes`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // Build a packet with total length = 9000
         val header = ByteBuffer.allocate(20)
@@ -407,7 +407,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `readPacket passes non-fragmented packets through normally`() {
+    fun `readPacket passes non-fragmented packets through normally`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // Build a normal non-fragmented UDP packet
         val payload = "TESTPACKET".toByteArray()
@@ -440,7 +440,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `getIpReassembler returns valid instance`() {
+    fun `getIpReassembler returns valid instance`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val reassembler = forwarder.getIpReassembler()
         assertNotNull("IpReassembler instance should not be null", reassembler)
@@ -448,7 +448,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `clearFragmentBuffers clears all fragment data`() {
+    fun `clearFragmentBuffers clears all fragment data`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val reassembler = forwarder.getIpReassembler()
 
@@ -483,21 +483,21 @@ class VpnPacketForwarderTest {
     // ── TcpForwarder Integration Tests (Sprint 3, Task 3.1 — P2) ────────────────
 
     @Test
-    fun `getTcpForwarder returns valid instance`() {
+    fun `getTcpForwarder returns valid instance`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val tcpForwarder = forwarder.getTcpForwarder()
         assertNotNull("TcpForwarder instance should not be null", tcpForwarder)
     }
 
     @Test
-    fun `forwardPacket returns null for empty packet`() {
+    fun `forwardPacket returns null for empty packet`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val result = forwarder.forwardPacket(byteArrayOf())
         assertNull("Empty packet should return null", result)
     }
 
     @Test
-    fun `forwardPacket returns null for packet too small for IP header`() {
+    fun `forwardPacket returns null for packet too small for IP header`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val smallPacket = byteArrayOf(0x45, 0x00, 0x00, 0x14) // Only 4 bytes
         val result = forwarder.forwardPacket(smallPacket)
@@ -505,7 +505,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `forwardPacket returns null for non-TCP non-UDP protocol`() {
+    fun `forwardPacket returns null for non-TCP non-UDP protocol`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // ICMP packet (protocol 1)
         val icmpPacket = buildIpPacket(1, byteArrayOf(0x08, 0x00, 0x00, 0x00))
@@ -514,7 +514,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `forwardPacket handles TCP packet`() {
+    fun `forwardPacket handles TCP packet`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // TCP SYN packet to port 80 (HTTP) — should be forwarded
         val tcpSyn = buildTcpPacket(
@@ -533,7 +533,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `forwardPacket handles UDP packet`() {
+    fun `forwardPacket handles UDP packet`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // UDP packet to port 12345 (non-DNS, non-QUIC) — should be forwarded
         val udpPayload = byteArrayOf(0x00, 0x01, 0x02, 0x03)
@@ -552,14 +552,14 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `cleanupIdleForwarderConnections returns zero when no connections`() {
+    fun `cleanupIdleForwarderConnections returns zero when no connections`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val cleanedUp = forwarder.cleanupIdleForwarderConnections()
         assertEquals("No connections to clean up should return 0", 0, cleanedUp)
     }
 
     @Test
-    fun `clearAllState clears forwarder connections`() {
+    fun `clearAllState clears forwarder connections`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val tcpForwarder = forwarder.getTcpForwarder()
 
@@ -582,7 +582,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `forwardPacket handles TCP packet with payload`() {
+    fun `forwardPacket handles TCP packet with payload`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // TCP ACK packet with HTTP GET payload to port 80
         val httpGet = "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n".toByteArray()
@@ -600,7 +600,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `forwardPacket handles TCP packet with invalid IP header length`() {
+    fun `forwardPacket handles TCP packet with invalid IP header length`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // Packet with IHL = 0 (invalid)
         val invalidPacket = byteArrayOf(
@@ -621,14 +621,14 @@ class VpnPacketForwarderTest {
     // ── Connection Tracker Integration Tests (Sprint 3, Task 3.2 — P12) ─────────
 
     @Test
-    fun `getConnectionTracker returns valid instance`() {
+    fun `getConnectionTracker returns valid instance`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         val tracker = forwarder.getConnectionTracker()
         assertNotNull("ConnectionTracker instance should not be null", tracker)
     }
 
     @Test
-    fun `setRstPacketSender configures connection tracker`() {
+    fun `setRstPacketSender configures connection tracker`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         var rstSent = false
         forwarder.setRstPacketSender { packet ->
@@ -650,7 +650,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `abortConnectionsToDomain aborts connections to blocked domain`() {
+    fun `abortConnectionsToDomain aborts connections to blocked domain`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         var rstSent = false
         forwarder.setRstPacketSender { packet ->
@@ -674,7 +674,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `abortConnectionsToDomain returns zero for unknown domain`() {
+    fun `abortConnectionsToDomain returns zero for unknown domain`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
 
         forwarder.trackTcpConnection(
@@ -691,7 +691,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `updateTcpConnectionDomain updates domain for tracked connection`() {
+    fun `updateTcpConnectionDomain updates domain for tracked connection`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         var rstSent = false
         forwarder.setRstPacketSender { packet ->
@@ -723,7 +723,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `cleanupStaleConnections returns zero when no stale connections`() {
+    fun `cleanupStaleConnections returns zero when no stale connections`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
 
         forwarder.trackTcpConnection(
@@ -740,7 +740,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `clearAllState clears connection tracker`() {
+    fun `clearAllState clears connection tracker`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
 
         forwarder.trackTcpConnection(
@@ -759,7 +759,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `abortConnectionsToDomain handles multiple connections to same domain`() {
+    fun `abortConnectionsToDomain handles multiple connections to same domain`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         var rstCount = 0
         forwarder.setRstPacketSender { packet ->
@@ -790,7 +790,7 @@ class VpnPacketForwarderTest {
     }
 
     @Test
-    fun `abortConnectionsToDomain does not affect connections to other domains`() {
+    fun `abortConnectionsToDomain does not affect connections to other domains`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         var rstCount = 0
         forwarder.setRstPacketSender { packet ->
