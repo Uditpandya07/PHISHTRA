@@ -367,7 +367,7 @@ class PreOpenWarningNotificationManager(private val context: Context) {
             .add(entry)
 
         // Limit warnings per conversation to prevent memory issues
-        val warnings = conversationWarnings[conversationKey]!!
+        val warnings = conversationWarnings[conversationKey] ?: return
         if (warnings.size > MAX_WARNINGS_PER_CONVERSATION) {
             warnings.removeAt(0)
         }

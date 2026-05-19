@@ -65,6 +65,7 @@ class NotificationInterceptionTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         tapInterceptor = NotificationTapInterceptor()
+        tapInterceptor.clearAllTracked()
         warningNotificationManager = WarningNotificationManager(context)
         mockBlockingEngine = mock(UrlBlockingEngine::class.java)
     }
