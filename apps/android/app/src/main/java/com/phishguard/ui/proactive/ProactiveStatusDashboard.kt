@@ -34,6 +34,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -45,7 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -217,12 +223,23 @@ fun ProactiveStatusDashboard(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
+            // UI Enhancement #9: brand TopAppBar
             TopAppBar(
                 title = {
-                    Text(
-                        "Proactive Protection",
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Shield,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            "Proactive Protection",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 },
                 actions = {
                     IconButton(onClick = onNavigateToSettings) {
@@ -471,23 +488,25 @@ private fun ProtectionSummaryCard(
                 .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Status icon
+            // UI Enhancement #8: progress ring showing X/Y active
             Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (anyActive) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outline
-                    ),
+                modifier = Modifier.size(52.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (anyActive) Icons.Default.Shield
-                    else Icons.Outlined.Security,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp)
+                CircularProgressIndicator(
+                    progress = { if (totalCount > 0) activeCount.toFloat() / totalCount else 0f },
+                    modifier = Modifier.size(52.dp),
+                    color = if (anyActive) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outline,
+                    strokeWidth = 4.dp,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+                Text(
+                    text = "$activeCount/$totalCount",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (anyActive) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -495,8 +514,8 @@ private fun ProtectionSummaryCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (anyActive) "Protected"
-                    else "Not Protected",
+                    text = if (anyActive) "Protection active"
+                    else "Protection needs setup",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = if (anyActive) MaterialTheme.colorScheme.onPrimaryContainer
@@ -598,6 +617,8 @@ private fun BulkActionButtons(
 
 /**
  * Card for a single proactive feature.
+ * UI Enhancement #11: squircle icon + animated color on toggle.
+ * UI Enhancement #7: pulsing status dot when active.
  */
 @Composable
 private fun FeatureCard(
@@ -606,6 +627,19 @@ private fun FeatureCard(
     onConfigure: (() -> Unit)?,
     onPermissionHelp: (() -> Unit)?
 ) {
+    // UI Enhancement #11: animated color transitions when feature is toggled
+    val iconBgColor by animateColorAsState(
+        targetValue = if (card.status.active) card.iconTint.copy(alpha = 0.15f)
+                      else MaterialTheme.colorScheme.surfaceVariant,
+        animationSpec = tween(durationMillis = 300),
+        label = "iconBg_${card.settingsKey}"
+    )
+    val iconTintColor by animateColorAsState(
+        targetValue = if (card.status.active) card.iconTint
+                      else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 300),
+        label = "iconTint_${card.settingsKey}"
+    )
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -623,22 +657,18 @@ private fun FeatureCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Feature icon
+                // UI Enhancement #11: squircle (RoundedCornerShape) instead of CircleShape
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (card.status.active) card.iconTint.copy(alpha = 0.15f)
-                            else MaterialTheme.colorScheme.surfaceVariant
-                        ),
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(iconBgColor),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = card.icon,
                         contentDescription = null,
-                        tint = if (card.status.active) card.iconTint
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = iconTintColor,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -674,18 +704,28 @@ private fun FeatureCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Status indicator dot
+                // UI Enhancement #7: pulsing dot when feature is active
+                val isActive = card.status.active
+                val pulseTrans = rememberInfiniteTransition(label = "dot_${card.settingsKey}")
+                val dotScale by pulseTrans.animateFloat(
+                    initialValue = 1f,
+                    targetValue = if (isActive) 1.6f else 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(700),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "dotScale_${card.settingsKey}"
+                )
+                val dotColor = when {
+                    card.status.active                                    -> Color(0xFF4CAF50)
+                    card.status.enabled && !card.status.permissionGranted -> Color(0xFFFF9800)
+                    else                                                  -> Color(0xFF9E9E9E)
+                }
                 Box(
                     modifier = Modifier
-                        .size(8.dp)
+                        .size((8 * (if (isActive) dotScale else 1f)).dp)
                         .clip(CircleShape)
-                        .background(
-                            when {
-                                card.status.active -> Color(0xFF4CAF50) // Green
-                                card.status.enabled && !card.status.permissionGranted -> Color(0xFFFF9800) // Orange
-                                else -> Color(0xFF9E9E9E) // Grey
-                            }
-                        )
+                        .background(dotColor)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
