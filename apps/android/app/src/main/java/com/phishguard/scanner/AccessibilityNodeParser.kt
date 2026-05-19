@@ -62,7 +62,9 @@ data class ScreenUrlPosition(
      * leakage of screen content through debug logging or crash reports.
      */
     @Transient
-    val sourceText: String = ""
+    val sourceText: String = "",
+    @Transient
+    var nodeReference: AccessibilityNodeInfo? = null
 ) {
     val boundingLeft: Int get() = bounds.left
     val boundingTop: Int get() = bounds.top
@@ -243,7 +245,7 @@ class AccessibilityNodeParser(
                 val bounds = Rect()
                 rootNode.getBoundsInScreen(bounds)
                 val fontSize = 0f
-                urls.addAll(findUrlsInText(rootDesc, bounds, sourcePackage, fontSize))
+                urls.addAll(findUrlsInText(rootDesc, bounds, sourcePackage, fontSize, rootNode))
             }
 
             val rootText = rootNode.text?.toString()
@@ -251,7 +253,7 @@ class AccessibilityNodeParser(
                 val bounds = Rect()
                 rootNode.getBoundsInScreen(bounds)
                 val fontSize = 0f
-                urls.addAll(findUrlsInText(rootText, bounds, sourcePackage, fontSize))
+                urls.addAll(findUrlsInText(rootText, bounds, sourcePackage, fontSize, rootNode))
             }
         } catch (e: Exception) { /* Ignore */ }
         return urls
@@ -266,7 +268,7 @@ class AccessibilityNodeParser(
         try {
             collectVisibleText(rootNode, aggregatedTexts)
             for ((text, bounds, fontSize) in aggregatedTexts) {
-                urls.addAll(findUrlsInText(text, bounds, sourcePackage, fontSize))
+                urls.addAll(findUrlsInText(text, bounds, sourcePackage, fontSize, rootNode))
             }
         } catch (e: Exception) { /* Ignore */ }
         return urls
@@ -328,12 +330,12 @@ class AccessibilityNodeParser(
 
             val text = node.text?.toString()
             if (text != null && text.isNotBlank()) {
-                urls.addAll(findUrlsInText(text, bounds, sourcePackage, fontSize))
+                urls.addAll(findUrlsInText(text, bounds, sourcePackage, fontSize, node))
             }
 
             val contentDesc = node.contentDescription?.toString()
             if (contentDesc != null && contentDesc.isNotBlank()) {
-                urls.addAll(findUrlsInText(contentDesc, bounds, sourcePackage, fontSize))
+                urls.addAll(findUrlsInText(contentDesc, bounds, sourcePackage, fontSize, node))
             }
         } catch (e: Exception) { /* Ignore */ }
     }
@@ -360,19 +362,19 @@ class AccessibilityNodeParser(
                 if (viewId != null && viewId in CHROME_URL_BAR_IDS) {
                     val urlText = node.text?.toString() ?: node.contentDescription?.toString()
                     if (urlText != null && urlText.isNotBlank()) {
-                        urls.addAll(findUrlsInText(urlText, bounds, sourcePackage, fontSize))
+                        urls.addAll(findUrlsInText(urlText, bounds, sourcePackage, fontSize, node))
                     }
                 }
             }
 
             val text = node.text?.toString()
             if (text != null && text.isNotBlank()) {
-                urls.addAll(findUrlsInText(text, bounds, sourcePackage, fontSize))
+                urls.addAll(findUrlsInText(text, bounds, sourcePackage, fontSize, node))
             }
 
             val contentDescription = node.contentDescription?.toString()
             if (contentDescription != null && contentDescription.isNotBlank()) {
-                urls.addAll(findUrlsInText(contentDescription, bounds, sourcePackage, fontSize))
+                urls.addAll(findUrlsInText(contentDescription, bounds, sourcePackage, fontSize, node))
             }
 
             val childCount = node.childCount
@@ -393,7 +395,8 @@ class AccessibilityNodeParser(
         text: String,
         bounds: Rect,
         sourcePackage: String,
-        nodeFontSizePx: Float = 0f
+        nodeFontSizePx: Float = 0f,
+        node: AccessibilityNodeInfo? = null
     ): List<ScreenUrlPosition> {
         if (text.isBlank() || !text.contains('.')) return emptyList()
 
@@ -404,6 +407,7 @@ class AccessibilityNodeParser(
             val url = matcher.group()
             val cleanedUrl = cleanTrailingPunctuation(url)
             if (isValidUrl(cleanedUrl)) {
+                val nodeCopy = try { if (node != null) AccessibilityNodeInfo.obtain(node) else null } catch (e: Exception) { null }
                 urls.add(
                     ScreenUrlPosition(
                         url = cleanedUrl,
@@ -412,7 +416,8 @@ class AccessibilityNodeParser(
                         urlTextStart = matcher.start(),
                         urlTextEnd = matcher.start() + cleanedUrl.length,
                         nodeFontSizePx = nodeFontSizePx,
-                        sourceText = text
+                        sourceText = text,
+                        nodeReference = nodeCopy
                     )
                 )
             }
@@ -491,7 +496,7 @@ class AccessibilityNodeParser(
             val lastDot = domainPart.lastIndexOf(".")
             if (lastDot >= 0) {
                 val tld = domainPart.substring(lastDot + 1)
-                if (tld.length >= 2 && tld.all { it.isLetterOrDigit() || it == '-' }) return true
+                if (tld.length >= 2 && tld.all { it.isLetterOrDigit() || it == '-' } && tld.any { it.isLetter() }) return true
             }
         }
         return false
