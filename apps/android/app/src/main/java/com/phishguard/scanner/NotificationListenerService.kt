@@ -745,8 +745,15 @@ class NotificationListenerService : NotificationListenerService() {
         @Suppress("unused")
         private const val DEDUP_WINDOW_MS = 5 * 60 * 1000L
 
-        /** Rate limit: max 10 scans per minute from notifications. */
-        private const val MAX_SCANS_PER_MINUTE = 10
+        /**
+         * Rate limit for notification-triggered scans.
+         *
+         * Ten scans per minute was low enough to starve ordinary active group
+         * chats, causing URLs to be dropped before the scanner could inspect
+         * them. Keep a ceiling for abuse protection, but allow realistic burst
+         * traffic from chat apps.
+         */
+        private const val MAX_SCANS_PER_MINUTE = 60
         private const val RATE_LIMIT_WINDOW_MS = 60 * 1000L
 
         /** BUG-1/BUG-3 FIX: Maximum number of binding retry attempts. */
