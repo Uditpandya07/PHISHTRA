@@ -38,7 +38,7 @@ class SecurityTest {
     private lateinit var packetForwarder: VpnPacketForwarder
 
     @Before
-    fun setUp() {
+    fun setUp() = kotlinx.coroutines.runBlocking {
         packetForwarder = VpnPacketForwarder(
             dnsServer = InetAddress.getByName("1.1.1.1"),
             dnsPort = 53,
@@ -50,7 +50,7 @@ class SecurityTest {
     }
 
     @Test
-    fun testVpnBypass_QuicBypassAttempt() {
+    fun testVpnBypass_QuicBypassAttempt() = kotlinx.coroutines.runBlocking {
         val quicPayload = byteArrayOf(0xC0.toByte(), 0x00, 0x00, 0x00, 0x01, 0x01.toByte(), 0x01.toByte(), 0x00.toByte(), 0x00.toByte())
         val udpHeader = byteArrayOf(0x00, 0x00, 0x01, 0xBB.toByte(), ((quicPayload.size + 8) shr 8).toByte(), (quicPayload.size + 8).toByte(), 0x00, 0x00)
         val ipPacket = buildIpPacket(17, udpHeader + quicPayload)
@@ -59,7 +59,7 @@ class SecurityTest {
     }
 
     @Test
-    fun testVpnBypass_QuicVersionNegotiation() {
+    fun testVpnBypass_QuicVersionNegotiation() = kotlinx.coroutines.runBlocking {
         val quicPayload = byteArrayOf(0xC0.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
         val udpHeader = byteArrayOf(0x00, 0x00, 0x01, 0xBB.toByte(), ((quicPayload.size + 8) shr 8).toByte(), (quicPayload.size + 8).toByte(), 0x00, 0x00)
         val ipPacket = buildIpPacket(17, udpHeader + quicPayload)
@@ -68,7 +68,7 @@ class SecurityTest {
     }
 
     @Test
-    fun testVpnBypass_DohBypassAttempt() {
+    fun testVpnBypass_DohBypassAttempt() = kotlinx.coroutines.runBlocking {
         val packet = buildMockTcpPacket(byteArrayOf(10, 0, 0, 2), byteArrayOf(1, 1, 1, 1), 12345, 443, byteArrayOf(0x16, 0x03, 0x01, 0x00, 0x05))
         assertTrue("DoH to Cloudflare should be blocked", packetForwarder.inspectPacket(packet) { false } is PacketAction.Block)
         val packet2 = buildMockTcpPacket(byteArrayOf(10, 0, 0, 2), byteArrayOf(8, 8, 8, 8), 12346, 443, byteArrayOf(0x16, 0x03, 0x01, 0x00, 0x05))
@@ -76,7 +76,7 @@ class SecurityTest {
     }
 
     @Test
-    fun testVpnBypass_DotBypassAttempt() {
+    fun testVpnBypass_DotBypassAttempt() = kotlinx.coroutines.runBlocking {
         val packet = buildMockUdpPacket(byteArrayOf(10, 0, 0, 2), byteArrayOf(1, 1, 1, 1), 12345, 853, byteArrayOf(0x00, 0x01, 0x01, 0x00))
         assertTrue("DoT on UDP 853 should be dropped", packetForwarder.inspectPacket(packet) { false } is PacketAction.Drop)
         val packet2 = buildMockTcpPacket(byteArrayOf(10, 0, 0, 2), byteArrayOf(1, 1, 1, 1), 12346, 853, byteArrayOf(0x00, 0x01, 0x01, 0x00))
@@ -84,14 +84,14 @@ class SecurityTest {
     }
 
     @Test
-    fun testVpnBypass_AlternateDnsPort() {
+    fun testVpnBypass_AlternateDnsPort() = kotlinx.coroutines.runBlocking {
         val dnsQuery = buildDnsQuery("example.com")
         val packet = buildMockUdpPacket(byteArrayOf(10, 0, 0, 2), byteArrayOf(1, 1, 1, 1), 12345, 5353, dnsQuery)
         assertFalse("DNS on port 5353 should not be dropped", packetForwarder.inspectPacket(packet) { false } is PacketAction.Drop)
     }
 
     @Test
-    fun testKnownPhishingUrl_Blocked() {
+    fun testKnownPhishingUrl_Blocked() = kotlinx.coroutines.runBlocking {
         val phishingDomains = listOf("phishing-example.com", "login-secure-bank.com", "paypal-verify-account.com", "google-security-alert.com", "amazon-account-recovery.com")
         for (domain in phishingDomains) {
             val dnsQuery = buildDnsQuery(domain)
@@ -101,7 +101,7 @@ class SecurityTest {
     }
 
     @Test
-    fun testLegitimateUrl_NotBlocked() {
+    fun testLegitimateUrl_NotBlocked() = kotlinx.coroutines.runBlocking {
         val legitimateDomains = listOf("google.com", "github.com", "stackoverflow.com", "wikipedia.org", "android.com")
         for (domain in legitimateDomains) {
             val dnsQuery = buildDnsQuery(domain)
@@ -111,7 +111,7 @@ class SecurityTest {
     }
 
     @Test
-    fun testMaliciousApp_CannotBypassVpn() {
+    fun testMaliciousApp_CannotBypassVpn() = kotlinx.coroutines.runBlocking {
         var protectCalled = false
         val forwarder = VpnPacketForwarder(InetAddress.getByName("1.1.1.1"), 53, { protectCalled = true }, true, true, true)
         val tcpSyn = buildTcpPacket(12345, 80, 0x02, byteArrayOf())
@@ -121,7 +121,7 @@ class SecurityTest {
     }
 
     @Test
-    fun testDnsCachePoisoning_Protected() {
+    fun testDnsCachePoisoning_Protected() = kotlinx.coroutines.runBlocking {
         val query = DnsPacketParser.parseQuery(buildDnsQuery("example.com"))!!
         val response = DnsPacketParser.generateNxdomainResponse(query)
         val cappedResponse = DnsPacketParser.capTtl(response, 300)
@@ -131,7 +131,7 @@ class SecurityTest {
     }
 
     @Test
-    fun testTlsSniSpoofing_Detected() {
+    fun testTlsSniSpoofing_Detected() = kotlinx.coroutines.runBlocking {
         val clientHello = createTls12ClientHello("evil.com")
         val sni = TlsSniParser.extractSni(clientHello)
         assertTrue("SNI should be valid", sni.isValid)
@@ -139,14 +139,14 @@ class SecurityTest {
     }
 
     @Test
-    fun testEchBypass_Detected() {
+    fun testEchBypass_Detected() = kotlinx.coroutines.runBlocking {
         val clientHello = createEchClientHello("example.com")
         val sni = TlsSniParser.extractSni(clientHello)
         assertTrue("ECH should be detected", sni.isEchDetected)
     }
 
     @Test
-    fun testFragmentBypass_Reassembled() {
+    fun testFragmentBypass_Reassembled() = kotlinx.coroutines.runBlocking {
         val reassembler = packetForwarder.getIpReassembler()
         val frag1 = buildIpPacket(id = 0x4321, flagsAndOffset = 0x2000, payload = "FRAGMENT1".toByteArray())
         val frag2 = buildIpPacket(id = 0x4321, flagsAndOffset = 0x0001, payload = "FRAGMENT2".toByteArray())
@@ -157,7 +157,7 @@ class SecurityTest {
     }
 
     @Test
-    fun testMultipleBypassAttempts_AllBlocked() {
+    fun testMultipleBypassAttempts_AllBlocked() = kotlinx.coroutines.runBlocking {
         val quicPayload = byteArrayOf(0xC0.toByte(), 0x00, 0x00, 0x00, 0x01)
         val quicUdp = byteArrayOf(0x00, 0x00, 0x01, 0xBB.toByte(), ((quicPayload.size + 8) shr 8).toByte(), (quicPayload.size + 8).toByte(), 0x00, 0x00)
         assertTrue("QUIC bypass should be blocked", packetForwarder.inspectPacket(buildIpPacket(17, quicUdp + quicPayload)) { false } is PacketAction.Drop)
@@ -168,7 +168,7 @@ class SecurityTest {
     }
 
     @Test
-    fun testRstPacket_ValidSequenceNumbers() {
+    fun testRstPacket_ValidSequenceNumbers() = kotlinx.coroutines.runBlocking {
         var rstPackets = mutableListOf<ByteArray>()
         packetForwarder.setRstPacketSender { packet -> rstPackets.add(packet) }
         packetForwarder.trackTcpConnection(byteArrayOf(10, 0, 0, 1), 12345, byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()), 443, 1000, "blocked-domain.com")
@@ -181,7 +181,7 @@ class SecurityTest {
     }
 
     @Test
-    fun testConnectionAbort_AllDirections() {
+    fun testConnectionAbort_AllDirections() = kotlinx.coroutines.runBlocking {
         var rstCount = 0
         packetForwarder.setRstPacketSender { packet -> rstCount++ }
         packetForwarder.trackTcpConnection(byteArrayOf(10, 0, 0, 1), 12345, byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()), 443, 1000, "evil.com")
@@ -191,7 +191,7 @@ class SecurityTest {
     }
 
     @Test
-    fun testSinkholeResponse_NoCache() {
+    fun testSinkholeResponse_NoCache() = kotlinx.coroutines.runBlocking {
         val dnsQuery = buildDnsQuery("blocked-domain.com")
         val packet = buildMockUdpPacket(byteArrayOf(10, 0, 0, 2), byteArrayOf(1, 1, 1, 1), 12345, 53, dnsQuery)
         val action = packetForwarder.inspectPacket(packet) { domain -> domain == "blocked-domain.com" }

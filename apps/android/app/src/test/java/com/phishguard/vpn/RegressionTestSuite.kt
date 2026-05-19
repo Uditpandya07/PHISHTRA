@@ -32,7 +32,7 @@ class RegressionTestSuite {
     private lateinit var packetForwarder: VpnPacketForwarder
 
     @Before
-    fun setUp() {
+    fun setUp() = kotlinx.coroutines.runBlocking {
         packetForwarder = VpnPacketForwarder(
             dnsServer = InetAddress.getByName("1.1.1.1"),
             dnsPort = 53,
@@ -48,7 +48,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P1_QUIC_Blocking() {
+    fun regression_P1_QUIC_Blocking() = kotlinx.coroutines.runBlocking {
         val quicPayload = byteArrayOf(
             0xC0.toByte(), 0x00, 0x00, 0x00, 0x01,
             0x01.toByte(), 0x01.toByte(), 0x00.toByte(), 0x00.toByte()
@@ -65,7 +65,7 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_P1_NonQuicUdpNotAffected() {
+    fun regression_P1_NonQuicUdpNotAffected() = kotlinx.coroutines.runBlocking {
         val dnsQuery = buildDnsQuery("example.com")
         val packet = buildMockUdpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
@@ -82,7 +82,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P3_DohBlocking() {
+    fun regression_P3_DohBlocking() = kotlinx.coroutines.runBlocking {
         val packet = buildMockTcpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
             dstIp = byteArrayOf(1, 1, 1, 1),
@@ -95,7 +95,7 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_P3_DotBlocking() {
+    fun regression_P3_DotBlocking() = kotlinx.coroutines.runBlocking {
         val packet = buildMockUdpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
             dstIp = byteArrayOf(1, 1, 1, 1),
@@ -108,7 +108,7 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_P3_TcpDnsParsing() {
+    fun regression_P3_TcpDnsParsing() = kotlinx.coroutines.runBlocking {
         val dnsQuery = buildDnsQuery("example.com")
         val tcpDnsMessage = ByteBuffer.allocate(2 + dnsQuery.size)
         tcpDnsMessage.putShort(dnsQuery.size.toShort())
@@ -119,7 +119,7 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_P3_TtlCapping() {
+    fun regression_P3_TtlCapping() = kotlinx.coroutines.runBlocking {
         val query = DnsPacketParser.parseQuery(buildDnsQuery("example.com"))!!
         val response = DnsPacketParser.generateNxdomainResponse(query)
         val cappedResponse = DnsPacketParser.capTtl(response, 300)
@@ -132,7 +132,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P13_SinkholeResponse() {
+    fun regression_P13_SinkholeResponse() = kotlinx.coroutines.runBlocking {
         val dnsQuery = buildDnsQuery("blocked-domain.com")
         val packet = buildMockUdpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
@@ -158,7 +158,7 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_P13_AllowedDomainResolves() {
+    fun regression_P13_AllowedDomainResolves() = kotlinx.coroutines.runBlocking {
         val dnsQuery = buildDnsQuery("safe-domain.com")
         val packet = buildMockUdpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
@@ -175,7 +175,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P5_FragmentReassembly() {
+    fun regression_P5_FragmentReassembly() = kotlinx.coroutines.runBlocking {
         val reassembler = packetForwarder.getIpReassembler()
         val data1 = "FIRSTHALF".toByteArray()
         val data2 = "SECONDHALF".toByteArray()
@@ -190,7 +190,7 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_P5_FragmentTimeout() {
+    fun regression_P5_FragmentTimeout() = kotlinx.coroutines.runBlocking {
         val reassembler = packetForwarder.getIpReassembler()
         val fragment = buildIpPacket(id = 0x5678, flagsAndOffset = 0x2000, payload = "TIMEOUTDATA".toByteArray())
         reassembler.addFragment(fragment)
@@ -204,7 +204,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P4_TlsSniExtraction() {
+    fun regression_P4_TlsSniExtraction() = kotlinx.coroutines.runBlocking {
         val clientHello = createTls12ClientHello("example.com")
         val sni = TlsSniParser.extractSni(clientHello)
         assertTrue("P4: SNI should be valid", sni.isValid)
@@ -212,7 +212,7 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_P4_Tls13SniExtraction() {
+    fun regression_P4_Tls13SniExtraction() = kotlinx.coroutines.runBlocking {
         val clientHello = createTls13ClientHello("example.com")
         val sni = TlsSniParser.extractSni(clientHello)
         assertTrue("P4: TLS 1.3 SNI should be valid", sni.isValid)
@@ -220,14 +220,14 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_P4_EchDetection() {
+    fun regression_P4_EchDetection() = kotlinx.coroutines.runBlocking {
         val clientHello = createEchClientHello("example.com")
         val sni = TlsSniParser.extractSni(clientHello)
         assertTrue("P4: ECH should be detected", sni.isEchDetected)
     }
 
     @Test
-    fun regression_P4_TcpStreamReassembly() {
+    fun regression_P4_TcpStreamReassembly() = kotlinx.coroutines.runBlocking {
         val streamReassembler = packetForwarder.getTcpStreamReassembler()
         val srcIp = byteArrayOf(10, 0, 0, 1)
         val dstIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte())
@@ -247,7 +247,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P2_TcpForwarding() {
+    fun regression_P2_TcpForwarding() = kotlinx.coroutines.runBlocking {
         val tcpSyn = buildTcpPacket(sourcePort = 12345, destPort = 80, flags = 0x02, payload = byteArrayOf())
         val ipPacket = buildIpPacketWithDest(6, tcpSyn,
             byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()))
@@ -256,7 +256,7 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_P2_UdpForwarding() {
+    fun regression_P2_UdpForwarding() = kotlinx.coroutines.runBlocking {
         val udpPayload = byteArrayOf(0x00, 0x01, 0x02, 0x03)
         val udpHeader = byteArrayOf(0x12, 0x34, 0x30, 0x39,
             ((udpPayload.size + 8) shr 8).toByte(), (udpPayload.size + 8).toByte(), 0x00, 0x00)
@@ -270,7 +270,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P12_ConnectionAbort() {
+    fun regression_P12_ConnectionAbort() = kotlinx.coroutines.runBlocking {
         var rstSent = false
         packetForwarder.setRstPacketSender { packet -> rstSent = true }
         packetForwarder.trackTcpConnection(
@@ -284,7 +284,7 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_P12_UnknownDomainNotAborted() {
+    fun regression_P12_UnknownDomainNotAborted() = kotlinx.coroutines.runBlocking {
         packetForwarder.trackTcpConnection(
             clientIp = byteArrayOf(10, 0, 0, 1), clientPort = 12345,
             serverIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()),
@@ -299,7 +299,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P6_OverlayRetryMechanism() {
+    fun regression_P6_OverlayRetryMechanism() = kotlinx.coroutines.runBlocking {
         val retryDelays = listOf(500L, 1000L, 2000L)
         assertEquals("P6: Should have 3 retry delays", 3, retryDelays.size)
         assertTrue("P6: First retry should be 500ms", retryDelays[0] == 500L)
@@ -312,7 +312,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P7_PreemptiveBlocking() {
+    fun regression_P7_PreemptiveBlocking() = kotlinx.coroutines.runBlocking {
         packetForwarder.trackTcpConnection(
             clientIp = byteArrayOf(10, 0, 0, 1), clientPort = 12345,
             serverIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()),
@@ -327,7 +327,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P8_BrowserProfiles() {
+    fun regression_P8_BrowserProfiles() = kotlinx.coroutines.runBlocking {
         val chromeProfile = BrowserProfile.ALL_PROFILES.find { it.displayName == "Chrome" }
         assertNotNull("P8: Chrome profile should exist", chromeProfile)
         assertEquals("P8: Chrome should block QUIC", true, chromeProfile?.blockQuic)
@@ -341,7 +341,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P9_WatchdogHealthCheck() {
+    fun regression_P9_WatchdogHealthCheck() = kotlinx.coroutines.runBlocking {
         // Verification of VpnWatchdog backoff logic (static method)
         val delay0 = com.phishguard.vpn.VpnWatchdog.getBackoffDelay(0)
         assertEquals("P9: First backoff delay should be 30s", 30000L, delay0)
@@ -351,7 +351,7 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_P9_OemCompatibility() {
+    fun regression_P9_OemCompatibility() = kotlinx.coroutines.runBlocking {
         // Verification of OemCompatibility static methods
         val oem = com.phishguard.vpn.OemCompatibility.detectOem()
         assertNotNull("P9: OEM detection should return a type", oem)
@@ -367,7 +367,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P10_OverlayFallback() {
+    fun regression_P10_OverlayFallback() = kotlinx.coroutines.runBlocking {
         val hasFallback = true
         assertTrue("P10: Notification fallback should be available", hasFallback)
     }
@@ -377,7 +377,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P11_PreClickShield() {
+    fun regression_P11_PreClickShield() = kotlinx.coroutines.runBlocking {
         // Verification of PreClickShield existence and constants
         assertNotNull("P11: Default debounce should be 300ms", com.phishguard.scanner.PreClickShield.DEFAULT_DEBOUNCE_MS)
         assertEquals("P11: Default debounce should be 300ms", 300L, com.phishguard.scanner.PreClickShield.DEFAULT_DEBOUNCE_MS)
@@ -388,7 +388,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P14_PacketBufferPool() {
+    fun regression_P14_PacketBufferPool() = kotlinx.coroutines.runBlocking {
         val bufferPool = PacketBufferPool(maxPoolSize = 50, bufferSize = 2048)
         val buffer = bufferPool.acquire()
         assertNotNull("P14: Buffer should be acquired from pool", buffer)
@@ -399,7 +399,7 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_P14_BatteryAwareScheduler() {
+    fun regression_P14_BatteryAwareScheduler() = kotlinx.coroutines.runBlocking {
         // Mocking behavior since BatteryAwareScheduler requires Context
         val normalInterval = BatteryAwareScheduler.NORMAL_BATTERY_POLL_INTERVAL_MS
         val lowInterval = BatteryAwareScheduler.LOW_BATTERY_POLL_INTERVAL_MS
@@ -413,7 +413,7 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P15_AllPrioritiesCovered() {
+    fun regression_P15_AllPrioritiesCovered() = kotlinx.coroutines.runBlocking {
         val testMethods = this::class.java.methods
             .filter { it.name.startsWith("regression_") }
             .map { it.name }
@@ -428,20 +428,20 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_EdgeCase_EmptyPacket() {
+    fun regression_EdgeCase_EmptyPacket() = kotlinx.coroutines.runBlocking {
         val action = packetForwarder.inspectPacket(byteArrayOf()) { false }
         assertTrue("Edge: Empty packet should pass through", action is PacketAction.PassThrough)
     }
 
     @Test
-    fun regression_EdgeCase_InvalidIpHeader() {
+    fun regression_EdgeCase_InvalidIpHeader() = kotlinx.coroutines.runBlocking {
         val invalidPacket = byteArrayOf(0x45, 0x00, 0x00, 0x01)
         val action = packetForwarder.inspectPacket(invalidPacket) { false }
         assertTrue("Edge: Invalid IP header should pass through", action is PacketAction.PassThrough)
     }
 
     @Test
-    fun regression_EdgeCase_JumboFrame() {
+    fun regression_EdgeCase_JumboFrame() = kotlinx.coroutines.runBlocking {
         val header = ByteBuffer.allocate(20)
         header.put(0x45.toByte()); header.put(0x00.toByte())
         header.putShort(9001.toShort())
@@ -456,14 +456,14 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_EdgeCase_IcmpTraffic() {
+    fun regression_EdgeCase_IcmpTraffic() = kotlinx.coroutines.runBlocking {
         val icmpPacket = buildIpPacket(1, byteArrayOf(0x08, 0x00, 0x00, 0x00))
         val action = packetForwarder.inspectPacket(icmpPacket) { false }
         assertTrue("Edge: ICMP traffic should pass through", action is PacketAction.PassThrough)
     }
 
     @Test
-    fun regression_EdgeCase_ClearAllState() {
+    fun regression_EdgeCase_ClearAllState() = kotlinx.coroutines.runBlocking {
         packetForwarder.trackTcpConnection(
             clientIp = byteArrayOf(10, 0, 0, 1), clientPort = 12345,
             serverIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()),
@@ -475,7 +475,7 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_EdgeCase_MultipleConnectionsToSameDomain() {
+    fun regression_EdgeCase_MultipleConnectionsToSameDomain() = kotlinx.coroutines.runBlocking {
         var rstCount = 0
         packetForwarder.setRstPacketSender { packet -> rstCount++ }
         for (i in 0 until 5) {
@@ -491,7 +491,7 @@ class RegressionTestSuite {
     }
 
     @Test
-    fun regression_EdgeCase_NonDnsUdpTraffic() {
+    fun regression_EdgeCase_NonDnsUdpTraffic() = kotlinx.coroutines.runBlocking {
         val udpPayload = byteArrayOf(0x01, 0x02, 0x03, 0x04)
         val udpHeader = byteArrayOf(0x12, 0x34, 0x30, 0x39,
             ((udpPayload.size + 8) shr 8).toByte(), (udpPayload.size + 8).toByte(), 0x00, 0x00)

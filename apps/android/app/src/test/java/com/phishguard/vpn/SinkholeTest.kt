@@ -31,7 +31,7 @@ class SinkholeTest {
     private lateinit var packetForwarder: VpnPacketForwarder
 
     @Before
-    fun setUp() {
+    fun setUp() = kotlinx.coroutines.runBlocking {
         packetForwarder = VpnPacketForwarder(
             dnsServer = InetAddress.getByName("1.1.1.1"),
             dnsPort = 53,
@@ -50,7 +50,7 @@ class SinkholeTest {
      * Acceptance Criteria: Blocked domains resolve to 0.0.0.0 instead of NXDOMAIN.
      */
     @Test
-    fun testSinkholeResponseReturnsZeroIpForARecords() {
+    fun testSinkholeResponseReturnsZeroIpForARecords() = kotlinx.coroutines.runBlocking {
         // Build a DNS query for an A record (type 1)
         val dnsQuery = buildDnsQuery("phishing-example.com", queryType = 1)
         val query = DnsPacketParser.parseQuery(dnsQuery)!!
@@ -76,7 +76,7 @@ class SinkholeTest {
      * Acceptance Criteria: Blocked domains resolve to :: for AAAA queries.
      */
     @Test
-    fun testSinkholeResponseReturnsIpv6ZeroForAaaaRecords() {
+    fun testSinkholeResponseReturnsIpv6ZeroForAaaaRecords() = kotlinx.coroutines.runBlocking {
         // Build a DNS query for an AAAA record (type 28)
         val dnsQuery = buildDnsQuery("phishing-example.com", queryType = 28)
         val query = DnsPacketParser.parseQuery(dnsQuery)!!
@@ -102,7 +102,7 @@ class SinkholeTest {
      * Acceptance Criteria: Sinkhole response has TTL=0 to prevent caching.
      */
     @Test
-    fun testSinkholeResponseHasTtlZero() {
+    fun testSinkholeResponseHasTtlZero() = kotlinx.coroutines.runBlocking {
         // Build a DNS query for an A record
         val dnsQuery = buildDnsQuery("phishing-example.com", queryType = 1)
         val query = DnsPacketParser.parseQuery(dnsQuery)!!
@@ -122,7 +122,7 @@ class SinkholeTest {
      * not NXDOMAIN, so the browser attempts to connect to the sinkhole IP.
      */
     @Test
-    fun testSinkholeResponseUsesNoerror() {
+    fun testSinkholeResponseUsesNoerror() = kotlinx.coroutines.runBlocking {
         // Build a DNS query for an A record
         val dnsQuery = buildDnsQuery("phishing-example.com", queryType = 1)
         val query = DnsPacketParser.parseQuery(dnsQuery)!!
@@ -146,7 +146,7 @@ class SinkholeTest {
      * with the sinkhole IP.
      */
     @Test
-    fun testSinkholeResponseHasOneAnswer() {
+    fun testSinkholeResponseHasOneAnswer() = kotlinx.coroutines.runBlocking {
         // Build a DNS query for an A record
         val dnsQuery = buildDnsQuery("phishing-example.com", queryType = 1)
         val query = DnsPacketParser.parseQuery(dnsQuery)!!
@@ -170,7 +170,7 @@ class SinkholeTest {
      * Acceptance Criteria: User can change sinkhole IP from settings.
      */
     @Test
-    fun testConfigurableSinkholeIp() {
+    fun testConfigurableSinkholeIp() = kotlinx.coroutines.runBlocking {
         // Build a DNS query for an A record
         val dnsQuery = buildDnsQuery("phishing-example.com", queryType = 1)
         val query = DnsPacketParser.parseQuery(dnsQuery)!!
@@ -191,7 +191,7 @@ class SinkholeTest {
      * Acceptance Criteria: Default sinkhole IP is 0.0.0.0.
      */
     @Test
-    fun testDefaultSinkholeIp() {
+    fun testDefaultSinkholeIp() = kotlinx.coroutines.runBlocking {
         // Build a DNS query for an A record
         val dnsQuery = buildDnsQuery("phishing-example.com", queryType = 1)
         val query = DnsPacketParser.parseQuery(dnsQuery)!!
@@ -212,7 +212,7 @@ class SinkholeTest {
      * Acceptance Criteria: AAAA queries always get :: as sinkhole address.
      */
     @Test
-    fun testAaaaSinkholeAlwaysReturnsIpv6Zero() {
+    fun testAaaaSinkholeAlwaysReturnsIpv6Zero() = kotlinx.coroutines.runBlocking {
         // Build a DNS query for an AAAA record
         val dnsQuery = buildDnsQuery("phishing-example.com", queryType = 28)
         val query = DnsPacketParser.parseQuery(dnsQuery)!!
@@ -236,7 +236,7 @@ class SinkholeTest {
      * with "Blocked by PhishGuard" in the body.
      */
     @Test
-    fun testSinkholeServerHttpResponse() {
+    fun testSinkholeServerHttpResponse() = kotlinx.coroutines.runBlocking {
         val server = SinkholeServer(
             sinkholeIp = InetAddress.getByName("127.0.0.1"),
             httpPort = 0, // Use port 0 for testing (won't actually bind)
@@ -255,7 +255,7 @@ class SinkholeTest {
      * Acceptance Criteria: SinkholeServer starts and stops without errors.
      */
     @Test
-    fun testSinkholeServerStartStop() {
+    fun testSinkholeServerStartStop() = kotlinx.coroutines.runBlocking {
         val server = SinkholeServer(
             sinkholeIp = InetAddress.getByName("127.0.0.1"),
             httpPort = 0, // Use port 0 for testing
@@ -280,7 +280,7 @@ class SinkholeTest {
      * next query is re-inspected.
      */
     @Test
-    fun testSinkholeResponseTtlZeroPreventsCaching() {
+    fun testSinkholeResponseTtlZeroPreventsCaching() = kotlinx.coroutines.runBlocking {
         // Build a DNS query for an A record
         val dnsQuery = buildDnsQuery("phishing-example.com", queryType = 1)
         val query = DnsPacketParser.parseQuery(dnsQuery)!!
@@ -308,7 +308,7 @@ class SinkholeTest {
      * next query returns real IP.
      */
     @Test
-    fun testDomainRemovedFromBlocklistReturnsRealIp() {
+    fun testDomainRemovedFromBlocklistReturnsRealIp() = kotlinx.coroutines.runBlocking {
         // Simulate a domain that was previously blocked but is now allowed
         var isBlocked = true
 
@@ -355,7 +355,7 @@ class SinkholeTest {
      * (not NXDOMAIN) from the packet forwarder.
      */
     @Test
-    fun testPacketForwarderUsesSinkholeForBlockedDomains() {
+    fun testPacketForwarderUsesSinkholeForBlockedDomains() = kotlinx.coroutines.runBlocking {
         // Build a DNS query for a blocked domain
         val dnsQuery = buildDnsQuery("blocked-domain.com", queryType = 1)
         val packet = buildMockUdpPacket(
@@ -402,7 +402,7 @@ class SinkholeTest {
      * Acceptance Criteria: Allowed domains are forwarded to real DNS.
      */
     @Test
-    fun testAllowedDomainDoesNotGetSinkhole() {
+    fun testAllowedDomainDoesNotGetSinkhole() = kotlinx.coroutines.runBlocking {
         // Build a DNS query for an allowed domain
         val dnsQuery = buildDnsQuery("safe-example.com", queryType = 1)
         val packet = buildMockUdpPacket(
