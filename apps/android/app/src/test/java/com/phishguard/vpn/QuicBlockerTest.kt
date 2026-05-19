@@ -19,7 +19,7 @@ class QuicBlockerTest {
     // ── QUIC Packet Detection ─────────────────────────────────────────────────
 
     @Test
-    fun `isQuicPacket detects QUIC initial packet`() {
+    fun `isQuicPacket detects QUIC initial packet`() = kotlinx.coroutines.runBlocking {
         // QUIC Initial packet: first byte 0xC0 (Long Header, Type=Initial)
         // followed by version bytes (1, 0, 0, 0) for QUIC version 1
         val quicInitial = byteArrayOf(
@@ -38,7 +38,7 @@ class QuicBlockerTest {
     }
 
     @Test
-    fun `isQuicPacket detects QUIC handshake packet`() {
+    fun `isQuicPacket detects QUIC handshake packet`() = kotlinx.coroutines.runBlocking {
         // QUIC Handshake packet: first byte 0xE0 (Long Header, Type=Handshake)
         val quicHandshake = byteArrayOf(
             0xE0.toByte(), // Long Header, Handshake
@@ -54,7 +54,7 @@ class QuicBlockerTest {
     }
 
     @Test
-    fun `isQuicPacket detects QUIC version negotiation packet`() {
+    fun `isQuicPacket detects QUIC version negotiation packet`() = kotlinx.coroutines.runBlocking {
         // QUIC Version Negotiation: first byte 0xC0 (Long Header)
         // followed by all zeros for version (0x00000000)
         val quicVersionNeg = byteArrayOf(
@@ -72,7 +72,7 @@ class QuicBlockerTest {
     }
 
     @Test
-    fun `isQuicPacket returns false for non-QUIC UDP payload`() {
+    fun `isQuicPacket returns false for non-QUIC UDP payload`() = kotlinx.coroutines.runBlocking {
         // DNS query payload (not QUIC)
         val dnsQuery = byteArrayOf(
             0x12, 0x34, // Transaction ID
@@ -87,19 +87,19 @@ class QuicBlockerTest {
     }
 
     @Test
-    fun `isQuicPacket returns false for empty payload`() {
+    fun `isQuicPacket returns false for empty payload`() = kotlinx.coroutines.runBlocking {
         assertFalse("Should NOT detect empty payload as QUIC", quicBlocker.isQuicPacket(byteArrayOf()))
     }
 
     @Test
-    fun `isQuicPacket returns false for short payload`() {
+    fun `isQuicPacket returns false for short payload`() = kotlinx.coroutines.runBlocking {
         // Payload too short to contain QUIC header
         val shortPayload = byteArrayOf(0x01, 0x02, 0x03)
         assertFalse("Should NOT detect short payload as QUIC", quicBlocker.isQuicPacket(shortPayload))
     }
 
     @Test
-    fun `isQuicPacket returns false for random data`() {
+    fun `isQuicPacket returns false for random data`() = kotlinx.coroutines.runBlocking {
         // Random non-QUIC data
         val randomData = byteArrayOf(
             0x01.toByte(), 0x02.toByte(), 0x03.toByte(), 0x04.toByte(),
@@ -112,7 +112,7 @@ class QuicBlockerTest {
     }
 
     @Test
-    fun `isQuicPacket detects QUIC short header packet`() {
+    fun `isQuicPacket detects QUIC short header packet`() = kotlinx.coroutines.runBlocking {
         // QUIC Short Header: first byte 0x40 (Short Header, fixed bit set)
         val quicShortHeader = byteArrayOf(
             0x40.toByte(), // Short Header
@@ -125,7 +125,7 @@ class QuicBlockerTest {
     }
 
     @Test
-    fun `isQuicPacket detects QUIC with various version numbers`() {
+    fun `isQuicPacket detects QUIC with various version numbers`() = kotlinx.coroutines.runBlocking {
         // QUIC with version 0x00000001 (QUIC v1)
         val quicV1 = byteArrayOf(
             0xC0.toByte(), 0x00, 0x00, 0x00, 0x01,
@@ -151,7 +151,7 @@ class QuicBlockerTest {
     // ── QUIC Version Negotiation Detection ────────────────────────────────────
 
     @Test
-    fun `isQuicVersionNegotiation returns false for non-version-negotiation`() {
+    fun `isQuicVersionNegotiation returns false for non-version-negotiation`() = kotlinx.coroutines.runBlocking {
         // Regular QUIC Initial packet (version is non-zero)
         val quicInitial = byteArrayOf(
             0xC0.toByte(), 0x00, 0x00, 0x00, 0x01,
@@ -163,7 +163,7 @@ class QuicBlockerTest {
     }
 
     @Test
-    fun `isQuicVersionNegotiation returns false for short payload`() {
+    fun `isQuicVersionNegotiation returns false for short payload`() = kotlinx.coroutines.runBlocking {
         assertFalse("Should NOT detect short payload as Version Negotiation",
             quicBlocker.isQuicVersionNegotiation(byteArrayOf(0xC0.toByte())))
     }
@@ -171,7 +171,7 @@ class QuicBlockerTest {
     // ── QUIC Blocking ─────────────────────────────────────────────────────────
 
     @Test
-    fun `blockQuic handles valid QUIC packet`() {
+    fun `blockQuic handles valid QUIC packet`() = kotlinx.coroutines.runBlocking {
         val quicPacket = byteArrayOf(
             0xC0.toByte(), 0x00, 0x00, 0x00, 0x01,
             0x01.toByte(), 0x01.toByte(), 0x00.toByte(), 0x00.toByte()
@@ -182,13 +182,13 @@ class QuicBlockerTest {
     }
 
     @Test
-    fun `blockQuic handles empty packet`() {
+    fun `blockQuic handles empty packet`() = kotlinx.coroutines.runBlocking {
         // Should not throw
         quicBlocker.blockQuic(byteArrayOf())
     }
 
     @Test
-    fun `blockQuic handles null-like empty packet`() {
+    fun `blockQuic handles null-like empty packet`() = kotlinx.coroutines.runBlocking {
         // Should not throw
         quicBlocker.blockQuic(byteArrayOf())
     }
@@ -196,7 +196,7 @@ class QuicBlockerTest {
     // ── Integration with VpnPacketForwarder ───────────────────────────────────
 
     @Test
-    fun `QUIC packets on UDP 443 are dropped`() {
+    fun `QUIC packets on UDP 443 are dropped`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // Build a UDP packet to port 443 with QUIC payload
         val quicPayload = byteArrayOf(
@@ -219,7 +219,7 @@ class QuicBlockerTest {
     }
 
     @Test
-    fun `non-QUIC UDP traffic on port 443 is NOT dropped`() {
+    fun `non-QUIC UDP traffic on port 443 is NOT dropped`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // Build a UDP packet to port 443 with non-QUIC payload (e.g., custom protocol)
         val nonQuicPayload = byteArrayOf(
@@ -241,7 +241,7 @@ class QuicBlockerTest {
     }
 
     @Test
-    fun `non-QUIC UDP traffic on port 53 is NOT affected`() {
+    fun `non-QUIC UDP traffic on port 53 is NOT affected`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         // Build a DNS query packet to port 53
         val dnsQuery = byteArrayOf(
@@ -269,7 +269,7 @@ class QuicBlockerTest {
     }
 
     @Test
-    fun `QUIC blocking can be disabled via setQuicBlockingEnabled`() {
+    fun `QUIC blocking can be disabled via setQuicBlockingEnabled`() = kotlinx.coroutines.runBlocking {
         val forwarder = VpnPacketForwarder()
         forwarder.setQuicBlockingEnabled(false)
 

@@ -41,7 +41,7 @@ class PerformanceBenchmarkTest {
     private val mockContext = io.mockk.mockk<android.content.Context>(relaxed = true)
 
     @Before
-    fun setUp() {
+    fun setUp() = kotlinx.coroutines.runBlocking {
         packetForwarder = VpnPacketForwarder(
             dnsServer = InetAddress.getByName("1.1.1.1"),
             dnsPort = 53,
@@ -61,7 +61,7 @@ class PerformanceBenchmarkTest {
      * Target: < 1ms per packet
      */
     @Test
-    fun testDnsPacketProcessingLatency() {
+    fun testDnsPacketProcessingLatency() = kotlinx.coroutines.runBlocking {
         val dnsQuery = buildDnsQuery("performance-test.com")
         val packet = buildMockUdpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
@@ -91,7 +91,7 @@ class PerformanceBenchmarkTest {
      * Target: < 1ms per packet
      */
     @Test
-    fun testBlockedDnsPacketProcessingLatency() {
+    fun testBlockedDnsPacketProcessingLatency() = kotlinx.coroutines.runBlocking {
         val dnsQuery = buildDnsQuery("blocked-performance-test.com")
         val packet = buildMockUdpPacket(
             srcIp = byteArrayOf(10, 0, 0, 2),
@@ -123,7 +123,7 @@ class PerformanceBenchmarkTest {
      * Target: < 0.1ms per packet
      */
     @Test
-    fun testQuicPacketProcessingLatency() {
+    fun testQuicPacketProcessingLatency() = kotlinx.coroutines.runBlocking {
         val quicPayload = byteArrayOf(
             0xC0.toByte(), 0x00, 0x00, 0x00, 0x01,
             0x01.toByte(), 0x01.toByte(), 0x00.toByte(), 0x00.toByte()
@@ -156,7 +156,7 @@ class PerformanceBenchmarkTest {
      * Target: < 1ms per packet
      */
     @Test
-    fun testTcpPacketProcessingLatency() {
+    fun testTcpPacketProcessingLatency() = kotlinx.coroutines.runBlocking {
         val tcpSyn = buildTcpPacket(
             sourcePort = 12345,
             destPort = 443,
@@ -188,7 +188,7 @@ class PerformanceBenchmarkTest {
      * Target: < 0.5ms per query
      */
     @Test
-    fun testDnsQueryParsingTime() {
+    fun testDnsQueryParsingTime() = kotlinx.coroutines.runBlocking {
         val dnsQuery = buildDnsQuery("performance-test.com")
 
         val iterations = 1000
@@ -212,7 +212,7 @@ class PerformanceBenchmarkTest {
      * Target: < 0.5ms per response
      */
     @Test
-    fun testDnsSinkholeResponseTime() {
+    fun testDnsSinkholeResponseTime() = kotlinx.coroutines.runBlocking {
         val dnsQuery = buildDnsQuery("blocked-test.com")
         val parsed = DnsPacketParser.parseQuery(dnsQuery)!!
 
@@ -239,7 +239,7 @@ class PerformanceBenchmarkTest {
      * Target: < 0.5ms per extraction
      */
     @Test
-    fun testTlsSniExtractionTime() {
+    fun testTlsSniExtractionTime() = kotlinx.coroutines.runBlocking {
         val clientHello = createTls12ClientHello("performance-test.com")
 
         val iterations = 1000
@@ -263,7 +263,7 @@ class PerformanceBenchmarkTest {
      * Target: < 0.5ms per extraction
      */
     @Test
-    fun testTls13SniExtractionTime() {
+    fun testTls13SniExtractionTime() = kotlinx.coroutines.runBlocking {
         val clientHello = createTls13ClientHello("performance-test.com")
 
         val iterations = 1000
@@ -289,7 +289,7 @@ class PerformanceBenchmarkTest {
      * Target: < 1ms per reassembly
      */
     @Test
-    fun testIpFragmentReassemblyTime() {
+    fun testIpFragmentReassemblyTime() = kotlinx.coroutines.runBlocking {
         val reassembler = packetForwarder.getIpReassembler()
         val data1 = ByteArray(100) { it.toByte() }
         val data2 = ByteArray(100) { (it + 100).toByte() }
@@ -321,7 +321,7 @@ class PerformanceBenchmarkTest {
      * Target: < 2ms per connection setup
      */
     @Test
-    fun testTcpStreamReassemblyTime() {
+    fun testTcpStreamReassemblyTime() = kotlinx.coroutines.runBlocking {
         val streamReassembler = packetForwarder.getTcpStreamReassembler()
         val srcIp = byteArrayOf(10, 0, 0, 1)
         val dstIp = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte())
@@ -355,7 +355,7 @@ class PerformanceBenchmarkTest {
      * Target: < 0.1ms per packet
      */
     @Test
-    fun testConnectionTrackingOverhead() {
+    fun testConnectionTrackingOverhead() = kotlinx.coroutines.runBlocking {
         val iterations = 100
         var totalTime = 0L
 
@@ -383,7 +383,7 @@ class PerformanceBenchmarkTest {
      * Target: < 0.1ms per abort
      */
     @Test
-    fun testConnectionAbortOverhead() {
+    fun testConnectionAbortOverhead() = kotlinx.coroutines.runBlocking {
         // Track 100 connections
         for (i in 0 until 100) {
             packetForwarder.trackTcpConnection(
@@ -419,7 +419,7 @@ class PerformanceBenchmarkTest {
      * Target: < 0.05ms per operation
      */
     @Test
-    fun testBufferPoolAcquireReleaseTime() {
+    fun testBufferPoolAcquireReleaseTime() = kotlinx.coroutines.runBlocking {
         val iterations = 1000
         var totalAcquireTime = 0L
         var totalReleaseTime = 0L
@@ -451,7 +451,7 @@ class PerformanceBenchmarkTest {
      * Target: > 90% hit rate
      */
     @Test
-    fun testBufferPoolHitRate() {
+    fun testBufferPoolHitRate() = kotlinx.coroutines.runBlocking {
         val iterations = 100
         val buffers = mutableListOf<ByteArray>()
 
@@ -490,7 +490,7 @@ class PerformanceBenchmarkTest {
      * Target: < 0.1ms per decision
      */
     @Test
-    fun testBatteryAwareSchedulerDecisionTime() {
+    fun testBatteryAwareSchedulerDecisionTime() = kotlinx.coroutines.runBlocking {
         val iterations = 1000
         var totalTime = 0L
 
@@ -511,7 +511,7 @@ class PerformanceBenchmarkTest {
      * Test battery-aware scheduler behavior at different battery levels.
      */
     @Test
-    fun testBatteryAwareSchedulerLevels() {
+    fun testBatteryAwareSchedulerLevels() = kotlinx.coroutines.runBlocking {
         // Test behavior is normally checked via currentBatteryState after startMonitoring()
         // But for benchmark, we just verify the interval logic is fast
         val interval = batteryAwareScheduler.getRecommendedPollIntervalMs()
@@ -525,7 +525,7 @@ class PerformanceBenchmarkTest {
      * Target: < 50MB additional RAM
      */
     @Test
-    fun testConnectionTrackingMemoryUsage() {
+    fun testConnectionTrackingMemoryUsage() = kotlinx.coroutines.runBlocking {
         val runtime = Runtime.getRuntime()
 
         // Measure memory before tracking connections
@@ -559,7 +559,7 @@ class PerformanceBenchmarkTest {
      * Target: < 10MB for 500 buffers
      */
     @Test
-    fun testFragmentBufferMemoryUsage() {
+    fun testFragmentBufferMemoryUsage() = kotlinx.coroutines.runBlocking {
         val reassembler = packetForwarder.getIpReassembler()
         val runtime = Runtime.getRuntime()
 
