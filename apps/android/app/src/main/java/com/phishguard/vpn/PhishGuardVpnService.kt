@@ -64,6 +64,7 @@ import java.io.FileOutputStream
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.sync.Mutex
 
 /**
  * VPN statistics.
@@ -160,6 +161,19 @@ class PhishGuardVpnService : VpnService() {
     private val isRunning = AtomicBoolean(false)
     private val isPaused = AtomicBoolean(false)
     private var pauseEndTime: Long = 0
+
+    /**
+     * Mutex that guarantees only one [startVpn] coroutine executes at a time.
+     *
+     * BUG FIX — Bug 2: onStartCommand() launches a new coroutine for every
+     * ACTION_START intent.  Two senders (the app and the Android VPN framework)
+     * both fire within ~2 ms of each other, producing two concurrent startVpn()
+     * calls.  Both pass the isRunning.get() guard (it is still false for both),
+     * both call builder.establish(), and the loser's port-bind failure triggers
+     * cleanup() which kills the winner’s packet loop.  tryLock() rejects the
+     * second invocation before it touches any shared state.
+     */
+    private val startVpnMutex = Mutex()
 
     // ── Task 8.4.1 (P23): Static Reference Audit — Bounded Cache ────────────────
     // Cooldown map to prevent spamming the blocking overlay for the same domain (S19-T8).
@@ -419,6 +433,12 @@ class PhishGuardVpnService : VpnService() {
 
     private suspend fun startVpn() {
         android.util.Log.i("PhishGuardVpnService", "startVpn called")
+        // BUG FIX — Bug 2: reject duplicate invocations atomically before any suspend point.
+        if (!startVpnMutex.tryLock()) {
+            android.util.Log.i("PhishGuardVpnService", "startVpn already in progress — skipping duplicate invocation")
+            return
+        }
+        try {
         if (isRunning.get()) {
             android.util.Log.i("PhishGuardVpnService", "VPN already running, skipping")
             return
@@ -581,6 +601,10 @@ class PhishGuardVpnService : VpnService() {
                 "Failed to start VPN: ${e.message}"
             )
             cleanup()
+        }
+        } finally {
+            // Release mutex so future start attempts are not permanently blocked.
+            startVpnMutex.unlock()
         }
     }
 
@@ -1018,11 +1042,19 @@ class PhishGuardVpnService : VpnService() {
         when (action) {
             is PacketAction.Block -> {
                 packetForwarder.writePacket(outputStream, action.responsePacket)
+                val dstIp = packetForwarder.extractDestinationIp(packet)
+                if (dstIp != null) {
+                    authoritativeForwarder?.abortConnectionsToIp(dstIp)
+                }
                 lastBlockedDecision?.let { decision ->
                     showBlockedUrlOverlay(decision.matchedEntry ?: "unknown", decision)
                 }
             }
             is PacketAction.Drop -> {
+                val dstIp = packetForwarder.extractDestinationIp(packet)
+                if (dstIp != null) {
+                    authoritativeForwarder?.abortConnectionsToIp(dstIp)
+                }
                 lastBlockedDecision?.let { decision ->
                     showBlockedUrlOverlay(decision.matchedEntry ?: "unknown", decision)
                 }
@@ -1250,8 +1282,7 @@ class PhishGuardVpnService : VpnService() {
      * domain blocking decisions. The user can disable this via settings if they
      * experience issues with QUIC-dependent applications.
      *
-     * Uses runBlocking to load synchronously during onCreate(), ensuring the
-     * setting is applied before packet processing begins.
+     * Loaded from the suspend startup path before packet processing begins.
      */
     private suspend fun loadQuicBlockingSetting() {
         try {
@@ -1390,8 +1421,7 @@ class PhishGuardVpnService : VpnService() {
      * Loads the configured sinkhole IP address from settings. If the setting
      * is not available or invalid, defaults to 0.0.0.0.
      *
-     * Uses runBlocking to load synchronously during onCreate(), ensuring the
-     * setting is applied before the VPN starts.
+     * Loaded from the suspend startup path before the VPN starts.
      */
     private suspend fun loadSinkholeSettings() {
         try {
