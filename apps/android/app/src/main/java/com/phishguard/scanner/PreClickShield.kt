@@ -397,8 +397,9 @@ class PreClickShield(
                 Log.w(TAG, "Failed to cache scan results: ${e.message}")
             }
 
-            // Update badges with the results
-            updateBadges(urls, sourcePackage)
+            // The accessibility scan pipeline already dispatches the matching
+            // badge batch for these pre-scanned results. Caching here is still
+            // required, but emitting another batch duplicates the overlay work.
         }
     }
 
