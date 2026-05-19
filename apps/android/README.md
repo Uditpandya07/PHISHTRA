@@ -4,7 +4,9 @@
 
 The PhishGuard Android app provides offline phishing URL scanning via a shared Rust core
 through JNI. It includes a manual URL scanner, share-target integration, QR scanner,
-notification-based URL scanning (with explicit user permission), and a full settings UI.
+notification-based URL scanning (with explicit user permission), real-time on-screen phishing detection
+via Accessibility Service, interactive threat badge overlays, a local on-device VPN for network-level blocking,
+and a full settings UI.
 
 **Privacy-first design:** 100% offline scanning — no telemetry, analytics, crash-reporting,
 ad-attribution, or external URL-scoring SDKs.
@@ -82,8 +84,9 @@ apps/android/
 │       │   │   ├── PhishGuardNavHost.kt
 │       │   │   ├── data/          # Room database, DAOs, entities
 │       │   │   ├── license/       # License management UI
-│       │   │   ├── scanner/       # Scanner service, JNI bridge, crash handler
-│       │   │   └── ui/            # Compose UI screens
+│       │   │   ├── scanner/       # Scanner service, JNI bridge, accessibility monitoring, threat badge overlays, background workers
+│       │   │   ├── ui/            # Compose UI screens
+│       │   │   └── vpn/           # Local on-device VPN service, DNS proxy, TLS SNI parser, packet forwarder
 │       │   ├── jniLibs/           # Pre-built Rust .so libraries
 │       │   └── res/               # Resources (layouts, drawables, strings)
 │       ├── test/                  # Unit tests
@@ -107,6 +110,12 @@ apps/android/
 | `AppDatabase.kt` | Room database with three DAOs |
 | `CrashHandler.kt` | Local crash capture (max 10 reports, URL redaction) |
 | `DiagnosticsExporter.kt` | User-initiated diagnostics export (URLs redacted) |
+| `ScreenMonitorAccessibilityService.kt` | Real-time on-screen phishing detection using delta-based spatial tracking (`NodeTreeDiffer`) |
+| `ThreatBadgeOverlayService.kt` | Displays interactive, color-coded threat badges over detected URLs via `SYSTEM_ALERT_WINDOW` |
+| `PhishGuardVpnService.kt` | Local on-device VPN intercepting DNS queries and TLS SNI handshakes to block phishing URLs |
+| `OverlayDispatchWorker.kt` | WorkManager-based non-blocking worker decoupling accessibility parsing from JNI threat analysis |
+| `NotificationListenerService.kt` | Proactively scans incoming notifications and groups/prioritizes warnings |
+| `PreClickShield.kt` / `BlockedUrlOverlayActivity.kt` | Pre-click warnings, notification tap interception, and custom browser overlay cards |
 
 ---
 
