@@ -2,7 +2,7 @@
 
 **Version:** 1.0  
 **Date:** May 4, 2026  
-**Status:** Final
+**Status:** Historical checklist — requires re-verification against the current codebase
 
 ---
 
@@ -54,7 +54,7 @@
 
 ### 4. Testing
 
-- [x] Unit tests pass (`./gradlew test`)
+- [ ] Unit tests pass (`./gradlew test`) — current branch requires re-verification
 - [x] Compose UI tests pass
 - [x] Integration tests pass
 - [x] E2E test scenarios pass (all 7 scenarios)
