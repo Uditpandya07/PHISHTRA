@@ -99,6 +99,7 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
     private lateinit var eventRouter: AccessibilityEventRouter
     private var interceptionCoordinator: InterceptionCoordinator? = null
     private lateinit var watchdogWorker: WatchdogWorker
+    private var scanJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -109,6 +110,7 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         monitoringManager.stop()
         if (::watchdogWorker.isInitialized) watchdogWorker.stop()
+        scanJob?.cancel()
         scope.cancel()
         isInitialised.set(false)
         super.onDestroy()
@@ -200,7 +202,7 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
                     eventRouter = AccessibilityEventRouter(
                         syncEngine = syncEngine,
                         clickIntercepter = { ev, pkg -> interceptor.handleInterception(ev, pkg) },
-                        scanningDebouncer = { triggerImmediateScan() },
+                        scanningDebouncer = { debounceApiScan() },
                         filter = { ev -> monitoringManager.isAllowed(ev.packageName?.toString() ?: "") }
                     )
 
@@ -228,9 +230,24 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun debounceApiScan() {
+        scanJob?.cancel()
+        scanJob = scope.launch {
+            delay(100) // 100ms debounce
+            if (isMonitoringEnabled.get() && isInitialised.get()) {
+                triggerImmediateScan()
+            }
+        }
+    }
+
     private fun triggerImmediateScan() {
         Log.d(TAG, "Triggering immediate scan")
-        val rootNode = try { rootInActiveWindow } catch (e: Exception) { null } ?: return
+        val rootNode = try { rootInActiveWindow } catch (e: Exception) { null }
+        if (rootNode == null) {
+            // No active/accessible window (e.g., app closed, screen locked/blank). Clear overlays immediately.
+            ThreatBadgeOverlayService.instance?.handleClearAll()
+            return
+        }
         val packageName = rootNode.packageName?.toString() ?: ""
         overlayCoordinator.processScreenContent(rootNode, packageName)
         rootNode.recycle()
