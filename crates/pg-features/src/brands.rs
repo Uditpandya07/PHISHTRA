@@ -313,7 +313,11 @@ pub fn check_brand_impersonation(
         if host_lower.contains(keyword) {
             // Check if the registrable domain is official for this brand
             let is_official = entry.official_domains.iter().any(|d| {
-                rd == *d || host_lower.ends_with(d)
+                if !rd.is_empty() {
+                    rd == *d
+                } else {
+                    host_lower.ends_with(d)
+                }
             });
 
             if !is_official {
