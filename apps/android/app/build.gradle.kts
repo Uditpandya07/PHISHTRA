@@ -36,6 +36,8 @@ android {
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
         }
+
+        buildConfigField("String", "LICENSING_SERVICE_URL", "\"https://license.phishguard.dev\"")
     }
 
     // ── Signing configuration (S14-T3) ────────────────────────────────────────
@@ -55,6 +57,7 @@ android {
             isDebuggable = true
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            buildConfigField("String", "LICENSING_SERVICE_URL", "\"http://10.0.2.2:8080\"")
         }
         release {
             isMinifyEnabled = true
@@ -80,6 +83,7 @@ android {
     // ── Unit test configuration ──────────────────────────────────────────────
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.maxHeapSize = "2g"
         }
