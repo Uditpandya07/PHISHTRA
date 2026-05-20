@@ -124,6 +124,11 @@ fun ScannerScreen(
     viewModel: ScannerViewModel = viewModel(factory = ScannerViewModel.Factory())
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    
+    val currentLicenseInfo = com.phishguard.license.LocalLicenseGateInfo.current
+    LaunchedEffect(currentLicenseInfo) {
+        android.util.Log.d("PhishGuardBadge", "ScannerScreen licenseInfo state: ${currentLicenseInfo.state}, daysRemaining: ${currentLicenseInfo.daysRemaining}")
+    }
 
     // Navigate to result screen when View Details is clicked
     // Consume the navigation ID after triggering to prevent re-navigation
@@ -156,6 +161,16 @@ fun ScannerScreen(
                     }
                 },
                 actions = {
+                    // License badge from ScannerGate via CompositionLocal
+                    val licenseInfo = com.phishguard.license.LocalLicenseGateInfo.current
+                    if (licenseInfo.daysRemaining > 0 || licenseInfo.state == com.phishguard.license.LicenseState.Licensed) {
+                        com.phishguard.license.LicenseBadge(
+                            state = licenseInfo.state,
+                            daysRemaining = licenseInfo.daysRemaining,
+                            onClick = licenseInfo.onBadgeClick
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
                     IconButton(onClick = onNavigateToHistory) {
                         Icon(Icons.Default.History, contentDescription = "Scan History")
                     }
