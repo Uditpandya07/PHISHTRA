@@ -30,7 +30,11 @@ import com.phishguard.BuildConfig
 import com.phishguard.data.AppDatabase
 import com.phishguard.data.entity.ScanHistoryEntity
 import com.phishguard.data.entity.SettingsEntity
+import com.phishguard.data.entity.ThreatHistoryEntity
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -72,6 +76,7 @@ object ScanContext {
 class ScannerService(private val database: AppDatabase) {
 
     private val TAG = "ScannerService"
+    private val dbWriteScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     /**
      * Threat scorer for confidence-based scoring and false-positive reduction.
@@ -211,19 +216,17 @@ class ScannerService(private val database: AppDatabase) {
                     }
                 }
 
-                // 8. Store in history (if enabled)
+                // 8. Store in history asynchronously (if enabled)
                 val settingsDao = database.settingsDao()
                 val historyEnabled = settingsDao.getBoolean(
                     SettingsEntity.KEY_HISTORY_ENABLED,
                     true
                 )
                 if (historyEnabled && result != null) {
-                    storeScanHistory(result, context)
-                }
-
-                // 9. Enforce retention policy
-                if (historyEnabled) {
-                    enforceRetentionPolicy()
+                    dbWriteScope.launch {
+                        storeScanHistory(result, context)
+                        enforceRetentionPolicy()
+                    }
                 }
 
                 result
@@ -324,8 +327,10 @@ class ScannerService(private val database: AppDatabase) {
             val settingsDao = database.settingsDao()
             val historyEnabled = settingsDao.getBoolean(SettingsEntity.KEY_HISTORY_ENABLED, true)
             if (historyEnabled) {
-                results.filterNotNull().forEach { storeScanHistory(it, context) }
-                enforceRetentionPolicy()
+                dbWriteScope.launch {
+                    results.filterNotNull().forEach { storeScanHistory(it, context) }
+                    enforceRetentionPolicy()
+                }
             }
 
             results
@@ -616,6 +621,24 @@ class ScannerService(private val database: AppDatabase) {
                 scanContextLabel = ScanContext.label(context)
             )
             database.scanHistoryDao().insert(entity)
+
+            // Insert into unified threat history for the Threat Dashboard only if it's a threat
+            val riskUpper = result.riskLevel.uppercase()
+            val isThreat = riskUpper != "SAFE" && riskUpper != "ALLOWED"
+            if (isThreat) {
+                val threatEntity = ThreatHistoryEntity(
+                    url = result.normalizedUrl,
+                    domain = result.domain,
+                    riskLevel = result.riskLevel,
+                    riskScore = result.riskScore,
+                    source = ScanContext.label(context),
+                    actionTaken = result.action,
+                    resultJson = result.rawJson,
+                    ruleMatchCount = result.ruleMatchCount,
+                    scanDurationMs = result.scanDurationMs
+                )
+                database.threatHistoryDao().insert(threatEntity)
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to store scan history: ${e.message}", e)
         }
