@@ -14,13 +14,25 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Modifier
-import androidx.navigation.compose.rememberNavController
-import com.phishguard.scanner.ScanContext
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.History
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.phishguard.scanner.ScanContext
 import com.phishguard.ui.theme.PhishGuardTheme
 
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,19 +107,88 @@ class MainActivity : ComponentActivity() {
 
             PhishGuardTheme {
                 android.util.Log.d("PhishGuardMainActivity", "Inside PhishGuardTheme")
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    android.util.Log.d("PhishGuardMainActivity", "Rendering PhishGuardNavHost")
-                    PhishGuardNavHost(navController = navController)
-                    
-                    // Handle deep link route if provided
-                    LaunchedEffect(deepLinkRoute) {
-                        android.util.Log.d("PhishGuardMainActivity", "LaunchedEffect: navigating to $deepLinkRoute")
-                        if (deepLinkRoute != null) {
-                            navController.navigate(deepLinkRoute)
-                            _route.value = null // Clear after navigation
+                
+                val navBackStackEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = navBackStackEntry?.destination?.route
+
+                val showBottomBar = currentRoute in listOf(
+                    Routes.SCANNER,
+                    Routes.PROACTIVE_DASHBOARD,
+                    Routes.THREAT_DASHBOARD
+                )
+
+                Scaffold(
+                    bottomBar = {
+                        if (showBottomBar) {
+                            NavigationBar {
+                                NavigationBarItem(
+                                    icon = { Icon(Icons.Default.Search, contentDescription = "Scanner") },
+                                    label = { Text("Scanner") },
+                                    selected = currentRoute == Routes.SCANNER,
+                                    onClick = {
+                                        if (currentRoute != Routes.SCANNER) {
+                                            navController.navigate(Routes.SCANNER) {
+                                                popUpTo(navController.graph.startDestinationId) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                    }
+                                )
+                                NavigationBarItem(
+                                    icon = { Icon(Icons.Default.Shield, contentDescription = "Protection") },
+                                    label = { Text("Protection") },
+                                    selected = currentRoute == Routes.PROACTIVE_DASHBOARD,
+                                    onClick = {
+                                        if (currentRoute != Routes.PROACTIVE_DASHBOARD) {
+                                            navController.navigate(Routes.PROACTIVE_DASHBOARD) {
+                                                popUpTo(navController.graph.startDestinationId) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                    }
+                                )
+                                NavigationBarItem(
+                                    icon = { Icon(Icons.Default.History, contentDescription = "Activity") },
+                                    label = { Text("Activity") },
+                                    selected = currentRoute == Routes.THREAT_DASHBOARD,
+                                    onClick = {
+                                        if (currentRoute != Routes.THREAT_DASHBOARD) {
+                                            navController.navigate(Routes.THREAT_DASHBOARD) {
+                                                popUpTo(navController.graph.startDestinationId) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                ) { innerPadding ->
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                        color = MaterialTheme.colorScheme.background
+                    ) {
+                        android.util.Log.d("PhishGuardMainActivity", "Rendering PhishGuardNavHost")
+                        PhishGuardNavHost(navController = navController)
+                        
+                        // Handle deep link route if provided
+                        LaunchedEffect(deepLinkRoute) {
+                            android.util.Log.d("PhishGuardMainActivity", "LaunchedEffect: navigating to $deepLinkRoute")
+                            if (deepLinkRoute != null) {
+                                navController.navigate(deepLinkRoute)
+                                _route.value = null // Clear after navigation
+                            }
                         }
                     }
                 }
