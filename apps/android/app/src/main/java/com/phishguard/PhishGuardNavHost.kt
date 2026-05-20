@@ -34,6 +34,7 @@ import com.phishguard.ui.proactive.ProactiveStatusDashboard
 import com.phishguard.ui.result.ResultScreen
 import com.phishguard.ui.scanner.ScannerScreen
 import com.phishguard.ui.settings.SettingsScreen
+import com.phishguard.ui.settings.OpenSourceLicensesScreen
 import com.phishguard.ui.threat.ThreatDashboardScreen
 import com.phishguard.ui.vpn.VpnAppSelectionScreen
 import com.phishguard.ui.vpn.VpnConflictResolutionScreen
@@ -66,6 +67,7 @@ object Routes {
     const val VPN_APP_SELECTION = "vpn_app_selection"
     const val VPN_CONFLICT_RESOLUTION = "vpn_conflict_resolution"
     const val VPN_STATS = "vpn_stats"
+    const val OPEN_SOURCE_LICENSES = "open_source_licenses"
 
     fun resultRoute(scanId: Long) = "result/$scanId"
 }
@@ -86,20 +88,22 @@ fun PhishGuardNavHost(
     ) {
         // ── Scanner Screen (S13-T1) ──────────────────────────────────────────
         composable(Routes.SCANNER) {
-            ScannerScreen(
-                onNavigateToResult = { scanId ->
-                    navController.navigate(Routes.resultRoute(scanId))
-                },
-                onNavigateToSettings = {
-                    navController.navigate(Routes.SETTINGS)
-                },
-                onNavigateToHistory = {
-                    navController.navigate(Routes.HISTORY)
-                },
-                onNavigateToAllowBlockList = {
-                    navController.navigate(Routes.ALLOW_BLOCK_LIST)
-                }
-            )
+            com.phishguard.license.ScannerGate {
+                ScannerScreen(
+                    onNavigateToResult = { scanId ->
+                        navController.navigate(Routes.resultRoute(scanId))
+                    },
+                    onNavigateToSettings = {
+                        navController.navigate(Routes.SETTINGS)
+                    },
+                    onNavigateToHistory = {
+                        navController.navigate(Routes.HISTORY)
+                    },
+                    onNavigateToAllowBlockList = {
+                        navController.navigate(Routes.ALLOW_BLOCK_LIST)
+                    }
+                )
+            }
         }
 
         // ── Result/Warning Screen (S13-T2) ───────────────────────────────────
@@ -136,6 +140,9 @@ fun PhishGuardNavHost(
                 },
                 onNavigateToThreatDashboard = {
                     navController.navigate(Routes.THREAT_DASHBOARD)
+                },
+                onNavigateToOpenSourceLicenses = {
+                    navController.navigate(Routes.OPEN_SOURCE_LICENSES)
                 }
             )
         }
@@ -209,6 +216,13 @@ fun PhishGuardNavHost(
         // ── License Screen ───────────────────────────────────────────────────
         composable(Routes.LICENSE) {
             com.phishguard.license.LicenseScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        // ── Open Source Licenses Screen ──────────────────────────────────────
+        composable(Routes.OPEN_SOURCE_LICENSES) {
+            OpenSourceLicensesScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
