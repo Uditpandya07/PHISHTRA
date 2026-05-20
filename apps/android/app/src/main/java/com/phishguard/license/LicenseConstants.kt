@@ -8,9 +8,9 @@
  */
 package com.phishguard.license
 
-/**
- * Possible license states for the app.
- */
+import com.phishguard.BuildConfig
+
+/** Possible license states for the app. */
 enum class LicenseState {
     Unlicensed,
     TrialActive,
@@ -70,7 +70,7 @@ const val CACHE_TTL_MS = 60L * 60 * 1000
 const val TRIAL_DURATION_DAYS = 30
 
 /** Licensing service base URL. */
-const val LICENSING_SERVICE_URL = "https://license.phishguard.dev"
+val LICENSING_SERVICE_URL = BuildConfig.LICENSING_SERVICE_URL
 
 /** Shared preferences keys for license data. */
 object LicensePrefsKeys {
@@ -80,4 +80,8 @@ object LicensePrefsKeys {
     const val CACHE_TIMESTAMP = "phishguard_cache_timestamp"
     const val DEVICE_FINGERPRINT = "phishguard_device_fingerprint"
     const val TRIAL_START_TIMESTAMP = "phishguard_trial_start_timestamp"
+    const val TRIAL_TOKEN = "phishguard_trial_token"
+    const val TRIAL_START_SIG = "phishguard_trial_start_sig"
+    const val TRIAL_HMAC_KEY = "phishguard_trial_hmac_key"
+    const val TRIAL_STARTED = "phishguard_trial_started"
 }
