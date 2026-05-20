@@ -30,11 +30,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.`when`
-import org.mockito.Mockito.verify
-
+// Using custom non-null any matcher helper to avoid Kotlin NPE
+import org.mockito.kotlin.any
+import org.mockito.kotlin.whenever
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.mock
 
 /**
  * Tests for AllowBlockListViewModel.
@@ -71,10 +71,10 @@ class AllowBlockListViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
 
-        database = mock(AppDatabase::class.java)
-        allowBlockDao = mock(AllowBlockDao::class.java)
+        database = mock()
+        allowBlockDao = mock()
 
-        `when`(database.allowBlockDao()).thenReturn(allowBlockDao)
+        whenever(database.allowBlockDao()).thenReturn(allowBlockDao)
     }
 
     // ── Initial load tests ───────────────────────────────────────────────────
@@ -87,7 +87,7 @@ class AllowBlockListViewModelTest {
 
     @Test
     fun `loadLists separates allowed and blocked domains`() = testScope.runTest {
-        `when`(allowBlockDao.getAll()).thenReturn(listOf(allowedDomain, blockedDomain))
+        whenever(allowBlockDao.getAll()).thenReturn(listOf(allowedDomain, blockedDomain))
 
         viewModel = AllowBlockListViewModel(database)
         testDispatcher.scheduler.advanceUntilIdle()
@@ -102,7 +102,7 @@ class AllowBlockListViewModelTest {
 
     @Test
     fun `loadLists with empty database`() = testScope.runTest {
-        `when`(allowBlockDao.getAll()).thenReturn(emptyList())
+        whenever(allowBlockDao.getAll()).thenReturn(emptyList())
 
         viewModel = AllowBlockListViewModel(database)
         testDispatcher.scheduler.advanceUntilIdle()
@@ -117,8 +117,8 @@ class AllowBlockListViewModelTest {
 
     @Test
     fun `addToAllowlist adds domain to allowlist`() = testScope.runTest {
-        `when`(allowBlockDao.getAll()).thenReturn(emptyList())
-        `when`(allowBlockDao.getByDomain("example.com")).thenReturn(null)
+        whenever(allowBlockDao.getAll()).thenReturn(emptyList())
+        whenever(allowBlockDao.getByDomain("example.com")).thenReturn(null)
 
         viewModel = AllowBlockListViewModel(database)
         testDispatcher.scheduler.advanceUntilIdle()
@@ -126,13 +126,13 @@ class AllowBlockListViewModelTest {
         viewModel.addToAllowlist("example.com")
         testDispatcher.scheduler.advanceUntilIdle()
 
-        verify(allowBlockDao).insert(any<AllowBlockEntity>())
+        verify(allowBlockDao).insert(any())
     }
 
     @Test
     fun `addToAllowlist normalizes domain to lowercase`() = testScope.runTest {
-        `when`(allowBlockDao.getAll()).thenReturn(emptyList())
-        `when`(allowBlockDao.getByDomain("Example.com")).thenReturn(null)
+        whenever(allowBlockDao.getAll()).thenReturn(emptyList())
+        whenever(allowBlockDao.getByDomain("Example.com")).thenReturn(null)
 
         viewModel = AllowBlockListViewModel(database)
         testDispatcher.scheduler.advanceUntilIdle()
@@ -140,15 +140,15 @@ class AllowBlockListViewModelTest {
         viewModel.addToAllowlist("Example.com")
         testDispatcher.scheduler.advanceUntilIdle()
 
-        verify(allowBlockDao).insert(any<AllowBlockEntity>())
+        verify(allowBlockDao).insert(any())
     }
 
     // ── Add domain to blocklist tests ────────────────────────────────────────
 
     @Test
     fun `addToBlocklist adds domain to blocklist`() = testScope.runTest {
-        `when`(allowBlockDao.getAll()).thenReturn(emptyList())
-        `when`(allowBlockDao.getByDomain("malicious.com")).thenReturn(null)
+        whenever(allowBlockDao.getAll()).thenReturn(emptyList())
+        whenever(allowBlockDao.getByDomain("malicious.com")).thenReturn(null)
 
         viewModel = AllowBlockListViewModel(database)
         testDispatcher.scheduler.advanceUntilIdle()
@@ -156,14 +156,14 @@ class AllowBlockListViewModelTest {
         viewModel.addToBlocklist("malicious.com")
         testDispatcher.scheduler.advanceUntilIdle()
 
-        verify(allowBlockDao).insert(any<AllowBlockEntity>())
+        verify(allowBlockDao).insert(any())
     }
 
     // ── Remove domain tests ──────────────────────────────────────────────────
 
     @Test
     fun `removeDomain removes domain from list`() = testScope.runTest {
-        `when`(allowBlockDao.getAll()).thenReturn(listOf(allowedDomain))
+        whenever(allowBlockDao.getAll()).thenReturn(listOf(allowedDomain))
 
         viewModel = AllowBlockListViewModel(database)
         testDispatcher.scheduler.advanceUntilIdle()
@@ -251,8 +251,8 @@ class AllowBlockListViewModelTest {
 
     @Test
     fun `addToAllowlist prevents duplicate domain`() = testScope.runTest {
-        `when`(allowBlockDao.getAll()).thenReturn(listOf(allowedDomain))
-        `when`(allowBlockDao.getByDomain("allowed.example.com")).thenReturn(allowedDomain)
+        whenever(allowBlockDao.getAll()).thenReturn(listOf(allowedDomain))
+        whenever(allowBlockDao.getByDomain("allowed.example.com")).thenReturn(allowedDomain)
 
         viewModel = AllowBlockListViewModel(database)
         testDispatcher.scheduler.advanceUntilIdle()
@@ -266,8 +266,8 @@ class AllowBlockListViewModelTest {
 
     @Test
     fun `addToBlocklist prevents duplicate domain`() = testScope.runTest {
-        `when`(allowBlockDao.getAll()).thenReturn(listOf(blockedDomain))
-        `when`(allowBlockDao.getByDomain("blocked.example.com")).thenReturn(blockedDomain)
+        whenever(allowBlockDao.getAll()).thenReturn(listOf(blockedDomain))
+        whenever(allowBlockDao.getByDomain("blocked.example.com")).thenReturn(blockedDomain)
 
         viewModel = AllowBlockListViewModel(database)
         testDispatcher.scheduler.advanceUntilIdle()
@@ -293,7 +293,7 @@ class AllowBlockListViewModelTest {
         val allowed1 = allowedDomain.copy(domain = "alpha.example.com")
         val allowed2 = allowedDomain.copy(id = 3L, domain = "beta.example.com")
 
-        `when`(allowBlockDao.getAll()).thenReturn(listOf(allowed1, allowed2))
+        whenever(allowBlockDao.getAll()).thenReturn(listOf(allowed1, allowed2))
 
         viewModel = AllowBlockListViewModel(database)
         testDispatcher.scheduler.advanceUntilIdle()
@@ -309,7 +309,7 @@ class AllowBlockListViewModelTest {
         val blocked1 = blockedDomain.copy(domain = "bad1.example.com")
         val blocked2 = blockedDomain.copy(id = 4L, domain = "bad2.example.com")
 
-        `when`(allowBlockDao.getAll()).thenReturn(listOf(blocked1, blocked2))
+        whenever(allowBlockDao.getAll()).thenReturn(listOf(blocked1, blocked2))
 
         viewModel = AllowBlockListViewModel(database)
         testDispatcher.scheduler.advanceUntilIdle()
@@ -324,7 +324,7 @@ class AllowBlockListViewModelTest {
     fun `search is case insensitive`() = testScope.runTest {
         val allowed1 = allowedDomain.copy(domain = "Example.com")
 
-        `when`(allowBlockDao.getAll()).thenReturn(listOf(allowed1))
+        whenever(allowBlockDao.getAll()).thenReturn(listOf(allowed1))
 
         viewModel = AllowBlockListViewModel(database)
         testDispatcher.scheduler.advanceUntilIdle()
