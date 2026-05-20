@@ -138,6 +138,11 @@
             android:exported="false"
             android:theme="@style/Theme.PhishGuard" />
 
+        <activity
+            android:name=".ui.privacy.PrivacyPolicyActivity"
+            android:exported="false"
+            android:theme="@style/Theme.PhishGuard" />
+
         <!-- ── Notification Listener Service (S12-T3) ────────────────────── -->
         <service
             android:name=".scanner.NotificationListenerService"
