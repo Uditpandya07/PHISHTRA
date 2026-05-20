@@ -36,6 +36,7 @@ import com.phishguard.PhishGuardApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -145,14 +146,59 @@ class ScreenContentPrivacyManager(
         if (isInitialised.get()) return
 
         try {
-            // Load excluded and monitored packages from the database
-            refreshPackageLists()
+            // Observe configuration changes from database in real-time
+            val app = PhishGuardApp.instance
+            val monitoringDao = app.database.appMonitoringDao()
+            
+            scope.launch {
+                monitoringDao.getAllConfigsFlow().collect { configs ->
+                    excludedPackages.clear()
+                    monitoredPackages.clear()
+
+                    for (config in configs) {
+                        if (config.isSensitiveApp) {
+                            excludedPackages[config.packageName] = true
+                        }
+                        if (config.monitoringEnabled && !config.isSensitiveApp) {
+                            monitoredPackages[config.packageName] = true
+                        }
+                    }
+
+                    _monitoredAppCount.value = monitoredPackages.size
+
+                    Log.d(TAG, "Refreshed package lists via database flow: ${monitoredPackages.size} monitored, " +
+                            "${excludedPackages.size} excluded")
+                }
+            }
+
+            // Load initial daily stats from database
+            scope.launch {
+                try {
+                    val since = getStartOfDayTimestamp()
+                    val scans = app.database.scanHistoryDao().getCountSince(0, since) // ScanContext.BACKGROUND is 0
+                    val threats = app.database.scanHistoryDao().getThreatCountSince(0, since)
+                    _todayScanCount.set(scans)
+                    _todayThreatCount.set(threats)
+                    Log.d(TAG, "Loaded initial daily stats from DB: $scans scans, $threats threats")
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to load daily stats from DB: ${e.message}", e)
+                }
+            }
 
             isInitialised.set(true)
             Log.i(TAG, "Privacy manager initialised")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialise privacy manager: ${e.message}", e)
         }
+    }
+
+    private fun getStartOfDayTimestamp(): Long {
+        val calendar = java.util.Calendar.getInstance()
+        calendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
+        calendar.set(java.util.Calendar.MINUTE, 0)
+        calendar.set(java.util.Calendar.SECOND, 0)
+        calendar.set(java.util.Calendar.MILLISECOND, 0)
+        return calendar.timeInMillis
     }
 
     /**
@@ -193,8 +239,6 @@ class ScreenContentPrivacyManager(
     fun onServiceStarted() {
         _isServiceActive.value = true
         _serviceStartTime.set(System.currentTimeMillis())
-        _todayScanCount.set(0)
-        _todayThreatCount.set(0)
         Log.i(TAG, "Screen monitoring service started — privacy safeguards active")
     }
 
