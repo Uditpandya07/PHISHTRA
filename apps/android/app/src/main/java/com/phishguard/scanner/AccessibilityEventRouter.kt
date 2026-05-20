@@ -2,6 +2,7 @@ package com.phishguard.scanner
 
 import android.view.accessibility.AccessibilityEvent
 import android.util.Log
+import android.accessibilityservice.AccessibilityService
 
 /**
  * Deterministic router for Accessibility Events.
@@ -12,6 +13,7 @@ import android.util.Log
  * AGENT_ANDROID — Sprint 18: Pipeline Decoupling (S18-T3)
  */
 class AccessibilityEventRouter(
+    private val service: AccessibilityService,
     private var syncEngine: RealtimeOverlaySyncEngine?,
     private val clickIntercepter: (AccessibilityEvent, String) -> Unit,
     private val scanningDebouncer: (AccessibilityEvent) -> Unit,
@@ -33,6 +35,19 @@ class AccessibilityEventRouter(
     fun route(event: AccessibilityEvent) {
         // 0. COMMON FILTERING (Package exclusions, sensitive apps, etc.)
         if (!filter(event)) {
+            val eventPackageName = event.packageName?.toString() ?: ""
+            val myPackageName = service.packageName
+            
+            // If the event is from our own package, but we are not the active window, do NOT clear overlays.
+            // This prevents the overlay window's own creation/update events from clearing itself.
+            val rootNode = try { service.rootInActiveWindow } catch (e: Exception) { null }
+            val activePackage = rootNode?.packageName?.toString()
+            rootNode?.recycle()
+            
+            if (eventPackageName == myPackageName && activePackage != myPackageName) {
+                return
+            }
+
             // When switching to an excluded or sensitive package, clear any visible threat overlays immediately
             ThreatBadgeOverlayService.instance?.handleClearAll()
             return
