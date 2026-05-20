@@ -84,4 +84,12 @@ interface ScanHistoryDao {
     /** Mark a scan history record as blocked. */
     @Query("UPDATE scan_history SET is_blocked = 1 WHERE id = :id")
     suspend fun markAsBlocked(id: Long)
+
+    /** Get count of scans for a context since a timestamp. */
+    @Query("SELECT COUNT(*) FROM scan_history WHERE scan_context = :context AND scanned_at >= :sinceTimestamp")
+    suspend fun getCountSince(context: Int, sinceTimestamp: Long): Int
+
+    /** Get count of threat scans for a context since a timestamp. */
+    @Query("SELECT COUNT(*) FROM scan_history WHERE scan_context = :context AND risk_level != 'Safe' AND risk_level != 'Allowed' AND scanned_at >= :sinceTimestamp")
+    suspend fun getThreatCountSince(context: Int, sinceTimestamp: Long): Int
 }
