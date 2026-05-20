@@ -8,6 +8,8 @@
  */
 package com.phishguard.license
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,16 +18,34 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+
+/**
+ * Data exposed by [ScannerGate] via [LocalLicenseGateInfo] so that child
+ * composables (e.g. ScannerScreen TopAppBar) can render the license badge.
+ */
+data class LicenseGateInfo(
+    val state: LicenseState = LicenseState.Unlicensed,
+    val daysRemaining: Int = 0,
+    val onBadgeClick: () -> Unit = {}
+)
+
+/**
+ * CompositionLocal providing license gate information to child composables.
+ */
+val LocalLicenseGateInfo = compositionLocalOf { LicenseGateInfo() }
 
 // ── Color helpers ───────────────────────────────────────────────────────────
 
@@ -186,8 +206,32 @@ fun ScannerGate(
     content: @Composable () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    var showDetailsDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { viewModel.refreshLicenseState() }
+
+    if (showDetailsDialog) {
+        uiState.validationResult?.let { result ->
+            LicensingDetailsDialog(
+                state = uiState.state,
+                daysRemaining = result.daysRemaining,
+                onDismiss = { showDetailsDialog = false },
+                onActivate = {
+                    showDetailsDialog = false
+                    viewModel.showActivationView()
+                },
+                onBuy = {
+                    showDetailsDialog = false
+                    val intent = android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://phishguard.com/pricing")
+                    )
+                    context.startActivity(intent)
+                }
+            )
+        }
+    }
 
     when {
         uiState.isLoading -> {
@@ -203,30 +247,37 @@ fun ScannerGate(
             }
         }
         uiState.canScan -> {
-            Column {
-                // T8: License badge at the top
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
+            // Provide license info to child composables so they can render
+            // the badge inside their own TopAppBar (e.g. ScannerScreen).
+            val gateInfo = uiState.validationResult?.let { result ->
+                LicenseGateInfo(
+                    state = uiState.state,
+                    daysRemaining = result.daysRemaining,
+                    onBadgeClick = { showDetailsDialog = true }
+                )
+            } ?: LicenseGateInfo()
+
+            CompositionLocalProvider(LocalLicenseGateInfo provides gateInfo) {
+                Column {
+                    // T8: Warning banner for expired / nearing-expiry
                     uiState.validationResult?.let { result ->
-                        LicenseBadge(state = uiState.state, daysRemaining = result.daysRemaining)
+                        LicenseWarningBanner(
+                            state = uiState.state,
+                            daysRemaining = result.daysRemaining,
+                            onActivate = { viewModel.showActivationView() },
+                            onBuy = { /* Open pricing page */ }
+                        )
                     }
-                }
 
-                // T8: Warning banner for expired / nearing-expiry
-                uiState.validationResult?.let { result ->
-                    LicenseWarningBanner(
-                        state = uiState.state,
-                        daysRemaining = result.daysRemaining,
-                        onActivate = { viewModel.showActivationView() },
-                        onBuy = { /* Open pricing page */ }
-                    )
+                    content()
                 }
+            }
 
-                content()
+            // Render dialogs if needed even when canScan is true (e.g. they triggered activate from the badge)
+            when (uiState.currentView) {
+                LicenseView.Activation -> ActivationDialog(viewModel = viewModel)
+                LicenseView.Regeneration -> RegenerationDialog(viewModel = viewModel)
+                LicenseView.Scanner -> { /* No dialog */ }
             }
         }
         else -> {
@@ -353,11 +404,25 @@ private fun ActivationDialog(viewModel: LicenseViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(12.dp))
+                val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
                 OutlinedTextField(
                     value = licenseKey,
                     onValueChange = { licenseKey = it },
                     label = { Text("License key") },
                     singleLine = true,
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            val clip = clipboardManager.getText()
+                            if (clip != null) {
+                                licenseKey = clip.text.trim()
+                            }
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.ContentPaste,
+                                contentDescription = "Paste from clipboard"
+                            )
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
                 uiState.errorMessage?.let { error ->
@@ -467,12 +532,21 @@ private fun RegenerationDialog(viewModel: LicenseViewModel) {
 @Composable
 fun LicenseBadge(
     state: LicenseState,
-    daysRemaining: Int
+    daysRemaining: Int,
+    onClick: (() -> Unit)? = null
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = licenseColor(state).copy(alpha = 0.15f),
-        modifier = Modifier.wrapContentSize()
+        modifier = Modifier
+            .wrapContentSize()
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    Modifier
+                }
+            )
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -621,4 +695,136 @@ fun LicenseScreen(
             LicenseStatusCard(viewModel = viewModel)
         }
     }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// T8: Licensing Details Dialog
+// ═══════════════════════════════════════════════════════════════════════════════
+
+@Composable
+private fun LicensingDetailsDialog(
+    state: LicenseState,
+    daysRemaining: Int,
+    onDismiss: () -> Unit,
+    onActivate: () -> Unit,
+    onBuy: () -> Unit
+) {
+    val title = when (state) {
+        LicenseState.TrialActive -> "Trial Active"
+        LicenseState.Licensed -> "Premium Licensed"
+        LicenseState.TrialExpired -> "Trial Expired"
+        LicenseState.Expired -> "License Expired"
+        LicenseState.Unlicensed -> "Unlicensed"
+        LicenseState.Invalid -> "Invalid License"
+    }
+
+    val stateColor = licenseColor(state)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Shield,
+                contentDescription = null,
+                tint = stateColor,
+                modifier = Modifier.size(40.dp)
+            )
+        },
+        title = {
+            Text(
+                text = title,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Status section
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = stateColor.copy(alpha = 0.1f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = "Status: ${state.displayLabel()}",
+                            fontWeight = FontWeight.Bold,
+                            color = stateColor,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Time Remaining: ${daysRemaining} day${if (daysRemaining == 1) "" else "s"}",
+                            fontWeight = FontWeight.Medium,
+                            color = stateColor,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+
+                // Description of features/trial
+                Text(
+                    text = "Your free trial gives you 100% local, offline phishing and malicious URL protection. No data ever leaves your device.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(
+                    modifier = Modifier
+                        .height(1.dp)
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
+
+                // How to continue section
+                Text(
+                    text = "How to continue after 30 days:",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Text(
+                    text = "1. Buy a License Key: Get permanent access to premium offline scanning protection.\n\n" +
+                           "2. Activate Key: If you have already purchased a key, activate it below.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Buy button
+                Button(
+                    onClick = onBuy,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = stateColor)
+                ) {
+                    Text("Buy License", fontSize = 12.sp)
+                }
+                
+                // Activate button
+                OutlinedButton(
+                    onClick = onActivate,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Activate", fontSize = 12.sp)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Close", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    )
 }
