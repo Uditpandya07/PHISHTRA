@@ -85,6 +85,7 @@ fun SettingsScreen(
     onNavigateToNotificationAppConfig: () -> Unit = {},
     onNavigateToProactiveDashboard: () -> Unit = {},
     onNavigateToThreatDashboard: () -> Unit = {},
+    onNavigateToOpenSourceLicenses: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory())
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -491,7 +492,7 @@ fun SettingsScreen(
 
             // Licenses and Privacy Policy links
             TextButton(
-                onClick = onNavigateToLicense,
+                onClick = onNavigateToOpenSourceLicenses,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
