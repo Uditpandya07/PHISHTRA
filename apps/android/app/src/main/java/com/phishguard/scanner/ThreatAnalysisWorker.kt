@@ -42,6 +42,8 @@ class ThreatAnalysisWorker(
                 pendingScanUrls.remove(urlLower)
                 if (result != null) {
                     scanResultCache[urlLower] = result
+                    val isThreat = result.riskLevel.uppercase() != "SAFE" && result.riskLevel.uppercase() != "ALLOWED"
+                    com.phishguard.PhishGuardApp.instance.screenContentPrivacyManager.recordScanResult(isThreat)
                 }
             }
             
