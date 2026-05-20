@@ -177,6 +177,117 @@ class ThreatBadgeOverlayService : Service() {
         internal var instance: ThreatBadgeOverlayService? = null
 
         fun getInstance(): ThreatBadgeOverlayService? = instance
+
+        // ── Static Helper Methods ──────────────────────────────────────────────────
+
+        /**
+         * Create an intent to start the overlay service.
+         */
+        fun createStartIntent(
+            context: Context,
+            screenWidth: Int,
+            screenHeight: Int
+        ): Intent {
+            return Intent(context, ThreatBadgeOverlayService::class.java).apply {
+                action = ACTION_START
+                putExtra(EXTRA_SCREEN_WIDTH, screenWidth)
+                putExtra(EXTRA_SCREEN_HEIGHT, screenHeight)
+            }
+        }
+
+        /**
+         * Create an intent to stop the overlay service.
+         */
+        fun createStopIntent(context: Context): Intent {
+            return Intent(context, ThreatBadgeOverlayService::class.java).apply {
+                action = ACTION_STOP
+            }
+        }
+
+        /**
+         * Create an intent to update a badge position.
+         */
+        fun createUpdatePositionIntent(
+            context: Context,
+            url: String,
+            sourcePackage: String,
+            positionId: String?,
+            bounds: Rect
+        ): Intent {
+            return Intent(context, ThreatBadgeOverlayService::class.java).apply {
+                action = ACTION_UPDATE_POSITIONS
+                putExtra(EXTRA_URL, url)
+                putExtra(EXTRA_PACKAGE, sourcePackage)
+                putExtra(EXTRA_POSITION_ID, positionId)
+                putExtra(EXTRA_BOUNDS_LEFT, bounds.left)
+                putExtra(EXTRA_BOUNDS_TOP, bounds.top)
+                putExtra(EXTRA_BOUNDS_RIGHT, bounds.right)
+                putExtra(EXTRA_BOUNDS_BOTTOM, bounds.bottom)
+            }
+        }
+
+        /**
+         * Create an intent to update a badge risk level.
+         */
+        fun createUpdateRiskIntent(
+            context: Context,
+            positionId: String,
+            riskLevel: String
+        ): Intent {
+            return Intent(context, ThreatBadgeOverlayService::class.java).apply {
+                action = ACTION_UPDATE_RISK
+                putExtra(EXTRA_POSITION_ID, positionId)
+                putExtra(EXTRA_RISK_LEVEL, riskLevel)
+            }
+        }
+
+        /**
+         * Create an intent to remove badges for a URL.
+         */
+        fun createRemoveUrlIntent(
+            context: Context,
+            url: String
+        ): Intent {
+            return Intent(context, ThreatBadgeOverlayService::class.java).apply {
+                action = ACTION_REMOVE_URL
+                putExtra(EXTRA_URL, url)
+            }
+        }
+
+        /**
+         * Create an intent to remove badges for an app.
+         */
+        fun createRemoveAppIntent(
+            context: Context,
+            sourcePackage: String
+        ): Intent {
+            return Intent(context, ThreatBadgeOverlayService::class.java).apply {
+                action = ACTION_REMOVE_APP
+                putExtra(EXTRA_PACKAGE, sourcePackage)
+            }
+        }
+
+        /**
+         * Create an intent to clear all badges.
+         */
+        fun createClearAllIntent(context: Context): Intent {
+            return Intent(context, ThreatBadgeOverlayService::class.java).apply {
+                action = ACTION_CLEAR_ALL
+            }
+        }
+
+        /**
+         * Create an intent to set threat-only mode.
+         */
+        fun createSetThreatOnlyIntent(
+            context: Context,
+            threatOnly: Boolean
+        ): Intent {
+            return Intent(context, ThreatBadgeOverlayService::class.java).apply {
+                action = ACTION_SET_THREAT_ONLY
+                putExtra(EXTRA_THREAT_ONLY, threatOnly)
+            }
+        }
     }
 
     // ── Service State ──────────────────────────────────────────────────────────
@@ -778,7 +889,7 @@ class ThreatBadgeOverlayService : Service() {
         }
     }
 
-    // ── Static Helper Methods ──────────────────────────────────────────────────
+    /* ── Static Helper Methods ──
 
     /**
      * Create an intent to start the overlay service.
@@ -888,6 +999,8 @@ class ThreatBadgeOverlayService : Service() {
             putExtra(EXTRA_THREAT_ONLY, threatOnly)
         }
     }
+
+    */
 
     // ── Custom Overlay View ────────────────────────────────────────────────────
 
