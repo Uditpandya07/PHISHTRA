@@ -8,6 +8,9 @@
  */
 package com.phishguard.ui.threat
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +21,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -314,14 +322,72 @@ fun ThreatDashboardScreen(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                             )
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                uiState.threatsBySource.forEach { sc ->
-                                    SourceStatRow(
-                                        source = sc.source,
-                                        count = sc.count,
-                                        totalCount = uiState.totalThreatCount
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                ThreatDonutChart(
+                                    threatsBySource = uiState.threatsBySource,
+                                    totalCount = uiState.totalThreatCount,
+                                    modifier = Modifier.weight(1.2f)
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1.8f),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    uiState.threatsBySource.forEach { sc ->
+                                        LegendRow(sc = sc, totalCount = uiState.totalThreatCount)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── Weekly Activity Chart ──────────────────────────────────────
+                if (uiState.threatsByDay.isNotEmpty()) {
+                    item {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Weekly Activity",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                            )
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                ThreatTimelineSplineChart(
+                                    threatsByDay = uiState.threatsByDay,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(140.dp)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    val sdf = SimpleDateFormat("EEE", Locale.getDefault())
+                                    (0..6).forEach { i ->
+                                        val time = System.currentTimeMillis() - (6 - i) * 86400000L
+                                        Text(
+                                            text = sdf.format(Date(time)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -733,4 +799,224 @@ private fun FilterDialog(
             }
         }
     )
+}
+
+@Composable
+private fun ThreatDonutChart(
+    threatsBySource: List<com.phishguard.data.dao.ThreatHistoryDao.SourceCount>,
+    totalCount: Int,
+    modifier: Modifier = Modifier
+) {
+    val animateStroke = remember { Animatable(0f) }
+    LaunchedEffect(threatsBySource) {
+        animateStroke.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1000, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+        )
+    }
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(140.dp)) {
+            val strokeWidth = 16.dp.toPx()
+            var startAngle = -90f
+            
+            if (totalCount == 0) {
+                drawCircle(
+                    color = Color.LightGray.copy(alpha = 0.3f),
+                    style = Stroke(width = strokeWidth)
+                )
+                return@Canvas
+            }
+
+            threatsBySource.forEach { sc ->
+                val sourceColor = when (sc.source) {
+                    "Screen" -> RiskMedium
+                    "Notification" -> RiskHigh
+                    "Clipboard" -> RiskSafe
+                    "VPN" -> RiskCritical
+                    else -> Color(0xFF3B82F6)
+                }
+                val sweepAngle = (sc.count.toFloat() / totalCount) * 360f * animateStroke.value
+                drawArc(
+                    color = sourceColor,
+                    startAngle = startAngle,
+                    sweepAngle = sweepAngle,
+                    useCenter = false,
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                )
+                startAngle += sweepAngle
+            }
+        }
+        
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "$totalCount",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Threats",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun LegendRow(
+    sc: com.phishguard.data.dao.ThreatHistoryDao.SourceCount,
+    totalCount: Int
+) {
+    val percentage = if (totalCount > 0) (sc.count.toFloat() / totalCount) * 100 else 0f
+    val sourceColor = when (sc.source) {
+        "Screen" -> RiskMedium
+        "Notification" -> RiskHigh
+        "Clipboard" -> RiskSafe
+        "VPN" -> RiskCritical
+        else -> MaterialTheme.colorScheme.primary
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .background(sourceColor, shape = androidx.compose.foundation.shape.CircleShape)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = sc.source,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = "${sc.count} (%.0f%%)".format(percentage),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            color = sourceColor
+        )
+    }
+}
+
+@Composable
+private fun ThreatTimelineSplineChart(
+    threatsByDay: List<com.phishguard.data.dao.ThreatHistoryDao.DayCount>,
+    modifier: Modifier = Modifier
+) {
+    val animateProgress = remember { Animatable(0f) }
+    LaunchedEffect(threatsByDay) {
+        animateProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1200, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+        )
+    }
+
+    val todayEpochDays = System.currentTimeMillis() / 86400000L
+    val last7DaysData = remember(threatsByDay) {
+        (0..6).map { i ->
+            val targetDay = todayEpochDays - (6 - i)
+            val matched = threatsByDay.firstOrNull { it.day == targetDay }
+            matched?.count ?: 0
+        }
+    }
+    
+    val maxCount = remember(last7DaysData) {
+        (last7DaysData.maxOrNull() ?: 0).coerceAtLeast(4)
+    }
+
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val gradientColor = primaryColor.copy(alpha = 0.15f)
+
+    Canvas(modifier = modifier) {
+        val width = size.width
+        val height = size.height
+        val spacing = width / 6f
+
+        val gridLines = 4
+        for (i in 0..gridLines) {
+            val y = height * (i.toFloat() / gridLines)
+            drawLine(
+                color = Color.Gray.copy(alpha = 0.1f),
+                start = androidx.compose.ui.geometry.Offset(0f, y),
+                end = androidx.compose.ui.geometry.Offset(width, y),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+
+        if (last7DaysData.isEmpty()) return@Canvas
+
+        val points = last7DaysData.mapIndexed { index, count ->
+            val x = index * spacing
+            val y = height - (count.toFloat() / maxCount) * height * 0.8f - (height * 0.1f)
+            androidx.compose.ui.geometry.Offset(x, y)
+        }
+
+        val strokePath = Path()
+        val fillPath = Path()
+
+        if (points.isNotEmpty()) {
+            strokePath.moveTo(points[0].x, points[0].y)
+            fillPath.moveTo(points[0].x, height)
+            fillPath.lineTo(points[0].x, points[0].y)
+
+            for (i in 0 until points.size - 1) {
+                val p0 = points[i]
+                val p1 = points[i + 1]
+                val controlPoint1 = androidx.compose.ui.geometry.Offset(p0.x + (p1.x - p0.x) / 2f, p0.y)
+                val controlPoint2 = androidx.compose.ui.geometry.Offset(p0.x + (p1.x - p0.x) / 2f, p1.y)
+
+                strokePath.cubicTo(
+                    controlPoint1.x, controlPoint1.y,
+                    controlPoint2.x, controlPoint2.y,
+                    p1.x, p1.y
+                )
+                
+                fillPath.cubicTo(
+                    controlPoint1.x, controlPoint1.y,
+                    controlPoint2.x, controlPoint2.y,
+                    p1.x, p1.y
+                )
+            }
+            fillPath.lineTo(points.last().x, height)
+            fillPath.close()
+        }
+
+        drawPath(
+            path = strokePath,
+            color = primaryColor,
+            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+        )
+
+        drawPath(
+            path = fillPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(gradientColor, Color.Transparent),
+                startY = 0f,
+                endY = height
+            )
+        )
+
+        points.forEachIndexed { index, offset ->
+            if (index * spacing <= width * animateProgress.value) {
+                drawCircle(
+                    color = primaryColor,
+                    radius = 5.dp.toPx(),
+                    center = offset
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = 2.5.dp.toPx(),
+                    center = offset
+                )
+            }
+        }
+    }
 }
