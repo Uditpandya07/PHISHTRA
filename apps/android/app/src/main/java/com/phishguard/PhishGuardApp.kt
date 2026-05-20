@@ -150,6 +150,9 @@ class PhishGuardApp : Application(), Configuration.Provider {
                 // ── Initialise Room database (Task 11.2) ────────────────────────
                 database = AppDatabase.create(this@PhishGuardApp)
 
+                // ── Initialise privacy manager ─────────────────────────────────
+                screenContentPrivacyManager.initialise()
+
                 // ── Initialise scanner services ─────────────────────────────────
                 scannerService = ScannerService(database)
                 sharedScanResultCache = SharedScanResultCache(database)
