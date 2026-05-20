@@ -113,6 +113,7 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
         scanJob?.cancel()
         scope.cancel()
         isInitialised.set(false)
+        PhishGuardApp.instance.screenContentPrivacyManager.onServiceStopped()
         super.onDestroy()
         Log.i(TAG, "Screen monitor service destroyed")
     }
@@ -200,6 +201,7 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
 
                     // 6. Initialize Event Router
                     eventRouter = AccessibilityEventRouter(
+                        service = this@ScreenMonitorAccessibilityService,
                         syncEngine = syncEngine,
                         clickIntercepter = { ev, pkg -> interceptor.handleInterception(ev, pkg) },
                         scanningDebouncer = { debounceApiScan() },
@@ -214,6 +216,7 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
                     watchdogWorker.start()
 
                     isInitialised.set(true)
+                    PhishGuardApp.instance.screenContentPrivacyManager.onServiceStarted()
                     Log.i(TAG, "Screen monitor service initialised with decoupled architecture")
 
                     // Observe monitoring setting
