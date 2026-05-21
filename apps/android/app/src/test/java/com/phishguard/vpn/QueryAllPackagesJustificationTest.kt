@@ -33,6 +33,17 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class QueryAllPackagesJustificationTest {
 
+    private fun getProjectRoot(): File {
+        var dir = File("").absoluteFile
+        while (dir != null) {
+            if (File(dir, "docs").exists() && File(dir, "apps").exists()) {
+                return dir
+            }
+            dir = dir.parentFile
+        }
+        return File("")
+    }
+
     @Test
     fun queryAllPackages_permissionIsDeclared() = kotlinx.coroutines.runBlocking {
         // Verify that QUERY_ALL_PACKAGES permission is declared in the manifest
@@ -49,7 +60,7 @@ class QueryAllPackagesJustificationTest {
     @Test
     fun queryAllPackages_justificationDocumentExists() = kotlinx.coroutines.runBlocking {
         // Verify that the QUERY_ALL_PACKAGES_JUSTIFICATION.md document exists
-        val projectDir = File("").absolutePath
+        val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
             projectDir,
             "docs/android/QUERY_ALL_PACKAGES_JUSTIFICATION.md"
@@ -67,7 +78,7 @@ class QueryAllPackagesJustificationTest {
     @Test
     fun queryAllPackages_justificationDocumentHasRequiredSections() = kotlinx.coroutines.runBlocking {
         // Verify that the justification document contains all required sections
-        val projectDir = File("").absolutePath
+        val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
             projectDir,
             "docs/android/QUERY_ALL_PACKAGES_JUSTIFICATION.md"
@@ -112,7 +123,7 @@ class QueryAllPackagesJustificationTest {
     @Test
     fun queryAllPackages_justificationDocumentMentionsNeverForLocation() = kotlinx.coroutines.runBlocking {
         // Verify that the justification document mentions neverForLocation flag
-        val projectDir = File("").absolutePath
+        val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
             projectDir,
             "docs/android/QUERY_ALL_PACKAGES_JUSTIFICATION.md"
@@ -127,7 +138,7 @@ class QueryAllPackagesJustificationTest {
     @Test
     fun queryAllPackages_justificationDocumentMentionsPrivacySafeguards() = kotlinx.coroutines.runBlocking {
         // Verify that the justification document mentions privacy safeguards
-        val projectDir = File("").absolutePath
+        val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
             projectDir,
             "docs/android/QUERY_ALL_PACKAGES_JUSTIFICATION.md"
@@ -196,7 +207,7 @@ class QueryAllPackagesJustificationTest {
     @Test
     fun phishGuardApp_hasVisibilityJustification() = kotlinx.coroutines.runBlocking {
         // Verify that PhishGuardApp.kt contains the visibility justification
-        val projectDir = File("").absolutePath
+        val projectDir = getProjectRoot().absolutePath
         val appFile = File(
             projectDir,
             "apps/android/app/src/main/java/com/phishguard/PhishGuardApp.kt"
@@ -228,7 +239,7 @@ class QueryAllPackagesJustificationTest {
     @Test
     fun androidManifest_hasQueryAllPackagesWithNeverForLocation() = kotlinx.coroutines.runBlocking {
         // Verify that AndroidManifest.xml has QUERY_ALL_PACKAGES with neverForLocation
-        val projectDir = File("").absolutePath
+        val projectDir = getProjectRoot().absolutePath
         val manifestFile = File(
             projectDir,
             "apps/android/app/src/main/AndroidManifest.xml"
@@ -252,7 +263,7 @@ class QueryAllPackagesJustificationTest {
     @Test
     fun buildGradle_hasCorrectSdkVersions() = kotlinx.coroutines.runBlocking {
         // Verify that build.gradle.kts has correct SDK versions
-        val projectDir = File("").absolutePath
+        val projectDir = getProjectRoot().absolutePath
         val buildFile = File(
             projectDir,
             "apps/android/app/build.gradle.kts"
@@ -276,7 +287,7 @@ class QueryAllPackagesJustificationTest {
     @Test
     fun buildGradle_hasNoDeprecatedConfigurations() = kotlinx.coroutines.runBlocking {
         // Verify that build.gradle.kts has no deprecated configurations
-        val projectDir = File("").absolutePath
+        val projectDir = getProjectRoot().absolutePath
         val buildFile = File(
             projectDir,
             "apps/android/app/build.gradle.kts"
@@ -292,7 +303,7 @@ class QueryAllPackagesJustificationTest {
     @Test
     fun manifest_hasToolsTargetApi35() = kotlinx.coroutines.runBlocking {
         // Verify that AndroidManifest.xml has tools:targetApi="35"
-        val projectDir = File("").absolutePath
+        val projectDir = getProjectRoot().absolutePath
         val manifestFile = File(
             projectDir,
             "apps/android/app/src/main/AndroidManifest.xml"
@@ -307,7 +318,7 @@ class QueryAllPackagesJustificationTest {
     @Test
     fun queryAllPackages_justificationDocumentHasRelatedFiles() = kotlinx.coroutines.runBlocking {
         // Verify that the justification document lists related files
-        val projectDir = File("").absolutePath
+        val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
             projectDir,
             "docs/android/QUERY_ALL_PACKAGES_JUSTIFICATION.md"
@@ -334,7 +345,7 @@ class QueryAllPackagesJustificationTest {
     @Test
     fun queryAllPackages_justificationDocumentHasDate() = kotlinx.coroutines.runBlocking {
         // Verify that the justification document has a date
-        val projectDir = File("").absolutePath
+        val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
             projectDir,
             "docs/android/QUERY_ALL_PACKAGES_JUSTIFICATION.md"
@@ -349,7 +360,7 @@ class QueryAllPackagesJustificationTest {
     @Test
     fun queryAllPackages_justificationDocumentHasAppName() = kotlinx.coroutines.runBlocking {
         // Verify that the justification document mentions the app name
-        val projectDir = File("").absolutePath
+        val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
             projectDir,
             "docs/android/QUERY_ALL_PACKAGES_JUSTIFICATION.md"

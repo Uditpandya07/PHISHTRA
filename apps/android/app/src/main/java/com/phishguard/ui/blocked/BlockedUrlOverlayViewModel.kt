@@ -488,8 +488,8 @@ class BlockedUrlOverlayViewModel(
      */
     fun onOverlayLaunchFailed(
         errorMessage: String,
-        onRetry: () -> Unit,
-        onFallback: () -> Unit
+        onRetry: java.lang.Runnable,
+        onFallback: java.lang.Runnable
     ) {
         val currentState = _uiState.value
         val nextAttempt = currentState.retryAttempt + 1
@@ -512,7 +512,7 @@ class BlockedUrlOverlayViewModel(
             retryJob = viewModelScope.launch {
                 delay(delayMs)
                 _uiState.value = _uiState.value.copy(isRetrying = false)
-                onRetry()
+                onRetry.run()
             }
         } else {
             // All retries exhausted — trigger notification-only fallback
@@ -524,7 +524,7 @@ class BlockedUrlOverlayViewModel(
                 retriesExhausted = true,
                 isRetrying = false
             )
-            onFallback()
+            onFallback.run()
         }
     }
 
