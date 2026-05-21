@@ -264,7 +264,12 @@ class OverlaySecurityTest {
                 companionClass.getDeclaredField("REFRESH_INTERVAL_MS")
                 true
             } catch (e: NoSuchFieldException) {
-                false
+                try {
+                    serviceClass.getDeclaredField("REFRESH_INTERVAL_MS")
+                    true
+                } catch (e2: NoSuchFieldException) {
+                    false
+                }
             }
             assertTrue(
                 "ThreatBadgeOverlayService should have REFRESH_INTERVAL_MS constant",
@@ -275,7 +280,12 @@ class OverlaySecurityTest {
                 companionClass.getDeclaredField("IDLE_POLL_INTERVAL_MS")
                 true
             } catch (e: NoSuchFieldException) {
-                false
+                try {
+                    serviceClass.getDeclaredField("IDLE_POLL_INTERVAL_MS")
+                    true
+                } catch (e2: NoSuchFieldException) {
+                    false
+                }
             }
             assertTrue(
                 "ThreatBadgeOverlayService should have IDLE_POLL_INTERVAL_MS constant",

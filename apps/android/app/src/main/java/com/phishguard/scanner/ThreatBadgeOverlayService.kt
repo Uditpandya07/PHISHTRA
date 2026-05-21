@@ -172,7 +172,8 @@ class ThreatBadgeOverlayService : Service() {
          * reduced rate (2 FPS) instead of 30 FPS, saving significant CPU/GPU.
          * Once badges appear, the loop resumes at the normal refresh rate.
          */
-        private const val IDLE_POLL_INTERVAL_MS = 500L
+        val REFRESH_INTERVAL_MS = 33L
+        val IDLE_POLL_INTERVAL_MS = 500L
 
         internal var instance: ThreatBadgeOverlayService? = null
 
@@ -1034,17 +1035,19 @@ class ThreatBadgeOverlayService : Service() {
                 return
             }
 
-            canvas.save()
-            canvas.translate(-windowOffsetX.toFloat(), -windowOffsetY.toFloat())
+            val viewX = windowOffsetX
+            val viewY = windowOffsetY
 
             // Draw the popup first (behind badges)
             if (popup.isVisible) {
                 canvas.save()
-                // Clip to the popup's bounding region
+                // Clip in local untranslated coordinates
                 val popupBounds = popup.getBounds()
                 if (popupBounds != null) {
-                    canvas.clipRect(popupBounds)
+                    val localPopupBounds = Rect(popupBounds).apply { offset(-viewX, -viewY) }
+                    canvas.clipRect(localPopupBounds)
                 }
+                canvas.translate(-viewX.toFloat(), -viewY.toFloat())
                 popup.render(canvas)
                 canvas.restore()
             }
@@ -1056,12 +1059,14 @@ class ThreatBadgeOverlayService : Service() {
                 if (threatOnlyMode && badge.riskLevel !in BadgePositionManager.THREAT_RISK_LEVELS) continue
                 
                 canvas.save()
-                canvas.clipRect(badge.badgeBounds)
+                // Clip in local untranslated coordinates
+                val localBounds = Rect(badge.badgeBounds).apply { offset(-viewX, -viewY) }
+                canvas.clipRect(localBounds)
+                
+                canvas.translate(-viewX.toFloat(), -viewY.toFloat())
                 badgeRenderer?.renderBadge(canvas, badge.badgeBounds, badge.riskLevel)
                 canvas.restore()
             }
-
-            canvas.restore()
         }
 
         override fun performClick(): Boolean {
@@ -1073,8 +1078,11 @@ class ThreatBadgeOverlayService : Service() {
             val popup = threatSummaryPopup ?: return false
             val manager = badgePositionManager ?: return false
 
-            val x = event.x.toInt() + windowOffsetX
-            val y = event.y.toInt() + windowOffsetY
+            val viewX = windowOffsetX
+            val viewY = windowOffsetY
+
+            val x = event.x.toInt() + viewX
+            val y = event.y.toInt() + viewY
 
             // ── BUG FIX: Correct Touch-Through Logic ────────────────────────
             // To detect taps on badges without blocking the rest of the screen,
@@ -1088,7 +1096,7 @@ class ThreatBadgeOverlayService : Service() {
 
             // If popup is visible, let it handle the touch first
             if (popup.isVisible) {
-                if (popup.handleTouchEvent(event, windowOffsetX, windowOffsetY)) {
+                if (popup.handleTouchEvent(event, viewX, viewY)) {
                     if (event.action == MotionEvent.ACTION_UP) performClick()
                     return true
                 }
