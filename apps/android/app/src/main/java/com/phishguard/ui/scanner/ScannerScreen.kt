@@ -163,7 +163,7 @@ fun ScannerScreen(
                 actions = {
                     // License badge from ScannerGate via CompositionLocal
                     val licenseInfo = com.phishguard.license.LocalLicenseGateInfo.current
-                    if (licenseInfo.daysRemaining > 0 || licenseInfo.state == com.phishguard.license.LicenseState.Licensed) {
+                    if (licenseInfo.state.canScan()) {
                         com.phishguard.license.LicenseBadge(
                             state = licenseInfo.state,
                             daysRemaining = licenseInfo.daysRemaining,

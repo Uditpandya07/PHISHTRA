@@ -249,13 +249,11 @@ fun ScannerGate(
         uiState.canScan -> {
             // Provide license info to child composables so they can render
             // the badge inside their own TopAppBar (e.g. ScannerScreen).
-            val gateInfo = uiState.validationResult?.let { result ->
-                LicenseGateInfo(
-                    state = uiState.state,
-                    daysRemaining = result.daysRemaining,
-                    onBadgeClick = { showDetailsDialog = true }
-                )
-            } ?: LicenseGateInfo()
+            val gateInfo = LicenseGateInfo(
+                state = uiState.state,
+                daysRemaining = uiState.validationResult?.daysRemaining ?: 0,
+                onBadgeClick = { showDetailsDialog = true }
+            )
 
             CompositionLocalProvider(LocalLicenseGateInfo provides gateInfo) {
                 Column {
@@ -559,7 +557,7 @@ fun LicenseBadge(
                 fontWeight = FontWeight.SemiBold,
                 color = licenseColor(state)
             )
-            if (state == LicenseState.TrialActive || state == LicenseState.Licensed) {
+            if ((state == LicenseState.TrialActive || state == LicenseState.Licensed) && daysRemaining > 0) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = licenseColor(state).copy(alpha = 0.2f)
