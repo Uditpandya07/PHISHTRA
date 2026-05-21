@@ -70,7 +70,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
                 1f
             )
             webViewClient = WebViewClient()
-            loadDataWithBaseURL(null, PRIVACY_POLICY_HTML, "text/html", "UTF-8", null)
+            loadDataWithBaseURL("file:///android_asset/", PRIVACY_POLICY_HTML, "text/html", "UTF-8", null)
         }
 
         acceptButton = Button(this).apply {
