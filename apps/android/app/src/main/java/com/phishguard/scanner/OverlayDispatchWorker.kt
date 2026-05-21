@@ -32,7 +32,7 @@ class OverlayDispatchWorker(private val context: Context) {
         urls.forEachIndexed { index, position ->
             val node = position.nodeReference
             val packageMatches = activePackage == null || activePackage == position.sourcePackage
-            val isNodeVisible = node == null || (node.refresh() && node.isVisibleToUser)
+            val isNodeVisible = node == null || !node.refresh() || node.isVisibleToUser
 
             if (packageMatches && isNodeVisible) {
                 filteredUrls.add(position)
@@ -82,7 +82,7 @@ class OverlayDispatchWorker(private val context: Context) {
                 if (firstPkg != null) {
                     val allBadges = manager.getAllBadges()
                     for (b in allBadges) {
-                        if (b.sourcePackage == firstPkg && b.positionId !in currentPositions) {
+                        if (b.sourcePackage != firstPkg || b.positionId !in currentPositions) {
                             manager.removeBadge(b.positionId)
                         }
                     }

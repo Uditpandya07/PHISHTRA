@@ -17,7 +17,7 @@ class AccessibilityEventRouter(
     private var syncEngine: RealtimeOverlaySyncEngine?,
     private val clickIntercepter: (AccessibilityEvent, String) -> Unit,
     private val scanningDebouncer: (AccessibilityEvent) -> Unit,
-    private val filter: (AccessibilityEvent) -> Boolean
+    private val packageFilter: (String) -> Boolean
 ) {
     private val TAG = "AccessibilityRouter"
     private var lastSpatialRefreshMs = 0L
@@ -34,8 +34,8 @@ class AccessibilityEventRouter(
      */
     fun route(event: AccessibilityEvent) {
         // 0. COMMON FILTERING (Package exclusions, sensitive apps, etc.)
-        if (!filter(event)) {
-            val eventPackageName = event.packageName?.toString() ?: ""
+        val eventPackageName = event.packageName?.toString() ?: ""
+        if (!packageFilter(eventPackageName)) {
             val myPackageName = service.packageName
             
             // If the event is from our own package, but we are not the active window, do NOT clear overlays.
@@ -49,7 +49,9 @@ class AccessibilityEventRouter(
             }
 
             // When switching to an excluded or sensitive package, clear any visible threat overlays immediately
-            ThreatBadgeOverlayService.instance?.handleClearAll()
+            if (activePackage != null && !packageFilter(activePackage)) {
+                ThreatBadgeOverlayService.instance?.handleClearAll()
+            }
             return
         }
 
@@ -122,14 +124,23 @@ class AccessibilityEventRouter(
 
         return manager.getAllBadges().map { badge ->
             val node = badge.nodeReference
-            val visible = node != null && node.refresh() && node.isVisibleToUser
-            if (visible) {
-                node?.getBoundsInScreen(tempRect)
+            val refreshed = node?.refresh() ?: false
+            val visible = if (node != null) {
+                if (refreshed) node.isVisibleToUser else true
+            } else {
+                true
+            }
+            
+            val bounds = if (refreshed) {
+                node.getBoundsInScreen(tempRect)
+                android.graphics.Rect(tempRect)
+            } else {
+                android.graphics.Rect(badge.urlBounds)
             }
 
             RealtimeOverlaySyncEngine.SpatialSnapshot(
                 positionId = badge.positionId,
-                bounds = if (visible) android.graphics.Rect(tempRect) else android.graphics.Rect(badge.urlBounds),
+                bounds = bounds,
                 isVisible = visible
             )
         }

@@ -205,7 +205,7 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
                         syncEngine = syncEngine,
                         clickIntercepter = { ev, pkg -> interceptor.handleInterception(ev, pkg) },
                         scanningDebouncer = { debounceApiScan() },
-                        filter = { ev -> monitoringManager.isAllowed(ev.packageName?.toString() ?: "") }
+                        packageFilter = { pkg -> monitoringManager.isAllowed(pkg) }
                     )
 
                     watchdogWorker = WatchdogWorker(
@@ -247,8 +247,6 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
         Log.d(TAG, "Triggering immediate scan")
         val rootNode = try { rootInActiveWindow } catch (e: Exception) { null }
         if (rootNode == null) {
-            // No active/accessible window (e.g., app closed, screen locked/blank). Clear overlays immediately.
-            ThreatBadgeOverlayService.instance?.handleClearAll()
             return
         }
         val packageName = rootNode.packageName?.toString() ?: ""

@@ -58,7 +58,6 @@ class RealtimeOverlaySyncEngine(
             android.view.accessibility.AccessibilityEvent.TYPE_VIEW_SCROLLED,
             android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> startSync()
             android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                overlayService.handleClearAll()
                 nodeStateTable.clear()
             }
         }
