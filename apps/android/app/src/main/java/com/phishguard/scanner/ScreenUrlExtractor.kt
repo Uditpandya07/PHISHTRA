@@ -68,8 +68,8 @@ class ScreenUrlExtractor(
      * surrounded by punctuation, whitespace, emoji, or other text.
      */
     private val urlPattern: Pattern = Pattern.compile(
-        "https?://[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%\\p{L}]+[\\w\\-~\\p{L}]" +
-                "|www\\.[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%\\p{L}]+[\\w\\-~\\p{L}]",
+        "https?://[\\w\\-._~:/?#\\[\\]\\{\\}@!$&'()*+,;=%\\p{L}]+[\\w\\-~\\p{L}]" +
+                "|www\\.[\\w\\-._~:/?#\\[\\]\\{\\}@!$&'()*+,;=%\\p{L}]+[\\w\\-~\\p{L}]",
         Pattern.CASE_INSENSITIVE
     )
 
