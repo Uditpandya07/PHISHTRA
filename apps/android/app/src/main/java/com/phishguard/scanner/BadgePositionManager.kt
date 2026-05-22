@@ -181,7 +181,7 @@ class BadgePositionManager(
                 badgeBounds = newBounds,
                 urlBounds = Rect(urlBounds),
                 riskLevel = riskLevel,
-                isVisible = isWithinViewport(newBounds),
+                isVisible = isWithinViewport(urlBounds) && isWithinViewport(newBounds),
                 lastUpdatedMs = now
             )
             activeBadges[positionId] = updated
@@ -196,7 +196,7 @@ class BadgePositionManager(
 
         // Create a new badge
         val badgeBounds = calculateBadgePosition(urlBounds)
-        val isVisible = isWithinViewport(badgeBounds)
+        val isVisible = isWithinViewport(urlBounds) && isWithinViewport(badgeBounds)
 
         val badgeState = BadgeState(
             positionId = positionId,
@@ -258,7 +258,7 @@ class BadgePositionManager(
         val updated = existing.copy(
             badgeBounds = newBadgeBounds,
             urlBounds = Rect(newUrlBounds),
-            isVisible = isWithinViewport(newBadgeBounds),
+            isVisible = isWithinViewport(newUrlBounds) && isWithinViewport(newBadgeBounds),
             lastUpdatedMs = System.currentTimeMillis()
         )
         // Keep the node reference
