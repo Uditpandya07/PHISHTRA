@@ -375,9 +375,13 @@ class ScannerService(private val database: AppDatabase) {
             return "URL must start with http:// or https://"
         }
 
-        // Basic URI validation
+        // Basic URI validation - replace template syntax to avoid parsing errors
+        val cleanedUrl = normalizedUrl
+            .replace(Regex("\\$\\{[^}]+\\}"), "1")
+            .replace(Regex("\\{[^}]+\\}"), "1")
+
         return try {
-            val uri = URI(normalizedUrl)
+            val uri = URI(cleanedUrl)
             if (uri.host.isNullOrBlank()) return "URL has no valid host"
             if (uri.host.contains(" ")) return "URL host contains spaces"
             null
@@ -424,7 +428,10 @@ class ScannerService(private val database: AppDatabase) {
     private fun extractDomain(url: String): String? {
         return try {
             val normalized = normalizeUrlScheme(url.trim())
-            val uri = URI(normalized)
+            val cleaned = normalized
+                .replace(Regex("\\$\\{[^}]+\\}"), "1")
+                .replace(Regex("\\{[^}]+\\}"), "1")
+            val uri = URI(cleaned)
             uri.host?.lowercase()
         } catch (e: Exception) {
             null
