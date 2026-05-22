@@ -2,6 +2,8 @@ package com.phishguard.scanner
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityNodeInfo
 import com.phishguard.scanner.BadgePositionManager
 import java.util.*
 
@@ -19,9 +21,11 @@ class OverlayDispatchWorker(private val context: Context) {
         val filteredUrls = mutableListOf<ScreenUrlPosition>()
         val filteredResults = mutableListOf<ScannerService.ScanResult?>()
 
+        var rootNode: AccessibilityNodeInfo? = null
         val activePackage = if (context is android.accessibilityservice.AccessibilityService) {
             try {
-                context.rootInActiveWindow?.packageName?.toString()
+                rootNode = context.rootInActiveWindow
+                rootNode?.packageName?.toString()
             } catch (e: Exception) {
                 null
             }
@@ -40,8 +44,47 @@ class OverlayDispatchWorker(private val context: Context) {
             }
         }
 
-        val urlsToUse = filteredUrls
-        val resultsToUse = filteredResults
+        val insideChat = rootNode?.let { hasComposeMessageField(it) } ?: false
+        rootNode?.recycle()
+
+        val urlsToUse = mutableListOf<ScreenUrlPosition>()
+        val resultsToUse = mutableListOf<ScannerService.ScanResult?>()
+
+        if (!insideChat && filteredUrls.isNotEmpty()) {
+            val groupedIndices = mutableMapOf<String, MutableList<Int>>()
+            filteredUrls.forEachIndexed { idx, pos ->
+                val key = getListItemKey(pos)
+                groupedIndices.computeIfAbsent(key) { mutableListOf() }.add(idx)
+            }
+
+            groupedIndices.values.forEach { indices ->
+                var bestIdx = indices.first()
+                var bestRiskPriority = -1
+
+                for (idx in indices) {
+                    val result = filteredResults.getOrNull(idx)
+                    val riskLevel = result?.riskLevel?.uppercase() ?: ""
+                    val priority = when (riskLevel) {
+                        "BLOCKED" -> 5
+                        "CRITICAL", "DANGEROUS" -> 4
+                        "HIGH" -> 3
+                        "MEDIUM", "SUSPICIOUS" -> 2
+                        "LOW" -> 1
+                        else -> 0
+                    }
+                    if (priority > bestRiskPriority) {
+                        bestRiskPriority = priority
+                        bestIdx = idx
+                    }
+                }
+
+                urlsToUse.add(filteredUrls[bestIdx])
+                resultsToUse.add(filteredResults[bestIdx])
+            }
+        } else {
+            urlsToUse.addAll(filteredUrls)
+            resultsToUse.addAll(filteredResults)
+        }
 
         val overlayService = ThreatBadgeOverlayService.instance
         if (overlayService != null && overlayService.isRunning) {
@@ -156,5 +199,115 @@ class OverlayDispatchWorker(private val context: Context) {
             "BLOCKED" -> BadgePositionManager.RISK_BLOCKED
             else -> BadgePositionManager.RISK_PENDING
         }
+    }
+
+    private fun hasComposeMessageField(node: AccessibilityNodeInfo?): Boolean {
+        if (node == null) return false
+        
+        val isEditable = try { node.isEditable } catch (e: Exception) { false }
+        if (isEditable) {
+            val className = node.className?.toString() ?: ""
+            val viewId = node.viewIdResourceName ?: ""
+            val text = node.text?.toString() ?: ""
+            val desc = node.contentDescription?.toString() ?: ""
+            val combined = "$viewId $text $desc".lowercase()
+            
+            val isSearch = combined.contains("search") || className.contains("SearchView")
+            if (!isSearch) {
+                return true
+            }
+        }
+        
+        val childCount = try { node.childCount } catch (e: Exception) { 0 }
+        for (i in 0 until childCount) {
+            val child = try { node.getChild(i) } catch (e: Exception) { null } ?: continue
+            val found = hasComposeMessageField(child)
+            child.recycle()
+            if (found) return true
+        }
+        return false
+    }
+
+    private fun getListItemKey(position: ScreenUrlPosition): String {
+        val node = position.nodeReference ?: return position.url
+        val listItemNode = findListItemNode(node) ?: return position.url
+        
+        val bounds = Rect()
+        listItemNode.getBoundsInScreen(bounds)
+        val key = "${position.sourcePackage}:${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}"
+        
+        if (listItemNode != node) {
+            listItemNode.recycle()
+        }
+        return key
+    }
+
+    private fun findListItemNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        val nonNullNode = node ?: return null
+        
+        // 1. Try by scrollable parent
+        var current: AccessibilityNodeInfo = nonNullNode
+        while (true) {
+            val parent = try { current.parent } catch (e: Exception) { null }
+            if (parent == null) {
+                break
+            }
+            
+            val parentClass = parent.className?.toString() ?: ""
+            val parentId = parent.viewIdResourceName ?: ""
+            val isScrollable = try { parent.isScrollable } catch (e: Exception) { false }
+            
+            if (isScrollable || 
+                parentClass.contains("RecyclerView") || 
+                parentClass.contains("ListView") || 
+                parentClass.contains("GridView") || 
+                parentClass.contains("ScrollView") ||
+                parentId.contains("list", ignoreCase = true) ||
+                parentId.contains("recyclerview", ignoreCase = true)
+            ) {
+                parent.recycle()
+                return current
+            }
+            
+            if (current != nonNullNode) {
+                current.recycle()
+            }
+            current = parent
+        }
+        if (current != nonNullNode) {
+            current.recycle()
+        }
+        
+        // 2. Fallback: Search for container, item, row, swipeable View IDs
+        current = nonNullNode
+        while (true) {
+            val parent = try { current.parent } catch (e: Exception) { null }
+            if (parent == null) {
+                break
+            }
+            
+            val parentId = parent.viewIdResourceName ?: ""
+            if (parentId.contains("container", ignoreCase = true) ||
+                parentId.contains("item", ignoreCase = true) ||
+                parentId.contains("row", ignoreCase = true) ||
+                parentId.contains("swipeable", ignoreCase = true)
+            ) {
+                if (current != nonNullNode) {
+                    current.recycle()
+                }
+                return parent
+            }
+            
+            if (current != nonNullNode) {
+                current.recycle()
+            }
+            current = parent
+        }
+        if (current != nonNullNode) {
+            current.recycle()
+        }
+        
+        // If no match, return the original node reference itself
+        return nonNullNode
     }
 }
