@@ -22,11 +22,17 @@
 //! - All extraction is deterministic and local-only.
 
 pub mod brands;
+pub mod ast;
 pub mod context;
+pub mod dom;
 pub mod domain;
 pub mod homograph;
 pub mod leet_normalizer;
 pub mod lexical;
+pub mod math;
+pub mod nlp;
+pub mod tls;
+pub mod phash;
 pub mod models;
 pub mod redirect;
 pub mod security;
