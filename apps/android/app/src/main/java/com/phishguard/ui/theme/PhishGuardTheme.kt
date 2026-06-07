@@ -66,14 +66,17 @@ private val PhishGuardTypography = Typography(
 )
 
 // ── Risk level colours ───────────────────────────────────────────────────────
-/** Safe / Low risk — green. */
-val RiskSafe = Color(0xFF2E7D32)
-/** Medium risk — amber/yellow. */
-val RiskMedium = Color(0xFFF9A825)
-/** High risk — orange. */
-val RiskHigh = Color(0xFFE65100)
-/** Critical risk — red. */
-val RiskCritical = Color(0xFFC62828)
+/** Safe / Low risk — green (Neon Emerald). */
+val RiskSafe = Color(0xFF00E676)
+/** Medium risk — amber/yellow (Neon Amber). */
+val RiskMedium = Color(0xFFFFA726)
+/** High risk — orange (Neon Orange/Amber). */
+val RiskHigh = Color(0xFFFF9100)
+/** Critical risk — red (Neon Crimson). */
+val RiskCritical = Color(0xFFFF1744)
+
+// Neon Blue for traffic/information/secondary elements
+val NeonBlue = Color(0xFF00E5FF)
 
 // ── Light colour scheme ──────────────────────────────────────────────────────
 private val LightColorScheme = lightColorScheme(
@@ -101,28 +104,29 @@ private val LightColorScheme = lightColorScheme(
 )
 
 // ── Dark colour scheme ───────────────────────────────────────────────────────
+// Obsidian Black and Card Charcoal themed with Neon Emerald and Neon Blue accents
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF3B82F6),
-    onPrimary = Color(0xFF001D3D),
-    primaryContainer = Color(0xFF1E3A8A),
-    onPrimaryContainer = Color(0xFFDBEAFE),
-    secondary = Color(0xFF94A3B8),
-    onSecondary = Color(0xFF0F172A),
-    secondaryContainer = Color(0xFF1E293B),
-    onSecondaryContainer = Color(0xFFF1F5F9),
-    tertiary = Color(0xFFE2E8F0),
-    onTertiary = Color(0xFF0F172A),
-    error = Color(0xFFEF4444),
-    onError = Color(0xFF7F1D1D),
-    errorContainer = Color(0xFF991B1B),
-    onErrorContainer = Color(0xFFFEE2E2),
-    background = Color(0xFF0A192F),
-    onBackground = Color(0xFFCCD6F6),
-    surface = Color(0xFF112240),
-    onSurface = Color(0xFFE6F1FF),
-    surfaceVariant = Color(0xFF1E293B),
-    onSurfaceVariant = Color(0xFF8892B0),
-    outline = Color(0xFF303C55),
+    primary = Color(0xFF00E5FF),          // Neon Blue
+    onPrimary = Color(0xFF0B0D0F),        // Obsidian Black
+    primaryContainer = Color(0xFF12161A),  // Card Charcoal
+    onPrimaryContainer = Color(0xFF00E5FF),
+    secondary = Color(0xFF00E676),        // Neon Emerald
+    onSecondary = Color(0xFF0B0D0F),
+    secondaryContainer = Color(0xFF12161A),
+    onSecondaryContainer = Color(0xFF00E676),
+    tertiary = Color(0xFFFFA726),         // Neon Amber
+    onTertiary = Color(0xFF0B0D0F),
+    error = Color(0xFFFF1744),            // Neon Crimson
+    onError = Color(0xFF0B0D0F),
+    errorContainer = Color(0xFF12161A),
+    onErrorContainer = Color(0xFFFF1744),
+    background = Color(0xFF0B0D0F),      // Obsidian Black primary background
+    onBackground = Color(0xFFECEFF1),     // Crisp off-white text
+    surface = Color(0xFF12161A),         // Card Charcoal dark surface
+    onSurface = Color(0xFFECEFF1),
+    surfaceVariant = Color(0xFF1C232A),
+    onSurfaceVariant = Color(0xFFB0BEC5),
+    outline = Color(0xFF263238),
 )
 
 /**
