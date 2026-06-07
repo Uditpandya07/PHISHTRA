@@ -40,7 +40,7 @@ pub struct BrandEntry {
 ///
 /// This list covers the most commonly phished brands. It is compiled into
 /// the binary and never fetched from a network. Updates require a new release.
-const BRAND_DATABASE: &[BrandEntry] = &[
+pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
     // ── Financial / Banking ──────────────────────────────────────────
     BrandEntry {
         name: "PayPal",
@@ -537,15 +537,15 @@ pub fn are_host_keywords_aligned(
         return false;
     }
 
-    // Check if any host keyword appears in the registrable domain
+    // Check if all host keywords appear in the registrable domain
     for kw in host_keywords {
         let kw_lower = kw.to_lowercase();
-        if rd.contains(&kw_lower) {
-            return true;
+        if !rd.contains(&kw_lower) {
+            return false;
         }
     }
 
-    false
+    true
 }
 
 /// Determine if the overall URL behavior is expected (legitimate).
