@@ -83,8 +83,11 @@
 // Public modules
 pub mod context;
 pub mod errors;
+pub mod graph;
 pub mod models;
 pub mod scanner;
+pub mod sandbox;
+pub mod security;
 
 // ────────────────────────────────────────────────────────────────────────────
 // Re-exported types — Frozen public API for platform consumers (S6-T5)
