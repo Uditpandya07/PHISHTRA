@@ -1669,4 +1669,201 @@ body.large-text .pack-import__heading {
   line-height: 1.5;
 }
 
+/* Launch polish: production settings layout and controls. */
+:root {
+  --pg-bg: #f5f7fb;
+  --pg-surface: #ffffff;
+  --pg-surface-muted: #f8fafc;
+  --pg-border: #d8dee8;
+  --pg-border-soft: #e8edf4;
+  --pg-text: #111827;
+  --pg-muted: #5f6b7a;
+  --pg-primary: #0b57d0;
+  --pg-primary-hover: #0847ad;
+  --pg-danger: #b42318;
+  --pg-radius: 8px;
+}
+
+html,
+body {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  min-height: 100%;
+  background: var(--pg-bg);
+}
+
+body {
+  color: var(--pg-text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.settings-page {
+  max-width: 920px;
+  padding: 32px 24px 56px;
+  color: var(--pg-text);
+  background: var(--pg-bg);
+}
+
+.settings-page__title {
+  margin-bottom: 18px;
+  font-size: 28px;
+  font-weight: 780;
+  letter-spacing: 0;
+}
+
+.settings-page__title::after {
+  content: "Manage local protection, rules, history, and diagnostics.";
+  display: block;
+  margin-top: 6px;
+  color: var(--pg-muted);
+  font-size: 14px;
+  font-weight: 450;
+}
+
+.settings-section {
+  border: 1px solid var(--pg-border-soft);
+  border-radius: var(--pg-radius);
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+  padding: 18px;
+}
+
+.settings-section__header {
+  min-height: 32px;
+  padding-bottom: 10px;
+}
+
+.settings-section__header:hover {
+  opacity: 1;
+}
+
+.settings-section__icon {
+  width: 28px;
+  height: 28px;
+  margin-right: 10px;
+  border-radius: 7px;
+  background: var(--pg-surface-muted);
+  color: var(--pg-primary);
+}
+
+.settings-section__title {
+  color: var(--pg-text);
+  font-weight: 680;
+  letter-spacing: 0;
+}
+
+.settings-section__desc,
+.settings-toggle-row__hint,
+.settings-input-row__hint,
+.history-stats__label,
+.user-rules__summary,
+.threats-detail__desc,
+.threats-detail__footer {
+  color: var(--pg-muted);
+}
+
+.settings-toggle-row,
+.settings-input-row {
+  min-height: 48px;
+  border-bottom-color: var(--pg-border-soft);
+}
+
+.settings-toggle {
+  width: 42px;
+  height: 24px;
+}
+
+.settings-toggle__slider {
+  border-radius: 999px;
+  background: #a3adba;
+}
+
+.settings-toggle__slider::before {
+  width: 20px;
+  height: 20px;
+}
+
+.settings-toggle input:checked + .settings-toggle__slider {
+  background: var(--pg-primary);
+}
+
+.settings-toggle input:checked + .settings-toggle__slider::before {
+  transform: translateX(18px);
+}
+
+.settings-input-row__input,
+.user-rules__input,
+.license-activate-form__input,
+.license-regenerate-section__input {
+  border-color: var(--pg-border);
+  border-radius: var(--pg-radius);
+}
+
+.settings-input-row__input:focus,
+.user-rules__input:focus,
+.license-activate-form__input:focus,
+.license-regenerate-section__input:focus {
+  border-color: var(--pg-primary);
+  box-shadow: 0 0 0 3px rgba(11, 87, 208, 0.14);
+}
+
+.settings-actions__btn,
+.pack-import__btn,
+.license-action__btn {
+  border-radius: var(--pg-radius);
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.settings-actions__btn--primary,
+.pack-import__btn--primary {
+  background: var(--pg-primary);
+}
+
+.settings-actions__btn--primary:hover:not(:disabled),
+.pack-import__btn--primary:hover:not(:disabled) {
+  background: var(--pg-primary-hover);
+}
+
+.settings-actions__btn--danger,
+.license-action__btn--danger {
+  background: var(--pg-danger);
+}
+
+.history-stats {
+  grid-template-columns: repeat(4, minmax(130px, 1fr));
+}
+
+.history-stats__card {
+  border: 1px solid var(--pg-border-soft);
+  background: var(--pg-surface-muted);
+}
+
+.user-rules__table thead th {
+  border-bottom-color: var(--pg-border);
+  letter-spacing: 0;
+}
+
+.user-rules__table tbody tr {
+  border-bottom-color: var(--pg-border-soft);
+}
+
+.threats-detail {
+  border-color: #f3b8b1;
+}
+
+.threats-detail__close-btn {
+  border-radius: var(--pg-radius);
+}
+
+@media (max-width: 720px) {
+  .settings-page {
+    padding: 20px 14px 40px;
+  }
+
+  .history-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 
