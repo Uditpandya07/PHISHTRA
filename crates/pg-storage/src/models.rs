@@ -1128,8 +1128,8 @@ mod tests {
     #[test]
     fn test_redact_url_truncates_long_query() {
         let long_query = format!(
-            "https://example.com/path?{}",
-            "param=".to_string() + &"x".repeat(100)
+            "https://example.com/path?param={}",
+            "x".repeat(100)
         );
         let redacted = redact_url_for_history(&long_query);
         assert!(redacted.contains('?'));
