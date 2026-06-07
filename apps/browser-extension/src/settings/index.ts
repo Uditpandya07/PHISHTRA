@@ -219,7 +219,7 @@ async function init(): Promise<void> {
 
   // ── History section ───────────────────────────────────────────────────
   const historyWrapper = document.createElement('div');
-  historyWrapper.className = 'settings-section settings-section--collapsed';
+  historyWrapper.className = 'settings-section';
 
   const header = document.createElement('div');
   header.className = 'settings-section__header';

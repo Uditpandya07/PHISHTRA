@@ -999,4 +999,7 @@ export const MESSAGE_TYPE_VERSIONS: Record<string, string> = {
   // S11-T3: Link Shield messages
   [SCAN_MESSAGE_TYPES.LINK_SHIELD_RESULTS]: '1.0',
   [SCAN_MESSAGE_TYPES.LINK_SHIELD_RESULT_SINGLE]: '1.0',
+  // Proactive Alert messages
+  [SCAN_MESSAGE_TYPES.OPEN_POPUP]: '1.0',
+  [SCAN_MESSAGE_TYPES.PROACTIVE_ALERT]: '1.0',
 } as const;
