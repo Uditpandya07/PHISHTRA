@@ -321,6 +321,76 @@ const DIALOG_SHADOW_CSS = `
       transform: translateY(0) scale(1);
     }
   }
+
+  .overlay {
+    background: rgba(15, 23, 42, 0.48);
+  }
+
+  .dialog {
+    border: 1px solid rgba(216, 222, 232, 0.92);
+    border-radius: 16px;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.32);
+    overflow: hidden;
+  }
+
+  .dialog-header {
+    background:
+      linear-gradient(135deg, rgba(180, 35, 24, 0.08), rgba(11, 87, 208, 0.05)),
+      #ffffff;
+  }
+
+  .dialog-header-icon {
+    border-radius: 12px;
+  }
+
+  .dialog-header-title {
+    letter-spacing: 0;
+  }
+
+  .risk-badge {
+    border-radius: 999px;
+    font-weight: 760;
+    letter-spacing: 0;
+  }
+
+  .section-label {
+    letter-spacing: 0.08em;
+  }
+
+  .section-value.host,
+  .explanation-text {
+    border-color: #d8dee8;
+    background: #f8fafc;
+  }
+
+  .signal-chip {
+    border-radius: 999px;
+    font-weight: 650;
+  }
+
+  .dialog-footer {
+    background: #f8fafc;
+  }
+
+  .btn {
+    min-height: 34px;
+    border-radius: 8px;
+  }
+
+  .btn-primary {
+    background: #0b57d0;
+  }
+
+  .btn-primary:hover {
+    background: #0847ad;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .overlay,
+    .dialog {
+      animation: none;
+    }
+  }
 `;
 
 // ── Threat Dialog ────────────────────────────────────────────────────────────
