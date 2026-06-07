@@ -220,6 +220,97 @@
           flex: 1;
         }
       }
+
+      /* Launch polish: high-confidence full-page block warning. */
+      :root {
+        --pg-bg: #f5f7fb;
+        --pg-surface: #ffffff;
+        --pg-border: #d8dee8;
+        --pg-text: #111827;
+        --pg-muted: #5f6b7a;
+        --pg-danger: #b42318;
+        --pg-danger-hover: #8f1d14;
+        --pg-warning-bg: #fff5db;
+        --pg-radius: 8px;
+      }
+
+      html {
+        color: var(--pg-text);
+        background: var(--pg-bg);
+      }
+
+      body {
+        padding: 1.25rem;
+        background:
+          linear-gradient(180deg, rgba(180, 35, 24, 0.07), rgba(245, 247, 251, 0) 42%),
+          var(--pg-bg);
+      }
+
+      .warning-container {
+        border: 1px solid #efc0ba;
+        border-top: 5px solid var(--pg-danger);
+        border-radius: var(--pg-radius);
+        box-shadow: 0 22px 48px rgba(17, 24, 39, 0.16);
+        padding: 1.75rem;
+      }
+
+      .risk-badge {
+        border-radius: 999px;
+        letter-spacing: 0;
+      }
+
+      .warning-header h1 {
+        color: var(--pg-text);
+        font-weight: 780;
+        letter-spacing: 0;
+      }
+
+      .warning-destination {
+        border: 1px solid var(--pg-border);
+        border-radius: var(--pg-radius);
+        background: #f8fafc;
+      }
+
+      .destination-label,
+      .destination-url,
+      .warning-footer {
+        color: var(--pg-muted);
+      }
+
+      .destination-host {
+        color: var(--pg-text);
+      }
+
+      .warning-reasons {
+        border-color: #f3d18a;
+        border-radius: var(--pg-radius);
+        background: var(--pg-warning-bg);
+      }
+
+      .wasm-notice,
+      .btn {
+        border-radius: var(--pg-radius);
+      }
+
+      .btn-primary {
+        border: 1px solid var(--pg-border);
+        background: #eef2f7;
+        color: var(--pg-text);
+      }
+
+      .btn-danger {
+        background: var(--pg-danger);
+      }
+
+      .btn-danger:hover:not(:disabled) {
+        background: var(--pg-danger-hover);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          transition-duration: 0.01ms !important;
+        }
+      }
     </style>
   </head>
   <body>
