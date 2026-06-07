@@ -80,6 +80,7 @@ impl<M: ModelScoreProvider> Scanner<M> {
         }
     }
 
+
     /// Scan a URL through the full detection pipeline.
     ///
     /// This is the primary entry point for URL scanning. It orchestrates
@@ -125,13 +126,13 @@ impl<M: ModelScoreProvider> Scanner<M> {
         };
 
         // Phase 5: Model scoring (optional, V1 placeholder)
-        let _model_score = self
+        let model_score = self
             .model_provider
             .score_url_features(&features)
             .unwrap_or(None);
 
         // Phase 6: Policy evaluation → produces RiskDecision
-        let decision = self.policy.evaluate(input, &features, rule_matches.clone());
+        let decision = self.policy.evaluate(input, &features, rule_matches.clone(), model_score);
 
         // Phase 7: Construct the scan result
         let rule_match_count = rule_matches.len();
