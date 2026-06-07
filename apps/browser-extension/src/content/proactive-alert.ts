@@ -276,6 +276,51 @@ export class ProactiveAlert {
         outline: 2px solid white;
         outline-offset: 2px;
       }
+      .alert {
+        top: 12px;
+        width: min(560px, calc(100vw - 28px));
+        margin: 12px auto 0;
+        border: 1px solid rgba(255,255,255,0.18);
+        border-bottom: 1px solid rgba(255,255,255,0.18);
+        border-radius: 14px;
+        background:
+          linear-gradient(135deg, rgba(180, 35, 24, 0.98), rgba(127, 29, 29, 0.98)),
+          #b42318;
+        box-shadow: 0 18px 46px rgba(127, 29, 29, 0.32);
+      }
+      .alert:hover {
+        background:
+          linear-gradient(135deg, rgba(145, 32, 24, 0.98), rgba(127, 29, 29, 0.98)),
+          #912018;
+      }
+      .alert-icon {
+        width: 34px;
+        height: 34px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        background: rgba(255,255,255,0.13);
+        font-size: 18px;
+      }
+      .alert-title {
+        font-weight: 760;
+        letter-spacing: 0;
+      }
+      .alert-detail {
+        opacity: 0.82;
+      }
+      .alert-close {
+        width: 32px;
+        height: 32px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .alert,
+        .alert.pulse {
+          animation: none;
+          transition-duration: 0.01ms;
+        }
+      }
     `;
     this.shadowRoot.appendChild(style);
 
