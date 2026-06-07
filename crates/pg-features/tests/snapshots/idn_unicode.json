@@ -90,9 +90,7 @@
     ],
     "suspicious_obfuscation": true,
     "leet_normalized_host": "xn--mnchen-eya.test",
-    "visually_similar_brands": [
-      "potential_leet_obfuscation"
-    ]
+    "visually_similar_brands": []
   },
   "context": {
     "source": "BrowserNavigation",

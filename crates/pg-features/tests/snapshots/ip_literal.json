@@ -86,11 +86,9 @@
     "unicode_form": null,
     "punycode_label_count": 0,
     "scripts_found": [],
-    "suspicious_obfuscation": true,
+    "suspicious_obfuscation": false,
     "leet_normalized_host": "lgz.lgb.l.l",
-    "visually_similar_brands": [
-      "potential_leet_obfuscation"
-    ]
+    "visually_similar_brands": []
   },
   "context": {
     "source": "Background",
