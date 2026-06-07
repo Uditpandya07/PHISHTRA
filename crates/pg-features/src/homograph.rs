@@ -126,10 +126,34 @@ pub fn extract_homograph_features(url: &NormalizedUrl) -> HomographFeatures {
     let lower_host = host.to_lowercase();
     let leet_normalized = normalizer.normalize(&lower_host);
 
-    // LeetSpeak obfuscation is detected if normalization changed the domain
-    // (i.e., some characters were substituted). Even for pure ASCII domains,
-    // digit/symbol substitutions like p@ypal → paypal are detected here.
-    let has_leet_obfuscation = leet_normalized != lower_host;
+    // Check if the domain is an IP literal or localhost to bypass normalization mutations
+    let is_ip_or_local = url.domain_info.is_ip_literal || url.domain_info.is_localhost || lower_host == "localhost";
+
+    let mut has_leet_obfuscation = false;
+    if !is_ip_or_local && leet_normalized != lower_host {
+        // Check if the registrable domain is an official domain of any known brand
+        let is_official_domain = if let Some(ref rd) = url.domain_info.registrable_domain {
+            crate::brands::BRAND_DATABASE.iter().any(|brand| {
+                brand.official_domains.iter().any(|official| {
+                    rd.to_lowercase() == official.to_lowercase()
+                })
+            })
+        } else {
+            false
+        };
+
+        if !is_official_domain {
+            // Check if any symbols were substituted (symbols are always suspicious in hostnames)
+            let contains_symbols = lower_host.chars().any(|c| c == '@' || c == '$' || c == '!' || c == '|');
+            
+            // Check if the normalized host is attempting to impersonate a brand
+            let brand_check = crate::brands::check_brand_impersonation(&leet_normalized, url.domain_info.registrable_domain.as_deref());
+            
+            if contains_symbols || brand_check.is_impersonation {
+                has_leet_obfuscation = true;
+            }
+        }
+    }
 
     // Build visually_similar_brands - this is a placeholder that gets populated
     // by the rule engine (pg-rules matcher) which has access to brand lists.
