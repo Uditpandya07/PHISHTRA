@@ -232,7 +232,7 @@ mod tests {
 
     #[test]
     fn test_excessive_query() {
-        let long_query = "q=".to_string() + &"a".repeat(250);
+        let long_query = format!("q={}", "a".repeat(250));
         let url_str = format!("https://example.com/search?{}", long_query);
         let url = normalize(&url_str);
         let features = extract_lexical_features(&url);
