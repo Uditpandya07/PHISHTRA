@@ -58,12 +58,12 @@ import { loadBundledPacks } from '../packs/index';
 import { SCAN_MESSAGE_TYPES } from '../shared/messages';
 import type { ScanUrlRequest, ScanBatchRequest, LinkShieldResultsMessage } from '../shared/messages';
 import type { BatchScanEntry } from '../wasm/wasm-types';
-import { ScannerService } from '../scanner/index';
+import { ScannerService, getHistoryPage, getHistoryEntryCount, getHistoryStats, clearHistory } from '../scanner/index';
 import { NavigationInterceptor } from './navigation-interceptor';
 import { peekPendingNavigation } from '../shared/navigation-storage';
 import { initTokenStore, generateOverrideToken } from '../shared/override-token';
 import type { OverrideTokenRequest } from '../shared/messages';
-import { initUserRulesSync, addUserRule } from '../storage/user-rules';
+import { initUserRulesSync, addUserRule, getUserRules, removeUserRule, clearUserRules } from '../storage/user-rules';
 import type { WarningPageQueryRequest, WarningContinueRequest, WarningGoBackRequest, WarningAddUserRuleRequest } from '../shared/messages';
 
 
@@ -521,6 +521,9 @@ function sendProactiveAlertIfNeeded(
   tabId: number,
   results: LinkShieldResultsMessage['results'],
 ): void {
+  const config = ScannerService.getInstance().getConfig();
+  if (!config.enableNotifications) return;
+
   const threats = results.filter(
     r => r.riskLevel === 'High' || r.riskLevel === 'Critical',
   );
@@ -627,13 +630,11 @@ function updateTabThreatBadge(
     }
 
     // ── S16: Auto-open popup for Critical threats ────────────────────
-    // If any of the threats in this batch are Critical risk, auto-open
-    // the extension popup to immediately alert the user. This is the
-    // most attention-grabbing mechanism available.
-    const hasCritical = threats.some(t => t.riskLevel === 'Critical');
-    if (hasCritical) {
-      autoOpenPopupForCriticalThreat(tabId);
-    }
+    // Disabled to prevent intrusive UI/focus stealing as requested by the user.
+    // const hasCritical = threats.some(t => t.riskLevel === 'Critical');
+    // if (hasCritical) {
+    //   autoOpenPopupForCriticalThreat(tabId);
+    // }
   }
 }
 
@@ -675,40 +676,24 @@ function animateToolbarIcon(tabId: number, threatCount: number): void {
 
 // ── S16: Auto-Open Popup for Critical Threats ────────────────────────────────
 
-/**
- * Track which tabs have already had their popup auto-opened for a critical
- * threat. Prevents repeatedly opening the popup for the same tab.
- */
-const autoOpenedTabs = new Set<number>();
-
-/**
- * Auto-open the extension popup when a Critical risk threat is detected.
- *
- * This is the most attention-grabbing mechanism — it forces the popup to
- * appear, showing the user the threat details immediately without requiring
- * them to notice the badge or notification.
- *
- * Only opens the popup once per tab to avoid annoying the user with
- * repeated popups for subsequent threats on the same page.
- *
- * @param tabId - The tab where the critical threat was detected.
- */
-function autoOpenPopupForCriticalThreat(tabId: number): void {
-  // Only auto-open once per tab
-  if (autoOpenedTabs.has(tabId)) return;
-  autoOpenedTabs.add(tabId);
-
-  // Small delay to let the badge animation start first
-  setTimeout(() => {
-    try {
-      chrome.action.openPopup();
-    } catch {
-      // chrome.action.openPopup() may not be available in all Chrome versions
-      // (requires Chrome 116+). This is a best-effort enhancement.
-      console.warn('[PhishGuard] chrome.action.openPopup() not available for critical alert');
-    }
-  }, 300);
-}
+// ── Unused: auto-open popup for critical threats (Disabled for UX) ───────────
+// const autoOpenedTabs = new Set<number>();
+// function autoOpenPopupForCriticalThreat(tabId: number): void {
+//   // Only auto-open once per tab
+//   if (autoOpenedTabs.has(tabId)) return;
+//   autoOpenedTabs.add(tabId);
+// 
+//   // Small delay to let the badge animation start first
+//   setTimeout(() => {
+//     try {
+//       chrome.action.openPopup();
+//     } catch {
+//       // chrome.action.openPopup() may not be available in all Chrome versions
+//       // (requires Chrome 116+). This is a best-effort enhancement.
+//       console.warn('[PhishGuard] chrome.action.openPopup() not available for critical alert');
+//     }
+//   }, 300);
+// }
 
 
 // ── L5.1: Trial Expiry Notification ──────────────────────────────────────────
@@ -1257,6 +1242,157 @@ chrome.runtime.onMessage.addListener(
               error: err instanceof Error ? err.message : 'Failed to add user rule',
             };
           }
+        }
+
+        // ── Scan History View / Stats / Clear ──
+        case SCAN_MESSAGE_TYPES.GET_HISTORY_PAGE: {
+          const req = message as any;
+          const page = req.page ?? 0;
+          const pageSize = req.pageSize ?? 20;
+          const result = getHistoryPage(page, pageSize);
+          return {
+            ...result,
+            type: SCAN_MESSAGE_TYPES.GET_HISTORY_PAGE_RESULT,
+          };
+        }
+
+        case SCAN_MESSAGE_TYPES.GET_HISTORY_STATS: {
+          const stats = await getHistoryStats();
+          return {
+            type: SCAN_MESSAGE_TYPES.GET_HISTORY_STATS_RESULT,
+            success: true,
+            totalEntries: stats.totalEntries,
+            todayEntries: stats.todayEntries,
+            blockedEntries: stats.blockedEntries,
+            warnedEntries: stats.warnedEntries,
+            safeEntries: stats.safeEntries,
+            errorEntries: stats.errorEntries,
+            error: null,
+          };
+        }
+
+        case SCAN_MESSAGE_TYPES.CLEAR_HISTORY: {
+          await clearHistory();
+          return {
+            type: SCAN_MESSAGE_TYPES.CLEAR_HISTORY_RESULT,
+            success: true,
+            error: null,
+          };
+        }
+
+        // ── User Rules CRUD ──
+        case SCAN_MESSAGE_TYPES.GET_USER_RULES: {
+          const rules = await getUserRules();
+          return {
+            type: SCAN_MESSAGE_TYPES.GET_USER_RULES_RESULT,
+            success: true,
+            rules: rules.map(r => ({
+              domain: r.domain,
+              action: r.action,
+              createdAt: r.createdAt,
+            })),
+            error: null,
+          };
+        }
+
+        case SCAN_MESSAGE_TYPES.ADD_USER_RULE: {
+          const req = message as any;
+          // Validate domain format
+          const domainPattern = /^([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/;
+          if (!req.domain || !domainPattern.test(req.domain)) {
+            return {
+              type: SCAN_MESSAGE_TYPES.ADD_USER_RULE_RESULT,
+              success: false,
+              error: 'Invalid domain format. Enter a domain name like "example.com".',
+            };
+          }
+          await addUserRule(req.domain, req.action);
+          return {
+            type: SCAN_MESSAGE_TYPES.ADD_USER_RULE_RESULT,
+            success: true,
+            error: null,
+          };
+        }
+
+        case SCAN_MESSAGE_TYPES.REMOVE_USER_RULE: {
+          const req = message as any;
+          await removeUserRule(req.domain);
+          return {
+            type: SCAN_MESSAGE_TYPES.REMOVE_USER_RULE_RESULT,
+            success: true,
+            error: null,
+          };
+        }
+
+        case SCAN_MESSAGE_TYPES.CLEAR_USER_RULES: {
+          await clearUserRules();
+          return {
+            type: SCAN_MESSAGE_TYPES.CLEAR_USER_RULES_RESULT,
+            success: true,
+            error: null,
+          };
+        }
+
+        case SCAN_MESSAGE_TYPES.VALIDATE_DOMAIN: {
+          const req = message as any;
+          const domainPattern = /^([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/;
+          if (!req.domain || req.domain.trim() === '') {
+            return {
+              type: SCAN_MESSAGE_TYPES.VALIDATE_DOMAIN_RESULT,
+              valid: false,
+              error: 'Invalid domain format. Enter a domain name like "example.com".',
+              exists: false,
+              existingAction: null,
+            };
+          }
+          if (req.domain.match(/^https?:\/\//i)) {
+            return {
+              type: SCAN_MESSAGE_TYPES.VALIDATE_DOMAIN_RESULT,
+              valid: false,
+              error: 'Please enter a domain name without the URL prefix (e.g., "example.com").',
+              exists: false,
+              existingAction: null,
+            };
+          }
+          if (!domainPattern.test(req.domain)) {
+            return {
+              type: SCAN_MESSAGE_TYPES.VALIDATE_DOMAIN_RESULT,
+              valid: false,
+              error: 'Invalid domain format. Enter a domain name like "example.com".',
+              exists: false,
+              existingAction: null,
+            };
+          }
+          const rules = await getUserRules();
+          const existingRule = rules.find((r) => r.domain === req.domain);
+          return {
+            type: SCAN_MESSAGE_TYPES.VALIDATE_DOMAIN_RESULT,
+            valid: true,
+            error: null,
+            exists: existingRule !== undefined,
+            existingAction: existingRule?.action ?? null,
+          };
+        }
+
+        // ── Scanner Config ──
+        case SCAN_MESSAGE_TYPES.GET_CONFIG: {
+          const config = ScannerService.getInstance().getConfig();
+          return {
+            type: SCAN_MESSAGE_TYPES.GET_CONFIG_RESULT,
+            success: true,
+            config,
+            error: null,
+          };
+        }
+
+        case SCAN_MESSAGE_TYPES.UPDATE_CONFIG: {
+          const req = message as any;
+          await ScannerService.getInstance().updateConfig(req.config);
+          return {
+            type: SCAN_MESSAGE_TYPES.UPDATE_CONFIG_RESULT,
+            success: true,
+            error: null,
+          };
         }
 
         default:
