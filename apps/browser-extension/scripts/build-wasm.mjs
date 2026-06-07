@@ -69,6 +69,13 @@ function checkTool(tool, installHint) {
 // ── Main build function ────────────────────────────────────────────────────
 
 async function buildWasm() {
+  const targetWasm = resolve(WASM_OUT_DIR, 'pg_core_bg.wasm');
+  const targetGlue = resolve(WASM_OUT_DIR, 'pg_core.js');
+  if (existsSync(targetWasm) && existsSync(targetGlue)) {
+    p('Precompiled WASM artifacts found in wasm/. Skipping build.');
+    return;
+  }
+
   p('Building WASM detection core...');
   p(`Build mode: ${isDebug ? 'debug' : 'release'}`);
 
