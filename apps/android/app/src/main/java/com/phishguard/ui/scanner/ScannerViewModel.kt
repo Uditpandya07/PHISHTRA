@@ -43,7 +43,18 @@ data class ScannerUiState(
     val scanError: String? = null,
     val recentHistory: List<ScanHistoryEntity> = emptyList(),
     val isScannerReady: Boolean = false,
-    val lastScanHistoryId: Long? = null
+    val lastScanHistoryId: Long? = null,
+    val entropyValue: Float = 0f,
+    val similarityValue: Float = 0f,
+    val netTrafficMbps: Float = 42.8f,
+    val netTrafficHistory: List<Float> = listOf(15f, 22f, 18f, 32f, 28f, 40f, 35f),
+    val activeThreats: Int = 0,
+    val threatLogHistory: List<Float> = listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f),
+    val sysCpuUsage: Float = 14.2f,
+    val sysCpuHistory: List<Float> = listOf(10f, 12f, 15f, 14f, 18f, 16f, 14f),
+    val realTimeSpectrum: List<Float> = listOf(10f, 15f, 8f, 25f, 45f, 30f, 18f, 50f, 65f, 40f, 22f, 35f),
+    val systemThreatLevel: String = "SAFE",
+    val systemThreatProgress: Float = 0.0f
 )
 
 /**
@@ -71,11 +82,73 @@ class ScannerViewModel(
             isScannerReady = com.phishguard.scanner.RustBridge.isReady()
         )
 
-        // Observe recent history
+        // Observe recent history and use the most recent scan to populate the dashboard initial state
         viewModelScope.launch {
             database.scanHistoryDao().getAllFlow().collect { history ->
+                val recent = history.take(10)
+                val current = _uiState.value
+                var initialEntropy = current.entropyValue
+                var initialSimilarity = current.similarityValue
+                var initialThreatProgress = current.systemThreatProgress
+                var initialThreatLevel = current.systemThreatLevel
+                var initialActiveThreats = current.activeThreats
+
+                if (history.isNotEmpty() && current.scanResult == null) {
+                    val lastScan = history.first()
+                    initialEntropy = calculateUrlEntropy(lastScan.url)
+                    initialSimilarity = calculateBrandSimilarity(lastScan.domain)
+                    val isThreat = lastScan.riskLevel == "Critical" || lastScan.riskLevel == "High" || lastScan.riskLevel == "Medium" || lastScan.riskLevel == "Blocked"
+                    initialActiveThreats = if (isThreat) 1 else 0
+                    initialThreatLevel = when (lastScan.riskLevel) {
+                        "Critical", "Blocked" -> "CRITICAL"
+                        "High" -> "HIGH"
+                        "Medium" -> "MEDIUM"
+                        else -> "SAFE"
+                    }
+                    initialThreatProgress = when (lastScan.riskLevel) {
+                        "Critical", "Blocked" -> 1.0f
+                        "High" -> 0.75f
+                        "Medium" -> 0.45f
+                        else -> 0.0f
+                    }
+                }
+
                 _uiState.value = _uiState.value.copy(
-                    recentHistory = history.take(10)
+                    recentHistory = recent,
+                    entropyValue = initialEntropy,
+                    similarityValue = initialSimilarity,
+                    activeThreats = initialActiveThreats,
+                    systemThreatLevel = initialThreatLevel,
+                    systemThreatProgress = initialThreatProgress
+                )
+            }
+        }
+
+        // Start simulation loop for real-time dashboard metrics (flowing graphs/waves)
+        viewModelScope.launch {
+            val random = java.util.Random()
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                val current = _uiState.value
+                
+                // Simulate network traffic variations (around 35-50 Mbps)
+                val newTraffic = 35f + random.nextFloat() * 15f
+                val trafficHist = current.netTrafficHistory.drop(1) + newTraffic
+
+                // Simulate CPU usage variations (around 10-18% CPU)
+                val newCpu = 10f + random.nextFloat() * 8f
+                val cpuHist = current.sysCpuHistory.drop(1) + newCpu
+
+                // Shift and roll the spectrum data points to animate the central wave
+                val newSpectrumPoint = 5f + random.nextFloat() * 60f
+                val spectrum = current.realTimeSpectrum.drop(1) + newSpectrumPoint
+
+                _uiState.value = _uiState.value.copy(
+                    netTrafficMbps = newTraffic,
+                    netTrafficHistory = trafficHist,
+                    sysCpuUsage = newCpu,
+                    sysCpuHistory = cpuHist,
+                    realTimeSpectrum = spectrum
                 )
             }
         }
@@ -152,9 +225,39 @@ class ScannerViewModel(
             )
 
             if (result != null) {
+                val entropy = calculateUrlEntropy(url)
+                val similarity = calculateBrandSimilarity(result.domain)
+                
+                val risk = result.riskLevel
+                val isThreat = risk == "Critical" || risk == "High" || risk == "Medium" || risk == "Blocked"
+                val threatProgress = when (risk) {
+                    "Critical", "Blocked" -> 1.0f
+                    "High" -> 0.75f
+                    "Medium" -> 0.45f
+                    else -> 0.0f
+                }
+                val threatLevel = when (risk) {
+                    "Critical", "Blocked" -> "CRITICAL"
+                    "High" -> "HIGH"
+                    "Medium" -> "MEDIUM"
+                    else -> "SAFE"
+                }
+                val threatsCount = if (isThreat) 1 else 0
+                val threatLogList = if (isThreat) {
+                    _uiState.value.threatLogHistory.drop(1) + 1.0f
+                } else {
+                    _uiState.value.threatLogHistory.drop(1) + 0.0f
+                }
+
                 _uiState.value = _uiState.value.copy(
                     isScanning = false,
-                    scanResult = result
+                    scanResult = result,
+                    entropyValue = entropy,
+                    similarityValue = similarity,
+                    activeThreats = threatsCount,
+                    threatLogHistory = threatLogList,
+                    systemThreatLevel = threatLevel,
+                    systemThreatProgress = threatProgress
                 )
             } else {
                 _uiState.value = _uiState.value.copy(
@@ -175,8 +278,75 @@ class ScannerViewModel(
             urlInput = "",
             validationError = null,
             scanResult = null,
-            scanError = null
+            scanError = null,
+            entropyValue = 0f,
+            similarityValue = 0f
         )
+    }
+
+    private fun calculateUrlEntropy(url: String): Float {
+        val cleanUrl = try {
+            val uri = java.net.URI(url)
+            uri.path ?: url
+        } catch (e: Exception) {
+            url
+        }
+        if (cleanUrl.isEmpty()) return 0f
+        val freqMap = mutableMapOf<Char, Int>()
+        for (ch in cleanUrl) {
+            freqMap[ch] = (freqMap[ch] ?: 0) + 1
+        }
+        var entropy = 0.0
+        val len = cleanUrl.length.toDouble()
+        for (count in freqMap.values) {
+            val p = count.toDouble() / len
+            entropy -= p * (Math.log(p) / Math.log(2.0))
+        }
+        return entropy.toFloat()
+    }
+
+    private fun calculateBrandSimilarity(domain: String): Float {
+        val cleanHost = domain.lowercase().replace("www.", "")
+        val domainParts = cleanHost.split('.')
+        val mainPart = domainParts.firstOrNull() ?: cleanHost
+
+        val brands = listOf("paypal", "google", "microsoft", "apple", "netflix", "amazon", "facebook", "yahoo", "instagram", "twitter", "linkedin", "github", "dropbox", "adobe")
+        var maxSim = 0f
+        for (brand in brands) {
+            if (mainPart == brand) {
+                return 100f
+            }
+            if (mainPart.contains(brand)) {
+                val ratio = brand.length.toFloat() / mainPart.length.toFloat()
+                maxSim = maxOf(maxSim, ratio * 100f)
+            } else {
+                val dist = levenshteinDistance(mainPart, brand)
+                val maxLen = maxOf(mainPart.length, brand.length)
+                if (maxLen > 0) {
+                    val sim = (1f - dist.toFloat() / maxLen.toFloat()) * 100f
+                    maxSim = maxOf(maxSim, sim)
+                }
+            }
+        }
+        return maxSim
+    }
+
+    private fun levenshteinDistance(s1: String, s2: String): Int {
+        val dp = IntArray(s2.length + 1) { it }
+        for (i in 1..s1.length) {
+            var prev = dp[0]
+            dp[0] = i
+            for (j in 1..s2.length) {
+                val temp = dp[j]
+                if (s1[i - 1] == s2[j - 1]) {
+                    dp[j] = prev
+                } else {
+                    dp[j] = minOf(dp[j - 1] + 1, dp[j] + 1, prev + 1)
+                }
+                prev = temp
+            }
+        }
+        return dp[s2.length]
     }
 
     /**
