@@ -125,14 +125,10 @@ impl<M: ModelScoreProvider> Scanner<M> {
             Vec::new()
         };
 
-        // Phase 5: Model scoring (optional, V1 placeholder)
-        let model_score = self
-            .model_provider
-            .score_url_features(&features)
-            .unwrap_or(None);
+        // Phase 5 removed (Offline policy enforced)
 
         // Phase 6: Policy evaluation → produces RiskDecision
-        let decision = self.policy.evaluate(input, &features, rule_matches.clone(), model_score);
+        let decision = self.policy.evaluate(input, &features, rule_matches.clone());
 
         // Phase 7: Construct the scan result
         let rule_match_count = rule_matches.len();
@@ -304,8 +300,7 @@ mod tests {
     #[test]
     fn test_scan_url_too_long_returns_error() {
         let scanner = make_default_scanner();
-        let long_url =
-            "https://x.com/".to_string() + &"a".repeat(scanner.config.max_input_length + 1);
+        let long_url = format!("https://x.com/{}", "a".repeat(scanner.config.max_input_length + 1));
         let result = scanner.scan_url(&long_url, Some(context::ScanContext::BrowserClick));
         assert!(result.is_err());
         match result.unwrap_err() {
