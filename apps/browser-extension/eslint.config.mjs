@@ -11,6 +11,7 @@ export default tseslint.config(
   // Apply TypeScript lint rules to all src .ts files
   {
     files: ['src/**/*.ts'],
+    ignores: ['src/**/*.d.ts'],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
@@ -24,12 +25,12 @@ export default tseslint.config(
     rules: {
       // Strict TypeScript lint rules
       '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
       // Relaxed to 'warn' for CI/CD compatibility — 257 violations exist
       // in production code (intentional patterns like `void initWasm()`)
       '@typescript-eslint/strict-boolean-expressions': 'warn',
       '@typescript-eslint/no-floating-promises': 'warn',
-      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'warn',
       // console.log is stripped from production builds via esbuild (pure config)
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },

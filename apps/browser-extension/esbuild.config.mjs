@@ -263,7 +263,7 @@ async function main() {
     // Run javascript-obfuscator on all built JS files in dist/.
     // This is a post-build step that obfuscates the output for code protection.
     // The obfuscation script handles reserved names for Chrome APIs and WASM interop.
-    if (!isDev) {
+    if (!isDev && process.env.SKIP_OBFUSCATION !== 'true') {
       console.log('\n\u{1F510} Starting obfuscation phase...\n');
       const { execSync } = await import('node:child_process');
       try {
