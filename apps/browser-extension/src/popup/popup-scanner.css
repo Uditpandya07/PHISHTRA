@@ -665,4 +665,227 @@ body.large-text .popup-scanner__action-btn {
   background: #bfdbfe;
 }
 
+/* Launch polish: dense, stable popup scanner layout. */
+.popup-scanner__input-area {
+  gap: 10px;
+  margin: 14px 0 12px;
+}
+
+.popup-scanner__input {
+  min-height: 42px;
+  border-color: var(--pg-border, #d8dee8);
+  border-radius: var(--pg-radius, 8px);
+  background: #ffffff;
+  color: var(--pg-text, #111827);
+  font-size: 13px;
+}
+
+.popup-scanner__input::placeholder {
+  color: #7b8493;
+}
+
+.popup-scanner__input:focus {
+  border-color: var(--pg-primary, #0b57d0);
+  box-shadow: 0 0 0 3px rgba(11, 87, 208, 0.14);
+}
+
+.popup-scanner__scan-btn,
+.popup-scanner__action-btn,
+.popup-scanner__error-retry-btn,
+.popup-scanner__scan-again-btn,
+.threats-on-page__more-btn {
+  border-radius: var(--pg-radius, 8px);
+  letter-spacing: 0;
+}
+
+.popup-scanner__scan-btn {
+  min-width: 72px;
+  min-height: 42px;
+  background: var(--pg-primary, #0b57d0);
+  box-shadow: 0 8px 16px rgba(11, 87, 208, 0.2);
+}
+
+.popup-scanner__scan-btn:hover:not(:disabled) {
+  background: var(--pg-primary-hover, #0847ad);
+}
+
+.popup-scanner__scan-btn:disabled {
+  box-shadow: none;
+}
+
+.threats-on-page {
+  margin-top: 14px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border-color: var(--pg-border-soft, #e8edf4);
+  background: var(--pg-surface, #ffffff);
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+}
+
+.threats-on-page__header {
+  margin-bottom: 0;
+}
+
+.threats-on-page__header:not(.threats-on-page__header--safe) {
+  margin-bottom: 8px;
+}
+
+.threats-on-page__icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--pg-surface-muted, #f8fafc);
+  font-size: 13px;
+}
+
+.threats-on-page__count {
+  color: var(--pg-text, #111827);
+}
+
+.threats-on-page__domain,
+.popup-scanner__signal-desc,
+.popup-scanner__risk-score,
+.popup-scanner__loading-text {
+  color: var(--pg-muted, #5f6b7a);
+}
+
+.popup-scanner__result {
+  gap: 10px;
+  padding-bottom: 2px;
+}
+
+.popup-scanner__result-header {
+  min-height: 48px;
+  padding: 12px;
+  border-radius: var(--pg-radius, 8px);
+}
+
+.popup-scanner__risk-icon {
+  width: 26px;
+  height: 26px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 14px;
+}
+
+.popup-scanner__risk-badge,
+.threats-on-page__risk-badge {
+  border-radius: 999px;
+  letter-spacing: 0;
+}
+
+.popup-scanner__signals-title {
+  color: var(--pg-text, #111827);
+  font-size: 12px;
+  font-weight: 720;
+}
+
+.popup-scanner__signal-item {
+  align-items: flex-start;
+  border: 1px solid var(--pg-border-soft, #e8edf4);
+  background: #ffffff;
+}
+
+.popup-scanner__signal-name {
+  color: var(--pg-text, #111827);
+}
+
+.popup-scanner__explanation {
+  border: 1px solid #ccebd7;
+  background: var(--pg-success-bg, #e8f5ee);
+}
+
+.popup-scanner__explanation--warning {
+  border-color: #f4d58c;
+  background: var(--pg-warning-bg, #fff5db);
+}
+
+.popup-scanner__explanation--danger {
+  border-color: #f3b8b1;
+  background: var(--pg-danger-bg, #fff0ed);
+}
+
+.popup-scanner__actions {
+  gap: 10px;
+}
+
+.popup-scanner__action-btn {
+  min-height: 38px;
+  border: 1px solid transparent;
+}
+
+.popup-scanner__action-btn--allow {
+  border-color: #bfe5cd;
+  background: var(--pg-success-bg, #e8f5ee);
+  color: var(--pg-success-text, #17613a);
+}
+
+.popup-scanner__action-btn--block,
+.popup-scanner__action-btn--block-remove {
+  border-color: #f3b8b1;
+  background: var(--pg-danger-bg, #fff0ed);
+  color: var(--pg-danger-text, #9f1f16);
+}
+
+.popup-scanner__scan-again-btn,
+.popup-scanner__error-retry-btn {
+  border-color: var(--pg-border, #d8dee8);
+  background: #ffffff;
+  color: var(--pg-text, #111827);
+}
+
+.popup-scanner__loading,
+.popup-scanner__error {
+  border: 1px solid var(--pg-border-soft, #e8edf4);
+  border-radius: var(--pg-radius, 8px);
+  background: #ffffff;
+}
+
+.popup-scanner-shell {
+  position: relative;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--pg-border-soft, #e8edf4);
+  border-radius: var(--pg-radius, 8px);
+  background: var(--pg-surface, #ffffff);
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+}
+
+.popup-scanner-shell::before {
+  content: "URL intelligence";
+  display: block;
+  margin-bottom: 8px;
+  color: var(--pg-text, #111827);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.popup-scanner-shell::after {
+  content: "Manual scans run locally before you visit.";
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: var(--pg-muted, #5f6b7a);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.popup-scanner-shell .popup-scanner__input-area {
+  margin-top: 0;
+}
+
+.threats-on-page__kicker {
+  margin-bottom: 7px;
+  color: var(--pg-muted, #5f6b7a);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
 
