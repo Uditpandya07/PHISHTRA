@@ -673,20 +673,20 @@ body.large-text .popup-scanner__action-btn {
 
 .popup-scanner__input {
   min-height: 42px;
-  border-color: var(--pg-border, #d8dee8);
+  border: 1px solid var(--pg-border);
   border-radius: var(--pg-radius, 8px);
-  background: #ffffff;
-  color: var(--pg-text, #111827);
+  background: var(--pg-surface-muted);
+  color: #ffffff;
   font-size: 13px;
 }
 
 .popup-scanner__input::placeholder {
-  color: #7b8493;
+  color: #64748b;
 }
 
 .popup-scanner__input:focus {
-  border-color: var(--pg-primary, #0b57d0);
-  box-shadow: 0 0 0 3px rgba(11, 87, 208, 0.14);
+  border-color: var(--pg-primary);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
 }
 
 .popup-scanner__scan-btn,
@@ -696,17 +696,22 @@ body.large-text .popup-scanner__action-btn {
 .threats-on-page__more-btn {
   border-radius: var(--pg-radius, 8px);
   letter-spacing: 0;
+  transition: all 0.2s ease;
 }
 
 .popup-scanner__scan-btn {
   min-width: 72px;
   min-height: 42px;
-  background: var(--pg-primary, #0b57d0);
-  box-shadow: 0 8px 16px rgba(11, 87, 208, 0.2);
+  background: var(--pg-primary);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+  font-weight: 700;
 }
 
 .popup-scanner__scan-btn:hover:not(:disabled) {
-  background: var(--pg-primary-hover, #0847ad);
+  background: var(--pg-primary-hover);
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.35);
+  transform: translateY(-1px);
 }
 
 .popup-scanner__scan-btn:disabled {
@@ -716,10 +721,10 @@ body.large-text .popup-scanner__action-btn {
 .threats-on-page {
   margin-top: 14px;
   margin-bottom: 12px;
-  padding: 12px;
-  border-color: var(--pg-border-soft, #e8edf4);
-  background: var(--pg-surface, #ffffff);
-  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+  padding: 14px;
+  border: 1px solid var(--pg-border);
+  background: var(--pg-surface);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .threats-on-page__header {
@@ -736,19 +741,19 @@ body.large-text .popup-scanner__action-btn {
   border-radius: 999px;
   display: inline-grid;
   place-items: center;
-  background: var(--pg-surface-muted, #f8fafc);
+  background: var(--pg-surface-muted);
   font-size: 13px;
 }
 
 .threats-on-page__count {
-  color: var(--pg-text, #111827);
+  color: #ffffff;
 }
 
 .threats-on-page__domain,
 .popup-scanner__signal-desc,
 .popup-scanner__risk-score,
 .popup-scanner__loading-text {
-  color: var(--pg-muted, #5f6b7a);
+  color: var(--pg-muted);
 }
 
 .popup-scanner__result {
@@ -760,6 +765,7 @@ body.large-text .popup-scanner__action-btn {
   min-height: 48px;
   padding: 12px;
   border-radius: var(--pg-radius, 8px);
+  border: 1px solid var(--pg-border);
 }
 
 .popup-scanner__risk-icon {
@@ -768,7 +774,7 @@ body.large-text .popup-scanner__action-btn {
   display: inline-grid;
   place-items: center;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.08);
   font-size: 14px;
 }
 
@@ -779,34 +785,37 @@ body.large-text .popup-scanner__action-btn {
 }
 
 .popup-scanner__signals-title {
-  color: var(--pg-text, #111827);
+  color: #ffffff;
   font-size: 12px;
-  font-weight: 720;
+  font-weight: 700;
 }
 
 .popup-scanner__signal-item {
   align-items: flex-start;
-  border: 1px solid var(--pg-border-soft, #e8edf4);
-  background: #ffffff;
+  border: 1px solid var(--pg-border);
+  background: var(--pg-surface-muted);
 }
 
 .popup-scanner__signal-name {
-  color: var(--pg-text, #111827);
+  color: #ffffff;
 }
 
 .popup-scanner__explanation {
-  border: 1px solid #ccebd7;
-  background: var(--pg-success-bg, #e8f5ee);
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  background: var(--pg-success-bg);
+  color: var(--pg-success-text);
 }
 
 .popup-scanner__explanation--warning {
-  border-color: #f4d58c;
-  background: var(--pg-warning-bg, #fff5db);
+  border-color: rgba(251, 191, 36, 0.2);
+  background: var(--pg-warning-bg);
+  color: var(--pg-warning-text);
 }
 
 .popup-scanner__explanation--danger {
-  border-color: #f3b8b1;
-  background: var(--pg-danger-bg, #fff0ed);
+  border-color: rgba(248, 113, 113, 0.2);
+  background: var(--pg-danger-bg);
+  color: var(--pg-danger-text);
 }
 
 .popup-scanner__actions {
@@ -815,7 +824,7 @@ body.large-text .popup-scanner__action-btn {
 
 .popup-scanner__action-btn {
   min-height: 38px;
-  border: 1px solid transparent;
+  border: 1px solid var(--pg-border);
 }
 
 .popup-scanner__action-btn--allow {
