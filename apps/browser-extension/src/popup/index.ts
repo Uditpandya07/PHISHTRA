@@ -136,6 +136,32 @@ function renderLicensePopup(): void {
     renderLicenseBadge(badgeEl, state.licenseResult);
   }
 
+  const dashboard = document.createElement('section');
+  dashboard.className = 'popup-dashboard';
+  dashboard.setAttribute('aria-label', 'Protection dashboard');
+  dashboard.innerHTML = `
+    <div class="popup-dashboard__status">
+      <div class="popup-dashboard__orb" aria-hidden="true"></div>
+      <div class="popup-dashboard__copy">
+        <p class="popup-dashboard__eyebrow">Live protection</p>
+        <h2>PhishGuard is watching this browser session.</h2>
+      </div>
+      <span class="popup-dashboard__state">Active</span>
+    </div>
+    <div class="popup-dashboard__site" id="current-site-card">
+      <span class="popup-dashboard__site-label">Current site</span>
+      <strong class="popup-dashboard__site-host">Reading active tab</strong>
+      <span class="popup-dashboard__site-url">Local analysis only</span>
+    </div>
+    <div class="popup-dashboard__trust-grid" aria-label="Privacy guarantees">
+      <span>Local AI</span>
+      <span>No tracking</span>
+      <span>Offline first</span>
+    </div>
+  `;
+  appEl.appendChild(dashboard);
+  void hydrateCurrentSiteCard();
+
   // ── S6_75-T8: Warning banner for expired / nearing-expiry ─────────────────
   const warningContainer = document.createElement('div');
   warningContainer.id = 'license-warning-banner';
@@ -172,6 +198,7 @@ function renderLicensePopup(): void {
   // ── S9-T1: PopupScanner — Scanner input, scan, and result display ────────
   const scannerContainer = document.createElement('div');
   scannerContainer.id = 'popup-scanner';
+  scannerContainer.className = 'popup-scanner-shell';
   appEl.appendChild(scannerContainer);
 
   // Initialize and render the PopupScanner
@@ -276,6 +303,34 @@ async function queryThreatsForCurrentTab(container: HTMLElement): Promise<void> 
   }
 }
 
+async function hydrateCurrentSiteCard(): Promise<void> {
+  const card = document.getElementById('current-site-card');
+  if (!card) return;
+
+  const hostEl = card.querySelector('.popup-dashboard__site-host');
+  const urlEl = card.querySelector('.popup-dashboard__site-url');
+  if (!hostEl || !urlEl) return;
+
+  try {
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const url = tabs[0]?.url;
+    if (!url) {
+      hostEl.textContent = 'No readable tab';
+      urlEl.textContent = 'Open a webpage to see live context';
+      return;
+    }
+
+    const parsed = new URL(url);
+    hostEl.textContent = parsed.hostname || parsed.protocol.replace(':', '');
+    urlEl.textContent = parsed.protocol === 'chrome:' || parsed.protocol === 'edge:'
+      ? 'Browser page - scanning unavailable'
+      : 'Ready for local URL intelligence';
+  } catch {
+    hostEl.textContent = 'Current tab protected';
+    urlEl.textContent = 'Live context unavailable';
+  }
+}
+
 /**
  * Render a summary of detected threats on the current page.
  * If there are more than 5 threats, a clickable "+N more" link is shown
@@ -287,6 +342,7 @@ function renderThreatsSummary(
   threats: Array<{ url: string; riskLevel: string; normalizedHost: string }>,
 ): void {
   container.innerHTML = `
+    <div class="threats-on-page__kicker">Current tab analysis</div>
     <div class="threats-on-page__header">
       <span class="threats-on-page__icon">⚠️</span>
       <span class="threats-on-page__count">${threatCount} threat${threatCount > 1 ? 's' : ''} detected</span>
@@ -325,6 +381,7 @@ function renderThreatsSummary(
  */
 function renderNoThreats(container: HTMLElement): void {
   container.innerHTML = `
+    <div class="threats-on-page__kicker">Current tab analysis</div>
     <div class="threats-on-page__header threats-on-page__header--safe">
       <span class="threats-on-page__icon">✅</span>
       <span class="threats-on-page__count">No threats detected on this page</span>
