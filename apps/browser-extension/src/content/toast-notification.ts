@@ -156,6 +156,55 @@ const TOAST_SHADOW_CSS = `
       transform: translateY(8px);
     }
   }
+
+  .toast {
+    min-width: min(440px, calc(100vw - 32px));
+    border: 1px solid rgba(216, 222, 232, 0.28);
+    border-radius: 14px;
+    background:
+      linear-gradient(135deg, rgba(17, 24, 39, 0.96), rgba(35, 43, 57, 0.96)),
+      #111827;
+    box-shadow: 0 18px 44px rgba(17, 24, 39, 0.34);
+  }
+
+  .toast::before {
+    content: "";
+    width: 4px;
+    align-self: stretch;
+    border-radius: 999px;
+    background: #f59e0b;
+  }
+
+  .toast-icon {
+    background: rgba(255, 255, 255, 0.08);
+    font-size: 15px;
+  }
+
+  .toast-icon.critical,
+  .toast-icon.high {
+    background: rgba(248, 113, 113, 0.18);
+  }
+
+  .toast-title {
+    font-size: 13px;
+    font-weight: 760;
+    letter-spacing: 0;
+  }
+
+  .toast-message {
+    color: rgba(255, 255, 255, 0.78);
+  }
+
+  .toast-close {
+    width: 28px;
+    height: 28px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toast {
+      animation: none;
+    }
+  }
 `;
 
 // ── Toast Notification ──────────────────────────────────────────────────────
