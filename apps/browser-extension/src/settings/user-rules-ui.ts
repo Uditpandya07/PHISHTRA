@@ -208,6 +208,39 @@ async function renderRules(
       return;
     }
 
+    // Build search bar
+    const searchWrapper = document.createElement('div');
+    searchWrapper.className = 'settings-search-wrapper';
+    
+    const searchIcon = document.createElement('span');
+    searchIcon.className = 'settings-search-icon';
+    searchIcon.textContent = '🔍';
+    
+    const searchInput = document.createElement('input');
+    searchInput.className = 'settings-search-input';
+    searchInput.type = 'text';
+    searchInput.placeholder = 'Search user rules by domain...';
+    
+    searchInput.addEventListener('input', (e) => {
+      const query = (e.target as HTMLInputElement).value.toLowerCase();
+      const tbodyEl = panel.querySelector('tbody');
+      if (tbodyEl) {
+        const rows = tbodyEl.querySelectorAll('tr');
+        rows.forEach((row) => {
+          const domain = row.querySelector('td')?.textContent?.toLowerCase() ?? '';
+          if (domain.includes(query)) {
+            row.style.display = '';
+          } else {
+            row.style.display = 'none';
+          }
+        });
+      }
+    });
+    
+    searchWrapper.appendChild(searchIcon);
+    searchWrapper.appendChild(searchInput);
+    panel.appendChild(searchWrapper);
+
     // Build table
     const table = document.createElement('table');
     table.className = 'user-rules-panel__table';

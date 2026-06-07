@@ -49,6 +49,7 @@ interface HistoryViewState {
   expandedIds: Set<string>;
   loading: boolean;
   error: string | null;
+  searchQuery: string;
 }
 
 let state: HistoryViewState = {
@@ -59,6 +60,7 @@ let state: HistoryViewState = {
   expandedIds: new Set(),
   loading: false,
   error: null,
+  searchQuery: '',
 };
 
 // ── Public API ─────────────────────────────────────────────────────────────
@@ -110,12 +112,51 @@ function render(container: HTMLElement): void {
     return;
   }
 
+  // ── Search bar ──────────────────────────────────────────────────
+  const searchWrapper = document.createElement('div');
+  searchWrapper.className = 'settings-search-wrapper';
+  
+  const searchIcon = document.createElement('span');
+  searchIcon.className = 'settings-search-icon';
+  searchIcon.textContent = '🔍';
+  
+  const searchInput = document.createElement('input');
+  searchInput.className = 'settings-search-input';
+  searchInput.type = 'text';
+  searchInput.placeholder = 'Search scan history by domain...';
+  searchInput.value = state.searchQuery;
+  
+  searchInput.addEventListener('input', (e) => {
+    state.searchQuery = (e.target as HTMLInputElement).value.toLowerCase();
+    const listEl = container.querySelector('.history-view__list');
+    if (listEl) {
+      const entries = listEl.querySelectorAll('.history-view__entry');
+      entries.forEach((el) => {
+        const entryEl = el as HTMLElement;
+        const host = entryEl.querySelector('.history-view__host')?.textContent?.toLowerCase() ?? '';
+        if (host.includes(state.searchQuery)) {
+          entryEl.style.display = '';
+        } else {
+          entryEl.style.display = 'none';
+        }
+      });
+    }
+  });
+  
+  searchWrapper.appendChild(searchIcon);
+  searchWrapper.appendChild(searchInput);
+  container.appendChild(searchWrapper);
+
   // ── Entry list ─────────────────────────────────────────────────
   const list = document.createElement('div');
   list.className = 'history-view__list';
 
   for (const entry of state.entries) {
-    list.appendChild(renderEntry(entry));
+    const entryEl = renderEntry(entry);
+    if (state.searchQuery && !entry.normalizedHost.toLowerCase().includes(state.searchQuery)) {
+      entryEl.style.display = 'none';
+    }
+    list.appendChild(entryEl);
   }
 
   container.appendChild(list);
