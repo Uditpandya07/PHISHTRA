@@ -57,7 +57,7 @@ export interface ProactiveAlertDetails {
 // ── Default Configuration ──────────────────────────────────────────────────
 
 const DEFAULT_ALERT_CONFIG: ProactiveAlertConfig = {
-  enabled: true,
+  enabled: false,
   minRiskLevel: 'Medium',
   autoDismissMs: 30000, // 30 seconds
   maxAlertsPerPage: 3,

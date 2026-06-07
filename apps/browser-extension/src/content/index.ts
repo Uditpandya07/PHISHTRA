@@ -659,6 +659,23 @@ let toastNotification: ToastNotification | null = null;
  * Prevents showing the same toast notification for the same URL multiple
  * times within a single page lifecycle.
  */
+let scanConfig = { enableNotifications: false };
+
+try {
+  chrome.storage.local.get('phishguard_scanner_config', (res) => {
+    if (res && res.phishguard_scanner_config) {
+      scanConfig = res.phishguard_scanner_config;
+    }
+  });
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'local' && changes.phishguard_scanner_config) {
+      scanConfig = changes.phishguard_scanner_config.newValue;
+    }
+  });
+} catch (err) {
+  // Ignore context invalidation
+}
+
 const notifiedThreatUrls = new Set<string>();
 
 /**
@@ -885,7 +902,7 @@ function _initPhase1(): void {
         // Only show alerts/toasts for non-Safe, non-Low risk levels
         if (result.riskLevel === 'Medium' || result.riskLevel === 'High' || result.riskLevel === 'Critical') {
           // ── Proactive Alert ──────────────────────────────────
-          if (proactiveAlert) {
+          if (scanConfig.enableNotifications && proactiveAlert) {
             const details: ProactiveAlertDetails = {
               url: result.url,
               riskLevel: result.riskLevel,
@@ -904,7 +921,7 @@ function _initPhase1(): void {
           //
           // Uses the singleton toastNotification instance and deduplicates
           // by URL to prevent showing the same toast multiple times.
-          if (toastNotification && !notifiedThreatUrls.has(result.url)) {
+          if (scanConfig.enableNotifications && toastNotification && !notifiedThreatUrls.has(result.url)) {
             notifiedThreatUrls.add(result.url);
             toastNotification.show({
               riskLevel: result.riskLevel,
