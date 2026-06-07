@@ -164,6 +164,7 @@ describe('5.1: Pre-Testing Checklist', () => {
     setupChromeMocks();
     mockFetch.mockReset();
     vi.stubGlobal('fetch', mockFetch);
+    vi.stubGlobal('LICENSING_SERVICE_URL_BUILD', 'http://localhost:8080');
     licenseClient = await importLicenseClient();
   });
 
@@ -488,6 +489,7 @@ describe('5.2: Test Scenarios', () => {
     setupChromeMocks();
     mockFetch.mockReset();
     vi.stubGlobal('fetch', mockFetch);
+    vi.stubGlobal('LICENSING_SERVICE_URL_BUILD', 'http://localhost:8080');
     licenseClient = await importLicenseClient();
   });
 
@@ -1346,6 +1348,7 @@ describe('5.3: Edge Cases', () => {
     setupChromeMocks();
     mockFetch.mockReset();
     vi.stubGlobal('fetch', mockFetch);
+    vi.stubGlobal('LICENSING_SERVICE_URL_BUILD', 'http://localhost:8080');
     licenseClient = await importLicenseClient();
   });
 
