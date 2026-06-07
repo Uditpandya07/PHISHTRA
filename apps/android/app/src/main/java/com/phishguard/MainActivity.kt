@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
             
             android.util.Log.d("PhishGuardMainActivity", "Compose: deepLinkRoute=$deepLinkRoute")
 
-            PhishGuardTheme {
+            PhishGuardTheme(darkTheme = true) {
                 android.util.Log.d("PhishGuardMainActivity", "Inside PhishGuardTheme")
                 
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
