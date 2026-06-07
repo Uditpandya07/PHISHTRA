@@ -1,85 +1,109 @@
 # PhishGuard AI
 
-PhishGuard AI is a standalone, offline-first anti-phishing product for individual users.
+PhishGuard AI is a standalone, offline-first, client-side anti-phishing product designed for individual users. It operates completely locally to protect user privacy and avoid latency, running real-time heuristic scanning directly in the browser extension and mobile applications using a shared, high-performance Rust core.
 
 The active planning documents live in [docs](docs/README.md).
 
-## Current Sprint
+---
 
-Sprint 0 creates the solution shell, documentation home, placeholder crates, app folders, rule/model folders, CI area, and test fixture structure.
+## Current Status & Stage of Work
 
-## Product Constraint
+The project has advanced from initial architecture shells to a fully functioning multi-platform anti-phishing suite:
+- **Rust Core Engines (`pg-core`, `pg-features`, `pg-storage`)**: Complete local heuristic engines, including AST structure analysis, DOM layout metrics, Shannon entropy calculations, TF-IDF brand matching, perceptual screenshot hashing (vision), TLS configuration checking, IDN homograph decoding, and a reputation ledger graph.
+- **Browser Extension (`apps/browser-extension`)**: A modern browser extension utilizing a WebAssembly (WASM) build pipeline to run the Rust heuristic engine in the background service worker, with content script overlays to block threats, and a rich, interactive React/TypeScript control panel.
+- **Android App (`apps/android`)**: A Native Android application featuring a local VPN packet-filter loop, active threat scanning, dynamic Canvas-based live waveform charts, threat gauges, and detailed traffic screens.
 
-Client builds must not rely on external URL-scoring APIs, cloud scanning, telemetry SDKs, remote analytics, or user accounts. The only planned network dependency is signed product, rule, policy, model, and localization updates.
+---
 
-## Solution Areas
+## Product Constraints
 
-| Folder | Purpose |
-|---|---|
-| `apps/` | Platform applications and extensions. |
-| `crates/` | Shared Rust core crates. |
-| `packages/` | Shared TypeScript/UI/test helper packages. |
-| `rulepacks/` | Local rule pack schemas, compiler, and samples. |
-| `models/` | Offline model training/export/evaluation workspace. |
-| `test-fixtures/` | Shared fixtures for tests and regression checks. |
-| `docs/` | Source-of-truth product, architecture, and implementation documents. |
-| `ci/` | Continuous integration scripts and configuration. |
+To guarantee ultimate privacy and zero external dependency:
+- **No Cloud APIs**: All scans run locally (no API-based URL lookups).
+- **No Telemetry**: Absolutely no usage trackers, metrics SDKs, or cloud analytics.
+*   **No Accounts Required**: Zero signup or personal data collection.
+*   **Signed Update Bundles**: The only allowed network access is for downloading cryptographically signed rule packs and model updates.
 
-## Developer Setup
+---
+
+## Directory Structure
+
+| Path | Component / Layer | Status |
+|---|---|---|
+| `crates/pg-features/` | Heuristic feature extraction engine (AST, DOM, TF-IDF, pHash, TLS, Homograph) | **Complete & Tested** |
+| `crates/pg-core/` | Core scanner pipeline, Reputational Ledger, and JS Sandboxed Detonation | **Complete & Tested** |
+| `crates/pg-storage/` | SQLite-based local schema models and history storage | **Complete & Tested** |
+| `apps/browser-extension/` | Browser extension (ESBuild bundle + WASM runner, active overlays, popup interface) | **Complete & Tested** |
+| `apps/android/` | Android App (Kotlin, Compose, Custom gauges, live traffic graphs, VPN stats screen) | **Complete & Tested** |
+| `docs/` | Architecture decision records, specifications, and dev plans | **Active** |
+| `ci/` | Telemetry checkers, GPL license checkers, and automated test runners | **Active** |
+
+---
+
+## Setup & Development
 
 ### Prerequisites
 
-- **Rust toolchain** (stable): Install from [rustup.rs](https://rustup.rs/).
-  The workspace uses the channel specified in `rust-toolchain.toml`.
-- **Node.js** (18+): Required only if browser extension tooling is selected.
-- **PowerShell 5.1+**: CI scripts in `ci/scripts/` target Windows PowerShell.
+1.  **Rust Toolchain (Stable)**: Install via [rustup.rs](https://rustup.rs/). Uses workspace channel in `rust-toolchain.toml`.
+2.  **Node.js (18+) & npm**: Required for compiling the browser extension.
+3.  **wasm-pack**: Required to build the Rust modules into WebAssembly for the browser extension.
+4.  **Android SDK & NDK**: Required for building and testing the Android mobile app.
 
-### Quick Start
+### Quick Start: Rust Core
 
-```sh
-# Clone the repository
-git clone <repo-url>
-cd phishguard
+To build and run tests for the core workspace crates:
 
-# Verify Rust toolchain
+```bash
+# Verify Rust installation
 rustup show
 
-# Build all workspace crates
+# Build the entire workspace
 cargo build --workspace
 
-# Run all workspace tests
+# Run all unit and snapshot tests
 cargo test --workspace
-
-# Verify formatting and linting
-cargo fmt --all -- --check
-cargo clippy --workspace -- -D warnings
 ```
 
-### CI Scripts
+### Quick Start: Browser Extension
 
-The `ci/scripts/` directory contains PowerShell scripts for local verification:
+The browser extension bundles the Rust engine compiled as WASM:
+
+```bash
+cd apps/browser-extension
+
+# Install JavaScript dependencies
+npm install
+
+# Build the WebAssembly core and bundle the extension
+npm run build:wasm
+npm run build
+
+# Run unit tests and verification suites
+npm run test
+```
+
+### Quick Start: Android App
+
+Open the `apps/android` directory in **Android Studio** to build and deploy. Ensure you have the Rust toolchain target configured for Android if building the shared NDK library:
+```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+```
+
+---
+
+## Development Verification Scripts
+
+The `ci/scripts/` directory contains PowerShell scripts to verify repository compliance locally:
 
 ```powershell
-# Check for telemetry/analytics dependencies
+# Verify no forbidden dependency contains telemetry or cloud loggers
 .\ci\scripts\check-no-telemetry-deps.ps1
 
-# Check for blocked/GPL licenses
+# Audit crate and package licenses for copyleft/GPL issues
 .\ci\scripts\check-licenses.ps1
 
-# Check for network/external scanner markers in app/core code
+# Scan source code for cloud/network scanner indicators
 .\ci\scripts\check-no-network-scanner.ps1
 
-# Run core Rust tests
+# Run the complete test suite
 .\ci\scripts\run-core-tests.ps1
 ```
-
-### Platform App Development
-
-Each platform app has its own setup requirements:
-
-| Platform | Requirements | Status |
-|---|---|---|
-| Browser Extension | See `apps/browser-extension/TOOLING_DECISION.md` | Sprint 7+ |
-| Android | Android Studio, Android SDK, Rust NDK targets | Sprint 11+ |
-| iOS | Xcode, Rust iOS targets | Sprint 18+ |
-| Desktop | Tauri prerequisites (Windows SDK, WebView2) | Sprint 15+ |
