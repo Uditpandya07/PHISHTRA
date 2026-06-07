@@ -709,7 +709,7 @@ mod tests {
 
     #[test]
     fn test_very_long_url_still_works() {
-        let long_host = "a".repeat(200) + "-secure-" + &"b".repeat(200);
+        let long_host = format!("{}-secure-{}", "a".repeat(200), "b".repeat(200));
         let url = normalize(&format!("https://{}/login", long_host));
         let features = extract_token_features(&url);
         assert!(features.suspicious_host_token_count > 0
