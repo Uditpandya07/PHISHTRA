@@ -176,6 +176,8 @@ vi.stubGlobal('chrome', {
 });
 
 
+vi.stubGlobal('LICENSING_SERVICE_URL_BUILD', 'http://localhost:8080');
+
 if (typeof performance === 'undefined') {
   vi.stubGlobal('performance', {
     now: vi.fn(() => Date.now()),
