@@ -5,7 +5,7 @@ Provides login and token refresh endpoints for admin users.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
 
 from src.auth import LoginRequest, TokenResponse, login, refresh_token
@@ -31,6 +31,7 @@ class RefreshTokenRequest(BaseModel):
 @limiter.limit("5/minute")
 async def login_endpoint(
     request: Request,
+    response: Response,
     req: LoginRequest,
 ) -> TokenResponse:
     """Authenticate admin user and return JWT access and refresh tokens."""
