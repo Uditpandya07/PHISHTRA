@@ -633,7 +633,7 @@ class TestUnbindDevice:
             },
             # No ADMIN_HEADERS
         )
-        assert response.status_code == 403  # Forbidden
+        assert response.status_code == 401  # Unauthorized
 
     async def test_unbind_no_binding(self, client: AsyncClient) -> None:
         """S6_5-T5: Should fail if license has no active device binding."""
