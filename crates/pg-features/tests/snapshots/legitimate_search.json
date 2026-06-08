@@ -13,7 +13,7 @@
     "tld": "com",
     "is_unusual_tld": false,
     "has_excessive_hyphens": false,
-    "brand_like_label_count": 0
+    "brand_like_label_count": 1
   },
   "lexical": {
     "url_length": 64,
