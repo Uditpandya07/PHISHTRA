@@ -34,6 +34,7 @@ from src.routes.health import router as health_router
 from src.routes.licenses import router as licenses_router
 from src.routes.payment import router as payment_router
 from src.routes.trials import router as trials_router
+from src.routes.diagnostics import router as diagnostics_router
 
 # ── Logging ────────────────────────────────────────────────────────────────
 
@@ -123,6 +124,7 @@ app.include_router(health_router)
 app.include_router(licenses_router)
 app.include_router(payment_router)
 app.include_router(trials_router)
+app.include_router(diagnostics_router)
 # ── Entry point ────────────────────────────────────────────────────────────
 
 
