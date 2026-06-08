@@ -311,3 +311,25 @@ async def validate_trial(
         state="trial_active",
         message=f"Trial active — {days_remaining} days remaining",
     )
+
+async def list_trials(
+    session: AsyncSession, skip: int = 0, limit: int = 100
+) -> list[dict]:
+    """List trials for admin dashboard."""
+    result = await session.execute(
+        select(Trial).order_by(Trial.created_at.desc()).offset(skip).limit(limit)
+    )
+    trials = result.scalars().all()
+    
+    responses = []
+    for t in trials:
+        responses.append({
+            "id": t.id,
+            "device_fingerprint_hash": t.device_fingerprint_hash,
+            "trial_start_date": t.trial_start_date,
+            "trial_end_date": t.trial_end_date,
+            "created_at": t.created_at,
+            "is_expired": t.is_expired(),
+            "days_remaining": t.days_remaining()
+        })
+    return responses
