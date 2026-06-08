@@ -10,7 +10,7 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from src.auth import require_admin_key
+from src.config import settings
 from src.database import Base, get_session
 from src.main import app
 
@@ -20,7 +20,7 @@ TEST_DATABASE_URL = "sqlite+aiosqlite:///./test_licensing.db"
 
 # ── Test helpers ────────────────────────────────────────────────────────────
 
-ADMIN_KEY = "change-me-admin-key"  # Match default in config
+ADMIN_KEY = settings.admin_api_key
 
 ADMIN_HEADERS: dict[str, str] = {
     "X-Admin-Key": ADMIN_KEY,
