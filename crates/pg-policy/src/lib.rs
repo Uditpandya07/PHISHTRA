@@ -612,4 +612,23 @@ mod tests {
             decision.summary()
         );
     }
+
+    #[test]
+    fn test_w3schools_and_iplt20() {
+        let features_w3 = extract_from_raw(
+            "https://www.w3schools.com/js/default.asp",
+            Some(ScanContext::BrowserClick),
+        ).expect("should parse");
+        let decision_w3 = decide(&features_w3);
+        println!("w3schools decision: risk_level={:?}, score={}, signals={:?}", 
+            decision_w3.risk_level, decision_w3.numeric_score, decision_w3.matched_signals);
+
+        let features_ipl = extract_from_raw(
+            "https://iplt20.com",
+            Some(ScanContext::BrowserClick),
+        ).expect("should parse");
+        let decision_ipl = decide(&features_ipl);
+        println!("iplt20 decision: risk_level={:?}, score={}, signals={:?}", 
+            decision_ipl.risk_level, decision_ipl.numeric_score, decision_ipl.matched_signals);
+    }
 }
