@@ -316,3 +316,13 @@ class TrialValidateResponse(BaseModel):
         ..., description="trial_active or trial_expired"
     )
     message: str = ""
+
+class TrialResponse(BaseModel):
+    """Admin view of a trial."""
+    id: int
+    device_fingerprint_hash: str
+    trial_start_date: datetime
+    trial_end_date: datetime
+    created_at: datetime
+    is_expired: bool
+    days_remaining: int
