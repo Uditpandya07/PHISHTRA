@@ -60,14 +60,11 @@ pub fn extract_domain_features(url: &NormalizedUrl) -> DomainFeatures {
         l.matches('-').count() > 2 || l.contains("--")
     });
 
-    // Detect brand-like labels (labels that are longer than typical and
-    // look like concatenated words, or contain known brand patterns)
+    // Detect brand-like labels (labels that contain known brand patterns or common phishing keywords)
     let brand_like_label_count = labels.iter()
         .filter(|l| {
             let lower = l.to_lowercase();
-            // Labels that are long and contain digits or hyphens between words
-            (lower.len() >= 8 && lower.contains(|c: char| c == '-' || c.is_ascii_digit()))
-                || lower.contains("secure")
+            let has_suspicious_keyword = lower.contains("secure")
                 || lower.contains("login")
                 || lower.contains("account")
                 || lower.contains("verify")
@@ -80,7 +77,14 @@ pub fn extract_domain_features(url: &NormalizedUrl) -> DomainFeatures {
                 || lower.contains("sign")
                 || lower.contains("auth")
                 || lower.contains("valid")
-                || lower.contains("confirm")
+                || lower.contains("confirm");
+
+            // Check if it contains a known brand keyword from BRAND_DATABASE
+            let has_brand_keyword = crate::brands::BRAND_DATABASE.iter().any(|brand| {
+                brand.brand_keywords.iter().any(|kw| lower.contains(&kw.to_lowercase()))
+            });
+
+            has_suspicious_keyword || has_brand_keyword
         })
         .count();
 
