@@ -574,4 +574,30 @@ mod tests {
             "non-official domain with brand keyword MUST trigger brand impersonation"
         );
     }
+
+    #[test]
+    fn test_matcher_w3schools_iplt20() {
+        let rules_json = std::fs::read_to_string("../../apps/browser-extension/assets/packs/sample-rules.json")
+            .expect("should read sample-rules.json");
+        let ruleset = compile_rules(&rules_json).expect("should compile rules");
+        let matcher = RuleMatcher::with_ruleset(ruleset);
+
+        // Test w3schools
+        let url_w3 = pg_url::normalize_url("https://www.w3schools.com/js/default.asp").expect("should parse");
+        let features_w3 = pg_features::extract_from_raw(
+            "https://www.w3schools.com/js/default.asp",
+            Some(pg_features::models::ScanContext::BrowserClick),
+        ).expect("should extract features");
+        let matches_w3 = matcher.match_url(&url_w3, &features_w3).expect("should match");
+        println!("w3schools matches: {:?}", matches_w3);
+
+        // Test iplt20
+        let url_ipl = pg_url::normalize_url("https://iplt20.com").expect("should parse");
+        let features_ipl = pg_features::extract_from_raw(
+            "https://iplt20.com",
+            Some(pg_features::models::ScanContext::BrowserClick),
+        ).expect("should extract features");
+        let matches_ipl = matcher.match_url(&url_ipl, &features_ipl).expect("should match");
+        println!("iplt20 matches: {:?}", matches_ipl);
+    }
 }
