@@ -13,7 +13,7 @@ RULE-P5: No scanned URLs, browsing history, or user message data is accepted.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import AuditEvent, record_audit_event
@@ -45,6 +45,7 @@ router = APIRouter(prefix="/api/v1/trials", tags=["trials"])
 @limiter.limit("10/minute")
 async def start_trial(
     request: Request,
+    response: Response,
     req: TrialStartRequest,
     session: AsyncSession = Depends(get_session),
 ) -> TrialStartResponse:
@@ -76,6 +77,7 @@ async def start_trial(
 @limiter.limit("30/minute")
 async def validate_trial(
     request: Request,
+    response: Response,
     req: TrialValidateRequest,
     session: AsyncSession = Depends(get_session),
 ) -> TrialValidateResponse:
@@ -101,3 +103,21 @@ async def validate_trial(
             },
         )
     return result
+
+from src.auth import AdminRole, require_role
+from src.schemas import TrialResponse
+
+@router.get(
+    "",
+    response_model=list[TrialResponse],
+    summary="List all free trials",
+    description="Admin endpoint to view anonymous devices currently on 30-day trials."
+)
+async def list_trials_route(
+    request: Request,
+    skip: int = 0,
+    limit: int = 100,
+    session: AsyncSession = Depends(get_session),
+    _admin = Depends(require_role(AdminRole.ADMIN, AdminRole.SUPPORT, AdminRole.READ_ONLY)),
+) -> list[dict]:
+    return await trial_service.list_trials(session, skip=skip, limit=limit)
