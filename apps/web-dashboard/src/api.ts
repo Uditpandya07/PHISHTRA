@@ -1,0 +1,109 @@
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8085';
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = localStorage.getItem('token');
+  const headers = new Headers(options.headers);
+  
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    let errorMsg = 'An error occurred';
+    try {
+      const errData = await response.json();
+      errorMsg = errData.detail || errorMsg;
+    } catch {
+      // JSON parse failed, use default message
+    }
+    throw new Error(errorMsg);
+  }
+
+  return response.json() as Promise<T>;
+}
+
+export const api = {
+  // Admin Auth
+  login: async (username: string, password: string) => {
+    return request<{ access_token: string; role: string }>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+  },
+
+  // License Management
+  listLicenses: async (status?: string) => {
+    const query = status && status !== 'all' ? `?status=${status}` : '';
+    return request<any[]>(`/api/v1/licenses${query}`);
+  },
+
+  listTrials: async (skip: number = 0, limit: number = 100) => {
+    return request<any[]>(`/api/v1/trials?skip=${skip}&limit=${limit}`);
+  },
+
+  generateLicense: async (data: { product_tier: string; notes?: string }) => {
+    return request<{ license_key: string; product_tier: string; status: string }>('/api/v1/licenses/generate', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  revokeLicense: async (licenseKey: string, reason?: string) => {
+    return request<{ success: boolean; message: string }>('/api/v1/licenses/revoke', {
+      method: 'POST',
+      body: JSON.stringify({ license_key: licenseKey, reason }),
+    });
+  },
+
+  unbindDevice: async (licenseKey: string, reason: string) => {
+    return request<{ success: boolean; message: string }>('/api/v1/licenses/unbind', {
+      method: 'POST',
+      body: JSON.stringify({ license_key: licenseKey, reason }),
+    });
+  },
+
+  // Analytics
+  getAnalytics: async () => {
+    return request<{
+      total_activations: number;
+      active_licenses: number;
+      expired_licenses: number;
+      revoked_licenses: number;
+      regenerated_licenses: number;
+      total_regenerations: number;
+      expiry_distribution: Record<string, number>;
+      tier_distribution: Record<string, number>;
+    }>('/api/v1/admin/analytics');
+  },
+
+  getDashboardTelemetry: async () => {
+    return request<{
+      feed: Array<any>;
+      performance: Array<any>;
+      volume: Array<any>;
+    }>('/api/v1/admin/telemetry/dashboard');
+  },
+
+  // Diagnostics
+  runDiagnostics: async () => {
+    return request<{
+      status: string;
+      checks: Array<{ id: string; name: string; category: string; status: string; latency?: number; details?: string; remediation?: { label: string; actionId: string } }>;
+    }>('/api/v1/admin/diagnostics/run');
+  },
+
+  fixDiagnostic: async (actionId: string) => {
+    return request<{ success: boolean; logs: string[] }>('/api/v1/admin/diagnostics/fix', {
+      method: 'POST',
+      body: JSON.stringify({ actionId }),
+    });
+  }
+};
