@@ -86,7 +86,7 @@ class TestAnalyticsEndpoint:
     async def test_analytics_requires_admin_key(self, client: AsyncClient) -> None:
         """S6_5-T10: Should require admin authentication."""
         response = await client.get("/api/v1/admin/analytics")
-        assert response.status_code == 403  # Forbidden
+        assert response.status_code == 401  # Unauthorized
 
     async def test_analytics_expiry_distribution(self, client: AsyncClient) -> None:
         """S6_5-T10: Should show expiry distribution buckets."""
