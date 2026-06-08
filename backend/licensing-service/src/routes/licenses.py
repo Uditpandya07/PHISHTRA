@@ -10,7 +10,7 @@ RULE-A1: Admin endpoints require authentication.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import AdminRole, authenticate_admin, require_role
@@ -50,6 +50,7 @@ router = APIRouter(prefix="/api/v1/licenses", tags=["licenses"])
 @limiter.limit("10/minute")
 async def generate_license(
     request: Request,
+    response: Response,
     req: GenerateLicenseRequest,
     session: AsyncSession = Depends(get_session),
     _admin = Depends(require_role(AdminRole.ADMIN)),
@@ -80,6 +81,7 @@ async def generate_license(
 @limiter.limit("30/minute")
 async def validate_license(
     request: Request,
+    response: Response,
     req: ValidateLicenseRequest,
     session: AsyncSession = Depends(get_session),
 ) -> ValidateLicenseResponse:
@@ -118,6 +120,7 @@ async def validate_license(
 @limiter.limit("20/minute")
 async def activate_license(
     request: Request,
+    response: Response,
     req: ActivateLicenseRequest,
     session: AsyncSession = Depends(get_session),
 ) -> ActivateLicenseResponse:
@@ -146,6 +149,7 @@ async def activate_license(
 @limiter.limit("5/minute")
 async def regenerate_license(
     request: Request,
+    response: Response,
     req: RegenerateLicenseRequest,
     session: AsyncSession = Depends(get_session),
 ) -> RegenerateLicenseResponse:
@@ -185,6 +189,7 @@ async def regenerate_license(
 @limiter.limit("20/minute")
 async def revoke_license(
     request: Request,
+    response: Response,
     req: RevokeLicenseRequest,
     session: AsyncSession = Depends(get_session),
     _admin = Depends(require_role(AdminRole.ADMIN)),
@@ -215,6 +220,7 @@ async def revoke_license(
 @limiter.limit("10/minute")
 async def unbind_device(
     request: Request,
+    response: Response,
     req: UnbindLicenseRequest,
     session: AsyncSession = Depends(get_session),
     _admin = Depends(require_role(AdminRole.ADMIN)),
