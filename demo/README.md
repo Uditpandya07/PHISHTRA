@@ -1,11 +1,18 @@
 <div align="center">
 
-<!-- ═══════════════════════ HEADER BANNER ═══════════════════════ -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:050C1A,40:0D1B3E,100:0A3060&height=220&section=header&text=🛡️%20PHISHTRA&fontSize=68&fontColor=FFFFFF&fontAlignY=40&desc=Next-Generation%20%7C%20Offline-First%20%7C%20Anti-Phishing%20Protection&descSize=16&descAlignY=64&descColor=7EC8E3&animation=twinkling" width="100%" />
+<!-- ═══════════════ HEADER BANNER — custom SVG (icon embedded) ══════════════ -->
+<img src="branding/header-banner.svg" width="100%" alt="Phishtra — Next-Generation Anti-Phishing Protection" />
 
 <br />
 
-<img src="branding/phishtra-logo-full.png" alt="Phishtra" width="210" />
+<!-- HIGH UI LIVE DEMO BUTTON -->
+<a href="https://Uditpandya07.github.io/PHISHTRA-DEMO/">
+  <img src="https://img.shields.io/badge/-%20%F0%9F%8C%90%20%20LAUNCH%20LIVE%20DEMO%20%E2%86%97%20-0052CC?style=for-the-badge&logoColor=white" height="42" alt="Launch Live Demo" />
+</a>
+&nbsp;
+<a href="https://Uditpandya07.github.io/PHISHTRA-DEMO/">
+  <img src="https://img.shields.io/badge/Interactive%20Showcase-View%20UI%20%2F%20UX%20%E2%86%92-1A237E?style=for-the-badge&logo=googlechrome&logoColor=white" height="42" alt="Interactive Showcase" />
+</a>
 
 <br /><br />
 
