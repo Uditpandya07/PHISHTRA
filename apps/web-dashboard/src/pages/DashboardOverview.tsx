@@ -26,6 +26,7 @@ export default function DashboardOverview() {
   const [threatVolumeData, setThreatVolumeData] = useState<any[]>([]);
   const [platformCompData, setPlatformCompData] = useState<any[]>([]);
   const [liveThreats, setLiveThreats] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
 
   useEffect(() => {
     const fetchAnalytics = async () => {
@@ -49,6 +50,13 @@ export default function DashboardOverview() {
         setLiveThreats(tData.feed || []);
         setPlatformCompData(tData.performance || []);
         setThreatVolumeData(tData.volume || []);
+        
+        try {
+          const logs = await api.getAuditLogs();
+          setAuditLogs(logs || []);
+        } catch (e) {
+          console.warn("Audit logs error", e);
+        }
       } catch (err) {
         console.error("Failed to load analytics", err);
       }
@@ -137,9 +145,14 @@ export default function DashboardOverview() {
             </div>
           </div>
           
-          <div style={{ flex: 1, minHeight: '260px' }}>
+          <div style={{ height: 260, width: '100%', position: 'relative' }}>
+            {threatVolumeData.length === 0 && (
+              <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '14px', zIndex: 10 }}>
+                No telemetry data recorded yet.
+              </div>
+            )}
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={threatVolumeData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <AreaChart data={threatVolumeData.length > 0 ? threatVolumeData : [{ date: '', Detections: 0, Blocks: 0 }]} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorDetections" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.3}/>
@@ -170,7 +183,7 @@ export default function DashboardOverview() {
             <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Tier breakdown allocations.</p>
           </div>
 
-          <div style={{ flex: 1, minHeight: '200px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+          <div style={{ height: 220, width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -215,9 +228,14 @@ export default function DashboardOverview() {
             <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Contrast lookup latency (ms) & memory footprints.</p>
           </div>
 
-          <div style={{ flex: 1, minHeight: '240px' }}>
+          <div style={{ height: 240, width: '100%', position: 'relative' }}>
+            {platformCompData.length === 0 && (
+              <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '14px', zIndex: 10 }}>
+                No performance data recorded yet.
+              </div>
+            )}
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={platformCompData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <BarChart data={platformCompData.length > 0 ? platformCompData : [{ name: '', Latency: 0, Memory: 0 }]} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
                 <XAxis dataKey="name" stroke="var(--text-muted)" fontSize={11} />
                 <YAxis stroke="var(--text-muted)" fontSize={11} />
@@ -295,6 +313,49 @@ export default function DashboardOverview() {
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+
+      {/* Admin Audit Logs */}
+      <div className="card-glass" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div>
+          <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '18px', fontWeight: 700 }}>Security Audit Logs</h3>
+          <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Immutable trail of administrator actions and system events.</p>
+        </div>
+        <div style={{ overflowX: 'auto', maxHeight: '300px' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
+            <thead style={{ position: 'sticky', top: 0, background: 'var(--bg-card)', zIndex: 1 }}>
+              <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
+                <th style={{ padding: '10px 12px' }}>Timestamp</th>
+                <th style={{ padding: '10px 12px' }}>Admin</th>
+                <th style={{ padding: '10px 12px' }}>Action</th>
+                <th style={{ padding: '10px 12px' }}>Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              {auditLogs.map((log) => (
+                <tr key={log.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                  <td style={{ padding: '12px', fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-secondary)' }}>
+                    {new Date(log.time).toLocaleString()}
+                  </td>
+                  <td style={{ padding: '12px', fontWeight: 600, color: 'var(--primary)' }}>{log.admin}</td>
+                  <td style={{ padding: '12px' }}>
+                    <span style={{ padding: '4px 8px', background: 'var(--bg-sidebar)', borderRadius: 4, fontSize: '12px' }}>
+                      {log.action}
+                    </span>
+                  </td>
+                  <td style={{ padding: '12px', color: 'var(--text-muted)', fontSize: '13px' }}>{log.details || '-'}</td>
+                </tr>
+              ))}
+              {auditLogs.length === 0 && (
+                <tr>
+                  <td colSpan={4} style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                    No audit logs available.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

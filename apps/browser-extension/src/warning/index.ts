@@ -398,7 +398,7 @@ async function initialize(): Promise<void> {
 /**
  * Update the browser tab favicon based on risk level.
  */
-function updateFavicon(riskLevel: string, color: string): void {
+function updateFavicon(): void {
   let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
   if (!link) {
     link = document.createElement('link');
@@ -406,14 +406,7 @@ function updateFavicon(riskLevel: string, color: string): void {
     document.head.appendChild(link);
   }
   
-  const isWarning = riskLevel === 'Medium' || riskLevel === 'High' || riskLevel === 'Critical';
-  const innerIcon = isWarning
-    ? `<line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>`
-    : `<polyline points="9 12 11 14 15 10"></polyline>`;
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="${color}40"></path>${innerIcon}</svg>`;
-  
-  link.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+  link.href = '../assets/icons/icon-16.png';
 }
 
 /**
@@ -502,16 +495,8 @@ function renderWarning(data: WarningPageQueryResponse): void {
     ? `warning-header ${_state?.riskLevel === 'Critical' ? 'warning-header--critical' : 'warning-header--high'}`
     : 'warning-header';
 
-  const isWarning = data.riskLevel === 'Medium' || data.riskLevel === 'High' || data.riskLevel === 'Critical';
-  const innerIcon = isWarning
-    ? `<line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>`
-    : `<polyline points="9 12 11 14 15 10"></polyline>`;
-
   const shieldSvg = `
-    <svg class="shield-icon" viewBox="0 0 24 24" fill="none" stroke="${riskColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="${riskColor}20"></path>
-      ${innerIcon}
-    </svg>
+    <img src="../assets/icons/icon-128.png" class="shield-icon" alt="Phishtra Logo" style="width: 64px; height: 64px;" />
   `;
 
   // Update background gradient
@@ -525,7 +510,7 @@ function renderWarning(data: WarningPageQueryResponse): void {
   document.body.style.background = bgColors[data.riskLevel ?? ''] ?? '#f5f5f7';
 
   // Update favicon
-  updateFavicon(data.riskLevel ?? '', riskColor);
+  updateFavicon();
 
   // Build container class
   const containerClass = isSevere && _state?.riskLevel === 'Critical'
@@ -611,7 +596,7 @@ function renderWarning(data: WarningPageQueryResponse): void {
       </p>
 
       <p class="warning-footer">
-        PhishGuard AI detected this URL may be a phishing attempt.
+        Phishtra detected this URL may be a phishing attempt.
         Exercise caution if you choose to proceed.
         <span class="kb-hint">ESC to go back</span>
       </p>

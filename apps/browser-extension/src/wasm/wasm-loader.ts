@@ -532,21 +532,21 @@ export function getDegradationMessage(): string {
   }
 
   if (_moduleStatus === WasmModuleStatus.Loading) {
-    return 'PhishGuard scanner is starting up. Scans are temporarily unavailable.';
+    return 'Phishtra scanner is starting up. Scans are temporarily unavailable.';
   }
 
   if (_moduleStatus === WasmModuleStatus.Failed && _moduleError) {
     if (_moduleError.includes('not available')) {
-      return 'PhishGuard scanner module is not available. URL protection is inactive.';
+      return 'Phishtra scanner module is not available. URL protection is inactive.';
     }
     if (_moduleError.includes('fetch') || _moduleError.includes('network')) {
-      return 'PhishGuard scanner could not load its detection module. ' +
+      return 'Phishtra scanner could not load its detection module. ' +
         'Please ensure the extension is properly installed.';
     }
-    return `PhishGuard scanner encountered an error: ${_moduleError}`;
+    return `Phishtra scanner encountered an error: ${_moduleError}`;
   }
 
-  return 'PhishGuard scanner is not initialised. URL protection is inactive.';
+  return 'Phishtra scanner is not initialised. URL protection is inactive.';
 }
 
 // ── Batch Scan API ──────────────────────────────────────────────────────────

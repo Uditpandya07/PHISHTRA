@@ -24,14 +24,14 @@
             android:layout_height="80dp"
             android:layout_marginTop="32dp"
             android:src="@mipmap/ic_launcher"
-            android:contentDescription="PhishGuard logo" />
+            android:contentDescription="Phishtra logo" />
 
         <!-- Title -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Welcome to PhishGuard"
+            android:text="Welcome to Phishtra"
             android:textSize="28sp"
             android:textStyle="bold"
             android:textColor="@android:color/black"
@@ -52,7 +52,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="PhishGuard protects you from phishing URLs across your device — in messages, notifications, browsers, and more. All scanning is performed 100% locally on your device. No data ever leaves your phone."
+            android:text="Phishtra protects you from phishing URLs across your device — in messages, notifications, browsers, and more. All scanning is performed 100% locally on your device. No data ever leaves your phone."
             android:textSize="14sp"
             android:textColor="#444444"
             android:lineSpacingExtra="4sp"

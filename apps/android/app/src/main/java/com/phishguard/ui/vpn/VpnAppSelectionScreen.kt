@@ -80,7 +80,7 @@ fun VpnAppSelectionScreen(
 
             // Info text
             Text(
-                text = "Selected apps will have their URLs checked by PhishGuard VPN. " +
+                text = "Selected apps will have their URLs checked by Phishtra VPN. " +
                         "Unselected apps bypass the VPN entirely.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

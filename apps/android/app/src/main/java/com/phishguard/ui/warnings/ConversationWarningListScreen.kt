@@ -217,7 +217,7 @@ fun ConversationWarningListScreen(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "PhishGuard will show warnings here when\nsuspicious URLs are detected in your chats",
+                                text = "Phishtra will show warnings here when\nsuspicious URLs are detected in your chats",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 modifier = Modifier.padding(horizontal = 32.dp)

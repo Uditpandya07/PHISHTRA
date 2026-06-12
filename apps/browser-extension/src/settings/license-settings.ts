@@ -179,7 +179,7 @@ function renderLicenseActions(
     state === LicenseState.Expired
   ) {
     const buyBtn = btn('Buy License', 'license-action__btn license-action__btn--primary');
-    buyBtn.setAttribute('aria-label', 'Purchase a PhishGuard license. Opens pricing page in a new tab.');
+    buyBtn.setAttribute('aria-label', 'Purchase a Phishtra license. Opens pricing page in a new tab.');
     buyBtn.addEventListener('click', () => {
       window.open('https://phishguard.dev/pricing', '_blank');
     });
@@ -209,11 +209,11 @@ function renderLicenseActions(
       type: 'text',
       class: 'license-activate-form__input',
       placeholder: 'Enter your license key',
-      'aria-label': 'License key input. Enter your license key to activate PhishGuard.',
+      'aria-label': 'License key input. Enter your license key to activate Phishtra.',
     }) as HTMLInputElement;
 
     const activateBtn = btn('Activate', 'license-action__btn license-action__btn--secondary');
-    activateBtn.setAttribute('aria-label', 'Activate PhishGuard with the entered license key');
+    activateBtn.setAttribute('aria-label', 'Activate Phishtra with the entered license key');
     activateBtn.disabled = true;
 
     input.addEventListener('input', () => {

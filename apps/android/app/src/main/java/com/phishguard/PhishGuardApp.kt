@@ -337,7 +337,7 @@ class PhishGuardApp : Application(), Configuration.Provider {
             getString(R.string.notification_channel_warning),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Phishing URL warnings detected by PhishGuard"
+            description = "Phishing URL warnings detected by Phishtra"
             enableVibration(true)
             setShowBadge(true)
         }

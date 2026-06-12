@@ -170,7 +170,7 @@ function renderThreatsDetailSection(
 
 async function init(): Promise<void> {
   appEl.innerHTML =
-    '<h1 class="settings-page__title">PhishGuard Settings</h1>';
+    '<h1 class="settings-page__title">Phishtra Settings</h1>';
 
   // ── Check for threats detail data from popup ─────────────────────────
   await checkAndRenderThreatsDetail();

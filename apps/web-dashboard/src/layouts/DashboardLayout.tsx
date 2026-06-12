@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
-  Shield, LayoutDashboard, Key, ActivitySquare, LogOut, Menu, X, User, Sun, Moon
+  Shield, LayoutDashboard, Key, ActivitySquare, LogOut, Menu, X, User, Sun, Moon, Globe
 } from 'lucide-react';
 
 export default function DashboardLayout() {
@@ -28,7 +28,7 @@ export default function DashboardLayout() {
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (!token) {
-      navigate('/admin/login');
+      navigate('/login');
     }
   }, [navigate]);
 
@@ -209,6 +209,28 @@ export default function DashboardLayout() {
                 gap: 4,
                 zIndex: 100
               }}>
+                <button
+                  onClick={() => navigate('/')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '8px 12px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: 'none',
+                    color: 'var(--text-primary)',
+                    width: '100%',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    fontWeight: 500,
+                    transition: 'var(--transition-smooth)'
+                  }}
+                >
+                  <Globe size={16} />
+                  Return to Website
+                </button>
                 <button
                   onClick={handleLogout}
                   id="logout-btn"

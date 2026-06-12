@@ -401,7 +401,7 @@ async function validateServerTrial(
       state: LicenseState.TrialExpired,
       days_remaining: 0,
       product_tier: null,
-      message: response.message || 'Your 30-day free trial has ended. Please purchase a license to continue using PhishGuard.',
+      message: response.message || 'Your 30-day free trial has ended. Please purchase a license to continue using Phishtra.',
     };
   }
 
@@ -451,7 +451,7 @@ async function checkLocalTrialFallback(): Promise<LicenseValidationResult> {
         state: LicenseState.TrialExpired,
         days_remaining: 0,
         product_tier: null,
-        message: 'Your 30-day free trial has ended. Please connect to the internet and purchase a license to continue using PhishGuard.',
+        message: 'Your 30-day free trial has ended. Please connect to the internet and purchase a license to continue using Phishtra.',
       };
     }
 
@@ -484,7 +484,7 @@ async function checkLocalTrialFallback(): Promise<LicenseValidationResult> {
       state: LicenseState.TrialExpired,
       days_remaining: 0,
       product_tier: null,
-      message: 'Your 30-day free trial has ended. Please connect to the internet and purchase a license to continue using PhishGuard.',
+      message: 'Your 30-day free trial has ended. Please connect to the internet and purchase a license to continue using Phishtra.',
     };
   }
 
@@ -513,7 +513,7 @@ async function checkLocalTrialFallback(): Promise<LicenseValidationResult> {
 const ERROR_MESSAGES: ReadonlyMap<string, string> = new Map([
   // ── Validation errors ──────────────────────────────────────────────────
   ['License key not found', 'The license key you entered was not found. Please check for typos and try again.'],
-  ['License has expired', 'This license has expired. Please purchase a new one to continue using PhishGuard.'],
+  ['License has expired', 'This license has expired. Please purchase a new one to continue using Phishtra.'],
   ['License key has been revoked', 'This license has been revoked. Please contact support for assistance.'],
   ['License key has been regenerated (old key is invalid)', 'This license key has been replaced by a new one. Please use your new key or regenerate another.'],
   ['License key has been regenerated', 'This license key has been replaced. Please use your new key or regenerate another.'],
@@ -528,7 +528,7 @@ const ERROR_MESSAGES: ReadonlyMap<string, string> = new Map([
 
   // ── Trial errors ───────────────────────────────────────────────────────
   ['Trial token is invalid or has been tampered with', 'Your trial session could not be verified. Please try again or contact support.'],
-  ['Trial token has expired', 'Your free trial has ended. Please purchase a license to continue using PhishGuard.'],
+  ['Trial token has expired', 'Your free trial has ended. Please purchase a license to continue using Phishtra.'],
   ['Device fingerprint mismatch', 'This trial is linked to a different device. Please use the original device or contact support.'],
 ]);
 

@@ -158,7 +158,7 @@ private fun AnotherVpnActiveOptions(
 private fun AlwaysOnVpnOptions(onBack: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "To use PhishGuard VPN, please disable always-on VPN in your system Settings:",
+            text = "To use Phishtra VPN, please disable always-on VPN in your system Settings:",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -169,7 +169,7 @@ private fun AlwaysOnVpnOptions(onBack: () -> Unit) {
             text = "1. Open Settings\n" +
                     "2. Go to Network & Internet > VPN\n" +
                     "3. Disable Always-on VPN\n" +
-                    "4. Return to PhishGuard and try again",
+                    "4. Return to Phishtra and try again",
             style = MaterialTheme.typography.bodyMedium
         )
 
@@ -194,7 +194,7 @@ private fun CorporateVpnOptions(
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "A corporate VPN ($packageName) is installed on your device. " +
-                    "PhishGuard VPN may not work with your organization's VPN.",
+                    "Phishtra VPN may not work with your organization's VPN.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

@@ -58,7 +58,7 @@ import { loadBundledPacks } from '../packs/index';
 import { SCAN_MESSAGE_TYPES } from '../shared/messages';
 import type { ScanUrlRequest, ScanBatchRequest, LinkShieldResultsMessage } from '../shared/messages';
 import type { BatchScanEntry } from '../wasm/wasm-types';
-import { ScannerService, getHistoryPage, getHistoryEntryCount, getHistoryStats, clearHistory } from '../scanner/index';
+import { ScannerService, getHistoryPage, getHistoryStats, clearHistory } from '../scanner/index';
 import { NavigationInterceptor } from './navigation-interceptor';
 import { peekPendingNavigation } from '../shared/navigation-storage';
 import { initTokenStore, generateOverrideToken } from '../shared/override-token';

@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PhishGuard</string>
+    <string name="app_name">Phishtra</string>
 
     <!-- Notification Listener (S12-T3) -->
-    <string name="notification_listener_label">PhishGuard Notification Scanner</string>
+    <string name="notification_listener_label">Phishtra Notification Scanner</string>
     <string name="notification_listener_description">Monitors notifications for phishing URLs</string>
 
     <!-- Notification Channels (S12-T5) -->
-    <string name="notification_channel_warning">PhishGuard Warnings</string>
-    <string name="notification_channel_dangerous">PhishGuard Alerts</string>
-    <string name="notification_channel_scanning">PhishGuard Scanning</string>
+    <string name="notification_channel_warning">Phishtra Warnings</string>
+    <string name="notification_channel_dangerous">Phishtra Alerts</string>
+    <string name="notification_channel_scanning">Phishtra Scanning</string>
 
     <!-- Accessibility Service (S15-T1) -->
-    <string name="accessibility_service_label">PhishGuard Screen Monitor</string>
+    <string name="accessibility_service_label">Phishtra Screen Monitor</string>
     <string name="accessibility_service_description">Monitors screen content to detect and warn about phishing URLs in real-time. Only URLs are extracted — no screen content is stored or sent anywhere.</string>
-    <string name="notification_channel_accessibility">PhishGuard Screen Monitoring</string>
+    <string name="notification_channel_accessibility">Phishtra Screen Monitoring</string>
 
     <!-- Screen Monitoring Settings (S15-T1) -->
     <string name="screen_monitoring_enabled">Screen Monitoring</string>
@@ -22,9 +22,9 @@
     <string name="screen_monitoring_privacy_notice">Only URLs are extracted from screen content. No screen content is stored or sent to any server. Sensitive apps (banking, password managers) are automatically excluded.</string>
 
     <!-- Threat Badge Overlay (S15-T3) -->
-    <string name="threat_badge_overlay_label">PhishGuard Threat Badges</string>
+    <string name="threat_badge_overlay_label">Phishtra Threat Badges</string>
     <string name="threat_badge_overlay_description">Displays color-coded threat badges next to detected phishing URLs on screen</string>
-    <string name="notification_channel_overlay">PhishGuard Threat Badges</string>
+    <string name="notification_channel_overlay">Phishtra Threat Badges</string>
 
     <!-- Threat Badge Overlay Settings (S15-T3) -->
     <string name="threat_badge_overlay_enabled">Threat Badges</string>
@@ -34,7 +34,7 @@
     <string name="threat_badge_overlay_privacy_notice">Badges only display risk level and domain. No screen content is stored or sent anywhere.</string>
 
     <!-- App Monitoring (S15-T4) -->
-    <string name="notification_channel_monitoring_status">PhishGuard Monitoring Status</string>
+    <string name="notification_channel_monitoring_status">Phishtra Monitoring Status</string>
     <string name="app_monitoring_title">App Monitoring</string>
     <string name="app_monitoring_summary">Choose which apps to monitor for phishing URLs</string>
     <string name="app_monitoring_search_hint">Search apps…</string>
@@ -43,7 +43,7 @@
     <string name="app_monitoring_disable_all">Disable All</string>
     <string name="app_monitoring_refresh">Refresh</string>
     <string name="app_monitoring_about_title">About App Monitoring</string>
-    <string name="app_monitoring_about_body">PhishGuard monitors screen content in selected apps to detect phishing URLs. Only URLs are extracted — no messages or personal data are read. Banking and password manager apps are automatically excluded for your privacy.</string>
+    <string name="app_monitoring_about_body">Phishtra monitors screen content in selected apps to detect phishing URLs. Only URLs are extracted — no messages or personal data are read. Banking and password manager apps are automatically excluded for your privacy.</string>
     <string name="app_monitoring_sensitive_excluded">This app is auto-excluded from monitoring for your privacy. You can enable monitoring manually if you wish.</string>
     <string name="app_monitoring_show_badges">Show threat badges</string>
     <string name="app_monitoring_pause">Pause</string>
@@ -64,7 +64,7 @@
     <!-- Accessibility Onboarding (S15-T5) -->
     <string name="accessibility_onboarding_title">Screen Protection</string>
     <string name="accessibility_onboarding_subtitle">Real-time phishing URL detection on your screen</string>
-    <string name="accessibility_onboarding_description">PhishGuard can monitor your screen to detect and warn you about phishing URLs in real-time — just like our Chrome extension does for desktop.</string>
+    <string name="accessibility_onboarding_description">Phishtra can monitor your screen to detect and warn you about phishing URLs in real-time — just like our Chrome extension does for desktop.</string>
     <string name="accessibility_onboarding_privacy_1">We only scan for URLs — we never read your messages or passwords</string>
     <string name="accessibility_onboarding_privacy_2">No screen content is stored or sent to any server</string>
     <string name="accessibility_onboarding_privacy_3">Only the risk decision is saved locally</string>
@@ -73,7 +73,7 @@
     <string name="accessibility_onboarding_enable_button">Enable Screen Protection</string>
     <string name="accessibility_onboarding_maybe_later">Maybe Later</string>
     <string name="accessibility_onboarding_how_it_works_title">How It Works</string>
-    <string name="accessibility_onboarding_how_it_works_1">When you open a messaging app, PhishGuard scans visible text for URLs</string>
+    <string name="accessibility_onboarding_how_it_works_1">When you open a messaging app, Phishtra scans visible text for URLs</string>
     <string name="accessibility_onboarding_how_it_works_2">Detected URLs are scanned locally using our detection engine</string>
     <string name="accessibility_onboarding_how_it_works_3">If a URL is unsafe, a color-coded shield badge appears next to it</string>
     <string name="accessibility_onboarding_how_it_works_4">Tap the badge to see details and take action</string>
@@ -81,7 +81,7 @@
     <!-- Overlay Permission (S15-T5) -->
     <string name="overlay_permission_title">Threat Badge Overlays</string>
     <string name="overlay_permission_subtitle">See threats right where they appear</string>
-    <string name="overlay_permission_description">PhishGuard shows small shield icons next to unsafe URLs on your screen. These badges never block your taps and disappear when you scroll away.</string>
+    <string name="overlay_permission_description">Phishtra shows small shield icons next to unsafe URLs on your screen. These badges never block your taps and disappear when you scroll away.</string>
     <string name="overlay_permission_privacy_1">Badges only show the risk level and domain name</string>
     <string name="overlay_permission_privacy_2">No screen content is stored or transmitted</string>
     <string name="overlay_permission_privacy_3">Badges do not capture or transmit your input</string>
@@ -91,7 +91,7 @@
 
     <!-- Privacy Dashboard (S15-T7) -->
     <string name="privacy_dashboard_title">Privacy Dashboard</string>
-    <string name="privacy_dashboard_description">See how PhishGuard protects your privacy while monitoring screen content</string>
+    <string name="privacy_dashboard_description">See how Phishtra protects your privacy while monitoring screen content</string>
     <string name="privacy_monitoring_status">Monitoring Status</string>
     <plurals name="privacy_monitoring_active">
         <item quantity="one">Active — monitoring %d app</item>
@@ -118,15 +118,15 @@
     <string name="privacy_audit_log_title">Privacy Audit Log</string>
     <string name="privacy_audit_log_desc">Log of monitoring start/stop events and app exclusions</string>
     <string name="privacy_audit_log_empty">No privacy events recorded yet</string>
-    <string name="privacy_what_we_see_title">What PhishGuard sees on your screen</string>
-    <string name="privacy_what_we_see_desc">PhishGuard only looks for URL patterns in visible text on your screen. We do not read messages, passwords, or personal content. Non-URL text is immediately discarded and never stored.</string>
-    <string name="privacy_what_we_dont_see_title">What PhishGuard does NOT see</string>
+    <string name="privacy_what_we_see_title">What Phishtra sees on your screen</string>
+    <string name="privacy_what_we_see_desc">Phishtra only looks for URL patterns in visible text on your screen. We do not read messages, passwords, or personal content. Non-URL text is immediately discarded and never stored.</string>
+    <string name="privacy_what_we_dont_see_title">What Phishtra does NOT see</string>
     <string name="privacy_what_we_dont_see_desc">• Messages or chat content\n• Passwords or login credentials\n• Personal information\n• Images or media\n• Content from banking or password manager apps\n• Content from incognito/private browser tabs</string>
     <string name="privacy_data_handling_title">How your data is handled</string>
     <string name="privacy_data_handling_desc">• All scanning is 100%% offline — no data leaves your device\n• Screen text is processed in memory only\n• Only URL patterns are extracted\n• Non-URL text is immediately discarded\n• Scan results are stored locally with the same retention policy as manual scans\n• You can disable monitoring for any app at any time</string>
     <string name="privacy_learn_more">Learn more about privacy</string>
     <string name="privacy_review_section_title">Privacy Review</string>
-    <string name="privacy_review_section_desc">Review how PhishGuard protects your privacy during screen monitoring</string>
+    <string name="privacy_review_section_desc">Review how Phishtra protects your privacy during screen monitoring</string>
     <string name="privacy_google_play_compliance">Google Play Compliance</string>
     <string name="privacy_google_play_compliance_desc">Accessibility Service is used only for phishing detection — no ad blocking, no automation, no data collection</string>
     <string name="setting_privacy_dashboard">Privacy Dashboard</string>
@@ -169,7 +169,7 @@
     <string name="notification_app_config_title">Notification App Settings</string>
     <string name="notification_app_config_summary">Choose which apps\' notifications to scan for phishing URLs</string>
     <string name="notification_app_config_search_hint">Search apps…</string>
-    <string name="notification_app_config_warning_text">Disabling scanning for an app means PhishGuard cannot detect phishing URLs in that app\'s notifications</string>
+    <string name="notification_app_config_warning_text">Disabling scanning for an app means Phishtra cannot detect phishing URLs in that app\'s notifications</string>
     <string name="notification_app_config_section_recommended">Recommended</string>
     <string name="notification_app_config_section_recommended_subtitle">Messaging, social, and email apps</string>
     <string name="notification_app_config_section_other">Other Apps</string>
@@ -185,7 +185,7 @@
     <string name="notification_app_config_block_before_open">Block before open</string>
     <string name="notification_app_config_block_before_open_summary">Show blocking overlay before phishing URLs open</string>
     <string name="notification_app_config_about_title">About Notification Scanning</string>
-    <string name="notification_app_config_about_body">PhishGuard scans URLs in notifications from selected apps to detect phishing attempts before you open them. Only URLs are extracted — no message content is stored or sent anywhere.</string>
+    <string name="notification_app_config_about_body">Phishtra scans URLs in notifications from selected apps to detect phishing attempts before you open them. Only URLs are extracted — no message content is stored or sent anywhere.</string>
 
     <!-- Notification Grouping and Priority Management (S16-T5) -->
     <string name="notification_grouping_title">Notification Grouping</string>
@@ -227,7 +227,7 @@
     <string name="notification_channel_critical_warnings">Critical Warnings</string>
     <string name="notification_channel_critical_warnings_desc">High-priority phishing alerts requiring immediate attention</string>
     <string name="notification_channel_warnings_grouped">Warnings</string>
-    <string name="notification_channel_warnings_grouped_desc">Suspicious URL warnings detected by PhishGuard</string>
+    <string name="notification_channel_warnings_grouped_desc">Suspicious URL warnings detected by Phishtra</string>
     <string name="notification_channel_info">Info</string>
     <string name="notification_channel_info_desc">Informational notifications about scan results</string>
 

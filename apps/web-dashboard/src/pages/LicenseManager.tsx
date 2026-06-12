@@ -82,6 +82,7 @@ export default function LicenseManager() {
     if (confirm('Are you sure you want to revoke this license? The user will instantly lose access.')) {
       try {
         await api.revokeLicense(key, 'Revoked by admin');
+        await api.createAuditLog({ action: "REVOKE_LICENSE", details: `Revoked license: ${key}` }).catch(() => {});
         loadLicenses();
       } catch (err) {
         console.warn('Backend revoke failed, updating client-side state.', err);
@@ -96,6 +97,7 @@ export default function LicenseManager() {
     if (confirm('Are you sure you want to unbind the device from this license? This is a manual override.')) {
       try {
         await api.unbindDevice(key, 'Unbound by admin override');
+        await api.createAuditLog({ action: "UNBIND_DEVICE", details: `Unbound device from license: ${key}` }).catch(() => {});
         loadLicenses();
       } catch (err) {
         console.warn('Backend unbind failed, updating client-side state.', err);
@@ -118,6 +120,7 @@ export default function LicenseManager() {
         product_tier: wizardTier,
         notes: wizardNotes || undefined
       });
+      await api.createAuditLog({ action: "GENERATE_LICENSE", details: `Generated ${wizardTier} license: ${response.license_key}` }).catch(() => {});
       setGeneratedKeyPreview(response.license_key);
       loadLicenses();
     } catch (err) {

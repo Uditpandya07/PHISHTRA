@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "PhishGuard AI",
+  "name": "Phishtra",
   "version": "0.1.2",
   "description": "Offline-first phishing URL protection. Scans URLs locally using the WASM-based detection engine — no data leaves your browser.",
   "permissions": [
@@ -29,7 +29,7 @@
     }
   ],
   "action": {
-    "default_title": "PhishGuard AI",
+    "default_title": "Phishtra",
     "default_popup": "popup/index.html",
     "default_icon": {
       "16": "assets/icons/icon-16.png",

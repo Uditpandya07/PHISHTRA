@@ -117,20 +117,20 @@ export function renderLicenseWarningBanner(
     const text = el('span', { class: 'license-warning-banner__text' });
     text.textContent = isTrial
       ? 'Your free trial has ended. Activate now to continue scanning.'
-      : 'Your license has expired. Renew now to continue using PhishGuard.';
+      : 'Your license has expired. Renew now to continue using Phishtra.';
     banner.appendChild(text);
 
     if (isTrial && onActivate) {
       const actionBtn = el('button', {
         class: 'license-warning-banner__action',
-        'aria-label': isTrial ? 'Activate license' : 'Buy license to continue using PhishGuard',
+        'aria-label': isTrial ? 'Activate license' : 'Buy license to continue using Phishtra',
       }, 'Activate');
       actionBtn.addEventListener('click', onActivate);
       banner.appendChild(actionBtn);
     } else if (!isTrial && onBuy) {
       const actionBtn = el('button', {
         class: 'license-warning-banner__action',
-        'aria-label': 'Buy a license to continue using PhishGuard',
+        'aria-label': 'Buy a license to continue using Phishtra',
       }, 'Buy License');
       actionBtn.addEventListener('click', onBuy);
       banner.appendChild(actionBtn);
@@ -184,7 +184,7 @@ export function renderLicenseWarningBanner(
     if (onBuy) {
       const actionBtn = el('button', {
         class: 'license-warning-banner__action',
-        'aria-label': 'Renew your PhishGuard license to avoid interruption',
+        'aria-label': 'Renew your Phishtra license to avoid interruption',
       }, 'Renew');
       actionBtn.addEventListener('click', onBuy);
       banner.appendChild(actionBtn);
@@ -222,7 +222,7 @@ export function renderActivationScreen(
   const isUnlicensed = result.state === LicenseState.Unlicensed;
 
   // Heading
-  let headingText = 'Activate PhishGuard';
+  let headingText = 'Activate Phishtra';
   if (isTrialExpired) headingText = 'Trial Ended';
   else if (isExpired) headingText = 'License Expired';
   else if (isInvalid) headingText = 'License Issue';
@@ -238,7 +238,7 @@ export function renderActivationScreen(
   if (isUnlicensed || isTrialExpired || isExpired) {
     const buyBtn = el('button', {
       class: 'license-activation__btn license-activation__btn--primary',
-      'aria-label': 'Purchase a PhishGuard license. Opens pricing page in a new tab.',
+      'aria-label': 'Purchase a Phishtra license. Opens pricing page in a new tab.',
     }, 'Buy License');
     buyBtn.addEventListener('click', () => {
       window.open('https://phishguard.dev/pricing', '_blank');
@@ -257,7 +257,7 @@ export function renderActivationScreen(
       type: 'text',
       class: 'license-activation__input',
       placeholder: 'Enter your license key',
-      'aria-label': 'License key input. Enter your license key to activate PhishGuard.',
+      'aria-label': 'License key input. Enter your license key to activate Phishtra.',
       autocomplete: 'off',
     }) as HTMLInputElement;
 
@@ -336,7 +336,7 @@ export function renderActivationScreen(
     const activateBtn = el('button', {
       class: 'license-activation__btn license-activation__btn--secondary',
       disabled: 'true',
-      'aria-label': 'Activate PhishGuard with the entered license key',
+      'aria-label': 'Activate Phishtra with the entered license key',
     }, 'Activate');
 
     // Enable button only when input has content
@@ -385,7 +385,7 @@ export function renderActivationScreen(
   // Settings link
   const settingsLink = el('button', {
     class: 'license-activation__link',
-    'aria-label': 'Open PhishGuard settings page',
+    'aria-label': 'Open Phishtra settings page',
   }, 'Open Settings');
   settingsLink.addEventListener('click', () => {
     chrome.runtime.openOptionsPage();

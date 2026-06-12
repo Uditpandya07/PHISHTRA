@@ -9,7 +9,7 @@ export async function buildDiagnosticsPanel(): Promise<HTMLElement> {
 
   const desc = document.createElement('p');
   desc.className = 'settings-section__desc';
-  desc.textContent = 'Export local crash reports and system diagnostics for troubleshooting. PhishGuard does not automatically send this data anywhere; it remains on your device until you export it.';
+  desc.textContent = 'Export local crash reports and system diagnostics for troubleshooting. Phishtra does not automatically send this data anywhere; it remains on your device until you export it.';
   container.appendChild(desc);
 
   const actionsRow = document.createElement('div');

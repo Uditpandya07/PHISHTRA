@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for working on PhishGuard AI. This project is privacy-first and offline-first; those constraints are part of the product, not optional implementation details.
+Thank you for working on Phishtra. This project is privacy-first and offline-first; those constraints are part of the product, not optional implementation details.
 
 ## Core Rules
 

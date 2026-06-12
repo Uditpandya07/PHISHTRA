@@ -1,6 +1,6 @@
-# PhishGuard AI Documentation
+# Phishtra Documentation
 
-This folder contains the active source-of-truth documents for the standalone, offline-first PhishGuard AI product.
+This folder contains the active source-of-truth documents for the standalone, offline-first Phishtra product.
 
 ## Active Documents
 
@@ -28,4 +28,4 @@ Use these markdown documents instead of the older BRD/TAD text roadmap. The old 
 
 ## Product Constraint
 
-PhishGuard AI is designed as a standalone product. Client builds must not rely on external URL-scoring APIs, cloud scanning, telemetry SDKs, remote analytics, or user accounts. The only planned network dependency is signed product, rule, policy, model, and localization updates.
+Phishtra is designed as a standalone product. Client builds must not rely on external URL-scoring APIs, cloud scanning, telemetry SDKs, remote analytics, or user accounts. The only planned network dependency is signed product, rule, policy, model, and localization updates.

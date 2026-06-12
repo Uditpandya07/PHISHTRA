@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8085';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8085';
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem('token');
@@ -104,6 +104,47 @@ export const api = {
     return request<{ success: boolean; logs: string[] }>('/api/v1/admin/diagnostics/fix', {
       method: 'POST',
       body: JSON.stringify({ actionId }),
+    });
+  },
+
+  // Users
+  userRegister: async (data: any) => {
+    return request<{ status: string; message: string }>('/api/v1/users/register', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+  userLogin: async (data: any) => {
+    return request<{ access_token: string; token_type: string; username: string }>('/api/v1/users/login', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  // Audit Logs
+  getAuditLogs: async () => {
+    return request<any[]>('/api/v1/admin/audit');
+  },
+  createAuditLog: async (data: { action: string; details?: string }) => {
+    return request<{ status: string }>('/api/v1/admin/audit', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  // Custom Rules
+  getUserRules: async (username: string) => {
+    return request<any[]>(`/api/v1/users/${username}/rules`);
+  },
+  addUserRule: async (username: string, data: { domain: string; action: string }) => {
+    return request<{ status: string }>(`/api/v1/users/${username}/rules`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+  deleteUserRule: async (username: string, ruleId: number) => {
+    return request<{ status: string }>(`/api/v1/users/${username}/rules/${ruleId}`, {
+      method: 'DELETE',
     });
   }
 };

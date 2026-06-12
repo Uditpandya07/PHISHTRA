@@ -84,7 +84,7 @@ function renderLicensePopup(): void {
     const activateBtn = document.createElement('button');
     activateBtn.className = 'scanner-locked__activate-btn';
     activateBtn.textContent = 'Activate License';
-    activateBtn.setAttribute('aria-label', 'Activate your PhishGuard license to start scanning');
+    activateBtn.setAttribute('aria-label', 'Activate your Phishtra license to start scanning');
     activateBtn.addEventListener('click', () => {
       state.currentView = 'activation';
       announce('Opening activation screen', 'polite');
@@ -100,7 +100,7 @@ function renderLicensePopup(): void {
       const buyBtn = document.createElement('button');
       buyBtn.className = 'scanner-locked__buy-btn';
       buyBtn.textContent = 'Buy License';
-      buyBtn.setAttribute('aria-label', 'Purchase a PhishGuard license. Opens pricing page in a new tab.');
+      buyBtn.setAttribute('aria-label', 'Purchase a Phishtra license. Opens pricing page in a new tab.');
       buyBtn.addEventListener('click', () => {
         window.open('https://phishguard.dev/pricing', '_blank');
       });
@@ -122,7 +122,7 @@ function renderLicensePopup(): void {
   header.className = 'scanner-active__header';
 
   const title = document.createElement('h1');
-  title.textContent = 'PhishGuard';
+  title.textContent = 'Phishtra';
   header.appendChild(title);
 
   const badgeContainer = document.createElement('div');
@@ -144,7 +144,7 @@ function renderLicensePopup(): void {
       <div class="popup-dashboard__orb" aria-hidden="true"></div>
       <div class="popup-dashboard__copy">
         <p class="popup-dashboard__eyebrow">Live protection</p>
-        <h2>PhishGuard is watching this browser session.</h2>
+        <h2>Phishtra is watching this browser session.</h2>
       </div>
       <span class="popup-dashboard__state">Active</span>
     </div>
@@ -212,7 +212,7 @@ function renderLicensePopup(): void {
   const licenseLink = document.createElement('button');
   licenseLink.className = 'scanner-active__license-link';
   licenseLink.textContent = 'Manage License';
-  licenseLink.setAttribute('aria-label', 'Open PhishGuard settings page to manage your license');
+  licenseLink.setAttribute('aria-label', 'Open Phishtra settings page to manage your license');
   licenseLink.addEventListener('click', () => {
     chrome.runtime.openOptionsPage();
   });
@@ -398,7 +398,7 @@ async function init(): Promise<void> {
     state: LicenseState.Licensed,
     days_remaining: 365,
     product_tier: 'pro',
-    message: 'PhishGuard is active.',
+    message: 'Phishtra is active.',
   };
   renderLicensePopup();
 }

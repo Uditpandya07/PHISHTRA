@@ -35,6 +35,8 @@ from src.routes.licenses import router as licenses_router
 from src.routes.payment import router as payment_router
 from src.routes.trials import router as trials_router
 from src.routes.diagnostics import router as diagnostics_router
+from src.routes.users import router as users_router
+from src.routes.audit import router as audit_router
 
 # ── Logging ────────────────────────────────────────────────────────────────
 
@@ -107,14 +109,6 @@ async def global_exception_handler(request: Request, exc: Exception) -> JSONResp
     )
 
 
-# ── Static files (Admin Portal) ────────────────────────────────────────────
-
-PORTAL_DIR = Path(__file__).resolve().parent.parent / "portal"
-if PORTAL_DIR.is_dir():
-    app.mount("/portal", StaticFiles(directory=str(PORTAL_DIR), html=True), name="portal")
-    logger.info("Admin portal UI mounted at /portal")
-else:
-    logger.warning("Portal UI directory not found at %s — portal not mounted", PORTAL_DIR)
 
 # ── Router registration ────────────────────────────────────────────────────
 
@@ -125,6 +119,8 @@ app.include_router(licenses_router)
 app.include_router(payment_router)
 app.include_router(trials_router)
 app.include_router(diagnostics_router)
+app.include_router(users_router)
+app.include_router(audit_router)
 # ── Entry point ────────────────────────────────────────────────────────────
 
 

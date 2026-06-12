@@ -131,6 +131,38 @@ class License(Base):
         return (datetime.now(timezone.utc) + timedelta(days=days)).replace(tzinfo=None)
 
 
+class User(Base):
+    """Registered end-user accounts for the web portal."""
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
+    password_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(), default=_utcnow)
+
+
+class AuditLog(Base):
+    """Admin audit logs for tracking sensitive operations."""
+    __tablename__ = "audit_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    admin_user: Mapped[str] = mapped_column(String(64), nullable=False)
+    action: Mapped[str] = mapped_column(String(128), nullable=False)
+    details: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(), default=_utcnow)
+
+
+class CustomRule(Base):
+    """User-defined custom rules for domains (allow or block)."""
+    __tablename__ = "custom_rules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    domain: Mapped[str] = mapped_column(String(256), nullable=False)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)  # "allow" or "block"
+    created_at: Mapped[datetime] = mapped_column(DateTime(), default=_utcnow)
+
+
 class Trial(Base):
     """Tracks a 30-day free trial server-side for tamper-resistant enforcement.
 

@@ -1,6 +1,6 @@
 # Security Policy
 
-PhishGuard AI is a security product, so the project treats privacy and security regressions as product defects.
+Phishtra is a security product, so the project treats privacy and security regressions as product defects.
 
 ## Supported Status
 

@@ -58,6 +58,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.offset
+import com.phishguard.R
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -118,29 +122,31 @@ fun ScannerScreen(
                 title = {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Shield,
+                            Image(
+                                painter = painterResource(id = R.drawable.phishtra_logo_transparent),
                                 contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(34.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                "PHISHGUARD",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                color = Color.White,
-                                letterSpacing = 1.sp
-                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    "PHISHTRA",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 24.sp,
+                                    color = Color.White,
+                                    letterSpacing = 1.5.sp,
+                                    modifier = Modifier.offset(y = (-2).dp)
+                                )
+                                Text(
+                                    "PROACTIVE SHIELD",
+                                    fontSize = 9.sp,
+                                    color = Color.Gray,
+                                    letterSpacing = 2.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.offset(y = (-4).dp)
+                                )
+                            }
                         }
-                        Text(
-                            "PROACTIVE SHIELD",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.Gray,
-                            letterSpacing = 0.5.sp,
-                            modifier = Modifier.padding(start = 28.dp)
-                        )
                     }
                 },
                 actions = {

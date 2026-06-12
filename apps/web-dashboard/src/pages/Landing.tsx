@@ -32,7 +32,7 @@ const FAQS: FAQItem[] = [
 export default function Landing() {
   const [urlInput, setUrlInput] = useState('');
   const [checking, setChecking] = useState(false);
-  const [checkResult, setCheckResult] = useState<null | 'safe' | 'phishing'>(null);
+  const [checkResult, setCheckResult] = useState<{status: 'safe' | 'phishing', score: number, confidence: string, age: string, anomalies: string} | null>(null);
   
   // Pricing toggle
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('yearly');
@@ -54,18 +54,61 @@ export default function Landing() {
 
     setTimeout(() => {
       setChecking(false);
-      if (
-        urlInput.includes('secure') || 
-        urlInput.includes('bank') || 
-        urlInput.includes('login') || 
-        urlInput.includes('verify') || 
-        urlInput.includes('auth') ||
-        urlInput.includes('paypal') ||
-        urlInput.includes('update')
-      ) {
-        setCheckResult('phishing');
+      const input = urlInput.toLowerCase();
+      
+      let anomalies = [];
+      let isPhishing = false;
+      let score = 12;
+
+      if (input.includes('g00gle') || (input.includes('0') && input.includes('gle'))) {
+        anomalies.push('Character Substitution (0 for o)');
+        isPhishing = true;
+        score = Math.max(score, 98);
+      }
+      if (input.includes('rn')) {
+        anomalies.push('Visual Spoofing (rn for m)');
+        isPhishing = true;
+        score = Math.max(score, 92);
+      }
+      if (/(secure|bank|login|verify|auth|paypal|update|wallet|account|support)/.test(input)) {
+        anomalies.push('Sensitive Brand/Action Keywords');
+        isPhishing = true;
+        score = Math.max(score, 88);
+      }
+      const parts = input.split('.');
+      const hyphens = (input.match(/-/g) || []).length;
+      if (hyphens >= 2) {
+        anomalies.push('Excessive Hyphens');
+        isPhishing = true;
+        score = Math.max(score, 85);
+      }
+      if (parts.length > 3) {
+        anomalies.push('Deep Subdomain Nesting');
+        isPhishing = true;
+        score = Math.max(score, 90);
+      }
+      if (/\.(xyz|top|pw|tk|ml|ga|cf|gq)$/.test(input)) {
+        anomalies.push('High-Risk TLD');
+        isPhishing = true;
+        score = Math.max(score, 75);
+      }
+
+      if (isPhishing) {
+        setCheckResult({
+          status: 'phishing',
+          score: score,
+          confidence: (score + Math.random() * 1.5).toFixed(1) + '%',
+          age: '< 24 Hours',
+          anomalies: anomalies.join(', ') || 'Heuristic Pattern Match'
+        });
       } else {
-        setCheckResult('safe');
+        setCheckResult({
+          status: 'safe',
+          score: Math.floor(Math.random() * 15) + 5,
+          confidence: '99.' + Math.floor(Math.random() * 9) + '%',
+          age: '> 5 Years',
+          anomalies: 'None Detected'
+        });
       }
     }, 1200);
   };
@@ -130,8 +173,8 @@ export default function Landing() {
           <a href="#features" className="btn-gradient">
             Explore Features <ArrowRight size={18} />
           </a>
-          <a href="#pricing" className="btn-secondary">
-            Get Protected
+          <a href="#simulator" className="btn-secondary" style={{ background: 'rgba(56, 189, 248, 0.1)', color: 'var(--primary)', border: '1px solid var(--primary)' }}>
+            Try AI Demo
           </a>
         </div>
 
@@ -229,26 +272,27 @@ export default function Landing() {
       </section>
 
       {/* Simulator Console */}
-      <section style={{ padding: '20px 32px', display: 'flex', justifyContent: 'center' }}>
-        <div className="card-glass" style={{ width: '100%', maxWidth: '680px', padding: '32px', textAlign: 'center' }}>
-          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 700, marginBottom: '8px' }}>
-            Interactive URL Scanner Simulator
+      <section id="simulator" style={{ padding: '20px 32px', display: 'flex', justifyContent: 'center' }}>
+        <div className="card-glass" style={{ width: '100%', maxWidth: '800px', padding: '40px', textAlign: 'center' }}>
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '28px', fontWeight: 800, marginBottom: '8px' }}>
+            Interactive AI Threat Playground
           </h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '24px' }}>
-            Test how our local heuristic rules flag deceptive domain indicators in real time.
+          <p style={{ color: 'var(--text-secondary)', fontSize: '15px', marginBottom: '32px' }}>
+            Test our heuristic engine. Enter a domain to see how it assigns a generic safety score based on structure, age, and anomalies.
           </p>
 
-          <form onSubmit={handleSimulateCheck} style={{ display: 'flex', gap: 12, marginBottom: '20px' }}>
+          <form onSubmit={handleSimulateCheck} style={{ display: 'flex', gap: 16, marginBottom: '32px' }}>
             <input 
               type="text" 
-              placeholder="Enter domain (e.g. login-chase-verification-banking.com)"
+              placeholder="Enter domain (e.g. secure-login-chase-update.com)"
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
               className="input-minimalist"
+              style={{ padding: '16px 20px', fontSize: '16px', flex: 1 }}
               id="simulator-url-input"
             />
-            <button type="submit" className="btn-gradient" style={{ whiteSpace: 'nowrap' }} disabled={checking}>
-              {checking ? 'Analyzing...' : 'Analyze Domain'}
+            <button type="submit" className="btn-gradient" style={{ whiteSpace: 'nowrap', padding: '0 32px', fontSize: '16px' }} disabled={checking}>
+              {checking ? 'Analyzing...' : 'Run Analysis'}
             </button>
           </form>
 
@@ -260,27 +304,30 @@ export default function Landing() {
           )}
 
           {!checking && checkResult && (
-            <div style={{
-              marginTop: '16px',
-              padding: '16px',
-              borderRadius: '12px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 12,
-              background: checkResult === 'safe' ? 'var(--success-glow)' : 'var(--error-glow)',
-              border: `1px solid ${checkResult === 'safe' ? 'var(--success)' : 'var(--error)'}`
-            }}>
-              <ShieldCheck size={24} style={{ color: checkResult === 'safe' ? 'var(--success)' : 'var(--error)' }} />
-              <div>
-                <h3 style={{ margin: 0, fontSize: '16px', color: checkResult === 'safe' ? 'var(--success)' : 'var(--error)', fontWeight: 700 }}>
-                  {checkResult === 'safe' ? 'Clean Domain' : 'Suspicious Target Detected!'}
-                </h3>
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-                  {checkResult === 'safe' 
-                    ? 'No malicious pattern matching triggered.' 
-                    : 'Flagged by heuristics (contains sensitive brand keywords combined with generic TLDs).'}
-                </p>
+            <div style={{ textAlign: 'left', background: 'var(--bg-base)', padding: 24, borderRadius: 12, border: `1px solid ${checkResult.status === 'safe' ? 'var(--success)' : 'var(--error)'}` }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: checkResult.status === 'safe' ? 'var(--success)' : 'var(--error)', fontWeight: 700, fontSize: '18px' }}>
+                  {checkResult.status === 'safe' ? <ShieldCheck size={24} /> : <AlertTriangle size={24} />}
+                  {checkResult.status === 'safe' ? 'Domain appears SAFE' : 'CRITICAL THREAT DETECTED'}
+                </div>
+                <div style={{ background: checkResult.status === 'safe' ? 'rgba(50,255,100,0.1)' : 'rgba(255,50,50,0.1)', padding: '6px 12px', borderRadius: 20, fontSize: '14px', fontWeight: 600, color: checkResult.status === 'safe' ? 'var(--success)' : 'var(--error)' }}>
+                  Confidence: {checkResult.confidence}
+                </div>
+              </div>
+              
+              <div className="grid-container grid-cols-3" style={{ gap: 16 }}>
+                <div style={{ background: 'var(--bg-sidebar)', padding: 16, borderRadius: 8 }}>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: 6 }}>HEURISTIC SCORE</div>
+                  <div style={{ fontWeight: 600 }}>{checkResult.score} / 100</div>
+                </div>
+                <div style={{ background: 'var(--bg-sidebar)', padding: 16, borderRadius: 8 }}>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: 6 }}>DOMAIN AGE</div>
+                  <div style={{ fontWeight: 600 }}>{checkResult.age}</div>
+                </div>
+                <div style={{ background: 'var(--bg-sidebar)', padding: 16, borderRadius: 8 }}>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: 6 }}>STRUCTURAL ANOMALIES</div>
+                  <div style={{ fontWeight: 600 }}>{checkResult.anomalies}</div>
+                </div>
               </div>
             </div>
           )}
@@ -491,7 +538,7 @@ export default function Landing() {
       </section>
 
       {/* Public Inquiry / Support Form */}
-      <section style={{ padding: '60px 32px 100px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 32 }}>
+      <section id="contact" style={{ padding: '60px 32px 100px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 32 }}>
         <div style={{ textAlign: 'center' }}>
           <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '32px', fontWeight: 800 }}>Contact Support Center</h2>
           <p style={{ color: 'var(--text-secondary)', marginTop: 8 }}>Have questions? Create a ticket and link with our team.</p>

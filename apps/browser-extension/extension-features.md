@@ -1,4 +1,4 @@
-# PhishGuard Browser Extension — Features & Enhancement Roadmap
+# Phishtra Browser Extension — Features & Enhancement Roadmap
 
 > **Document Version:** 1.0  
 > **Status:** 🟢 Current Implementation Analysis + 🟡 Enhancement Recommendations  
@@ -26,7 +26,7 @@
 
 ## 1. Executive Summary
 
-PhishGuard is a sophisticated browser extension that provides **real-time phishing URL detection** using a **WASM-based detection core** with **local, privacy-preserving scanning**. The extension currently implements:
+Phishtra is a sophisticated browser extension that provides **real-time phishing URL detection** using a **WASM-based detection core** with **local, privacy-preserving scanning**. The extension currently implements:
 
 - **Proactive Link Shield**: In-page badge injection next to links showing risk levels
 - **Navigation Interception**: Blocks/redirects to warning page for risky URLs
@@ -822,7 +822,7 @@ User clicks link → chrome.webNavigation.onBeforeNavigate
 
 ## Appendix B: Competitive Analysis
 
-| Feature | PhishGuard | PhishTector | Netcraft | OpenPhish | uBlock Origin |
+| Feature | Phishtra | PhishTector | Netcraft | OpenPhish | uBlock Origin |
 |---------|-----------|-------------|----------|-----------|---------------|
 | Local WASM detection | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Real-time badge injection | ✅ | ✅ | ❌ | ❌ | ❌ |
