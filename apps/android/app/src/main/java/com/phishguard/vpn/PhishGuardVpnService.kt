@@ -317,7 +317,7 @@ class PhishGuardVpnService : VpnService() {
     // ── Sinkhole Server (Task 1.3.3) ───────────────────────────────────────────
 
     /**
-     * Local HTTP sinkhole server instance that serves a branded "Blocked by PhishGuard"
+     * Local HTTP sinkhole server instance that serves a branded "Blocked by Phishtra"
      * page when a browser connects to a sinkholed domain.
      *
      * AGENT_ANDROID — Sprint 1, Task 1.3.3: Create SinkholeServer.kt
@@ -525,7 +525,7 @@ class PhishGuardVpnService : VpnService() {
 
             // ── Start Sinkhole Server (Task 1.3.3) ──────────────────────────
             android.util.Log.i("PhishGuardVpnService", "Starting Sinkhole Server...")
-            // The sinkhole server serves a branded "Blocked by PhishGuard" page
+            // The sinkhole server serves a branded "Blocked by Phishtra" page
             // when a browser connects to a sinkholed domain.
             startSinkholeServer()
             android.util.Log.i("PhishGuardVpnService", "Sinkhole Server started successfully")
@@ -1449,7 +1449,7 @@ class PhishGuardVpnService : VpnService() {
      *
      * The sinkhole server listens on the configured sinkhole IP address on
      * ports 80 and 443. When a browser connects to a sinkholed domain (resolved
-     * to the sinkhole IP), the server returns a branded "Blocked by PhishGuard"
+     * to the sinkhole IP), the server returns a branded "Blocked by Phishtra"
      * page instead of a connection error.
      *
      * The server is only started if the sinkhole server is enabled in settings.
@@ -1546,7 +1546,7 @@ class PhishGuardVpnService : VpnService() {
      * packets even when the device is in Doze mode. The wake lock is:
      * - Acquired at the start of each packet processing cycle
      * - Released immediately after the cycle completes
-     * - Named descriptively for debugging ("PhishGuard:PacketProcessing")
+     * - Named descriptively for debugging ("Phishtra:PacketProcessing")
      *
      * Using PARTIAL_WAKE_LOCK ensures that packet processing continues during
      * Doze mode while conserving battery by releasing the lock between cycles.
@@ -1558,7 +1558,7 @@ class PhishGuardVpnService : VpnService() {
             val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
             packetProcessingWakeLock = powerManager.newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK,
-                "PhishGuard:PacketProcessing"
+                "Phishtra:PacketProcessing"
             )
             // Acquire the wake lock immediately to ensure the VPN starts
             // processing packets even if the device enters Doze mode during startup.

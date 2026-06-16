@@ -1,5 +1,5 @@
 /**
- * OEM Compatibility — Device-specific handling for PhishGuard VPN service.
+ * OEM Compatibility — Device-specific handling for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 5, Task 5.2.5 (P9): Create OemCompatibility.kt
  *
@@ -224,47 +224,47 @@ class OemCompatibility private constructor(
             OemType.XIAOMI ->
                 "On Xiaomi MIUI devices:\n" +
                 "1. Go to Settings > Apps > Manage apps\n" +
-                "2. Find PhishGuard and tap it\n" +
+                "2. Find Phishtra and tap it\n" +
                 "3. Tap 'Battery saver' and select 'No restrictions'\n" +
                 "4. Also go to Settings > Battery > App battery management\n" +
-                "5. Find PhishGuard and set to 'No restrictions'\n\n" +
+                "5. Find Phishtra and set to 'No restrictions'\n\n" +
                 "This prevents MIUI from killing the VPN service."
             OemType.SAMSUNG ->
                 "On Samsung One UI devices:\n" +
                 "1. Go to Settings > Device care > Battery\n" +
                 "2. Tap 'App power management'\n" +
                 "3. Tap 'Apps that won't be put to sleep'\n" +
-                "4. Add PhishGuard to the list\n" +
-                "5. Also go to Settings > Apps > PhishGuard > Battery\n" +
+                "4. Add Phishtra to the list\n" +
+                "5. Also go to Settings > Apps > Phishtra > Battery\n" +
                 "6. Set to 'Unrestricted'\n\n" +
                 "This prevents Samsung from putting the VPN service to sleep."
             OemType.HUAWEI ->
                 "On Huawei EMUI devices:\n" +
                 "1. Go to Settings > Apps > Apps\n" +
-                "2. Find PhishGuard and tap it\n" +
+                "2. Find Phishtra and tap it\n" +
                 "3. Tap 'Battery' and select 'Unrestricted'\n" +
                 "4. Also go to Settings > Battery > App launch\n" +
-                "5. Find PhishGuard and set to 'Manage manually'\n" +
+                "5. Find Phishtra and set to 'Manage manually'\n" +
                 "6. Enable 'Auto-launch', 'Secondary launch', and 'Run in background'\n\n" +
                 "This prevents EMUI from restricting the VPN service."
             OemType.VIVO ->
                 "On Vivo Funtouch OS devices:\n" +
                 "1. Go to Settings > Battery > App battery management\n" +
-                "2. Find PhishGuard and select 'No restrictions'\n" +
+                "2. Find Phishtra and select 'No restrictions'\n" +
                 "3. Also go to Settings > More settings > Apps > PhishGuard\n" +
                 "4. Enable 'Background running' and 'Auto-start'\n\n" +
                 "This prevents Funtouch OS from killing the VPN service."
             OemType.OPPO ->
                 "On Oppo ColorOS devices:\n" +
                 "1. Go to Settings > Battery > App battery management\n" +
-                "2. Find PhishGuard and select 'No restrictions'\n" +
+                "2. Find Phishtra and select 'No restrictions'\n" +
                 "3. Also go to Settings > Apps > App management > PhishGuard\n" +
                 "4. Enable 'Background running' and 'Auto-start'\n\n" +
                 "This prevents ColorOS from killing the VPN service."
             OemType.ONEPLUS ->
                 "On OnePlus OxygenOS devices:\n" +
                 "1. Go to Settings > Battery > Battery optimization\n" +
-                "2. Find PhishGuard and select 'Don't optimize'\n" +
+                "2. Find Phishtra and select 'Don't optimize'\n" +
                 "3. Also go to Settings > Apps > App management > PhishGuard\n" +
                 "4. Enable 'Background running'\n\n" +
                 "This prevents OxygenOS from optimizing the VPN service."
@@ -275,8 +275,8 @@ class OemCompatibility private constructor(
                 "3. Enable 'Background running'\n\n" +
                 "This prevents Nothing OS from restricting the VPN service."
             else ->
-                "Please disable battery optimization for PhishGuard:\n" +
-                "1. Go to Settings > Apps > PhishGuard > Battery\n" +
+                "Please disable battery optimization for Phishtra:\n" +
+                "1. Go to Settings > Apps > Phishtra > Battery\n" +
                 "2. Select 'Unrestricted' or 'Don't optimize'\n\n" +
                 "This prevents the system from killing the VPN service."
         }

@@ -1,5 +1,5 @@
 /**
- * VPN Watchdog — Health monitoring and auto-recovery for PhishGuard VPN service.
+ * VPN Watchdog — Health monitoring and auto-recovery for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 5, Task 5.2.2 (P9): Create VpnWatchdog.kt
  * AGENT_ANDROID — Sprint 7, Task 7.4 (P19): VPN Lifecycle Recovery Hardening
@@ -421,11 +421,11 @@ class VpnWatchdog private constructor(
             val notification = androidx.core.app.NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
                 .setContentTitle("⚠️ VPN Protection May Be Inactive")
-                .setContentText("PhishGuard VPN is running but may not be filtering traffic correctly.")
+                .setContentText("Phishtra VPN is running but may not be filtering traffic correctly.")
                 .setStyle(
                     androidx.core.app.NotificationCompat.BigTextStyle()
                         .bigText(
-                            "PhishGuard VPN is running but may not be filtering traffic correctly.\n\n" +
+                            "Phishtra VPN is running but may not be filtering traffic correctly.\n\n" +
                             "This could mean your browsing is not being protected.\n\n" +
                             "Please tap \"Restart VPN\" to restore full protection."
                         )
@@ -637,11 +637,11 @@ class VpnWatchdog private constructor(
             val notification = androidx.core.app.NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
                 .setContentTitle("⚠️ VPN Protection Stopped")
-                .setContentText("PhishGuard VPN has stopped unexpectedly and could not be auto-restarted.")
+                .setContentText("Phishtra VPN has stopped unexpectedly and could not be auto-restarted.")
                 .setStyle(
                     androidx.core.app.NotificationCompat.BigTextStyle()
                         .bigText(
-                            "PhishGuard VPN has stopped unexpectedly.\n\n" +
+                            "Phishtra VPN has stopped unexpectedly.\n\n" +
                             "The watchdog attempted to restart the VPN $MAX_RESTART_ATTEMPTS times " +
                             "but was unsuccessful.\n\n" +
                             "Please tap \"Restart VPN\" to manually restart the protection service."

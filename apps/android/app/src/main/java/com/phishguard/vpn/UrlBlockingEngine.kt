@@ -209,7 +209,7 @@ class UrlBlockingEngine(
                 matchedEntry = normalizedDomain,
                 riskLevel = "Blocked",
                 riskScore = 1.0,
-                explanationSummary = "Domain is in your blocklist (PhishGuard Protection)"
+                explanationSummary = "Domain is in your blocklist (Phishtra Protection)"
             )
             logBlockEvent(normalizedDomain, decision, sourceApp)
             return decision

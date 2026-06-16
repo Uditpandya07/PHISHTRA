@@ -1,5 +1,5 @@
 /**
- * VPN status manager for PhishGuard VPN service.
+ * VPN status manager for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T7)
  * AGENT_ANDROID — Sprint 18: Singleton notification management & StateFlow integration
@@ -318,7 +318,7 @@ class VpnStatusManager(
             "VPN Status",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Shows PhishGuard VPN status"
+            description = "Shows Phishtra VPN status"
             setShowBadge(false)
         }
         notificationManager.createNotificationChannel(channel)
@@ -356,7 +356,7 @@ class VpnStatusManager(
             // Fallback: create a minimal notification if buildNotification() returns null
             // (which happens when status is DISABLED)
             NotificationCompat.Builder(context, CHANNEL_ID_VPN_STATUS)
-                .setContentTitle("PhishGuard VPN Active")
+                .setContentTitle("Phishtra VPN Active")
                 .setContentText("Blocking unsafe URLs in $browserCount browsers")
                 .setSmallIcon(android.R.drawable.presence_online)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -446,20 +446,20 @@ class VpnStatusManager(
 
         when (status) {
             VpnStatus.ACTIVE -> {
-                title = "PhishGuard VPN Active"
+                title = "Phishtra VPN Active"
                 body = "Blocking unsafe URLs in $monitoredBrowserCount browsers"
                 icon = android.R.drawable.presence_online
                 priority = NotificationCompat.PRIORITY_LOW
             }
             VpnStatus.PAUSED -> {
                 val remainingMinutes = ((pauseEndTime - System.currentTimeMillis()) / 60000).coerceAtLeast(0)
-                title = "PhishGuard VPN Paused"
+                title = "Phishtra VPN Paused"
                 body = if (remainingMinutes > 0) "Resumes in $remainingMinutes minutes" else "Resuming..."
                 icon = android.R.drawable.presence_offline
                 priority = NotificationCompat.PRIORITY_LOW
             }
             VpnStatus.ERROR -> {
-                title = "PhishGuard VPN Error"
+                title = "Phishtra VPN Error"
                 body = errorMessage ?: "An error occurred"
                 icon = android.R.drawable.presence_busy
                 priority = NotificationCompat.PRIORITY_HIGH
@@ -590,7 +590,7 @@ class VpnStatusManager(
             putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_DOMAIN, domain)
             putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_RISK_LEVEL, riskLevel)
             putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_EXPLANATION_SUMMARY, explanationSummary)
-            putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_SOURCE_APP, "PhishGuard VPN")
+            putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_SOURCE_APP, "Phishtra VPN")
             putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_SCAN_RESULT_JSON, scanResultJson)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
         }
@@ -604,7 +604,7 @@ class VpnStatusManager(
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_ALERTS)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("PhishGuard Blocked a Site")
+            .setContentTitle("Phishtra Blocked a Site")
             .setContentText("Warning: $domain is unsafe and has been blocked.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM) // High priority category

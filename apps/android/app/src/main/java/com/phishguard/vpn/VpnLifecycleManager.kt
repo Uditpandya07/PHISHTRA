@@ -382,17 +382,17 @@ class VpnLifecycleManager private constructor(
             val notification = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
                 .setContentTitle("🔒 VPN Protection Disabled")
-                .setContentText("PhishGuard VPN was revoked. Tap to re-enable.")
+                .setContentText("Phishtra VPN was revoked. Tap to re-enable.")
                 .setStyle(
                     NotificationCompat.BigTextStyle()
                         .bigText(
-                            "PhishGuard VPN was revoked.\n\n" +
+                            "Phishtra VPN was revoked.\n\n" +
                             "To re-enable protection:\n" +
                             "1. Tap \"Re-enable VPN\" below\n" +
                             "2. Confirm the VPN connection request\n\n" +
                             "If the VPN was disabled in system settings:\n" +
                             "1. Tap \"Open VPN Settings\"\n" +
-                            "2. Find PhishGuard in the VPN list\n" +
+                            "2. Find Phishtra in the VPN list\n" +
                             "3. Toggle the VPN back on"
                         )
                 )
@@ -633,7 +633,7 @@ class VpnLifecycleManager private constructor(
                     channelId, channelName,
                     android.app.NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Alerts when another VPN is conflicting with PhishGuard"
+                    description = "Alerts when another VPN is conflicting with Phishtra"
                     enableVibration(true)
                     setShowBadge(true)
                 }
@@ -653,16 +653,16 @@ class VpnLifecycleManager private constructor(
             val notification = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
                 .setContentTitle("⚠️ VPN Conflict Detected")
-                .setContentText("Another VPN is active. PhishGuard cannot protect you.")
+                .setContentText("Another VPN is active. Phishtra cannot protect you.")
                 .setStyle(
                     NotificationCompat.BigTextStyle()
                         .bigText(
                             "Another VPN is currently active on your device.\n\n" +
-                            "PhishGuard requires exclusive VPN access to block phishing URLs.\n\n" +
+                            "Phishtra requires exclusive VPN access to block phishing URLs.\n\n" +
                             "To resolve this:\n" +
                             "1. Tap \"Open VPN Settings\"\n" +
                             "2. Disable the other VPN\n" +
-                            "3. Return to PhishGuard and re-enable VPN protection"
+                            "3. Return to Phishtra and re-enable VPN protection"
                         )
                 )
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -836,11 +836,11 @@ class VpnLifecycleManager private constructor(
             val notification = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
                 .setContentTitle("⚠️ Protection May Be Inactive")
-                .setContentText("PhishGuard VPN is running but may not be filtering traffic.")
+                .setContentText("Phishtra VPN is running but may not be filtering traffic.")
                 .setStyle(
                     NotificationCompat.BigTextStyle()
                         .bigText(
-                            "PhishGuard VPN is running but may not be filtering traffic.\n\n" +
+                            "Phishtra VPN is running but may not be filtering traffic.\n\n" +
                             "This can happen after a network change or system event.\n\n" +
                             "Tap \"Restart VPN\" to restore full protection."
                         )
