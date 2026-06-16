@@ -32,7 +32,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Before we begin, please review how PhishGuard protects your privacy:"
+            android:text="Before we begin, please review how Phishtra protects your privacy:"
             android:textSize="14sp"
             android:textColor="#444444"
             android:lineSpacingExtra="4sp" />
@@ -104,7 +104,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="By continuing, you confirm that you have reviewed and understand PhishGuard's privacy practices."
+            android:text="By continuing, you confirm that you have reviewed and understand Phishtra's privacy practices."
             android:textSize="12sp"
             android:textColor="#888888"
             android:lineSpacingExtra="2sp" />

@@ -43,7 +43,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="PhishGuard is ready to protect you"
+            android:text="Phishtra is ready to protect you"
             android:textSize="16sp"
             android:textColor="#666666"
             android:gravity="center" />

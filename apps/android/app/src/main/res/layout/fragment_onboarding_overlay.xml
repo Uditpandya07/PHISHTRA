@@ -49,7 +49,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="PhishGuard can show small color-coded shield badges next to unsafe URLs on your screen. These badges provide instant visual warnings without interrupting your workflow."
+            android:text="Phishtra can show small color-coded shield badges next to unsafe URLs on your screen. These badges provide instant visual warnings without interrupting your workflow."
             android:textSize="14sp"
             android:textColor="#444444"
             android:lineSpacingExtra="4sp" />

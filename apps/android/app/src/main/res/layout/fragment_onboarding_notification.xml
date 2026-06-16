@@ -49,7 +49,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="PhishGuard can scan URLs in your notifications from messaging and social media apps. When a phishing URL is detected, you'll receive an immediate warning before you can tap it."
+            android:text="Phishtra can scan URLs in your notifications from messaging and social media apps. When a phishing URL is detected, you'll receive an immediate warning before you can tap it."
             android:textSize="14sp"
             android:textColor="#444444"
             android:lineSpacingExtra="4sp" />
