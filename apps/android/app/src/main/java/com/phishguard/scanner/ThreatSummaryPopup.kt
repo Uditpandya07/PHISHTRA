@@ -467,7 +467,7 @@ class ThreatSummaryPopup(
             BadgePositionManager.RISK_HIGH -> "High-risk phishing threat! Designed to steal your personal data."
             BadgePositionManager.RISK_CRITICAL -> "CRITICAL PHISHING ATTACK! Severe threat to your security."
             BadgePositionManager.RISK_PENDING -> "Live threat analysis in progress. Please wait..."
-            BadgePositionManager.RISK_BLOCKED -> "Access blocked by PhishGuard security policy to protect your device."
+            BadgePositionManager.RISK_BLOCKED -> "Access blocked by Phishtra security policy to protect your device."
             else -> "Unknown risk level"
         }
     }

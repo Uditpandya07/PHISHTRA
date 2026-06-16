@@ -128,7 +128,7 @@ class DiagnosticsExporter(private val context: Context) {
             val app = PhishGuardApp.instance
 
             // ── App Info ──────────────────────────────────────────────────────────
-            diagnostics.put("app_name", "PhishGuard")
+            diagnostics.put("app_name", "Phishtra")
             diagnostics.put("app_version", BuildConfig.VERSION_NAME)
             diagnostics.put("app_version_code", BuildConfig.VERSION_CODE)
             diagnostics.put("build_type", if (BuildConfig.DEBUG) "debug" else "release")

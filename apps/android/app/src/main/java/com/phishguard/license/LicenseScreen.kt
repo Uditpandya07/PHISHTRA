@@ -1,5 +1,5 @@
 /**
- * Compose UI for license management in PhishGuard Android.
+ * Compose UI for license management in Phishtra Android.
  *
  * S6_75-T5: ScannerGate composable — wraps scanner behind license check
  * S6_75-T6: ActivationScreen — enter license key to activate
@@ -225,7 +225,7 @@ fun ScannerGate(
                     showDetailsDialog = false
                     val intent = android.content.Intent(
                         android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("https://phishguard.com/pricing")
+                        android.net.Uri.parse("https://phishtra.com/pricing")
                     )
                     context.startActivity(intent)
                 }
@@ -397,7 +397,7 @@ private fun ActivationDialog(viewModel: LicenseViewModel) {
         text = {
             Column {
                 Text(
-                    text = "Enter your PhishGuard license key to activate the full scanner.",
+                    text = "Enter your Phishtra license key to activate the full scanner.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -471,7 +471,7 @@ private fun RegenerationDialog(viewModel: LicenseViewModel) {
         text = {
             Column {
                 Text(
-                    text = "Enter the email address you used to purchase PhishGuard. A new key will be issued.",
+                    text = "Enter the email address you used to purchase Phishtra. A new key will be issued.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -67,7 +67,7 @@ object WarningNotificationPriorityManager {
     // ── Channel Descriptions ───────────────────────────────────────────────────
 
     const val CHANNEL_CRITICAL_WARNINGS_DESC = "High-priority phishing alerts requiring immediate attention"
-    const val CHANNEL_WARNINGS_DESC = "Suspicious URL warnings detected by PhishGuard"
+    const val CHANNEL_WARNINGS_DESC = "Suspicious URL warnings detected by Phishtra"
     const val CHANNEL_INFO_DESC = "Informational notifications about scan results"
 
     /**

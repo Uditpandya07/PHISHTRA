@@ -458,7 +458,7 @@ class ProactiveFeatureCoordinator(
                                 riskLevel = result.riskLevel,
                                 explanationSummary = result.explanationSummary,
                                 sourcePackage = sourcePackage,
-                                sourceApp = "PhishGuard Browser Protection",
+                                sourceApp = "Phishtra Browser Protection",
                                 scanResultJson = result.rawJson
                             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             context.startActivity(overlayIntent)

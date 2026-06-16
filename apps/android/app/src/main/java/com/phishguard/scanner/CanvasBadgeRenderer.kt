@@ -166,9 +166,9 @@ class CanvasBadgeRenderer(
         val label = when (riskLevel) {
             BadgePositionManager.RISK_CRITICAL,
             BadgePositionManager.RISK_HIGH,
-            BadgePositionManager.RISK_BLOCKED -> "PhishGuard: dangerous link detected"
-            BadgePositionManager.RISK_MEDIUM -> "PhishGuard: suspicious link detected"
-            else -> "PhishGuard: checking visible links..."
+            BadgePositionManager.RISK_BLOCKED -> "Phishtra: dangerous link detected"
+            BadgePositionManager.RISK_MEDIUM -> "Phishtra: suspicious link detected"
+            else -> "Phishtra: checking visible links..."
         }
         val text = if (visibleThreatCount > 1) "$label ($visibleThreatCount)" else label
         val x = bounds.left + (16f * density)

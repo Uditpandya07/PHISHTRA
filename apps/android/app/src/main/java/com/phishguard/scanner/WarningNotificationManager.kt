@@ -186,7 +186,7 @@ class WarningNotificationManager(private val context: Context) {
     private fun postGroupSummary(groupKey: String, summaryKey: String) {
         val summaryNotification = NotificationCompat.Builder(context, PhishGuardApp.CHANNEL_WARNING)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("PhishGuard Warnings")
+            .setContentTitle("Phishtra Warnings")
             .setContentText("Multiple phishing warnings detected")
             .setGroup(groupKey)
             .setGroupSummary(true)

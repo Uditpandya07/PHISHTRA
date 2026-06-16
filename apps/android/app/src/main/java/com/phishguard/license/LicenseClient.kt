@@ -92,7 +92,7 @@ open class LicenseClient(private val context: Context) {
 
     private val ERROR_MESSAGES = mapOf(
         "License key not found" to "The license key you entered was not found. Please check for typos and try again.",
-        "License has expired" to "This license has expired. Please purchase a new one to continue using PhishGuard.",
+        "License has expired" to "This license has expired. Please purchase a new one to continue using Phishtra.",
         "License key has been revoked" to "This license has been revoked. Please contact support for assistance.",
         "License key has been regenerated" to "This license key has been replaced. Please use your new key or regenerate another.",
         "Device fingerprint mismatch" to "This license is already activated on another device. Please deactivate it there first, or contact support for help.",
@@ -100,7 +100,7 @@ open class LicenseClient(private val context: Context) {
         "No eligible license found" to "No license was found for regeneration. Please check your email or license key and try again.",
         "Regeneration limit reached" to "You have reached the maximum number of regenerations (3) for this purchase. Please contact support if you need further assistance.",
         "Trial token is invalid" to "Your trial session could not be verified. Please try again or contact support.",
-        "Trial token has expired" to "Your free trial has ended. Please purchase a license to continue using PhishGuard."
+        "Trial token has expired" to "Your free trial has ended. Please purchase a license to continue using Phishtra."
     )
 
     private val ERROR_MESSAGE_FALLBACK = "An unexpected error occurred. Please try again or contact support if the issue persists."
@@ -178,7 +178,7 @@ open class LicenseClient(private val context: Context) {
                     state = LicenseState.TrialExpired,
                     daysRemaining = 0,
                     productTier = null,
-                    message = "Your 30-day free trial has ended. Please connect to the internet and purchase a license to continue using PhishGuard."
+                    message = "Your 30-day free trial has ended. Please connect to the internet and purchase a license to continue using Phishtra."
                 )
             }
 
@@ -206,7 +206,7 @@ open class LicenseClient(private val context: Context) {
                 state = LicenseState.TrialExpired,
                 daysRemaining = 0,
                 productTier = null,
-                message = "Your 30-day free trial has ended. Please connect to the internet and purchase a license to continue using PhishGuard."
+                message = "Your 30-day free trial has ended. Please connect to the internet and purchase a license to continue using Phishtra."
             )
         }
 
@@ -250,7 +250,7 @@ open class LicenseClient(private val context: Context) {
                         state = LicenseState.TrialExpired,
                         daysRemaining = 0,
                         productTier = null,
-                        message = response.optString("message", "Your 30-day free trial has ended. Please purchase a license to continue using PhishGuard.")
+                        message = response.optString("message", "Your 30-day free trial has ended. Please purchase a license to continue using Phishtra.")
                     )
                 }
 

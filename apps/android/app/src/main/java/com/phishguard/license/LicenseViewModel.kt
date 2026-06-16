@@ -1,5 +1,5 @@
 /**
- * ViewModel for license management UI in PhishGuard Android.
+ * ViewModel for license management UI in Phishtra Android.
  *
  * S6_75-T5, T6, T7, T8: Enforcement gate, activation screen, regeneration
  * flow, and license state badge.

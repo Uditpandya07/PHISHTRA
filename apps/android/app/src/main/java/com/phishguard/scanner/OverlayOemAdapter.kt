@@ -1,5 +1,5 @@
 /**
- * Overlay OEM Adapter — Device-specific overlay strategies for PhishGuard.
+ * Overlay OEM Adapter — Device-specific overlay strategies for Phishtra.
  *
  * AGENT_ANDROID — Sprint 8, Task 8.2 (P21): Overlay OEM Compatibility & Timing
  *   - 8.2.1: Create OverlayOemAdapter.kt with OEM-specific overlay strategies
@@ -199,44 +199,44 @@ class OverlayOemAdapter private constructor(
                 "2. Tap 'Other permissions' or 'Permission settings'\n" +
                 "3. Enable 'Display pop-up windows' or 'Floating window'\n" +
                 "4. Also enable 'Display over other apps' in Settings > Apps > Special access\n\n" +
-                "This allows PhishGuard to show warning overlays."
+                "This allows Phishtra to show warning overlays."
             OemType.VIVO ->
                 "On Vivo Funtouch OS devices:\n" +
                 "1. Go to Settings > Apps > App management > PhishGuard\n" +
                 "2. Tap 'Permissions'\n" +
                 "3. Enable 'Display over other apps'\n" +
                 "4. Also go to Settings > More settings > Floating window\n" +
-                "5. Enable floating window for PhishGuard\n\n" +
-                "This allows PhishGuard to show warning overlays."
+                "5. Enable floating window for Phishtra\n\n" +
+                "This allows Phishtra to show warning overlays."
             OemType.OPPO ->
                 "On Oppo ColorOS devices:\n" +
                 "1. Go to Settings > Apps > App management > PhishGuard\n" +
                 "2. Tap 'Permissions'\n" +
                 "3. Enable 'Display over other apps'\n" +
                 "4. Also go to Settings > Apps > Special access > Display over other apps\n" +
-                "5. Enable for PhishGuard\n\n" +
-                "This allows PhishGuard to show warning overlays."
+                "5. Enable for Phishtra\n\n" +
+                "This allows Phishtra to show warning overlays."
             OemType.HUAWEI ->
                 "On Huawei EMUI devices:\n" +
                 "1. Go to Settings > Apps > Apps > PhishGuard\n" +
                 "2. Tap 'Permissions'\n" +
                 "3. Enable 'Display over other apps'\n" +
                 "4. Also go to Settings > Apps > Special access > Display over other apps\n" +
-                "5. Enable for PhishGuard\n\n" +
-                "This allows PhishGuard to show warning overlays."
+                "5. Enable for Phishtra\n\n" +
+                "This allows Phishtra to show warning overlays."
             OemType.SAMSUNG ->
                 "On Samsung One UI devices:\n" +
-                "1. Go to Settings > Apps > PhishGuard\n" +
+                "1. Go to Settings > Apps > Phishtra\n" +
                 "2. Tap 'Permissions'\n" +
                 "3. Enable 'Display over other apps'\n" +
                 "4. Also go to Settings > Device care > Battery > App power management\n" +
-                "5. Add PhishGuard to 'Apps that won't be put to sleep'\n\n" +
-                "This allows PhishGuard to show warning overlays."
+                "5. Add Phishtra to 'Apps that won't be put to sleep'\n\n" +
+                "This allows Phishtra to show warning overlays."
             else ->
-                "Please enable 'Display over other apps' permission for PhishGuard:\n" +
-                "1. Go to Settings > Apps > PhishGuard > Advanced > Display over other apps\n" +
+                "Please enable 'Display over other apps' permission for Phishtra:\n" +
+                "1. Go to Settings > Apps > Phishtra > Advanced > Display over other apps\n" +
                 "2. Toggle the permission on\n\n" +
-                "This allows PhishGuard to show warning overlays."
+                "This allows Phishtra to show warning overlays."
         }
     }
 
