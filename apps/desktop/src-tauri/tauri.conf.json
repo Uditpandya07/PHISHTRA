@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/refs/heads/v2/crates/tauri-config-schema/schema.json",
-  "productName": "PhishGuard AI",
+  "productName": "Phishtra",
   "version": "0.1.0",
   "identifier": "com.phishguard.desktop",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "PhishGuard AI",
+        "title": "Phishtra",
         "width": 480,
         "height": 680,
         "resizable": false,
@@ -25,7 +25,7 @@
     "trayIcon": {
       "iconPath": "icons/icon.png",
       "iconAsTemplate": true,
-      "tooltip": "PhishGuard AI"
+      "tooltip": "Phishtra"
     },
     "security": {
       "csp": null

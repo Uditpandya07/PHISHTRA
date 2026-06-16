@@ -252,7 +252,7 @@ function renderScannerView(): void {
 
   // Header with badge
   const header = el('div', { class: 'scanner-active__header' });
-  const title = el('h1', {}, 'PhishGuard');
+  const title = el('h1', {}, 'Phishtra');
   header.appendChild(title);
 
   const badge = el('span', {
@@ -272,7 +272,7 @@ function renderScannerView(): void {
     state.currentView = 'activation';
     renderApp();
   }, () => {
-    window.open('https://phishguard.dev/pricing', '_blank');
+    window.open('https://phishtra.dev/pricing', '_blank');
   });
   appEl.appendChild(warningContainer);
 
@@ -348,7 +348,7 @@ function renderScannerLocked(): void {
   if (result.state === 'TrialExpired' || result.state === 'Expired') {
     const buyBtn = el('button', { class: 'scanner-locked__buy-btn' }, 'Buy License');
     buyBtn.addEventListener('click', () => {
-      window.open('https://phishguard.dev/pricing', '_blank');
+      window.open('https://phishtra.dev/pricing', '_blank');
     });
     appEl.appendChild(buyBtn);
   }
@@ -374,7 +374,7 @@ function renderActivationView(): void {
   const isInvalid = result.state === 'Invalid';
   const isUnlicensed = result.state === 'Unlicensed';
 
-  let headingText = 'Activate PhishGuard';
+  let headingText = 'Activate Phishtra';
   if (isTrialExpired) headingText = 'Trial Ended';
   else if (isExpired) headingText = 'License Expired';
   else if (isInvalid) headingText = 'License Issue';
@@ -391,7 +391,7 @@ function renderActivationView(): void {
       class: 'license-activation__btn license-activation__btn--primary',
     }, 'Buy License');
     buyBtn.addEventListener('click', () => {
-      window.open('https://phishguard.dev/pricing', '_blank');
+      window.open('https://phishtra.dev/pricing', '_blank');
     });
     appEl.appendChild(buyBtn);
   }
@@ -567,7 +567,7 @@ async function refreshLicenseState(): Promise<void> {
     state.canScan = canScanResult[0];
     state.licenseResult = licenseResult;
   } catch (err) {
-    console.error('[PhishGuard] Failed to refresh license state:', err);
+    console.error('[Phishtra] Failed to refresh license state:', err);
   }
 }
 
@@ -582,7 +582,7 @@ async function init(): Promise<void> {
     state.canScan = canScanResult[0];
     state.licenseResult = licenseResult;
   } catch (err) {
-    console.error('[PhishGuard] Init error:', err);
+    console.error('[Phishtra] Init error:', err);
     appEl.innerHTML = '<p class="error">Failed to load license state. Please try again.</p>';
     return;
   }

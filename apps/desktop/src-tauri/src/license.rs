@@ -1,4 +1,4 @@
-/// Desktop license service for PhishGuard.
+/// Desktop license service for Phishtra.
 ///
 /// S6_75-T5: 30-day trial enforcement gate (persistent across app restarts)
 /// S6_75-T6: Activation flow
@@ -241,7 +241,7 @@ impl LicenseManager {
                 state: LicenseState::TrialExpired,
                 days_remaining: 0,
                 product_tier: None,
-                message: "Your 30-day free trial has ended. Please purchase a license to continue using PhishGuard.".to_string(),
+                message: "Your 30-day free trial has ended. Please purchase a license to continue using Phishtra.".to_string(),
             };
         }
 
