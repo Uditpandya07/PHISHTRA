@@ -560,7 +560,7 @@ mod tests {
             "version": "1.0.0",
             "schema_version": "1.0.0",
             "description": "Multi-type test pack",
-            "author": "PhishGuard",
+            "author": "Phishtra",
             "rules": [
                 {
                     "id": "exact-1",

@@ -790,7 +790,7 @@ mod tests {
             version: "1.0.0".to_string(),
             activation_date: "2026-04-27T12:00:00Z".to_string(),
             rollback_available: false,
-            author: Some("PhishGuard".to_string()),
+            author: Some("Phishtra".to_string()),
             description: Some("Sample rules".to_string()),
             active_path: Some("/packs/pack-1".to_string()),
         };
@@ -799,7 +799,7 @@ mod tests {
         let result = storage.get_pack_metadata("pack-1").unwrap();
         assert_eq!(result.pack_id, "pack-1");
         assert_eq!(result.version, "1.0.0");
-        assert_eq!(result.author, Some("PhishGuard".to_string()));
+        assert_eq!(result.author, Some("Phishtra".to_string()));
     }
 
     #[test]
@@ -954,7 +954,7 @@ mod tests {
             version: "1.2.0".to_string(),
             activation_date: "2026-04-27T12:00:00Z".to_string(),
             rollback_available: true,
-            author: Some("PhishGuard".to_string()),
+            author: Some("Phishtra".to_string()),
             description: Some("Sample rules".to_string()),
             active_path: Some("/packs/pack-rules-v1".to_string()),
         };

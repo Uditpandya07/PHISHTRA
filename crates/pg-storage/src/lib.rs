@@ -1,4 +1,4 @@
-//! `pg-storage` — Storage interfaces and local data models for PhishGuard AI.
+//! `pg-storage` — Storage interfaces and local data models for Phishtra.
 //!
 //! This crate defines the [`StorageAdapter`] trait that all platform-specific
 //! storage backends must implement, along with the [`UserRule`] data model
