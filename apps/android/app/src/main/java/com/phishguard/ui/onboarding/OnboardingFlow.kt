@@ -170,7 +170,7 @@ class OnboardingFlowActivity : AppCompatActivity() {
         )
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            text = "Welcome to PhishGuard",
+            text = "Welcome to Phishtra",
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
@@ -215,7 +215,7 @@ class OnboardingFlowActivity : AppCompatActivity() {
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "PhishGuard processes all scanned URLs, notifications, and clipboard content locally on your device. We do not transmit your private browsing history or credentials to any remote server.",
+                    text = "Phishtra processes all scanned URLs, notifications, and clipboard content locally on your device. We do not transmit your private browsing history or credentials to any remote server.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -285,7 +285,7 @@ class OnboardingFlowActivity : AppCompatActivity() {
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "PhishGuard scans incoming text message and chat notifications to warn you immediately if they contain phishing links.",
+            text = "Phishtra scans incoming text message and chat notifications to warn you immediately if they contain phishing links.",
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -321,7 +321,7 @@ class OnboardingFlowActivity : AppCompatActivity() {
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "PhishGuard runs a local-only loopback VPN service to capture and block connections to known phishing domains.",
+            text = "Phishtra runs a local-only loopback VPN service to capture and block connections to known phishing domains.",
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -381,7 +381,7 @@ class OnboardingFlowActivity : AppCompatActivity() {
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "PhishGuard is configured and active. Your real-time anti-phishing protection starts now.",
+            text = "Phishtra is configured and active. Your real-time anti-phishing protection starts now.",
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -423,7 +423,7 @@ class OnboardingFlowActivity : AppCompatActivity() {
                 PAGE_NOTIFICATION -> "Enable Notification Scanning"
                 PAGE_VPN -> "Enable VPN Protection"
                 PAGE_OVERLAY -> "Enable Threat Badges"
-                PAGE_COMPLETE -> "Start Using PhishGuard"
+                PAGE_COMPLETE -> "Start Using Phishtra"
                 else -> "Next"
             }
             Button(onClick = onNext) {

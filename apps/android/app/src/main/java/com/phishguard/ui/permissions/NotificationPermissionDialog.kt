@@ -87,7 +87,7 @@ fun NotificationPermissionDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "PhishGuard can proactively scan URLs in your notifications to protect you from phishing attacks before you open them.",
+                    text = "Phishtra can proactively scan URLs in your notifications to protect you from phishing attacks before you open them.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -192,7 +192,7 @@ fun AccessibilityOnboardingScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "PhishGuard can monitor your screen in real-time " +
+                text = "Phishtra can monitor your screen in real-time " +
                         "to detect and warn you about phishing URLs " +
                         "before you tap them.",
                 style = MaterialTheme.typography.bodyLarge,
@@ -215,7 +215,7 @@ fun AccessibilityOnboardingScreen(
                 icon = Icons.Default.Visibility,
                 title = "Screen Monitoring",
                 description = "When you open a messaging app or browser, " +
-                        "PhishGuard scans visible text for URLs."
+                        "Phishtra scans visible text for URLs."
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -396,7 +396,7 @@ fun AccessibilityOnboardingScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Screen monitoring is disabled until you grant access " +
-                                    "in system Settings > Accessibility > PhishGuard.",
+                                    "in system Settings > Accessibility > Phishtra.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

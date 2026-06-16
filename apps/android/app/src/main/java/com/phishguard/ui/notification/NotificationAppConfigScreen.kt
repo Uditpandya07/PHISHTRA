@@ -188,7 +188,7 @@ fun NotificationAppConfigScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Disabling scanning for an app means PhishGuard cannot detect " +
+                        text = "Disabling scanning for an app means Phishtra cannot detect " +
                                 "phishing URLs in that app's notifications.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -376,7 +376,7 @@ private fun AppListContent(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "PhishGuard scans URLs in notifications from selected apps to detect " +
+                        text = "Phishtra scans URLs in notifications from selected apps to detect " +
                                 "phishing links before you tap them. Only URLs are extracted — no message " +
                                 "content is stored or sent anywhere. You can disable scanning for any app " +
                                 "at any time.",

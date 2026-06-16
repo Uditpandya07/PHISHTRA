@@ -124,7 +124,7 @@ fun OverlayPermissionScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "PhishGuard can show small shield icons next to " +
+                text = "Phishtra can show small shield icons next to " +
                         "unsafe URLs on your screen, so you can see " +
                         "threats at a glance.",
                 style = MaterialTheme.typography.bodyLarge,

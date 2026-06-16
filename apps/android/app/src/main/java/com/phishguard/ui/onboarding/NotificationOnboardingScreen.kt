@@ -124,7 +124,7 @@ fun NotificationOnboardingScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "PhishGuard can automatically scan URLs from " +
+                text = "Phishtra can automatically scan URLs from " +
                         "incoming notifications and warn you about " +
                         "phishing links before you open them.",
                 style = MaterialTheme.typography.bodyLarge,
@@ -192,7 +192,7 @@ fun NotificationOnboardingScreen(
                 text = "You can disable notification scanning at any time"
             )
             PrivacyBullet(
-                text = "If a chat app hides message previews, Android may not expose the URL to PhishGuard"
+                text = "If a chat app hides message previews, Android may not expose the URL to Phishtra"
             )
 
             Spacer(modifier = Modifier.height(32.dp))

@@ -594,11 +594,11 @@ class BlockedUrlOverlayViewModel(
         val notification = NotificationCompat.Builder(context, FALLBACK_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle("⚠️ Phishing URL Blocked")
-            .setContentText("PhishGuard blocked a dangerous URL: ${state.domain}")
+            .setContentText("Phishtra blocked a dangerous URL: ${state.domain}")
             .setStyle(
                 NotificationCompat.BigTextStyle()
                     .bigText(
-                        "PhishGuard blocked a dangerous URL:\n\n" +
+                        "Phishtra blocked a dangerous URL:\n\n" +
                         "Domain: ${state.domain}\n" +
                         "Risk Level: ${state.riskLevel}\n\n" +
                         "Explanation: ${state.explanationSummary}\n\n" +

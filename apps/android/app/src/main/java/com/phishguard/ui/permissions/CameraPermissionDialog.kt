@@ -87,7 +87,7 @@ fun CameraPermissionDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "PhishGuard uses your camera to scan QR codes that may contain phishing URLs. All scanning is done entirely on your device.",
+                    text = "Phishtra uses your camera to scan QR codes that may contain phishing URLs. All scanning is done entirely on your device.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

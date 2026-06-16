@@ -1,5 +1,5 @@
 /**
- * VPN permission onboarding screen for PhishGuard.
+ * VPN permission onboarding screen for Phishtra.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T3)
  *
@@ -80,7 +80,7 @@ fun VpnOnboardingScreen(
 
             // Description
             Text(
-                text = "PhishGuard can block phishing URLs before they load in your browser. " +
+                text = "Phishtra can block phishing URLs before they load in your browser. " +
                         "This uses a local VPN that only checks domain names against our blocklist.",
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,

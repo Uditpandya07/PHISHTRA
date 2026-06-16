@@ -1,5 +1,5 @@
 /**
- * Settings screen composable for PhishGuard Android.
+ * Settings screen composable for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 13: Settings screen (S13-T6)
  *
@@ -501,7 +501,7 @@ fun SettingsScreen(
 
             TextButton(
                 onClick = { 
-                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://phishguard.com/privacy"))
+                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://phishtra.com/privacy"))
                     context.startActivity(intent)
                 },
                 modifier = Modifier.fillMaxWidth()

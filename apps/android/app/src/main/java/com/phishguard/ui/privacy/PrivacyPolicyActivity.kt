@@ -1,5 +1,5 @@
 /**
- * Privacy Policy Activity for PhishGuard Android.
+ * Privacy Policy Activity for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 8, Task 8.5.1 (P24): Play Store Policy Compliance
  *
@@ -122,7 +122,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             <p><em>Last updated: May 2026</em></p>
             
             <h2>Introduction</h2>
-            <p>PhishGuard is committed to protecting your privacy. This privacy policy 
+            <p>Phishtra is committed to protecting your privacy. This privacy policy 
             explains how PhishGuard handles your data when you use our Android application. 
             <strong>PhishGuard is designed with a privacy-first approach: all scanning and 
             detection is performed 100% locally on your device. No data is sent to external 
@@ -130,7 +130,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             
             <h2>Data Collection</h2>
             <h3>What We Collect</h3>
-            <p><strong>PhishGuard does NOT collect, store, or transmit any personal data, 
+            <p><strong>Phishtra does NOT collect, store, or transmit any personal data, 
             browsing history, notification content, screen content, or any other user data 
             to external servers.</strong> The application operates entirely offline for all 
             security scanning functions.</p>
@@ -173,7 +173,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             <h2>Permissions and Their Use</h2>
             
             <h3>Accessibility Service</h3>
-            <p><strong>Purpose:</strong> PhishGuard uses the Accessibility Service solely 
+            <p><strong>Purpose:</strong> Phishtra uses the Accessibility Service solely 
             to detect and warn about phishing URLs displayed on your screen. When you open 
             a messaging app, social media app, or browser, PhishGuard scans the visible 
             text for URL patterns.</p>
@@ -198,7 +198,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             </ul>
             
             <h3>Notification Listener Service</h3>
-            <p><strong>Purpose:</strong> PhishGuard uses the Notification Listener Service 
+            <p><strong>Purpose:</strong> Phishtra uses the Notification Listener Service 
             to detect phishing URLs in notifications from messaging and social media apps. 
             When a notification containing a URL is received, PhishGuard extracts the URL 
             and scans it locally for phishing indicators.</p>
@@ -214,7 +214,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             </ul>
             
             <h3>VPN Service</h3>
-            <p><strong>Purpose:</strong> PhishGuard uses a local VPN (VpnService) to 
+            <p><strong>Purpose:</strong> Phishtra uses a local VPN (VpnService) to 
             intercept DNS queries and TLS handshakes to detect and block phishing URLs 
             before they load in any browser. The VPN runs entirely on your device and 
             does not route traffic through any external server.</p>
@@ -228,7 +228,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             </ul>
             
             <h3>Overlay (SYSTEM_ALERT_WINDOW)</h3>
-            <p><strong>Purpose:</strong> PhishGuard uses the overlay permission to display 
+            <p><strong>Purpose:</strong> Phishtra uses the overlay permission to display 
             color-coded threat badges (shield icons) next to detected phishing URLs on 
             your screen. These badges provide real-time visual warnings.</p>
             <p><strong>Scope:</strong></p>
@@ -240,7 +240,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             </ul>
             
             <h3>Camera</h3>
-            <p><strong>Purpose:</strong> PhishGuard uses the camera exclusively for QR 
+            <p><strong>Purpose:</strong> Phishtra uses the camera exclusively for QR 
             code scanning. When you activate the QR scanner, the camera is used to 
             decode QR codes that may contain URLs.</p>
             <p><strong>Scope:</strong></p>
@@ -254,14 +254,14 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             <h2>Data Processing and Storage</h2>
             <h3>Local Processing</h3>
             <p>All URL scanning and threat detection is performed 100% locally on your 
-            device using PhishGuard's on-device detection engine. No data is sent to 
+            device using Phishtra's on-device detection engine. No data is sent to 
             external servers for processing. This means:</p>
             <ul>
             <li>Your URLs are never uploaded to the cloud</li>
             <li>Your browsing activity is never tracked by external services</li>
             <li>Your notification content never leaves your device</li>
             <li>Your screen content is never transmitted</li>
-            <li>PhishGuard works even without an internet connection</li>
+            <li>Phishtra works even without an internet connection</li>
             </ul>
             
             <h3>Local Storage</h3>
@@ -279,7 +279,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             manually clear all history at any time from Settings.</p>
             
             <h2>Third-Party Services</h2>
-            <p>PhishGuard does not integrate any third-party analytics, advertising, 
+            <p>Phishtra does not integrate any third-party analytics, advertising, 
             crash reporting, or telemetry SDKs. The app does not use any third-party 
             services that process user data.</p>
             <p>The only third-party code included is:</p>
@@ -298,11 +298,11 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             <h2>Data Security</h2>
             <p>Since all data processing is performed locally on your device, there is 
             no data in transit to secure. The local database is protected by Android's 
-            application sandbox, which prevents other apps from accessing PhishGuard's 
+            application sandbox, which prevents other apps from accessing Phishtra's 
             data. We follow Android security best practices for local data storage.</p>
             
             <h2>Children's Privacy</h2>
-            <p>PhishGuard does not knowingly collect any personal information from 
+            <p>Phishtra does not knowingly collect any personal information from 
             children. The app is designed for general audiences and does not target 
             children under the age of 13. Since no data is collected, there is no risk 
             of inadvertent data collection from children.</p>
@@ -320,7 +320,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             <li><strong>Permission Control:</strong> You can revoke any permission 
             (Accessibility Service, Notification Listener, Camera, Overlay) at any time 
             from your device's system Settings.</li>
-            <li><strong>Uninstall:</strong> Uninstalling PhishGuard removes all locally 
+            <li><strong>Uninstall:</strong> Uninstalling Phishtra removes all locally 
             stored data from your device.</li>
             </ul>
             
@@ -330,13 +330,13 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             policy periodically. Material changes will be communicated through the app.</p>
             
             <h2>Contact Us</h2>
-            <p>If you have any questions about this privacy policy or PhishGuard's 
+            <p>If you have any questions about this privacy policy or Phishtra's 
             privacy practices, please contact us at:</p>
-            <p>Email: privacy@phishguard.com</p>
+            <p>Email: privacy@phishtra.com</p>
             
             <hr/>
             <p><em>This privacy policy is designed to be transparent and comprehensive. 
-            PhishGuard is committed to protecting your privacy and ensuring that all 
+            Phishtra is committed to protecting your privacy and ensuring that all 
             security scanning is performed locally on your device with no data collection 
             or transmission.</em></p>
         """.trimIndent()
