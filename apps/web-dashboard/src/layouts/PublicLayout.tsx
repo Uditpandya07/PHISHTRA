@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Sun, Moon, Shield, LogOut } from 'lucide-react';
+import { Sun, Moon, LogOut } from 'lucide-react';
 import Chatbot from '../components/Chatbot';
 
 export default function PublicLayout() {
@@ -44,7 +44,7 @@ export default function PublicLayout() {
     navigate('/login');
   };
 
-  const isAdmin = userEmail.toLowerCase() === 'admin@phishguard.com' || localStorage.getItem('token');
+  const isAdmin = userEmail.toLowerCase() === 'admin@phishtra.com' || localStorage.getItem('token');
 
   return (
     <div className="public-layout" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
@@ -61,11 +61,11 @@ export default function PublicLayout() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between'
-      }}>
+        }}>
         <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: 'var(--text-primary)' }}>
-          <Shield size={32} style={{ color: 'var(--primary)' }} />
+          <img src="/phishtra-icon-only.png" alt="" width={32} height={32} style={{ objectFit: 'contain' }} />
           <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '22px', letterSpacing: '-0.5px' }}>
-            Phish<span style={{ color: 'var(--primary)' }}>Guard</span>
+            Phish<span style={{ color: 'var(--primary)' }}>tra</span>
           </span>
         </Link>
 
@@ -163,9 +163,9 @@ export default function PublicLayout() {
           {/* Brand Section */}
           <div style={{ flex: '1 1 250px', display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-primary)' }}>
-              <Shield size={28} style={{ color: 'var(--primary)' }} />
+              <img src="/phishtra-icon-only.png" alt="" width={28} height={28} style={{ objectFit: 'contain' }} />
               <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '20px', letterSpacing: '-0.5px' }}>
-                Phish<span style={{ color: 'var(--primary)' }}>Guard</span>
+                Phish<span style={{ color: 'var(--primary)' }}>tra</span>
               </span>
             </div>
             <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: '1.6', margin: 0 }}>
@@ -213,7 +213,7 @@ export default function PublicLayout() {
           gap: 20
         }}>
           <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: 0 }}>
-            &copy; {new Date().getFullYear()} PhishGuard AI Inc. All rights reserved.
+            &copy; {new Date().getFullYear()} Phishtra Inc. All rights reserved.
           </p>
           <div style={{ display: 'flex', gap: 20 }}>
             <Link to="/privacy" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '13px' }}>Privacy Policy</Link>

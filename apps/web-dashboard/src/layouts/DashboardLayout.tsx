@@ -68,7 +68,7 @@ export default function DashboardLayout() {
           <Shield size={32} style={{ color: 'var(--primary)', flexShrink: 0 }} />
           {sidebarOpen && (
             <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '18px', color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
-              PhishGuard <span style={{ color: 'var(--primary)' }}>Admin</span>
+              Phishtra <span style={{ color: 'var(--primary)' }}>Admin</span>
             </span>
           )}
         </div>

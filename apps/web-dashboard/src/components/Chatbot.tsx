@@ -4,7 +4,7 @@ import { MessageSquare, X, Send, Bot, User } from 'lucide-react';
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<{role: 'bot' | 'user', text: string}[]>([
-    { role: 'bot', text: 'Hi there! I am the PhishGuard Assistant. How can I help you today?' }
+    { role: 'bot', text: 'Hi there! I am the Phishtra Assistant. How can I help you today?' }
   ]);
   const [input, setInput] = useState('');
 
