@@ -241,7 +241,7 @@ export function renderActivationScreen(
       'aria-label': 'Purchase a Phishtra license. Opens pricing page in a new tab.',
     }, 'Buy License');
     buyBtn.addEventListener('click', () => {
-      window.open('https://phishguard.dev/pricing', '_blank');
+      window.open('https://phishtra.dev/pricing', '_blank');
     });
     container.appendChild(buyBtn);
   }

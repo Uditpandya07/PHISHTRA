@@ -151,7 +151,7 @@ function renderThreatsDetailSection(
   // ── Footer note ─────────────────────────────────────────────────────
   const footer = document.createElement('p');
   footer.className = 'threats-detail__footer';
-  footer.textContent = 'These threats were detected by PhishGuard\'s proactive scanner on the page you were viewing. The URLs shown are the actual unsafe links found.';
+  footer.textContent = 'These threats were detected by Phishtra\'s proactive scanner on the page you were viewing. The URLs shown are the actual unsafe links found.';
   section.appendChild(footer);
 
   // Insert at the top of the settings page (after the title)
@@ -293,7 +293,7 @@ async function init(): Promise<void> {
 }
 
 void init().catch((err) => {
-  console.error('[PhishGuard] Settings init error:', err);
+  console.error('[Phishtra] Settings init error:', err);
   appEl.innerHTML += '<p class="error">Failed to load settings. Please try again.</p>';
 });
 

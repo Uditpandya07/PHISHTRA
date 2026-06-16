@@ -324,7 +324,7 @@ async function renderRules(
   } catch (err) {
     statusEl.textContent = 'Failed to load user rules.';
     statusEl.className = 'user-rules-panel__status user-rules-panel__status--error';
-    console.error('[PhishGuard] Failed to load user rules:', err);
+    console.error('[Phishtra] Failed to load user rules:', err);
   }
 }
 
@@ -349,7 +349,7 @@ async function handleRemoveRule(
   } catch (err) {
     statusEl.textContent = `Failed to remove rule for ${rule.domain}.`;
     statusEl.className = 'user-rules-panel__status user-rules-panel__status--error';
-    console.error('[PhishGuard] Failed to remove user rule:', err);
+    console.error('[Phishtra] Failed to remove user rule:', err);
   }
 }
 
@@ -371,6 +371,6 @@ async function handleClearAll(
   } catch (err) {
     statusEl.textContent = 'Failed to clear user rules.';
     statusEl.className = 'user-rules-panel__status user-rules-panel__status--error';
-    console.error('[PhishGuard] Failed to clear user rules:', err);
+    console.error('[Phishtra] Failed to clear user rules:', err);
   }
 }

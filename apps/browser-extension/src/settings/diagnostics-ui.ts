@@ -69,7 +69,7 @@ export async function buildDiagnosticsPanel(): Promise<HTMLElement> {
       feedback.style.display = 'block';
       setTimeout(() => { feedback.style.display = 'none'; }, 3000);
     } catch (err) {
-      console.error('[PhishGuard Diagnostics] Export failed:', err);
+      console.error('[Phishtra Diagnostics] Export failed:', err);
       feedback.textContent = 'Failed to export diagnostics.';
       feedback.className = 'settings-section__error';
       feedback.style.display = 'block';
@@ -84,7 +84,7 @@ export async function buildDiagnosticsPanel(): Promise<HTMLElement> {
       feedback.style.display = 'block';
       setTimeout(() => { feedback.style.display = 'none'; }, 3000);
     } catch (err) {
-      console.error('[PhishGuard Diagnostics] Clear failed:', err);
+      console.error('[Phishtra Diagnostics] Clear failed:', err);
     }
   });
 

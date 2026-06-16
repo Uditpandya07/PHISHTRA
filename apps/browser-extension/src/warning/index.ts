@@ -259,7 +259,7 @@ function transitionTo(newState: WarningState): void {
   _state.state = newState;
 
   if (ScannerConfig_debugMode()) {
-    console.log(`[PhishGuard] State transition: ${oldState} -> ${newState}`);
+    console.log(`[Phishtra] State transition: ${oldState} -> ${newState}`);
   }
 
   // Announce state changes to screen readers
@@ -388,7 +388,7 @@ async function initialize(): Promise<void> {
     transitionTo(WarningState.WARNING_SHOWN);
     renderWarning(data);
   } catch (err) {
-    console.warn('[PhishGuard] Warning page initialization error:', err);
+    console.warn('[Phishtra] Warning page initialization error:', err);
     renderNoData('An error occurred while loading the warning page.');
   }
 }
@@ -802,12 +802,12 @@ function attachButtonHandlers(isSevere: boolean): void {
   
   btnAlwaysAllow.addEventListener('click', () => {
     handleAddUserRule('allow').catch((err: unknown) => {
-      console.warn('[PhishGuard] handleAddUserRule(allow) failed:', err);
+      console.warn('[Phishtra] handleAddUserRule(allow) failed:', err);
     });
   });
   btnAlwaysBlock.addEventListener('click', () => {
     handleAddUserRule('block').catch((err: unknown) => {
-      console.warn('[PhishGuard] handleAddUserRule(block) failed:', err);
+      console.warn('[Phishtra] handleAddUserRule(block) failed:', err);
     });
   });
 
@@ -841,7 +841,7 @@ function attachButtonHandlers(isSevere: boolean): void {
     // S8-T5: Continue button handler now requests a token first
     btnContinue.addEventListener('click', () => {
       handleRequestToken().catch((err: unknown) => {
-        console.warn('[PhishGuard] Token request failed:', err);
+        console.warn('[Phishtra] Token request failed:', err);
       });
     });
   } else {
@@ -849,7 +849,7 @@ function attachButtonHandlers(isSevere: boolean): void {
     const btnContinue = getButton('btn-continue');
     btnContinue.addEventListener('click', () => {
       handleContinue().catch((err: unknown) => {
-        console.warn('[PhishGuard] Continue handler failed:', err);
+        console.warn('[Phishtra] Continue handler failed:', err);
       });
     });
 
@@ -882,7 +882,7 @@ async function handleAddUserRule(action: 'allow' | 'block'): Promise<void> {
     const res = await chrome.runtime.sendMessage(req) as WarningAddUserRuleResponse;
 
     if (!res || !res.success) {
-      console.warn('[PhishGuard] Failed to add user rule:', res?.error);
+      console.warn('[Phishtra] Failed to add user rule:', res?.error);
       alert('Failed to add rule: ' + (res?.error || 'Unknown error'));
       reEnableButtons();
       return;
@@ -895,7 +895,7 @@ async function handleAddUserRule(action: 'allow' | 'block'): Promise<void> {
       handleGoBack();
     }
   } catch (err) {
-    console.error('[PhishGuard] Error adding user rule:', err);
+    console.error('[Phishtra] Error adding user rule:', err);
     reEnableButtons();
   }
 
@@ -1025,7 +1025,7 @@ async function handleRequestToken(): Promise<void> {
 
     if (!response || !response.tokenId || response.error) {
       // Token request failed — show error and re-enable the confirmation UI
-      console.warn('[PhishGuard] Token request failed:', response?.error ?? 'No token received');
+      console.warn('[Phishtra] Token request failed:', response?.error ?? 'No token received');
       showTokenRequestError(response?.error ?? 'Failed to obtain override token.');
       return;
     }
@@ -1036,7 +1036,7 @@ async function handleRequestToken(): Promise<void> {
     startTokenPhase();
 
   } catch (err) {
-    console.warn('[PhishGuard] Token request error:', err);
+    console.warn('[Phishtra] Token request error:', err);
     showTokenRequestError('Failed to communicate with the scanner. Please try again.');
   } finally {
     _tokenRequestInFlight = false;
@@ -1114,7 +1114,7 @@ function startTokenPhase(): void {
   btnConfirmOverride.addEventListener('click', () => {
     // Send the override with the token
     handleContinue().catch((err: unknown) => {
-      console.warn('[PhishGuard] Continue handler failed:', err);
+      console.warn('[Phishtra] Continue handler failed:', err);
     });
   });
 
@@ -1292,7 +1292,7 @@ function resetToConfirmationPhase(): void {
     btnContinue.parentNode?.replaceChild(newBtn, btnContinue);
     newBtn.addEventListener('click', () => {
       handleRequestToken().catch((err: unknown) => {
-        console.warn('[PhishGuard] Token request failed in retry:', err);
+        console.warn('[Phishtra] Token request failed in retry:', err);
       });
     });
 
@@ -1415,7 +1415,7 @@ function handleGoBack(): void {
     version: '1.0',
     tabId: _state.tabId,
   } satisfies WarningGoBackRequest).catch((err: unknown) => {
-    console.warn('[PhishGuard] Go-back message failed:', err);
+    console.warn('[Phishtra] Go-back message failed:', err);
   });
 }
 
@@ -1460,7 +1460,7 @@ async function handleContinue(): Promise<void> {
 
     if (!response || !response.success) {
       // Token validation failed — show error and reset
-      console.warn('[PhishGuard] Continue failed:', response?.error ?? 'Unknown error');
+      console.warn('[Phishtra] Continue failed:', response?.error ?? 'Unknown error');
 
       // If we were in token phase, show the error and reset
       if (_overrideTokenId) {
@@ -1476,7 +1476,7 @@ async function handleContinue(): Promise<void> {
     // No further action needed on the warning page
 
   } catch (err) {
-    console.warn('[PhishGuard] Continue message failed:', err);
+    console.warn('[Phishtra] Continue message failed:', err);
 
     // Try to re-enable UI so the user can retry
     if (_overrideTokenId) {
@@ -1675,13 +1675,13 @@ function bootWarningPage(): void {
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       initialize().catch((err) => {
-        console.warn('[PhishGuard] Warning page init failed:', err);
+        console.warn('[Phishtra] Warning page init failed:', err);
         renderNoData('An error occurred while loading the warning page.');
       });
     });
   } else {
     initialize().catch((err) => {
-      console.warn('[PhishGuard] Warning page init failed:', err);
+      console.warn('[Phishtra] Warning page init failed:', err);
       renderNoData('An error occurred while loading the warning page.');
     });
   }

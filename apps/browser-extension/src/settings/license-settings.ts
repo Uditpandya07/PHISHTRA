@@ -181,7 +181,7 @@ function renderLicenseActions(
     const buyBtn = btn('Buy License', 'license-action__btn license-action__btn--primary');
     buyBtn.setAttribute('aria-label', 'Purchase a Phishtra license. Opens pricing page in a new tab.');
     buyBtn.addEventListener('click', () => {
-      window.open('https://phishguard.dev/pricing', '_blank');
+      window.open('https://phishtra.dev/pricing', '_blank');
     });
     actions.appendChild(buyBtn);
   }

@@ -1,5 +1,5 @@
 /**
- * PhishGuard AI Onboarding Experience
+ * Phishtra Onboarding Experience
  * S10-T4: First-install onboarding / privacy screen
  */
 
@@ -56,7 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       await chrome.storage.local.set({ hasSeenOnboarding: true });
     } catch (err) {
-      console.warn('[PhishGuard] Failed to save onboarding state:', err);
+      console.warn('[Phishtra] Failed to save onboarding state:', err);
     }
     
     // Close the current tab
@@ -76,6 +76,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const linkPrivacy = document.getElementById('link-privacy');
   linkPrivacy?.addEventListener('click', (e) => {
     e.preventDefault();
-    alert('PhishGuard AI Privacy Policy:\n\nWe do not collect, transmit, or sell any of your browsing data. All analysis is performed entirely offline on your device.');
+    alert('Phishtra Privacy Policy:\n\nWe do not collect, transmit, or sell any of your browsing data. All analysis is performed entirely offline on your device.');
   });
 });

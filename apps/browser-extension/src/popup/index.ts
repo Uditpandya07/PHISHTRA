@@ -102,7 +102,7 @@ function renderLicensePopup(): void {
       buyBtn.textContent = 'Buy License';
       buyBtn.setAttribute('aria-label', 'Purchase a Phishtra license. Opens pricing page in a new tab.');
       buyBtn.addEventListener('click', () => {
-        window.open('https://phishguard.dev/pricing', '_blank');
+        window.open('https://phishtra.dev/pricing', '_blank');
       });
       appEl.appendChild(buyBtn);
     }
@@ -179,7 +179,7 @@ function renderLicensePopup(): void {
       },
       // onBuy: open pricing page
       () => {
-        window.open('https://phishguard.dev/pricing', '_blank');
+        window.open('https://phishtra.dev/pricing', '_blank');
       },
     );
   }
@@ -404,7 +404,7 @@ async function init(): Promise<void> {
 }
 
 init().catch((err) => {
-  console.error('[PhishGuard] Popup init error:', err);
+  console.error('[Phishtra] Popup init error:', err);
   appEl.innerHTML =
     '<p class="error">Failed to load popup. Please try again.</p>';
 });
