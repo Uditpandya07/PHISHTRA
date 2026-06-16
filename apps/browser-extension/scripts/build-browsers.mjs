@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Multi-Browser Build Script for PhishGuard AI Extension.
+ * Multi-Browser Build Script for Phishtra Extension.
  *
  * Builds the extension for Chrome, Edge, and Safari from the same source,
  * applying browser-specific manifest adjustments and outputting to
@@ -76,7 +76,7 @@ async function getManifest(browser) {
       // Edge uses Chrome-compatible manifest, but add Edge-specific metadata
       return {
         ...manifest,
-        name: 'PhishGuard AI — Edge',
+        name: 'Phishtra — Edge',
         // Edge supports the same MV3 format as Chrome
       };
 
@@ -281,7 +281,7 @@ async function buildForBrowser(browser) {
     entryPoints: [resolve(srcDir, 'content/index.ts')],
     outfile: resolve(distDir, 'content/index.js'),
     format: 'iife',
-    globalName: '__PhishGuardContent',
+    globalName: '__PhishtraContent',
     alias: {
       '@phishguard/browser-shared': resolve(EXTENSION_DIR, '../../packages/browser-shared/src'),
     },
@@ -362,9 +362,9 @@ async function buildForBrowser(browser) {
         'LicenseState',
         'phishguard_license_key', 'phishguard_trial_token',
         'phishguard_trial_start', 'phishguard_device_fingerprint',
-        '__PhishGuardContent',
+        '__PhishtraContent',
       ],
-      reservedStrings: ['phishguard', 'PhishGuard', 'LICENSING_SERVICE_URL_BUILD'],
+      reservedStrings: ['phishguard', 'Phishtra', 'LICENSING_SERVICE_URL_BUILD'],
       sourceMap: false,
       sourceMapMode: 'separate',
     };
@@ -428,7 +428,7 @@ async function buildForBrowser(browser) {
 
 async function packageBrowser(browser) {
   const distDir = getDistDir(browser);
-  const outputZip = resolve(EXTENSION_DIR, `phishguard-${browser}.zip`);
+  const outputZip = resolve(EXTENSION_DIR, `phishtra-${browser}.zip`);
 
   try {
     const { execSync } = await import('node:child_process');
@@ -456,7 +456,7 @@ async function packageBrowser(browser) {
 // ── Main ───────────────────────────────────────────────────────────────────
 
 async function main() {
-  console.log(`\n🔷 PhishGuard AI — Multi-Browser Build`);
+  console.log(`\n🔷 Phishtra — Multi-Browser Build`);
   console.log(`   Mode: ${isDev ? 'DEVELOPMENT' : 'PRODUCTION'}`);
   console.log(`   Obfuscation: ${skipObfuscation ? 'SKIPPED' : 'ENABLED'}`);
   console.log(`   Browsers: ${[
@@ -498,7 +498,7 @@ async function main() {
   for (const browser of browsers) {
     const distDir = getDistDir(browser);
     console.log(`   • ${browser}/ → ${distDir}`);
-    console.log(`   • Package → ${EXTENSION_DIR}\\phishguard-${browser}.zip`);
+    console.log(`   • Package → ${EXTENSION_DIR}\\phishtra-${browser}.zip`);
   }
   console.log('');
 }

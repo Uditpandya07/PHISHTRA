@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * WASM build script for the PhishGuard Browser Extension.
+ * WASM build script for the Phishtra Browser Extension.
  *
  * This script builds the WASM detection core (pg-ffi) with the `wasm` feature
  * flag and copies the output files (pg_core.js and pg_core_bg.wasm) into the

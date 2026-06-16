@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Cross-browser test runner for PhishGuard Extension (Sprint 5).
+ * Cross-browser test runner for Phishtra Extension (Sprint 5).
  *
  * Orchestrates the execution of cross-browser E2E tests and the full
  * regression test suite. This script is used by CI pipelines and local

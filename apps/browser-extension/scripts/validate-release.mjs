@@ -162,7 +162,7 @@ async function validateStoreCopy(manifest) {
 }
 
 async function main() {
-  console.log('\nPhishGuard Chrome Web Store release validation\n');
+  console.log('\nPhishtra Chrome Web Store release validation\n');
 
   const manifest = await validateManifest();
   await validateDistFiles();

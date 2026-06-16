@@ -1,5 +1,5 @@
 /**
- * esbuild configuration for PhishGuard Browser Extension.
+ * esbuild configuration for Phishtra Browser Extension.
  *
  * S7-T2: TypeScript build pipeline
  *
@@ -197,7 +197,7 @@ async function main() {
     entryPoints: [resolve(srcDir, 'content/index.ts')],
     outfile: resolve(distDir, 'content/index.js'),
     format: 'iife',
-    globalName: '__PhishGuardContent',
+    globalName: '__PhishtraContent',
     alias: {
       '@phishguard/browser-shared': resolve(__dirname, '../../packages/browser-shared/src'),
     },
@@ -206,7 +206,7 @@ async function main() {
   // ── Build or Watch ──────────────────────────────────────────────────
 
   if (isWatch) {
-    console.log('\n\u{1F50D} PhishGuard Extension \u2014 Watch mode\n');
+    console.log('\n\u{1F50D} Phishtra Extension \u2014 Watch mode\n');
 
     await Promise.all([
       mainCtx.watch(),
@@ -222,7 +222,7 @@ async function main() {
     // Keep process alive
     await new Promise(function () { /* never resolves */ });
   } else {
-    console.log('\n\u{1F4E6} PhishGuard Extension \u2014 ' + (isDev ? 'Development' : 'Production') + ' build\n');
+    console.log('\n\u{1F4E6} Phishtra Extension \u2014 ' + (isDev ? 'Development' : 'Production') + ' build\n');
 
     const results = await Promise.all([
       mainCtx.rebuild(),

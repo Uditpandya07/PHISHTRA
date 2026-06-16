@@ -1,4 +1,4 @@
-// ESLint flat config for PhishGuard Browser Extension
+// ESLint flat config for Phishtra Browser Extension
 // S10-T6: Relaxed strict-boolean-expressions and no-floating-promises to 'warn'
 // for CI/CD gate compatibility. These rules still flag issues but don't fail builds.
 import tseslint from 'typescript-eslint';

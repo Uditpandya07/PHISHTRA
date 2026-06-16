@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Obfuscation script for PhishGuard Browser Extension.
+ * Obfuscation script for Phishtra Browser Extension.
  *
  * Runs javascript-obfuscator on all built JS files in the dist/ directory.
  * Called as a post-build step after esbuild completes.
@@ -104,13 +104,13 @@ const OBFUSCATOR_OPTIONS = {
     'phishguard_trial_start',
     'phishguard_device_fingerprint',
     // Global names
-    '__PhishGuardContent',
+    '__PhishtraContent',
   ],
 
   // Reserved strings — protect string literals that must remain intact
   reservedStrings: [
     'phishguard',
-    'PhishGuard',
+    'Phishtra',
     'LICENSING_SERVICE_URL_BUILD',
   ],
 
@@ -191,7 +191,7 @@ async function obfuscateFile(filePath) {
  * Main entry point.
  */
 async function main() {
-  console.log('\n🔒 PhishGuard Extension — Obfuscation phase\n');
+  console.log('\n🔒 Phishtra Extension — Obfuscation phase\n');
 
   const startTime = Date.now();
 

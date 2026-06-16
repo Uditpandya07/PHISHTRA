@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Package script for PhishGuard Extension.
+ * Package script for Phishtra Extension.
  *
  * Zips the dist directory into an extension archive and prints the size.
  */
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const EXTENSION_DIR = resolve(__dirname, '..');
 const DIST_DIR = resolve(EXTENSION_DIR, 'dist');
-const OUTPUT_ZIP = resolve(EXTENSION_DIR, 'phishguard-extension.zip');
+const OUTPUT_ZIP = resolve(EXTENSION_DIR, 'phishtra-extension.zip');
 
 if (!existsSync(DIST_DIR)) {
   console.error('dist/ directory not found. Run npm run build:prod first.');
