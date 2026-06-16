@@ -200,7 +200,7 @@ class GenerateLicenseResponse(BaseModel):
     status: LicenseStatus
     message: str = "License key generated successfully"
     activation_instructions: str = (
-        "Use this key in the PhishGuard app to activate your 30-day license. "
+        "Use this key in the Phishtra app to activate your 30-day license. "
         "Go to Settings → Activate License → Enter Key. "
         "The 30-day trial starts when you first activate the key on a device."
     )
@@ -264,7 +264,7 @@ class HealthResponse(BaseModel):
     """Health-check response."""
 
     status: str = "healthy"
-    service: str = "phishguard-licensing"
+    service: str = "phishtra-licensing"
     version: str = "0.1.0"
 
 

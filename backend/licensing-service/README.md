@@ -1,6 +1,6 @@
-# PhishGuard Licensing Service
+# Phishtra Licensing Service
 
-Cloud-based licensing control portal for PhishGuard AI anti-phishing products.
+Cloud-based licensing control portal for Phishtra anti-phishing products.
 
 **Tech stack:** Python 3.13+, FastAPI, SQLAlchemy (async), PostgreSQL (asyncpg), Docker Compose.
 
@@ -108,7 +108,7 @@ GET /health
 Response 200:
 {
   "status": "healthy",
-  "service": "phishguard-licensing",
+  "service": "phishtra-licensing",
   "version": "0.1.0"
 }
 ```

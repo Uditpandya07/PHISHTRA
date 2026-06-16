@@ -1,4 +1,4 @@
-# PhishGuard Licensing Service — Local Development Docker Compose
+# Phishtra Licensing Service — Local Development Docker Compose
 # Usage: docker compose -f docker/docker-compose.dev.yml up --build
 #
 # This provides:

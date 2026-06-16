@@ -1,1 +1,1 @@
-# PhishGuard Licensing Service - src package
+# Phishtra Licensing Service - src package

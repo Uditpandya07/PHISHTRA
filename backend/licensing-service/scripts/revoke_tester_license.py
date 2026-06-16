@@ -25,7 +25,7 @@ except ImportError:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Revoke a tester's license key for PhishGuard AI",
+        description="Revoke a tester's license key for Phishtra",
     )
     parser.add_argument(
         "--api-url",

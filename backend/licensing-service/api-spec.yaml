@@ -1,10 +1,10 @@
 openapi: "3.1.0"
 
 info:
-  title: PhishGuard AI — Licensing Service API
+  title: Phishtra — Licensing Service API
   description: |
     License key generation, validation, device binding, regeneration, and
-    admin management for PhishGuard AI anti-phishing products.
+    admin management for Phishtra anti-phishing products.
 
     **Privacy:** This service handles only license metadata (license keys,
     hashed device fingerprints, activation timestamps, payment references).
@@ -16,13 +16,13 @@ info:
     on key generation and validation endpoints.
   version: "0.1.0"
   contact:
-    name: PhishGuard AI
-    url: https://phishguard.example.com
+    name: Phishtra
+    url: https://phishtra.example.com
 
 servers:
   - url: http://localhost:8080
     description: Local development
-  - url: https://api.licensing.phishguard.example.com
+  - url: https://api.licensing.phishtra.example.com
     description: Production
 
 paths:
@@ -464,13 +464,13 @@ components:
           default: healthy
         service:
           type: string
-          default: phishguard-licensing
+          default: phishtra-licensing
         version:
           type: string
           default: "0.1.0"
       example:
         status: healthy
-        service: phishguard-licensing
+        service: phishtra-licensing
         version: "0.1.0"
 
     LicenseResponse:

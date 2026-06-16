@@ -1,1 +1,1 @@
-# PhishGuard Licensing Service - services package
+# Phishtra Licensing Service - services package

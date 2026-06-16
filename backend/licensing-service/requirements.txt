@@ -1,4 +1,4 @@
-# PhishGuard Licensing Service - Python Dependencies
+# Phishtra Licensing Service - Python Dependencies
 # Tech stack: FastAPI (async) with PostgreSQL
 
 fastapi>=0.110.0

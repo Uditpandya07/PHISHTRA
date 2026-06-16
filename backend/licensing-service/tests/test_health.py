@@ -13,7 +13,7 @@ async def test_health_endpoint(client: AsyncClient) -> None:
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "healthy"
-    assert data["service"] == "phishguard-licensing"
+    assert data["service"] == "phishtra-licensing"
     assert data["version"] == "0.1.0"
 
 
@@ -23,7 +23,7 @@ async def test_health_cors_headers(client: AsyncClient) -> None:
     response = await client.options(
         "/health",
         headers={
-            "Origin": "http://phishguard.example.com",
+            "Origin": "http://phishtra.example.com",
             "Access-Control-Request-Method": "GET",
         },
     )

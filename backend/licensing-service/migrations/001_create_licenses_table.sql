@@ -1,6 +1,6 @@
 -- Migration 001: Create licenses table
 --
--- Defines the license data model for PhishGuard AI licensing service.
+-- Defines the license data model for Phishtra licensing service.
 -- This table stores product license metadata only — no scanned URLs,
 -- browsing history, or user messages ever reach this database.
 --

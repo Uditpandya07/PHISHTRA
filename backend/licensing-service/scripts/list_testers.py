@@ -39,7 +39,7 @@ def format_dt(dt_str: str | None) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="List all tester licenses from PhishGuard licensing service",
+        description="List all tester licenses from Phishtra licensing service",
     )
     parser.add_argument(
         "--api-url",

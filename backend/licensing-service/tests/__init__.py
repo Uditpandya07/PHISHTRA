@@ -1,1 +1,1 @@
-# PhishGuard Licensing Service - tests package
+# Phishtra Licensing Service - tests package

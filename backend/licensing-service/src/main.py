@@ -1,4 +1,4 @@
-"""FastAPI application entry point for the PhishGuard Licensing Service.
+"""FastAPI application entry point for the Phishtra Licensing Service.
 
 Privacy invariant:
   - This service processes ONLY license metadata (license keys, hashed device
@@ -63,10 +63,10 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
 # ── App ────────────────────────────────────────────────────────────────────
 
 app = FastAPI(
-    title="PhishGuard Licensing API",
+    title="Phishtra Licensing API",
     description=(
         "License key generation, validation, device binding, regeneration, "
-        "and admin management for PhishGuard AI anti-phishing products.\n\n"
+        "and admin management for Phishtra anti-phishing products.\n\n"
         "**Privacy:** This service handles only license metadata. "
         "No scanned URLs, browsing history, or user messages are ever processed."
     ),
@@ -74,8 +74,8 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
     contact={
-        "name": "PhishGuard AI",
-        "url": "https://phishguard.example.com",
+        "name": "Phishtra",
+        "url": "https://phishtra.example.com",
     },
     lifespan=lifespan,
 )
