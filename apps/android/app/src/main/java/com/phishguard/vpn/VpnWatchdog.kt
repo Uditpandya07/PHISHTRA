@@ -387,7 +387,7 @@ class VpnWatchdog private constructor(
      */
     private fun postSilentFailureNotification() {
         try {
-            val channelId = "phishguard_silent_failure"
+            val channelId = "Phishtra_silent_failure"
             val channelName = "VPN Silent Protection Failures"
 
             // Create notification channel (safe to call multiple times)
@@ -603,7 +603,7 @@ class VpnWatchdog private constructor(
      */
     private fun postWatchdogErrorNotification() {
         try {
-            val channelId = "phishguard_watchdog_error"
+            val channelId = "Phishtra_watchdog_error"
             val channelName = "VPN Watchdog Errors"
 
             // Create notification channel (safe to call multiple times)

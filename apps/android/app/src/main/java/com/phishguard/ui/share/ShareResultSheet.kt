@@ -1,5 +1,5 @@
 /**
- * Share result bottom sheet composable for PhishGuard Android.
+ * Share result bottom sheet composable for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 13: Share result screen (S13-T3)
  *

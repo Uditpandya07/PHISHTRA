@@ -1,10 +1,10 @@
 /**
- * PhishGuard Android Main Activity.
+ * Phishtra Android Main Activity.
  *
  * AGENT_ANDROID — Sprint 11: Android Gradle project scaffold
  * AGENT_ANDROID — Sprint 13: Scanner screen (S13-T1)
  *
- * Entry point for the PhishGuard Android app. Sets up Compose navigation
+ * Entry point for the Phishtra Android app. Sets up Compose navigation
  * and the main scanner screen.
  */
 package com.phishguard
@@ -103,10 +103,10 @@ class MainActivity : ComponentActivity() {
 
             val deepLinkRoute = _route.asStateFlow().collectAsState().value
             
-            android.util.Log.d("PhishGuardMainActivity", "Compose: deepLinkRoute=$deepLinkRoute")
+            android.util.Log.d("PhishtraMainActivity", "Compose: deepLinkRoute=$deepLinkRoute")
 
             PhishGuardTheme(darkTheme = true) {
-                android.util.Log.d("PhishGuardMainActivity", "Inside PhishGuardTheme")
+                android.util.Log.d("PhishtraMainActivity", "Inside PhishGuardTheme")
                 
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
@@ -179,12 +179,12 @@ class MainActivity : ComponentActivity() {
                             .padding(innerPadding),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        android.util.Log.d("PhishGuardMainActivity", "Rendering PhishGuardNavHost")
+                        android.util.Log.d("PhishtraMainActivity", "Rendering PhishGuardNavHost")
                         PhishGuardNavHost(navController = navController)
                         
                         // Handle deep link route if provided
                         LaunchedEffect(deepLinkRoute) {
-                            android.util.Log.d("PhishGuardMainActivity", "LaunchedEffect: navigating to $deepLinkRoute")
+                            android.util.Log.d("PhishtraMainActivity", "LaunchedEffect: navigating to $deepLinkRoute")
                             if (deepLinkRoute != null) {
                                 navController.navigate(deepLinkRoute)
                                 _route.value = null // Clear after navigation

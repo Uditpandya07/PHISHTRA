@@ -1,5 +1,5 @@
 /**
- * IP fragment reassembly for PhishGuard VPN service.
+ * IP fragment reassembly for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 2: Packet Fragmentation Handling (Task 2.1 — P5)
  *

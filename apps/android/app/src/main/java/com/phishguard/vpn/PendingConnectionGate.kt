@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Authoritative SYN-stage connection gate for PhishGuard VPN.
+ * Authoritative SYN-stage connection gate for Phishtra VPN.
  * Holds TCP SYN packets or DNS resolutions until a local cache verdict
  * or async lookup completes.
  */

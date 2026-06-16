@@ -1,5 +1,5 @@
 /**
- * Result/warning screen composable for PhishGuard Android.
+ * Result/warning screen composable for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 13: Result/warning screen (S13-T2)
  *

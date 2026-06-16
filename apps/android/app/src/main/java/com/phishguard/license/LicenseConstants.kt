@@ -1,5 +1,5 @@
 /**
- * License state constants for PhishGuard Android.
+ * License state constants for Phishtra Android.
  *
  * Mirrors `crates/pg-license/src/types.rs`.
  *
@@ -74,14 +74,14 @@ val LICENSING_SERVICE_URL = BuildConfig.LICENSING_SERVICE_URL
 
 /** Shared preferences keys for license data. */
 object LicensePrefsKeys {
-    const val LICENSE_KEY = "phishguard_license_key"
-    const val CACHED_STATE = "phishguard_cached_state"
-    const val CACHED_RESULT_JSON = "phishguard_cached_result_json"
-    const val CACHE_TIMESTAMP = "phishguard_cache_timestamp"
-    const val DEVICE_FINGERPRINT = "phishguard_device_fingerprint"
-    const val TRIAL_START_TIMESTAMP = "phishguard_trial_start_timestamp"
-    const val TRIAL_TOKEN = "phishguard_trial_token"
-    const val TRIAL_START_SIG = "phishguard_trial_start_sig"
-    const val TRIAL_HMAC_KEY = "phishguard_trial_hmac_key"
-    const val TRIAL_STARTED = "phishguard_trial_started"
+    const val LICENSE_KEY = "Phishtra_license_key"
+    const val CACHED_STATE = "Phishtra_cached_state"
+    const val CACHED_RESULT_JSON = "Phishtra_cached_result_json"
+    const val CACHE_TIMESTAMP = "Phishtra_cache_timestamp"
+    const val DEVICE_FINGERPRINT = "Phishtra_device_fingerprint"
+    const val TRIAL_START_TIMESTAMP = "Phishtra_trial_start_timestamp"
+    const val TRIAL_TOKEN = "Phishtra_trial_token"
+    const val TRIAL_START_SIG = "Phishtra_trial_start_sig"
+    const val TRIAL_HMAC_KEY = "Phishtra_trial_hmac_key"
+    const val TRIAL_STARTED = "Phishtra_trial_started"
 }

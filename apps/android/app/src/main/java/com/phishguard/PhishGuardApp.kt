@@ -1,5 +1,5 @@
 /**
- * PhishGuard Android Application class.
+ * Phishtra Android Application class.
  *
  * AGENT_ANDROID — Sprint 11: Android Gradle project scaffold
  * AGENT_ANDROID — Sprint 11: Room database setup
@@ -100,7 +100,7 @@ class PhishGuardApp : Application(), Configuration.Provider {
      *
      * AGENT_ANDROID — Sprint 8, Task 8.6.2 (P25): Core Security Justification
      *
-     * PhishGuard requires the QUERY_ALL_PACKAGES permission for the following
+     * Phishtra requires the QUERY_ALL_PACKAGES permission for the following
      * essential security functions that cannot be achieved without broad
      * package visibility:
      *
@@ -423,14 +423,14 @@ class PhishGuardApp : Application(), Configuration.Provider {
 
     companion object {
         /** Notification channel IDs. */
-        const val CHANNEL_WARNING = "phishguard_warning"
-        const val CHANNEL_DANGEROUS = "phishguard_dangerous"
-        const val CHANNEL_SCANNING = "phishguard_scanning"
-        const val CHANNEL_ACCESSIBILITY = "phishguard_accessibility"
-        const val CHANNEL_OVERLAY = "phishguard_overlay"
-        const val CHANNEL_MONITORING_STATUS = "phishguard_monitoring_status"
-        const val CHANNEL_BLOCKED_URL = "phishguard_blocked_url"
-        const val CHANNEL_CLIPBOARD = "phishguard_clipboard"
+        const val CHANNEL_WARNING = "Phishtra_warning"
+        const val CHANNEL_DANGEROUS = "Phishtra_dangerous"
+        const val CHANNEL_SCANNING = "Phishtra_scanning"
+        const val CHANNEL_ACCESSIBILITY = "Phishtra_accessibility"
+        const val CHANNEL_OVERLAY = "Phishtra_overlay"
+        const val CHANNEL_MONITORING_STATUS = "Phishtra_monitoring_status"
+        const val CHANNEL_BLOCKED_URL = "Phishtra_blocked_url"
+        const val CHANNEL_CLIPBOARD = "Phishtra_clipboard"
 
         /** Global application instance. */
         lateinit var instance: PhishGuardApp

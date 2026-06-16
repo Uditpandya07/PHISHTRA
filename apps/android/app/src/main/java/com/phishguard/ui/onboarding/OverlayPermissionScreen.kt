@@ -1,5 +1,5 @@
 /**
- * Overlay (SYSTEM_ALERT_WINDOW) permission onboarding screen composable for PhishGuard Android.
+ * Overlay (SYSTEM_ALERT_WINDOW) permission onboarding screen composable for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 15: Accessibility Service permission onboarding (S15-T5)
  *
@@ -342,7 +342,7 @@ private fun BadgeFeatureCard(
  * Open the system settings page for overlay (SYSTEM_ALERT_WINDOW) permission.
  *
  * On Android 8.0+ (API 26+), this opens the "Display over other apps" settings
- * page for the PhishGuard app.
+ * page for the Phishtra app.
  */
 private fun openOverlaySettings(context: Context) {
     val intent = if (true) {

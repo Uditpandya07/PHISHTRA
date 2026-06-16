@@ -54,7 +54,7 @@ class BlockThisSenderReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        private const val PREFS_NAME = "phishguard_blocked_senders"
+        private const val PREFS_NAME = "Phishtra_blocked_senders"
         private const val KEY_BLOCKED_SENDERS = "blocked_senders"
 
         /**

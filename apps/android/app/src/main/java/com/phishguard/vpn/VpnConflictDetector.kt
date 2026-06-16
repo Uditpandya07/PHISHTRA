@@ -1,5 +1,5 @@
 /**
- * VPN conflict detection and resolution for PhishGuard VPN service.
+ * VPN conflict detection and resolution for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T6)
  *
@@ -214,7 +214,7 @@ class VpnConflictDetector(
             return VpnConflictResult(
                 hasConflict = true,
                 conflictType = VpnConflictType.ALWAYS_ON_VPN,
-                description = "Your device has always-on VPN enabled. PhishGuard VPN cannot activate while another VPN is always-on. Please disable always-on VPN in system Settings."
+                description = "Your device has always-on VPN enabled. Phishtra VPN cannot activate while another VPN is always-on. Please disable always-on VPN in system Settings."
             )
         }
 
@@ -223,7 +223,7 @@ class VpnConflictDetector(
             return VpnConflictResult(
                 hasConflict = true,
                 conflictType = VpnConflictType.ANOTHER_VPN_ACTIVE,
-                description = "Another VPN app is currently active. PhishGuard VPN cannot run alongside another VPN."
+                description = "Another VPN app is currently active. Phishtra VPN cannot run alongside another VPN."
             )
         }
 
@@ -233,7 +233,7 @@ class VpnConflictDetector(
             return VpnConflictResult(
                 hasConflict = true,
                 conflictType = VpnConflictType.CORPORATE_VPN_INSTALLED,
-                description = "Corporate VPN detected ($corporateVpn). PhishGuard VPN may not work with your organization's VPN.",
+                description = "Corporate VPN detected ($corporateVpn). Phishtra VPN may not work with your organization's VPN.",
                 conflictingPackage = corporateVpn
             )
         }

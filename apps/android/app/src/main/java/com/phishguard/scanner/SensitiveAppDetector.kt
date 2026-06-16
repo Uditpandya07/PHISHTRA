@@ -113,7 +113,7 @@ class SensitiveAppDetector(
                 val isSensitive = isSensitiveApp(packageName)
                 val isRecommended = isRecommendedApp(packageName)
 
-                // Skip the PhishGuard app itself (infinite loop prevention)
+                // Skip the Phishtra app itself (infinite loop prevention)
                 if (packageName == context.packageName) continue
 
                 // Determine default monitoring state:

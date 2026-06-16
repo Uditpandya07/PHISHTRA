@@ -1,5 +1,5 @@
 /**
- * Privacy-First Onboarding Flow for PhishGuard Android in Jetpack Compose.
+ * Privacy-First Onboarding Flow for Phishtra Android in Jetpack Compose.
  *
  * AGENT_ANDROID — Sprint 8, Task 8.5.2 (P24): Play Store Policy Compliance
  * Modernized to Compose to deliver premium look and feel.

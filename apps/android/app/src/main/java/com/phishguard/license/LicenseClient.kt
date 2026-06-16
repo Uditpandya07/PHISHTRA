@@ -1,5 +1,5 @@
 /**
- * License client for PhishGuard Android.
+ * License client for Phishtra Android.
  *
  * S6_75-T5: Trial enforcement gate
  * S6_75-T6: Activation flow
@@ -30,7 +30,7 @@ import javax.crypto.spec.SecretKeySpec
 open class LicenseClient(private val context: Context) {
 
     private val prefs: SharedPreferences =
-        context.getSharedPreferences("phishguard_license", Context.MODE_PRIVATE)
+        context.getSharedPreferences("Phishtra_license", Context.MODE_PRIVATE)
 
     // ── Device Fingerprint ──────────────────────────────────────────────────
 

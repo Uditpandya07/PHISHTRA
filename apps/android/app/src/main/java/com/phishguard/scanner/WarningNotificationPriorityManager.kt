@@ -50,13 +50,13 @@ object WarningNotificationPriorityManager {
     // ── Notification Channel IDs ───────────────────────────────────────────────
 
     /** Channel for critical warnings (CRITICAL, HIGH risk). High priority, alerting. */
-    const val CHANNEL_CRITICAL_WARNINGS = "phishguard_critical_warnings"
+    const val CHANNEL_CRITICAL_WARNINGS = "Phishtra_critical_warnings"
 
     /** Channel for standard warnings (MEDIUM risk). Default priority, no vibration. */
-    const val CHANNEL_WARNINGS = "phishguard_warnings"
+    const val CHANNEL_WARNINGS = "Phishtra_warnings"
 
     /** Channel for informational notifications (LOW risk). Low priority, silent. */
-    const val CHANNEL_INFO = "phishguard_info"
+    const val CHANNEL_INFO = "Phishtra_info"
 
     // ── Channel Display Names ──────────────────────────────────────────────────
 

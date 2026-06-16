@@ -1,5 +1,5 @@
 /**
- * QR scan result overlay composable for PhishGuard Android.
+ * QR scan result overlay composable for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 13: QR scan result flow (S13-T4)
  *

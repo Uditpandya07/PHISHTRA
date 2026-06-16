@@ -1,5 +1,5 @@
 /**
- * Notification permission onboarding screen composable for PhishGuard Android.
+ * Notification permission onboarding screen composable for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 13: Notification permission onboarding (S13-T5)
  *
@@ -146,7 +146,7 @@ fun NotificationOnboardingScreen(
             HowItWorksCard(
                 icon = Icons.Default.Visibility,
                 title = "URL Detection",
-                description = "When a notification arrives, PhishGuard " +
+                description = "When a notification arrives, Phishtra " +
                         "checks if it contains any URLs."
             )
 

@@ -145,7 +145,7 @@ fun PreClickShieldContent() {
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "PhishGuard is verifying the destination locally.",
+                text = "Phishtra is verifying the destination locally.",
                 color = Color.White.copy(alpha = 0.82f),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center

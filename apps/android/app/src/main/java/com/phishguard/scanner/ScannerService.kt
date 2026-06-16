@@ -1,5 +1,5 @@
 /**
- * Scanner service for PhishGuard Android.
+ * Scanner service for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 11: ScannerService
  *

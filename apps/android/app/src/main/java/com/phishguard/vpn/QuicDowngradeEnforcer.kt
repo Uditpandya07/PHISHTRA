@@ -1,5 +1,5 @@
 /**
- * QUIC/HTTP3 downgrade enforcer for PhishGuard VPN service.
+ * QUIC/HTTP3 downgrade enforcer for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 7: Hard QUIC/HTTP3 Blocking Enforcement (Task 7.2 — P17)
  *

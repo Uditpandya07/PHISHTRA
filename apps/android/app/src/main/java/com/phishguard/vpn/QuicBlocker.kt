@@ -1,5 +1,5 @@
 /**
- * QUIC protocol blocker for PhishGuard VPN service.
+ * QUIC protocol blocker for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 1: Network Interception Core (Task 1.1 — P1)
  *

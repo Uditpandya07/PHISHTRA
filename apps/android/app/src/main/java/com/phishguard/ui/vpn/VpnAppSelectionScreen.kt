@@ -1,5 +1,5 @@
 /**
- * VPN app selection screen for PhishGuard.
+ * VPN app selection screen for Phishtra.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T5)
  *

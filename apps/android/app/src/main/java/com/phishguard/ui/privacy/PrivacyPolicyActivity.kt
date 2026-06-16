@@ -38,7 +38,7 @@ import android.view.View
 import android.view.ViewGroup
 
 /**
- * Activity that displays the PhishGuard privacy policy.
+ * Activity that displays the Phishtra privacy policy.
  *
  * The privacy policy is rendered from a local HTML string resource to ensure
  * it is always available offline and does not require any network access.
@@ -123,8 +123,8 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             
             <h2>Introduction</h2>
             <p>Phishtra is committed to protecting your privacy. This privacy policy 
-            explains how PhishGuard handles your data when you use our Android application. 
-            <strong>PhishGuard is designed with a privacy-first approach: all scanning and 
+            explains how Phishtra handles your data when you use our Android application. 
+            <strong>Phishtra is designed with a privacy-first approach: all scanning and 
             detection is performed 100% locally on your device. No data is sent to external 
             servers for processing.</strong></p>
             
@@ -164,7 +164,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             discarded. No screen content is stored, logged, or transmitted.</li>
             <li><strong>No keystrokes or passwords</strong> — We do not capture or 
             record keystrokes, passwords, or any user input.</li>
-            <li><strong>No analytics or telemetry</strong> — PhishGuard contains no 
+            <li><strong>No analytics or telemetry</strong> — Phishtra contains no 
             analytics SDK, crash reporting SDK, or telemetry of any kind.</li>
             <li><strong>No advertising identifiers</strong> — We do not collect or use 
             any advertising ID, device ID, or similar identifiers.</li>
@@ -175,7 +175,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             <h3>Accessibility Service</h3>
             <p><strong>Purpose:</strong> Phishtra uses the Accessibility Service solely 
             to detect and warn about phishing URLs displayed on your screen. When you open 
-            a messaging app, social media app, or browser, PhishGuard scans the visible 
+            a messaging app, social media app, or browser, Phishtra scans the visible 
             text for URL patterns.</p>
             <p><strong>Scope:</strong></p>
             <ul>
@@ -200,7 +200,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             <h3>Notification Listener Service</h3>
             <p><strong>Purpose:</strong> Phishtra uses the Notification Listener Service 
             to detect phishing URLs in notifications from messaging and social media apps. 
-            When a notification containing a URL is received, PhishGuard extracts the URL 
+            When a notification containing a URL is received, Phishtra extracts the URL 
             and scans it locally for phishing indicators.</p>
             <p><strong>Scope:</strong></p>
             <ul>

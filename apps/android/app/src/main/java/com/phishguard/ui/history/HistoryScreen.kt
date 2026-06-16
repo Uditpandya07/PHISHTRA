@@ -1,5 +1,5 @@
 /**
- * Scan history screen composable for PhishGuard Android.
+ * Scan history screen composable for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 13: History screen (S13-T6)
  *

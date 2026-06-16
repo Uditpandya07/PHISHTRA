@@ -411,7 +411,7 @@ private fun AppListContent(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "PhishGuard monitors screen content in selected apps to detect " +
+                        text = "Phishtra monitors screen content in selected apps to detect " +
                                 "phishing URLs. Only URLs are extracted — no messages or personal " +
                                 "data are read. Banking and password manager apps are automatically " +
                                 "excluded for your privacy.",

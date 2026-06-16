@@ -147,7 +147,7 @@ class BlockedUrlOverlayActivity : ComponentActivity() {
 
         // ── Task 4.1.1: Full-Screen Intent Constants ─────────────────────
         /** Notification channel ID for full-screen intent notifications. */
-        private const val FSI_CHANNEL_ID = "phishguard_overlay_fsi"
+        private const val FSI_CHANNEL_ID = "Phishtra_overlay_fsi"
 
         /** Notification channel name for full-screen intent. */
         private const val FSI_CHANNEL_NAME = "Overlay Full-Screen Alerts"

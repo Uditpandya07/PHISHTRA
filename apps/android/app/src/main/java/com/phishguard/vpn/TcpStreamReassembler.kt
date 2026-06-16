@@ -1,5 +1,5 @@
 /**
- * TCP stream reassembler for PhishGuard VPN service.
+ * TCP stream reassembler for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 2: TLS SNI Inspection & TCP Stream Reassembly (Task 2.2 — P4)
  *

@@ -1,5 +1,5 @@
 /**
- * Browser-specific configuration profiles for PhishGuard VPN service.
+ * Browser-specific configuration profiles for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 5, Task 5.1 (P8): Browser-Specific Handling
  *

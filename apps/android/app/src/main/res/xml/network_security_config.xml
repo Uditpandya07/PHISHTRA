@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Network security configuration for PhishGuard Android.
+  Network security configuration for Phishtra Android.
 
   The scanner is 100% offline — no network calls are made during scanning.
   Only the licensing service (optional) communicates with the backend.

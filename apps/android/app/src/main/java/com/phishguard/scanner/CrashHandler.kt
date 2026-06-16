@@ -1,5 +1,5 @@
 /**
- * Local crash capture for PhishGuard Android.
+ * Local crash capture for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 14: Crash/local diagnostics flow (S14-T5)
  *

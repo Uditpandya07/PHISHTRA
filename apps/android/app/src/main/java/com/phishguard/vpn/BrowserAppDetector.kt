@@ -1,5 +1,5 @@
 /**
- * Browser app detection for PhishGuard VPN split-tunneling.
+ * Browser app detection for Phishtra VPN split-tunneling.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T5)
  *

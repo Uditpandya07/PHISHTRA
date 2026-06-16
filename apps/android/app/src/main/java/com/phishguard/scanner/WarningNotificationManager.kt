@@ -99,7 +99,7 @@ class WarningNotificationManager(private val context: Context) {
         }
 
         // Create notification group for grouping by source app
-        val groupKey = sourcePackage ?: "phishguard_warnings"
+        val groupKey = sourcePackage ?: "Phishtra_warnings"
         val groupSummaryKey = "${groupKey}_summary"
 
         // P7 4.2.3: Build the notification WITHOUT a default content intent.
@@ -290,8 +290,8 @@ class WarningNotificationManager(private val context: Context) {
         private const val RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000L
 
         /** Notification channel IDs (mirrors PhishGuardApp constants for test access). */
-        const val CHANNEL_WARNING = "phishguard_warning"
-        const val CHANNEL_DANGEROUS = "phishguard_dangerous"
-        const val CHANNEL_SCANNING = "phishguard_scanning"
+        const val CHANNEL_WARNING = "Phishtra_warning"
+        const val CHANNEL_DANGEROUS = "Phishtra_dangerous"
+        const val CHANNEL_SCANNING = "Phishtra_scanning"
     }
 }

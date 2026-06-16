@@ -1,5 +1,5 @@
 /**
- * DNS packet parser for PhishGuard VPN service.
+ * DNS packet parser for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T1)
  * AGENT_ANDROID — Sprint 1: DNS Interception Hardening (Task 1.2 — P3)

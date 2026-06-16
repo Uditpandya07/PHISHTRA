@@ -1,5 +1,5 @@
 /**
- * Authoritative TCP/IP forwarding stack for PhishGuard VPN service.
+ * Authoritative TCP/IP forwarding stack for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 7: Authoritative VPN Forwarding Architecture (Task 7.1 — P16)
  *
@@ -222,7 +222,7 @@ sealed class ForwardResult {
 }
 
 /**
- * Authoritative TCP/IP forwarding stack for the PhishGuard VPN service.
+ * Authoritative TCP/IP forwarding stack for the Phishtra VPN service.
  *
  * This class implements the complete forwarding pipeline with NO mixing
  * of inspection and forwarding logic. It is responsible ONLY for:

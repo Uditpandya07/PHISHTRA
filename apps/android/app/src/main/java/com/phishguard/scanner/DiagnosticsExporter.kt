@@ -1,5 +1,5 @@
 /**
- * User-initiated diagnostics export for PhishGuard Android.
+ * User-initiated diagnostics export for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 14: Crash/local diagnostics flow (S14-T5)
  *
@@ -51,7 +51,7 @@ class DiagnosticsExporter(private val context: Context) {
 
     companion object {
         private const val EXPORT_DIR_NAME = "diagnostics_exports"
-        private const val EXPORT_FILE_PREFIX = "phishguard_diagnostics_"
+        private const val EXPORT_FILE_PREFIX = "Phishtra_diagnostics_"
         private const val EXPORT_FILE_SUFFIX = ".json"
         private const val MAX_ERROR_LOG_ENTRIES = 100
     }
@@ -201,7 +201,7 @@ class DiagnosticsExporter(private val context: Context) {
             // ── Storage Usage ─────────────────────────────────────────────────────
             val storage = JSONObject()
             try {
-                val dbFile = context.getDatabasePath("phishguard.db")
+                val dbFile = context.getDatabasePath("Phishtra.db")
                 if (dbFile.exists()) {
                     storage.put("database_size_bytes", dbFile.length())
                 }

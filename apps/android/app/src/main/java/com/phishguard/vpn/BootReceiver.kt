@@ -283,6 +283,6 @@ class BootReceiver : BroadcastReceiver() {
      * Get the shared preferences for boot recovery.
      */
     private fun getPreferences(context: Context): SharedPreferences {
-        return context.getSharedPreferences("phishguard_boot_recovery", Context.MODE_PRIVATE)
+        return context.getSharedPreferences("Phishtra_boot_recovery", Context.MODE_PRIVATE)
     }
 }

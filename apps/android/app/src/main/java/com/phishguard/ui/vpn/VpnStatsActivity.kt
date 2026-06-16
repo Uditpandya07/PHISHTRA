@@ -1,5 +1,5 @@
 /**
- * VPN statistics activity for PhishGuard.
+ * VPN statistics activity for Phishtra.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T7)
  *

@@ -1,5 +1,5 @@
 /**
- * TLS SNI (Server Name Indication) parser for PhishGuard VPN service.
+ * TLS SNI (Server Name Indication) parser for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T1)
  * AGENT_ANDROID — Sprint 2: TLS SNI Inspection & TCP Stream Reassembly (Task 2.2 — P4)

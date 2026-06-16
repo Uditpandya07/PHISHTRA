@@ -1,5 +1,5 @@
 /**
- * PhishGuard VPN service for URL interception and blocking.
+ * Phishtra VPN service for URL interception and blocking.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T1)
  * AGENT_ANDROID — Sprint 18: Singleton synchronization & VpnStatusManager integration
@@ -773,7 +773,7 @@ class PhishGuardVpnService : VpnService() {
             val riskLevel = decision?.riskLevel ?: "Blocked"
             val riskScore = decision?.riskScore ?: 0.95
             val explanationSummary = decision?.explanationSummary
-                ?: "This domain was blocked by PhishGuard VPN to protect against phishing attacks."
+                ?: "This domain was blocked by Phishtra VPN to protect against phishing attacks."
             val scanResultJson = decision?.scanResultJson ?: ""
 
             // ── Task 4.1.4: Browser-Specific Overlay Strategies ──────────────
@@ -790,7 +790,7 @@ class PhishGuardVpnService : VpnService() {
                 putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_DOMAIN, domain)
                 putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_RISK_LEVEL, riskLevel)
                 putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_EXPLANATION_SUMMARY, explanationSummary)
-                putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_SOURCE_APP, "PhishGuard VPN")
+                putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_SOURCE_APP, "Phishtra VPN")
                 putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_SCAN_RESULT_JSON, scanResultJson)
 
                 // Legacy extras for backward compatibility
@@ -800,7 +800,7 @@ class PhishGuardVpnService : VpnService() {
 
                 // Use FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_MULTIPLE_TASK to
                 // launch the overlay in its own task stack so it appears on top
-                // of the browser (not inside the PhishGuard app).
+                // of the browser (not inside the Phishtra app).
                 // FLAG_ACTIVITY_NO_USER_ACTION prevents the browser from being
                 // interrupted by activity lifecycle callbacks.
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -879,7 +879,7 @@ class PhishGuardVpnService : VpnService() {
         explanationSummary: String
     ) {
         try {
-            val channelId = "phishguard_overlay_fallback_vpn"
+            val channelId = "Phishtra_overlay_fallback_vpn"
             val channelName = "VPN Overlay Fallback Warnings"
 
             // Create notification channel (safe to call multiple times)
@@ -904,7 +904,7 @@ class PhishGuardVpnService : VpnService() {
                 putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_DOMAIN, domain)
                 putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_RISK_LEVEL, riskLevel)
                 putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_EXPLANATION_SUMMARY, explanationSummary)
-                putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_SOURCE_APP, "PhishGuard VPN")
+                putExtra(com.phishguard.scanner.NotificationTapInterceptor.EXTRA_SOURCE_APP, "Phishtra VPN")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
 
@@ -919,11 +919,11 @@ class PhishGuardVpnService : VpnService() {
             val notification = androidx.core.app.NotificationCompat.Builder(this, channelId)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
                 .setContentTitle("⚠️ Phishing URL Blocked")
-                .setContentText("PhishGuard blocked a dangerous URL: $domain")
+                .setContentText("Phishtra blocked a dangerous URL: $domain")
                 .setStyle(
                     androidx.core.app.NotificationCompat.BigTextStyle()
                         .bigText(
-                            "PhishGuard blocked a dangerous URL:\n\n" +
+                            "Phishtra blocked a dangerous URL:\n\n" +
                             "Domain: $domain\n" +
                             "Risk Level: $riskLevel\n\n" +
                             "Explanation: $explanationSummary\n\n" +

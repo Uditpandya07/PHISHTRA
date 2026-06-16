@@ -1,5 +1,5 @@
 /**
- * DoH (DNS-over-HTTPS) endpoint blocker for PhishGuard VPN service.
+ * DoH (DNS-over-HTTPS) endpoint blocker for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 7, Task 7.3 (P18): DNS-over-HTTPS Bypass Prevention
  *

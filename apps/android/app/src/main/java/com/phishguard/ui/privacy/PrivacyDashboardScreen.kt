@@ -8,7 +8,7 @@
  * - How many URLs were scanned today
  * - How many threats were found
  * - Privacy guarantees (in-memory only, URL-only extraction, etc.)
- * - "What PhishGuard sees on your screen" explanation
+ * - "What Phishtra sees on your screen" explanation
  *
  * # Privacy
  *
@@ -218,7 +218,7 @@ fun PrivacyDashboardScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // ── What PhishGuard Sees Card ──────────────────────────────────────
+            // ── What Phishtra Sees Card ──────────────────────────────────────
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -227,14 +227,14 @@ fun PrivacyDashboardScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "What PhishGuard Sees on Your Screen",
+                        text = "What Phishtra Sees on Your Screen",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
-                        text = "PhishGuard's screen monitoring is designed with your privacy as the top priority. Here's exactly what happens:",
+                        text = "Phishtra's screen monitoring is designed with your privacy as the top priority. Here's exactly what happens:",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -244,7 +244,7 @@ fun PrivacyDashboardScreen(
                     PrivacyStep(
                         number = "1",
                         title = "Text is scanned for URL patterns",
-                        description = "When you open a monitored app, PhishGuard reads the visible text on your screen and looks for web addresses (URLs). Only text that matches a URL pattern is kept — everything else is immediately discarded."
+                        description = "When you open a monitored app, Phishtra reads the visible text on your screen and looks for web addresses (URLs). Only text that matches a URL pattern is kept — everything else is immediately discarded."
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -260,7 +260,7 @@ fun PrivacyDashboardScreen(
                     PrivacyStep(
                         number = "3",
                         title = "Non-URL text is discarded",
-                        description = "Any text that is not a URL is immediately discarded from memory. PhishGuard never stores, logs, or transmits your messages, passwords, or personal information."
+                        description = "Any text that is not a URL is immediately discarded from memory. Phishtra never stores, logs, or transmits your messages, passwords, or personal information."
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -443,7 +443,7 @@ private fun PrivacyGuaranteeItem(
 }
 
 /**
- * A step in the "What PhishGuard Sees" explanation.
+ * A step in the "What Phishtra Sees" explanation.
  */
 @Composable
 private fun PrivacyStep(

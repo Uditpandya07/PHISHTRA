@@ -82,7 +82,7 @@ class VpnStatusManager(
         const val ACTION_STOP_VPN = "com.phishguard.action.STOP_VPN"
         const val ACTION_VIEW_STATS = "com.phishguard.action.VIEW_STATS"
         const val ACTION_VIEW_SETTINGS = "com.phishguard.action.VIEW_SETTINGS"
-        const val CHANNEL_ID_ALERTS = "phishguard_alerts"
+        const val CHANNEL_ID_ALERTS = "Phishtra_alerts"
         const val NOTIFICATION_ID_BLOCKING_ALERT = 2001
 
         /** S18-T8: Proactive Badge Controls */
@@ -329,7 +329,7 @@ class VpnStatusManager(
             "Security Alerts",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Shows PhishGuard security warnings"
+            description = "Shows Phishtra security warnings"
             setBypassDnd(true)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }

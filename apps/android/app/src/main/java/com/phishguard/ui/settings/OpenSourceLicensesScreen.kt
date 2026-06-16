@@ -63,7 +63,7 @@ fun OpenSourceLicensesScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "PhishGuard is built using open-source software. We are incredibly grateful to the developers and communities who created these projects.",
+                text = "Phishtra is built using open-source software. We are incredibly grateful to the developers and communities who created these projects.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 8.dp)

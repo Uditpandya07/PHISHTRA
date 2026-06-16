@@ -278,6 +278,6 @@ class ScreenMonitorAccessibilityService : AccessibilityService() {
     }
 
     companion object {
-        private const val TAG = "PhishGuardAccessibility"
+        private const val TAG = "PhishtraAccessibility"
     }
 }

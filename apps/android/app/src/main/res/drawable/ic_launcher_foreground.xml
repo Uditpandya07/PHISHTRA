@@ -4,7 +4,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Shield icon representing PhishGuard -->
+    <!-- Shield icon representing Phishtra -->
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M54,24L24,36v16c0,16.6 8.9,32.1 30,40c21.1,-7.9 30,-23.4 30,-40V36L54,24z

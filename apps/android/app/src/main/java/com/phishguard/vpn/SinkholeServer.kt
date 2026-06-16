@@ -1,10 +1,10 @@
 /**
- * Local HTTP sinkhole server for PhishGuard VPN service.
+ * Local HTTP sinkhole server for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 1, Task 1.3: DNS Sinkholing Implementation (P13)
  *
  * Implements a lightweight local HTTP server that serves a branded
- * "Blocked by PhishGuard" page when a browser connects to a sinkholed
+ * "Blocked by Phishtra" page when a browser connects to a sinkholed
  * domain (resolved to 0.0.0.0 or the configured sinkhole IP).
  *
  * The server listens on the configured sinkhole IP address (default: 0.0.0.0)
@@ -31,7 +31,7 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 
 /**
- * Local HTTP sinkhole server that serves a "Blocked by PhishGuard" page.
+ * Local HTTP sinkhole server that serves a "Blocked by Phishtra" page.
  *
  * When a domain is blocked via DNS sinkhole (resolved to 0.0.0.0 or the
  * configured sinkhole IP), the browser's subsequent HTTP connection to
@@ -72,7 +72,7 @@ class SinkholeServer(
     /**
      * The HTML page served for all blocked domains.
      * This is a branded blocking page that informs the user that the
-     * domain has been blocked by PhishGuard to protect against phishing.
+     * domain has been blocked by Phishtra to protect against phishing.
      */
     private val blockingPageHtml: String = buildBlockingPageHtml()
 
@@ -86,7 +86,7 @@ class SinkholeServer(
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Blocked by PhishGuard</title>
+    <title>Blocked by Phishtra</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -145,10 +145,10 @@ class SinkholeServer(
 <body>
     <div class="container">
         <div class="shield">&#x26A0;</div>
-        <h1>Blocked by PhishGuard</h1>
+        <h1>Blocked by Phishtra</h1>
         <p>This domain has been blocked because it was identified as a potential phishing threat.</p>
-        <p>PhishGuard has prevented this page from loading to protect your personal information.</p>
-        <div class="brand">Protected by <strong>PhishGuard</strong></div>
+        <p>Phishtra has prevented this page from loading to protect your personal information.</p>
+        <div class="brand">Protected by <strong>Phishtra</strong></div>
     </div>
 </body>
 </html>
@@ -169,7 +169,7 @@ class SinkholeServer(
             append("Content-Type: text/html; charset=utf-8\r\n")
             append("Content-Length: ${bodyBytes.size}\r\n")
             append("Connection: close\r\n")
-            append("X-Blocked-By: PhishGuard\r\n")
+            append("X-Blocked-By: Phishtra\r\n")
             append("Cache-Control: no-store, no-cache, must-revalidate, max-age=0\r\n")
             append("Pragma: no-cache\r\n")
             append("\r\n")

@@ -345,7 +345,7 @@ class VpnLifecycleManager private constructor(
      */
     private fun showRevocationNotification() {
         try {
-            val channelId = "phishguard_vpn_revocation"
+            val channelId = "Phishtra_vpn_revocation"
             val channelName = "VPN Revocation"
 
             if (Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -625,7 +625,7 @@ class VpnLifecycleManager private constructor(
      */
     private fun showVpnConflictNotification() {
         try {
-            val channelId = "phishguard_vpn_conflict"
+            val channelId = "Phishtra_vpn_conflict"
             val channelName = "VPN Conflict"
 
             if (Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -808,7 +808,7 @@ class VpnLifecycleManager private constructor(
      */
     private fun showSilentFailureNotification() {
         try {
-            val channelId = "phishguard_silent_failure"
+            val channelId = "Phishtra_silent_failure"
             val channelName = "Silent Protection Failure"
 
             if (Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {

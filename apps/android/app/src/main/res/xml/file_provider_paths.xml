@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  FileProvider paths for PhishGuard diagnostics export (S14-T5).
+  FileProvider paths for Phishtra diagnostics export (S14-T5).
 
   This file defines the paths that the FileProvider can share.
   Only the diagnostics_exports/ directory under filesDir is exposed.

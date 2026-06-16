@@ -1,5 +1,5 @@
 /**
- * PhishGuard Android Compose Theme.
+ * Phishtra Android Compose Theme.
  *
  * AGENT_ANDROID — Sprint 11: Android Gradle project scaffold
  * AGENT_ANDROID — Sprint 13: Accessibility and large-text support (S13-T8)
@@ -130,9 +130,9 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 /**
- * PhishGuard Material3 theme.
+ * Phishtra Material3 theme.
  *
- * Dynamic colour is intentionally disabled so the curated PhishGuard blue
+ * Dynamic colour is intentionally disabled so the curated Phishtra blue
  * brand palette is always shown regardless of the user's wallpaper.
  * A security app with random wallpaper-derived colours looks unreliable.
  */

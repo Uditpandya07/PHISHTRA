@@ -1,5 +1,5 @@
 /**
- * Accessibility Service permission onboarding screen composable for PhishGuard Android.
+ * Accessibility Service permission onboarding screen composable for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 15: Accessibility Service permission onboarding (S15-T5)
  *
@@ -347,7 +347,7 @@ fun AccessibilityOnboardingScreen(
                 // ── Permission not granted — show enable button ────────────────
                 Button(
                     onClick = {
-                        // Open system Accessibility settings for PhishGuard
+                        // Open system Accessibility settings for Phishtra
                         val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                         context.startActivity(intent)
                     },

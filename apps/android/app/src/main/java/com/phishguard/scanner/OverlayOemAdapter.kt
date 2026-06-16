@@ -195,14 +195,14 @@ class OverlayOemAdapter private constructor(
         return when (oemType) {
             OemType.XIAOMI ->
                 "On Xiaomi MIUI devices:\n" +
-                "1. Go to Settings > Apps > Manage apps > PhishGuard\n" +
+                "1. Go to Settings > Apps > Manage apps > Phishtra\n" +
                 "2. Tap 'Other permissions' or 'Permission settings'\n" +
                 "3. Enable 'Display pop-up windows' or 'Floating window'\n" +
                 "4. Also enable 'Display over other apps' in Settings > Apps > Special access\n\n" +
                 "This allows Phishtra to show warning overlays."
             OemType.VIVO ->
                 "On Vivo Funtouch OS devices:\n" +
-                "1. Go to Settings > Apps > App management > PhishGuard\n" +
+                "1. Go to Settings > Apps > App management > Phishtra\n" +
                 "2. Tap 'Permissions'\n" +
                 "3. Enable 'Display over other apps'\n" +
                 "4. Also go to Settings > More settings > Floating window\n" +
@@ -210,7 +210,7 @@ class OverlayOemAdapter private constructor(
                 "This allows Phishtra to show warning overlays."
             OemType.OPPO ->
                 "On Oppo ColorOS devices:\n" +
-                "1. Go to Settings > Apps > App management > PhishGuard\n" +
+                "1. Go to Settings > Apps > App management > Phishtra\n" +
                 "2. Tap 'Permissions'\n" +
                 "3. Enable 'Display over other apps'\n" +
                 "4. Also go to Settings > Apps > Special access > Display over other apps\n" +
@@ -218,7 +218,7 @@ class OverlayOemAdapter private constructor(
                 "This allows Phishtra to show warning overlays."
             OemType.HUAWEI ->
                 "On Huawei EMUI devices:\n" +
-                "1. Go to Settings > Apps > Apps > PhishGuard\n" +
+                "1. Go to Settings > Apps > Apps > Phishtra\n" +
                 "2. Tap 'Permissions'\n" +
                 "3. Enable 'Display over other apps'\n" +
                 "4. Also go to Settings > Apps > Special access > Display over other apps\n" +

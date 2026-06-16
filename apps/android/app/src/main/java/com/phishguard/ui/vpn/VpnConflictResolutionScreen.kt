@@ -1,5 +1,5 @@
 /**
- * VPN conflict resolution screen for PhishGuard.
+ * VPN conflict resolution screen for Phishtra.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T6)
  *

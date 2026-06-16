@@ -51,7 +51,7 @@ class OverlayCoordinator(
         try {
             Log.d(TAG, "Processing screen content for $packageName")
             if (packageName == context.packageName) {
-                Log.d(TAG, "Ignoring screen content for PhishGuard app itself")
+                Log.d(TAG, "Ignoring screen content for Phishtra app itself")
                 dispatchWorker.dispatch(emptyList(), emptyList(), force = true)
                 return
             }

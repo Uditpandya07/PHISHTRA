@@ -145,7 +145,7 @@ class OemCompatibility private constructor(
     fun getBatteryOptimizationSettingsIntent(): Intent? {
         return when (oemType) {
             OemType.XIAOMI -> {
-                // Xiaomi MIUI: Settings > Apps > Manage apps > PhishGuard > Battery saver
+                // Xiaomi MIUI: Settings > Apps > Manage apps > Phishtra > Battery saver
                 try {
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                         data = android.net.Uri.parse("package:${context.packageName}")
@@ -166,7 +166,7 @@ class OemCompatibility private constructor(
                 }
             }
             OemType.HUAWEI -> {
-                // Huawei EMUI: Settings > Apps > Apps > PhishGuard > Battery
+                // Huawei EMUI: Settings > Apps > Apps > Phishtra > Battery
                 try {
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                         data = android.net.Uri.parse("package:${context.packageName}")
@@ -251,26 +251,26 @@ class OemCompatibility private constructor(
                 "On Vivo Funtouch OS devices:\n" +
                 "1. Go to Settings > Battery > App battery management\n" +
                 "2. Find Phishtra and select 'No restrictions'\n" +
-                "3. Also go to Settings > More settings > Apps > PhishGuard\n" +
+                "3. Also go to Settings > More settings > Apps > Phishtra\n" +
                 "4. Enable 'Background running' and 'Auto-start'\n\n" +
                 "This prevents Funtouch OS from killing the VPN service."
             OemType.OPPO ->
                 "On Oppo ColorOS devices:\n" +
                 "1. Go to Settings > Battery > App battery management\n" +
                 "2. Find Phishtra and select 'No restrictions'\n" +
-                "3. Also go to Settings > Apps > App management > PhishGuard\n" +
+                "3. Also go to Settings > Apps > App management > Phishtra\n" +
                 "4. Enable 'Background running' and 'Auto-start'\n\n" +
                 "This prevents ColorOS from killing the VPN service."
             OemType.ONEPLUS ->
                 "On OnePlus OxygenOS devices:\n" +
                 "1. Go to Settings > Battery > Battery optimization\n" +
                 "2. Find Phishtra and select 'Don't optimize'\n" +
-                "3. Also go to Settings > Apps > App management > PhishGuard\n" +
+                "3. Also go to Settings > Apps > App management > Phishtra\n" +
                 "4. Enable 'Background running'\n\n" +
                 "This prevents OxygenOS from optimizing the VPN service."
             OemType.NOTHING ->
                 "On Nothing OS devices:\n" +
-                "1. Go to Settings > Apps > App management > PhishGuard\n" +
+                "1. Go to Settings > Apps > App management > Phishtra\n" +
                 "2. Tap 'Battery' and select 'Unrestricted'\n" +
                 "3. Enable 'Background running'\n\n" +
                 "This prevents Nothing OS from restricting the VPN service."
@@ -307,7 +307,7 @@ class OemCompatibility private constructor(
     fun getAutoStartSettingsIntent(): Intent? {
         return when (oemType) {
             OemType.XIAOMI -> {
-                // Xiaomi MIUI: Settings > Apps > Manage apps > PhishGuard > Auto-start
+                // Xiaomi MIUI: Settings > Apps > Manage apps > Phishtra > Auto-start
                 try {
                     Intent("miui.intent.action.OP_AUTO_START").apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -329,7 +329,7 @@ class OemCompatibility private constructor(
                 }
             }
             OemType.OPPO -> {
-                // Oppo: Settings > Apps > App management > PhishGuard > Auto-start
+                // Oppo: Settings > Apps > App management > Phishtra > Auto-start
                 try {
                     val intent = Intent()
                     intent.setClassName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")

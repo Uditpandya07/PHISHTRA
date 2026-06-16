@@ -1,5 +1,5 @@
 /**
- * TCP connection tracker for PhishGuard VPN service.
+ * TCP connection tracker for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 3: TCP Socket Termination & Connection Abort (Task 3.2 — P12)
  *

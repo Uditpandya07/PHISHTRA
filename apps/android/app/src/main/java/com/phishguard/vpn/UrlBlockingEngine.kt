@@ -1,5 +1,5 @@
 /**
- * URL blocking engine for PhishGuard VPN service.
+ * URL blocking engine for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T2)
  * AGENT_ANDROID — Sprint 19: Real-time scanner integration for pre-load blocking

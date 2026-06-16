@@ -1,5 +1,5 @@
 /**
- * Split-tunneling manager for PhishGuard VPN service.
+ * Split-tunneling manager for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T5)
  *

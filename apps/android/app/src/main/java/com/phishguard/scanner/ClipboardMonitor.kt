@@ -1,5 +1,5 @@
 /**
- * Clipboard URL monitor for PhishGuard Android.
+ * Clipboard URL monitor for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 16: Clipboard URL monitoring (S16-T6)
  *
@@ -64,7 +64,7 @@ class ClipboardMonitor(
         private const val TAG = "ClipboardMonitor"
 
         /** Notification channel ID for clipboard warnings. */
-        const val CHANNEL_CLIPBOARD = "phishguard_clipboard"
+        const val CHANNEL_CLIPBOARD = "Phishtra_clipboard"
 
         /** Notification ID base for clipboard warnings. */
         private const val NOTIFICATION_ID_BASE = 8000

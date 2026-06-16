@@ -1,5 +1,5 @@
 /**
- * TCP/UDP socket forwarder for PhishGuard VPN service.
+ * TCP/UDP socket forwarder for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 3: VPN Pass-Through & True Forwarding Architecture (Task 3.1 — P2)
  *
@@ -166,7 +166,7 @@ private data class UdpSessionKey(
 }
 
 /**
- * TCP/UDP socket forwarder for the PhishGuard VPN service.
+ * TCP/UDP socket forwarder for the Phishtra VPN service.
  *
  * Opens real sockets to destination servers, forwards traffic bidirectionally,
  * and reconstructs IP/TCP response packets with correct sequence/acknowledgment

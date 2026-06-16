@@ -1,5 +1,5 @@
 /**
- * SNI-based DoH detection and filtering for PhishGuard VPN service.
+ * SNI-based DoH detection and filtering for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 7, Task 7.3 (P18): DNS-over-HTTPS Bypass Prevention
  *

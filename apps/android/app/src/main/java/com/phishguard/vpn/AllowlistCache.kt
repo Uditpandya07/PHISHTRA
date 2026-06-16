@@ -1,5 +1,5 @@
 /**
- * In-memory allowlist cache for PhishGuard VPN service.
+ * In-memory allowlist cache for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T2)
  *

@@ -1,5 +1,5 @@
 /**
- * Allowlist/blocklist management screen composable for PhishGuard Android.
+ * Allowlist/blocklist management screen composable for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 13: Allowlist/blocklist UI (S13-T7)
  *

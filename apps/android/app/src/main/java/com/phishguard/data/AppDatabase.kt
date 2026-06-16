@@ -1,5 +1,5 @@
 /**
- * Room database for PhishGuard Android.
+ * Room database for Phishtra Android.
  *
  * AGENT_ANDROID — Sprint 11: Room database setup
  *
@@ -34,7 +34,7 @@ import com.phishguard.data.entity.SettingsEntity
 import com.phishguard.data.entity.ThreatHistoryEntity
 
 /**
- * PhishGuard Room database.
+ * Phishtra Room database.
  *
  * Singleton pattern: use `AppDatabase.create(context)` to get the instance.
  * Database access should be done through the DAOs on background coroutines.
@@ -61,7 +61,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun threatHistoryDao(): ThreatHistoryDao
 
     companion object {
-        private const val DATABASE_NAME = "phishguard.db"
+        private const val DATABASE_NAME = "Phishtra.db"
 
         @Volatile
         private var INSTANCE: AppDatabase? = null

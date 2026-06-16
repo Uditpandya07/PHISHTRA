@@ -159,7 +159,7 @@ class BlockedUrlOverlayViewModel(
 
         // ── Task 4.1.5: Fallback Notification Constants ──────────────────
         /** Notification channel ID for overlay fallback notifications. */
-        private const val FALLBACK_CHANNEL_ID = "phishguard_overlay_fallback"
+        private const val FALLBACK_CHANNEL_ID = "Phishtra_overlay_fallback"
 
         /** Notification channel name for overlay fallback. */
         private const val FALLBACK_CHANNEL_NAME = "Overlay Fallback Warnings"

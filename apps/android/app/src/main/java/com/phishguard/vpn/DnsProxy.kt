@@ -1,5 +1,5 @@
 /**
- * Local DNS proxy for PhishGuard VPN service.
+ * Local DNS proxy for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 1: DNS Interception Hardening (Task 1.2 — P3)
  *

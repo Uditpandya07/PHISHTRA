@@ -1,5 +1,5 @@
 /**
- * PhishGuard Android Navigation Host.
+ * Phishtra Android Navigation Host.
  *
  * AGENT_ANDROID — Sprint 11: Android Gradle project scaffold
  * AGENT_ANDROID — Sprint 13: Scanner screen (S13-T1), Result/warning screen (S13-T2),
@@ -73,7 +73,7 @@ object Routes {
 }
 
 /**
- * Top-level navigation host for the PhishGuard app.
+ * Top-level navigation host for the Phishtra app.
  *
  * @param navController Optional nav controller. If not provided, creates one.
  */
