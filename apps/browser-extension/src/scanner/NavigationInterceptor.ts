@@ -135,9 +135,9 @@ export class NavigationInterceptor {
 
       this._initialized = true;
 
-      console.log('[PhishGuard] NavigationInterceptor initialized');
+      console.log('[Phishtra] NavigationInterceptor initialized');
     } catch (err) {
-      console.warn('[PhishGuard] NavigationInterceptor init failed:', err);
+      console.warn('[Phishtra] NavigationInterceptor init failed:', err);
     }
   }
 
@@ -257,7 +257,7 @@ export class NavigationInterceptor {
     this._triggerBackgroundScan(details.url, hostname, details.tabId).catch(
       (err: unknown) => {
         console.warn(
-          '[PhishGuard] Background scan failed for',
+          '[Phishtra] Background scan failed for',
           hostname,
           err,
         );
@@ -337,7 +337,7 @@ export class NavigationInterceptor {
     try {
       // Check if the API is available (MV3)
       if (!chrome.declarativeNetRequest) {
-        console.warn('[PhishGuard] declarativeNetRequest not available');
+        console.warn('[Phishtra] declarativeNetRequest not available');
         return;
       }
 
@@ -361,7 +361,7 @@ export class NavigationInterceptor {
             priority: 1,
             action: { type: chrome.declarativeNetRequest.RuleActionType.ALLOW },
             condition: {
-              urlFilter: '||phishguard-extension.*',
+              urlFilter: '||phishtra-extension.*',
               resourceTypes: [
                 chrome.declarativeNetRequest.ResourceType.MAIN_FRAME,
               ],
@@ -371,7 +371,7 @@ export class NavigationInterceptor {
       });
     } catch (err) {
       // dNR API may not be available in all contexts
-      console.warn('[PhishGuard] Failed to register dNR rules:', err);
+      console.warn('[Phishtra] Failed to register dNR rules:', err);
     }
   }
 

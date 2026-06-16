@@ -164,7 +164,7 @@ export class ScannerService {
         // to `maxHistoryEntries` before any scans occur.  Fire-and-forget
         // so initialization is not blocked by a potentially large cleanup.
         this._runRetentionCleanup().catch((err: unknown) => {
-          console.warn('[PhishGuard] Startup retention cleanup failed:', err);
+          console.warn('[Phishtra] Startup retention cleanup failed:', err);
         });
 
         // 3. Start listening for tab update events (for auto-scanning)
@@ -173,12 +173,12 @@ export class ScannerService {
         this._initialized = true;
 
         if (this._config.debugMode) {
-          console.log('[PhishGuard] ScannerService initialized');
+          console.log('[Phishtra] ScannerService initialized');
         }
 
         return true;
       } catch (err) {
-        console.error('[PhishGuard] ScannerService init failed:', err);
+        console.error('[Phishtra] ScannerService init failed:', err);
         return false;
       }
     })();
@@ -210,7 +210,7 @@ export class ScannerService {
     if (!this._config.scanEnabled) {
       return {
         ok: false,
-        error: 'URL scanning is disabled in PhishGuard settings',
+        error: 'URL scanning is disabled in Phishtra settings',
         errorType: WasmErrorType.Policy,
       };
     }
@@ -244,7 +244,7 @@ export class ScannerService {
         if (age < this._config.dedupIntervalMs) {
           if (this._config.debugMode) {
             console.log(
-              `[PhishGuard] Dedup cache hit for ${dedupKey} (${age}ms old)`,
+              `[Phishtra] Dedup cache hit for ${dedupKey} (${age}ms old)`,
             );
           }
           return cached.outcome;
@@ -305,21 +305,21 @@ export class ScannerService {
             loadRulesJsonWasm(rulesJson);
             packCount += 1;
             if (this._config.debugMode) {
-              console.log('[PhishGuard] Loaded comprehensive sample-rules.json into WASM engine');
+              console.log('[Phishtra] Loaded comprehensive sample-rules.json into WASM engine');
             }
           } else {
-            console.warn(`[PhishGuard] Failed to fetch sample-rules.json: HTTP ${response.status}`);
+            console.warn(`[Phishtra] Failed to fetch sample-rules.json: HTTP ${response.status}`);
           }
         } catch (rulesErr) {
-          console.warn('[PhishGuard] Failed to load sample-rules.json:', rulesErr);
+          console.warn('[Phishtra] Failed to load sample-rules.json:', rulesErr);
         }
 
         this._packsLoaded = true;
         if (this._config.debugMode) {
-          console.log(`[PhishGuard] Loaded ${packCount} packs into WASM engine`);
+          console.log(`[Phishtra] Loaded ${packCount} packs into WASM engine`);
         }
       } catch (err) {
-        console.error('[PhishGuard] Failed to load packs into WASM engine:', err);
+        console.error('[Phishtra] Failed to load packs into WASM engine:', err);
       }
     }
 
@@ -357,7 +357,7 @@ export class ScannerService {
 
       // Fire-and-forget — persist history; don't block the response.
       scanHistory.addHistoryEntry(historyEntry).catch((err: unknown) => {
-        console.warn('[PhishGuard] Failed to persist scan history:', err);
+        console.warn('[Phishtra] Failed to persist scan history:', err);
       });
 
       // S9-T5: Run retention cleanup after each scan to enforce the
@@ -366,11 +366,11 @@ export class ScannerService {
       // storage usage remains bounded.  Fire-and-forget to avoid
       // delaying the scan response.
       this._runRetentionCleanup().catch((err: unknown) => {
-        console.warn('[PhishGuard] Post-scan retention cleanup failed:', err);
+        console.warn('[Phishtra] Post-scan retention cleanup failed:', err);
       });
     } else if (this._config.debugMode) {
       console.log(
-        '[PhishGuard] History recording is disabled — skipping history entry',
+        '[Phishtra] History recording is disabled — skipping history entry',
       );
     }
 
@@ -379,7 +379,7 @@ export class ScannerService {
         ? outcome.result.decision.risk_level
         : 'ERROR';
       console.log(
-        `[PhishGuard] Scanned URL [${risk}] ${
+        `[Phishtra] Scanned URL [${risk}] ${
           outcome.ok ? outcome.result.decision.normalized_host : url
         } (${scanDurationMs}ms)`,
       );
@@ -423,7 +423,7 @@ export class ScannerService {
       return {
         results: entries.map(() => ({
           ok: false as const,
-          error: 'URL scanning is disabled in PhishGuard settings',
+          error: 'URL scanning is disabled in Phishtra settings',
           errorType: WasmErrorType.Policy,
         })),
         total_duration_ms: 0,
@@ -486,7 +486,7 @@ export class ScannerService {
 
         this._packsLoaded = true;
       } catch (err) {
-        console.error('[PhishGuard] Failed to load packs for batch scan:', err);
+        console.error('[Phishtra] Failed to load packs for batch scan:', err);
       }
     }
 
@@ -539,7 +539,7 @@ export class ScannerService {
 
     if (this._config.debugMode) {
       console.log(
-        `[PhishGuard] Batch scan: ${result.results.length} URLs, ` +
+        `[Phishtra] Batch scan: ${result.results.length} URLs, ` +
         `${result.success_count} success, ${result.error_count} errors, ` +
         `${result.total_duration_ms}ms WASM, ${totalDurationMs}ms total`,
       );
@@ -622,7 +622,7 @@ export class ScannerService {
 
     if (this._config.debugMode) {
       console.log(
-        `[PhishGuard] Pack loaded via ScannerService: ${pack.pack_id}@${pack.version}`,
+        `[Phishtra] Pack loaded via ScannerService: ${pack.pack_id}@${pack.version}`,
       );
     }
     
@@ -631,13 +631,13 @@ export class ScannerService {
       if (isWasmReady()) {
         loadPackWasm(packData);
         if (this._config.debugMode) {
-          console.log(`[PhishGuard] Pack loaded into WASM engine`);
+          console.log(`[Phishtra] Pack loaded into WASM engine`);
         }
       } else {
-        console.warn(`[PhishGuard] WASM not ready, could not load pack into engine`);
+        console.warn(`[Phishtra] WASM not ready, could not load pack into engine`);
       }
     } catch (err) {
-      console.error(`[PhishGuard] Failed to load pack into WASM:`, err);
+      console.error(`[Phishtra] Failed to load pack into WASM:`, err);
     }
   }
 
@@ -661,7 +661,7 @@ export class ScannerService {
     this._dedupCache.clear();
 
     if (this._config.debugMode) {
-      console.log('[PhishGuard] Scan history cleared');
+      console.log('[Phishtra] Scan history cleared');
     }
   }
 
@@ -719,7 +719,7 @@ export class ScannerService {
     this._dedupCache.clear();
 
     if (this._config.debugMode) {
-      console.log('[PhishGuard] Scanner config updated:', this._config);
+      console.log('[Phishtra] Scanner config updated:', this._config);
     }
   }
 
@@ -744,7 +744,7 @@ export class ScannerService {
 
         // Scan with context=0 (BACKGROUND) to indicate automatic scan
         this.scanUrl(urlToScan, 0, tabId).catch((err: unknown) => {
-          console.warn('[PhishGuard] Auto-scan failed for tab', tabId, err);
+          console.warn('[Phishtra] Auto-scan failed for tab', tabId, err);
         });
       },
     );
@@ -758,7 +758,7 @@ export class ScannerService {
           if (tab.url && tab.status === 'complete') {
             this.scanUrl(tab.url, 0, activeInfo.tabId).catch((err) => {
               console.warn(
-                '[PhishGuard] Auto-scan on activate failed:',
+                '[Phishtra] Auto-scan on activate failed:',
                 err,
               );
             });
@@ -770,7 +770,7 @@ export class ScannerService {
     );
 
     if (this._config.debugMode) {
-      console.log('[PhishGuard] Tab listeners registered');
+      console.log('[Phishtra] Tab listeners registered');
     }
   }
 
@@ -825,7 +825,7 @@ export class ScannerService {
 
     if (removedCount > 0 || this._config.debugMode) {
       console.log(
-        `[PhishGuard] History retention cleanup: ${removedCount} entr${removedCount === 1 ? 'y' : 'ies'} purged ` +
+        `[Phishtra] History retention cleanup: ${removedCount} entr${removedCount === 1 ? 'y' : 'ies'} purged ` +
         `(maxAge=${this._config.historyRetentionDays}d, maxEntries=${this._config.maxHistoryEntries})`,
       );
     }

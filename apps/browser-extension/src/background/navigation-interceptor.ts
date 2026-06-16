@@ -235,7 +235,7 @@ export class NavigationInterceptor {
     this._started = true;
 
     if (this._debugMode) {
-      console.log('[PhishGuard] NavigationInterceptor started');
+      console.log('[Phishtra] NavigationInterceptor started');
     }
   }
 
@@ -255,7 +255,7 @@ export class NavigationInterceptor {
     this._started = false;
 
     if (this._debugMode) {
-      console.log('[PhishGuard] NavigationInterceptor stopped');
+      console.log('[Phishtra] NavigationInterceptor stopped');
     }
   }
 
@@ -311,7 +311,7 @@ export class NavigationInterceptor {
     // short-circuits before any scan attempt and returns a safe default.
     if (!isWasmReady()) {
       this._logDebug(
-        `[PhishGuard] WASM not ready — allowing navigation to ${url.slice(0, 80)} (fail-open)`,
+        `[Phishtra] WASM not ready — allowing navigation to ${url.slice(0, 80)} (fail-open)`,
       );
       return {
         shouldProceed: true,
@@ -327,7 +327,7 @@ export class NavigationInterceptor {
     // Removed from production builds via esbuild dead-code elimination.
     if (process.env.NODE_ENV !== 'production') {
       if (url.includes('test-phish.com')) {
-        console.log('[PhishGuard] TEST MODE: Mocking High Risk for test-phish.com');
+        console.log('[Phishtra] TEST MODE: Mocking High Risk for test-phish.com');
 
         const mockResult: import('../wasm/wasm-types').ScanResult = {
           decision: {
@@ -340,7 +340,7 @@ export class NavigationInterceptor {
             reasons: [
               {
                 reason_code: 'MOCK_PHISH',
-                description: 'This is a simulated phishing detection for testing the PhishGuard warning flow.',
+                description: 'This is a simulated phishing detection for testing the Phishtra warning flow.',
                 severity: RiskLevel.High,
                 category: 'General',
                 matched_field: null,
@@ -384,7 +384,7 @@ export class NavigationInterceptor {
       new Promise<null>((resolve) => {
         setTimeout(() => {
           this._logDebug(
-            `[PhishGuard] Scan TIMEOUT for ${url.slice(0, 80)} — allowing navigation (fail-open)`,
+            `[Phishtra] Scan TIMEOUT for ${url.slice(0, 80)} — allowing navigation (fail-open)`,
           );
           resolve(null);
         }, SCAN_TIMEOUT_MS);
@@ -394,7 +394,7 @@ export class NavigationInterceptor {
     // If the scan failed or timed out, allow navigation with an error notice
     if (!outcome) {
       this._logDebug(
-        `[PhishGuard] Scan timed out (>${SCAN_TIMEOUT_MS}ms) for ${url.slice(0, 80)} — allowing navigation (fail-open)`,
+        `[Phishtra] Scan timed out (>${SCAN_TIMEOUT_MS}ms) for ${url.slice(0, 80)} — allowing navigation (fail-open)`,
       );
       return {
         shouldProceed: true,
@@ -406,7 +406,7 @@ export class NavigationInterceptor {
 
     if (!outcome.ok) {
       this._logDebug(
-        `[PhishGuard] Scan failed for ${url.slice(0, 80)}: ${outcome.error}`,
+        `[Phishtra] Scan failed for ${url.slice(0, 80)}: ${outcome.error}`,
       );
       return {
         shouldProceed: true,
@@ -440,7 +440,7 @@ export class NavigationInterceptor {
       // Safe or below threshold — allow navigation
       if (this._debugMode) {
         console.log(
-          `[PhishGuard] Allowing navigation to ${decision.normalized_host} [${riskLevel}]`,
+          `[Phishtra] Allowing navigation to ${decision.normalized_host} [${riskLevel}]`,
         );
       }
       return {
@@ -454,7 +454,7 @@ export class NavigationInterceptor {
     // Risk meets or exceeds threshold — intercept
     if (this._debugMode) {
       console.log(
-        `[PhishGuard] Intercepting navigation to ${decision.normalized_host} [${riskLevel}] (score: ${decision.numeric_score})`,
+        `[Phishtra] Intercepting navigation to ${decision.normalized_host} [${riskLevel}] (score: ${decision.numeric_score})`,
       );
     }
 
@@ -515,7 +515,7 @@ export class NavigationInterceptor {
         if (userRule === 'allow') {
           isUserAllowed = true;
           if (this._debugMode) {
-            console.log(`[PhishGuard] Bypassing token for user-allowed domain: ${domain}`);
+            console.log(`[Phishtra] Bypassing token for user-allowed domain: ${domain}`);
           }
         }
       }
@@ -524,7 +524,7 @@ export class NavigationInterceptor {
         // Token is required for non-user-allowed severe risk navigations
         if (!overrideTokenId) {
           const error = 'Override token is required for high/critical risk navigation.';
-          this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+          this._logDebug(`[Phishtra] ${error} tab=${tabId}`);
           return { success: false, error };
         }
 
@@ -544,35 +544,35 @@ export class NavigationInterceptor {
             consumeOverrideToken(overrideTokenId);
             if (this._debugMode) {
               console.log(
-                `[PhishGuard] Override token validated and consumed: ${overrideTokenId.slice(0, 8)}..., tab=${tabId}`,
+                `[Phishtra] Override token validated and consumed: ${overrideTokenId.slice(0, 8)}..., tab=${tabId}`,
               );
             }
             break;
           }
           case 'expired': {
             const error = 'Override token has expired. Please complete the confirmation flow again.';
-            this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+            this._logDebug(`[Phishtra] ${error} tab=${tabId}`);
             return { success: false, error };
           }
           case 'used': {
             const error = 'Override token has already been used. Please complete the confirmation flow again.';
-            this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+            this._logDebug(`[Phishtra] ${error} tab=${tabId}`);
             return { success: false, error };
           }
           case 'not_found': {
             const error = 'Override token not found. Please complete the confirmation flow again.';
-            this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+            this._logDebug(`[Phishtra] ${error} tab=${tabId}`);
             return { success: false, error };
           }
           case 'tab_mismatch': {
             const error = 'Override token tab mismatch. Please complete the confirmation flow again.';
-            this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+            this._logDebug(`[Phishtra] ${error} tab=${tabId}`);
             return { success: false, error };
           }
           case 'url_mismatch': {
             const error = 'Override token URL mismatch. Please complete the confirmation flow again.';
-            console.warn(`[PhishGuard] Token URL mismatch: expected hash for "${url}", status: ${tokenStatus}`);
-            this._logDebug(`[PhishGuard] ${error} tab=${tabId}`);
+            console.warn(`[Phishtra] Token URL mismatch: expected hash for "${url}", status: ${tokenStatus}`);
+            this._logDebug(`[Phishtra] ${error} tab=${tabId}`);
             return { success: false, error };
           }
         }
@@ -605,17 +605,17 @@ export class NavigationInterceptor {
 
         if (this._debugMode) {
           console.log(
-            `[PhishGuard] Override logged: ${riskLevel} risk, ${matchedSignals.length} signals, ` +
+            `[Phishtra] Override logged: ${riskLevel} risk, ${matchedSignals.length} signals, ` +
             `hash=${urlHash.slice(0, 12)}..., tab=${tabId}`,
           );
         }
       } catch (err) {
         // Override logging is best-effort — never block navigation
-        this._logDebug('[PhishGuard] Override log write failed:', err);
+        this._logDebug('[Phishtra] Override log write failed:', err);
       }
     } else {
       this._logDebug(
-        `[PhishGuard] No pending navigation found for tab ${tabId} — cannot log override`,
+        `[Phishtra] No pending navigation found for tab ${tabId} — cannot log override`,
       );
     }
 
@@ -635,7 +635,7 @@ export class NavigationInterceptor {
 
     if (this._debugMode) {
       console.log(
-        `[PhishGuard] User continued to ${url.slice(0, 80)} in tab ${tabId}${reason ? ` (reason: ${reason})` : ''}`,
+        `[Phishtra] User continued to ${url.slice(0, 80)} in tab ${tabId}${reason ? ` (reason: ${reason})` : ''}`,
       );
     }
 
@@ -668,7 +668,7 @@ export class NavigationInterceptor {
     }
 
     if (this._debugMode) {
-      console.log(`[PhishGuard] User went back from warning in tab ${tabId}`);
+      console.log(`[Phishtra] User went back from warning in tab ${tabId}`);
     }
   }
 
@@ -691,7 +691,7 @@ export class NavigationInterceptor {
     const unwrappedUrl = unwrapRedirectorUrl(url);
     if (unwrappedUrl !== url) {
       if (this._debugMode) {
-        console.log(`[PhishGuard] Unwrapped redirector: ${url.slice(0, 50)}... -> ${unwrappedUrl.slice(0, 50)}...`);
+        console.log(`[Phishtra] Unwrapped redirector: ${url.slice(0, 50)}... -> ${unwrappedUrl.slice(0, 50)}...`);
       }
       url = unwrappedUrl;
     }
@@ -739,7 +739,7 @@ export class NavigationInterceptor {
     if (bypassedUrl === url) {
       this._overrideBypass.delete(tabId); // Consume the bypass
       if (this._debugMode) {
-        console.log(`[PhishGuard] Allowing bypassed navigation to ${url.slice(0, 80)}`);
+        console.log(`[Phishtra] Allowing bypassed navigation to ${url.slice(0, 80)}`);
       }
       return;
     }
@@ -774,7 +774,7 @@ export class NavigationInterceptor {
     } catch (err) {
       // On any unexpected error, allow navigation to proceed
       this._logDebug(
-        `[PhishGuard] Navigation interceptor error for tab ${tabId}:`,
+        `[Phishtra] Navigation interceptor error for tab ${tabId}:`,
         err,
       );
     } finally {
@@ -884,7 +884,7 @@ export class NavigationInterceptor {
             explanation = 'This URL has minor suspicious indicators but appears generally safe.';
             break;
           default:
-            explanation = 'This URL has been flagged by the PhishGuard security scanner. Please exercise caution.';
+            explanation = 'This URL has been flagged by the Phishtra security scanner. Please exercise caution.';
             break;
         }
       }
@@ -975,7 +975,7 @@ export class NavigationInterceptor {
    */
   private _logDebug(...args: unknown[]): void {
     if (this._debugMode) {
-      console.log('[PhishGuard][Interceptor]', ...args);
+      console.log('[Phishtra][Interceptor]', ...args);
     }
   }
 }

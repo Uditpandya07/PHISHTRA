@@ -96,23 +96,23 @@ initDiagnostics('background');
  * Initialize the extension on install/update and on service worker startup.
  */
 async function initializeExtension(): Promise<void> {
-  console.log('[PhishGuard] Background service worker starting...');
+  console.log('[Phishtra] Background service worker starting...');
   initUserRulesSync();
 
   const wasmReady = await initWasm();
   if (wasmReady) {
-    console.log('[PhishGuard] WASM detection core initialized');
+    console.log('[Phishtra] WASM detection core initialized');
   } else {
-    console.warn('[PhishGuard] WASM failed to initialize:', getDegradationMessage());
+    console.warn('[Phishtra] WASM failed to initialize:', getDegradationMessage());
   }
 
   try {
     const status = await loadBundledPacks();
     if (status.loaded) {
-      console.log(`[PhishGuard] Loaded ${status.activePackCount} pack(s) [eager]`);
+      console.log(`[Phishtra] Loaded ${status.activePackCount} pack(s) [eager]`);
     }
   } catch (err) {
-    console.warn('[PhishGuard] Pack loading failed:', err);
+    console.warn('[Phishtra] Pack loading failed:', err);
   }
 
   await ScannerService.getInstance().initialize();
@@ -125,7 +125,7 @@ async function initializeExtension(): Promise<void> {
   }
 
   interceptor.start();
-  console.log('[PhishGuard] Background initialization complete.');
+  console.log('[Phishtra] Background initialization complete.');
 }
 
 // ── S13: Initialization Promise (Ready Gate) ────────────────────────────────
@@ -146,7 +146,7 @@ const INIT_TIMEOUT_MS = 10_000;
 Promise.race([
   initializeExtension(),
   new Promise<void>((resolve) => setTimeout(() => {
-    console.warn(`[PhishGuard] Background init took >${INIT_TIMEOUT_MS / 1000}s. Proceeding with degraded status.`);
+    console.warn(`[Phishtra] Background init took >${INIT_TIMEOUT_MS / 1000}s. Proceeding with degraded status.`);
     resolve();
   }, INIT_TIMEOUT_MS))
 ]);
@@ -322,7 +322,7 @@ async function handleBatchScan(
               explanation = 'This URL has minor suspicious indicators but appears generally safe.';
               break;
             default:
-              explanation = 'This URL has been flagged by the PhishGuard security scanner. Please exercise caution.';
+              explanation = 'This URL has been flagged by the Phishtra security scanner. Please exercise caution.';
               break;
           }
         }
@@ -553,7 +553,7 @@ function sendProactiveAlertIfNeeded(
   const contextMsg = `Risk: ${worst.riskLevel}${signalNames ? ` | ${signalNames}` : ''}`;
 
   chrome.notifications.create(
-    `phishguard-threat-${tabId}-${Date.now()}`,
+    `phishtra-threat-${tabId}-${Date.now()}`,
     {
       type: 'basic',
       iconUrl: 'assets/icons/icon-128.png',
@@ -618,7 +618,7 @@ function updateTabThreatBadge(
     chrome.action.setBadgeBackgroundColor({ tabId, color: [180, 35, 24, 255] }); // Red
     chrome.action.setTitle({
       tabId,
-      title: `PhishGuard: ${newTotal} phishing URL${newTotal > 1 ? 's' : ''} detected on this page`,
+      title: `Phishtra: ${newTotal} phishing URL${newTotal > 1 ? 's' : ''} detected on this page`,
     });
 
     // ── S16: Toolbar Icon Animation / Bounce ──────────────────────────
@@ -690,7 +690,7 @@ function animateToolbarIcon(tabId: number, threatCount: number): void {
 //     } catch {
 //       // chrome.action.openPopup() may not be available in all Chrome versions
 //       // (requires Chrome 116+). This is a best-effort enhancement.
-//       console.warn('[PhishGuard] chrome.action.openPopup() not available for critical alert');
+//       console.warn('[Phishtra] chrome.action.openPopup() not available for critical alert');
 //     }
 //   }, 300);
 // }
@@ -713,7 +713,7 @@ const TRIAL_EXPIRY_WARNING_THRESHOLD_DAYS = 3;
 /**
  * L5.1.2: Name of the daily alarm used to check trial expiry.
  */
-const TRIAL_EXPIRY_ALARM_NAME = 'phishguard-trial-expiry-check';
+const TRIAL_EXPIRY_ALARM_NAME = 'phishtra-trial-expiry-check';
 
 /**
  * L5.1.2: Interval in minutes for the daily alarm (24 hours).
@@ -759,12 +759,12 @@ async function updateLicenseBadge(): Promise<void> {
           const badgeText = daysRemaining > 99 ? '99+' : `${daysRemaining}d`;
           chrome.action.setBadgeText({ text: badgeText });
           chrome.action.setBadgeBackgroundColor({ color: [52, 152, 219, 255] }); // Blue
-          chrome.action.setTitle({ title: `PhishGuard: Trial active — ${daysRemaining} day(s) remaining` });
+          chrome.action.setTitle({ title: `Phishtra: Trial active — ${daysRemaining} day(s) remaining` });
         } else {
           // Trial active but 0 days remaining (edge case — should not happen)
           chrome.action.setBadgeText({ text: '0d' });
           chrome.action.setBadgeBackgroundColor({ color: [52, 152, 219, 255] }); // Blue
-          chrome.action.setTitle({ title: 'PhishGuard: Trial active — less than 1 day remaining' });
+          chrome.action.setTitle({ title: 'Phishtra: Trial active — less than 1 day remaining' });
         }
         break;
 
@@ -772,7 +772,7 @@ async function updateLicenseBadge(): Promise<void> {
         // Show "!" in orange to indicate action needed
         chrome.action.setBadgeText({ text: '!' });
         chrome.action.setBadgeBackgroundColor({ color: [230, 126, 34, 255] }); // Orange
-        chrome.action.setTitle({ title: 'PhishGuard: Trial expired — activate a license to continue scanning' });
+        chrome.action.setTitle({ title: 'Phishtra: Trial expired — activate a license to continue scanning' });
         break;
 
       case LicenseState.Licensed:
@@ -781,11 +781,11 @@ async function updateLicenseBadge(): Promise<void> {
           const badgeText = daysRemaining > 99 ? '99+' : `${daysRemaining}d`;
           chrome.action.setBadgeText({ text: badgeText });
           chrome.action.setBadgeBackgroundColor({ color: [39, 174, 96, 255] }); // Green
-          chrome.action.setTitle({ title: `PhishGuard: Licensed — ${daysRemaining} day(s) remaining` });
+          chrome.action.setTitle({ title: `Phishtra: Licensed — ${daysRemaining} day(s) remaining` });
         } else {
           // Perpetual license or no days remaining — clear badge
           chrome.action.setBadgeText({ text: '' });
-          chrome.action.setTitle({ title: 'PhishGuard: Licensed' });
+          chrome.action.setTitle({ title: 'Phishtra: Licensed' });
         }
         break;
 
@@ -795,13 +795,13 @@ async function updateLicenseBadge(): Promise<void> {
       case LicenseState.Expired:
       default:
         chrome.action.setBadgeText({ text: '' });
-        chrome.action.setTitle({ title: 'PhishGuard AI' });
+        chrome.action.setTitle({ title: 'Phishtra' });
         break;
     }
   } catch (err) {
     // Silently ignore errors — badge update should never throw
     const errMsg = err instanceof Error ? err.message : String(err);
-    console.warn('[PhishGuard] License badge update failed:', errMsg);
+    console.warn('[Phishtra] License badge update failed:', errMsg);
   }
 }
 
@@ -863,12 +863,12 @@ async function checkAndNotifyTrialExpiry(): Promise<void> {
       sentTrialNotifications.set(notifKey, true);
 
       chrome.notifications.create(
-        `phishguard-trial-expired-${Date.now()}`,
+        `phishtra-trial-expired-${Date.now()}`,
         {
           type: 'basic',
           iconUrl: 'assets/icons/icon-128.png',
-          title: '⏰ PhishGuard Trial Ended',
-          message: 'Your 30-day free trial has ended. Activate a license to continue using PhishGuard.',
+          title: '⏰ Phishtra Trial Ended',
+          message: 'Your 30-day free trial has ended. Activate a license to continue using Phishtra.',
           contextMessage: 'Your scanner is now locked until you activate a license.',
           priority: 2,
           buttons: [
@@ -892,11 +892,11 @@ async function checkAndNotifyTrialExpiry(): Promise<void> {
 
       const dayWord = daysRemaining === 1 ? 'day' : 'days';
       chrome.notifications.create(
-        `phishguard-trial-expiring-${daysRemaining}-${Date.now()}`,
+        `phishtra-trial-expiring-${daysRemaining}-${Date.now()}`,
         {
           type: 'basic',
           iconUrl: 'assets/icons/icon-128.png',
-          title: '⏳ PhishGuard Trial Expiring Soon',
+          title: '⏳ Phishtra Trial Expiring Soon',
           message: `Your free trial ends in ${daysRemaining} ${dayWord}. Activate a license to keep scanning.`,
           contextMessage: daysRemaining === 1
             ? 'This is your last day! Activate now to avoid interruption.'
@@ -923,7 +923,7 @@ async function checkAndNotifyTrialExpiry(): Promise<void> {
     // Silently ignore errors — trial check may fail if the service is
     // unreachable, and we don't want to spam the console on every startup.
     const errMsg = err instanceof Error ? err.message : String(err);
-    console.warn('[PhishGuard] Trial expiry check failed:', errMsg);
+    console.warn('[Phishtra] Trial expiry check failed:', errMsg);
   }
 }
 
@@ -951,7 +951,7 @@ function setupTrialExpiryAlarm(): void {
       });
     });
   } catch (err) {
-    console.warn('[PhishGuard] Failed to create trial expiry alarm:', err);
+    console.warn('[Phishtra] Failed to create trial expiry alarm:', err);
   }
 }
 
@@ -964,7 +964,7 @@ function setupTrialExpiryAlarm(): void {
 chrome.alarms.onAlarm.addListener((alarm: chrome.alarms.Alarm) => {
   if (alarm.name === TRIAL_EXPIRY_ALARM_NAME) {
     checkAndNotifyTrialExpiry().catch((err: unknown) => {
-      console.warn('[PhishGuard] Trial expiry alarm handler failed:', err);
+      console.warn('[Phishtra] Trial expiry alarm handler failed:', err);
     });
   }
 });
@@ -983,13 +983,13 @@ chrome.alarms.onAlarm.addListener((alarm: chrome.alarms.Alarm) => {
 chrome.notifications.onButtonClicked.addListener(
   (notificationId: string, buttonIndex: number) => {
     // ── Handle trial expiry notifications ──────────────────────────────
-    if (notificationId.startsWith('phishguard-trial-expired-') || notificationId.startsWith('phishguard-trial-expiring-')) {
+    if (notificationId.startsWith('phishtra-trial-expired-') || notificationId.startsWith('phishtra-trial-expiring-')) {
       if (buttonIndex === 0) {
         // "Activate Now" — open the extension popup
         try {
           chrome.action.openPopup();
         } catch {
-          console.warn('[PhishGuard] chrome.action.openPopup() not available for trial notification');
+          console.warn('[Phishtra] chrome.action.openPopup() not available for trial notification');
         }
       }
       // Dismiss the notification regardless of which button was clicked
@@ -1002,13 +1002,13 @@ chrome.notifications.onButtonClicked.addListener(
     }
 
     // ── Handle proactive alert notifications (existing handler) ────────
-    if (notificationId.startsWith('phishguard-threat-')) {
+    if (notificationId.startsWith('phishtra-threat-')) {
       if (buttonIndex === 0) {
         // "View Details" — open the extension popup
         try {
           chrome.action.openPopup();
         } catch {
-          console.warn('[PhishGuard] chrome.action.openPopup() not available');
+          console.warn('[Phishtra] chrome.action.openPopup() not available');
         }
       }
       // Dismiss the notification regardless of which button was clicked
@@ -1029,7 +1029,7 @@ chrome.notifications.onButtonClicked.addListener(
  */
 setTimeout(() => {
   checkAndNotifyTrialExpiry().catch((err: unknown) => {
-    console.warn('[PhishGuard] Startup trial expiry check failed:', err);
+    console.warn('[Phishtra] Startup trial expiry check failed:', err);
   });
 }, 5_000); // 5 second delay to let initialization complete
 
@@ -1045,7 +1045,7 @@ setTimeout(() => {
  */
 setTimeout(() => {
   updateLicenseBadge().catch((err: unknown) => {
-    console.warn('[PhishGuard] Startup license badge update failed:', err);
+    console.warn('[Phishtra] Startup license badge update failed:', err);
   });
 }, 5_500); // 5.5 second delay — slightly after the trial expiry check
 
@@ -1074,7 +1074,7 @@ chrome.runtime.onMessage.addListener(
         chrome.action.openPopup();
       } catch {
         // chrome.action.openPopup() may not be available in all Chrome versions
-        console.warn('[PhishGuard] chrome.action.openPopup() not available');
+        console.warn('[Phishtra] chrome.action.openPopup() not available');
       }
       return false;
     }
@@ -1129,7 +1129,7 @@ chrome.runtime.onMessage.addListener(
     if (type === SCAN_MESSAGE_TYPES.SCAN_BATCH) {
       // Fire-and-forget: process asynchronously, no response expected
       handleBatchScan(message, sender).catch((err: unknown) => {
-        console.warn('[PhishGuard] Batch scan failed:', err);
+        console.warn('[Phishtra] Batch scan failed:', err);
       });
       return false; // No async response expected — channel closes immediately
     }
@@ -1404,7 +1404,7 @@ chrome.runtime.onMessage.addListener(
 
 // ── Lifecycle Events ────────────────────────────────────────────────────────
 chrome.runtime.onInstalled.addListener((details) => {
-  console.log(`[PhishGuard] Extension ${details.reason}`);
+  console.log(`[Phishtra] Extension ${details.reason}`);
   if (details.reason === 'install') {
     chrome.tabs.create({ url: chrome.runtime.getURL('onboarding/index.html') });
   }
@@ -1453,12 +1453,12 @@ chrome.downloads.onCreated.addListener((downloadItem: chrome.downloads.DownloadI
       chrome.downloads.cancel(downloadItem.id, () => {
         // Notify the user
         chrome.notifications.create(
-          `phishguard-download-blocked-${downloadItem.id}`,
+          `phishtra-download-blocked-${downloadItem.id}`,
           {
             type: 'basic',
             iconUrl: 'assets/icons/icon-128.png',
             title: '🚫 Malicious Download Blocked',
-            message: `PhishGuard blocked a download from ${hostname} — this site is known to distribute malware.`,
+            message: `Phishtra blocked a download from ${hostname} — this site is known to distribute malware.`,
             contextMessage: 'The download has been cancelled automatically.',
             priority: 2,
             requireInteraction: true,
@@ -1533,16 +1533,16 @@ async function initDeclarativeNetRequestRules(): Promise<void> {
         addRules: newRules,
         removeRuleIds: [],
       });
-      console.log(`[PhishGuard] Added ${newRules.length} declarativeNetRequest blocking rules`);
+      console.log(`[Phishtra] Added ${newRules.length} declarativeNetRequest blocking rules`);
     }
   } catch (err) {
-    console.warn('[PhishGuard] Failed to initialize declarativeNetRequest rules:', err);
+    console.warn('[Phishtra] Failed to initialize declarativeNetRequest rules:', err);
   }
 }
 
 // Call during initialization
 initDeclarativeNetRequestRules().catch((err: unknown) => {
-  console.warn('[PhishGuard] declarativeNetRequest init failed:', err);
+  console.warn('[Phishtra] declarativeNetRequest init failed:', err);
 });
 
 

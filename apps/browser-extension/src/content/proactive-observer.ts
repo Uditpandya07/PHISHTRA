@@ -671,7 +671,7 @@ export class ProactiveObserver {
       this.scheduleDiscoveryQueueProcessing();
     } catch (err) {
       // Never let a DOM scan crash the content script
-      console.warn('[PhishGuard] ProactiveObserver: initial scan error:', err);
+      console.warn('[Phishtra] ProactiveObserver: initial scan error:', err);
     }
   }
 
@@ -774,7 +774,7 @@ export class ProactiveObserver {
       this.flushPendingBatch();
     } catch (err) {
       // Never let a viewport text scan crash the content script
-      console.warn('[PhishGuard] ProactiveObserver: viewport text scan error:', err);
+      console.warn('[Phishtra] ProactiveObserver: viewport text scan error:', err);
     }
   }
 
@@ -996,7 +996,7 @@ export class ProactiveObserver {
       this.callback(batch);
     } catch (err) {
       console.warn(
-        '[PhishGuard] ProactiveObserver: dispatch callback error:',
+        '[Phishtra] ProactiveObserver: dispatch callback error:',
         err,
       );
     }

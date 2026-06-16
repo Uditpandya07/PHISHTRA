@@ -603,7 +603,7 @@ export class ThreatDialog {
       case 'Low':
         return 'This URL has minor suspicious indicators but appears generally safe.';
       default:
-        return 'This URL has been flagged by the PhishGuard security scanner. Please exercise caution.';
+        return 'This URL has been flagged by the Phishtra security scanner. Please exercise caution.';
     }
   }
 

@@ -140,7 +140,7 @@ export function getHistory(): ScanHistoryEntry[] {
 export async function addHistoryEntry(entry: ScanHistoryEntry): Promise<void> {
   // Validate the entry before adding
   if (!isValidHistoryEntry(entry)) {
-    console.warn('[PhishGuard] Attempted to add invalid history entry:', entry);
+    console.warn('[Phishtra] Attempted to add invalid history entry:', entry);
     return;
   }
 
@@ -158,7 +158,7 @@ export async function addHistoryEntry(entry: ScanHistoryEntry): Promise<void> {
       [HISTORY_STORAGE_KEY]: _historyCache,
     });
   } catch {
-    console.warn('[PhishGuard] Failed to persist scan history');
+    console.warn('[Phishtra] Failed to persist scan history');
   }
 }
 
@@ -171,7 +171,7 @@ export async function clearHistory(): Promise<void> {
   try {
     await chrome.storage.local.remove(HISTORY_STORAGE_KEY);
   } catch {
-    console.warn('[PhishGuard] Failed to clear scan history from storage');
+    console.warn('[Phishtra] Failed to clear scan history from storage');
   }
 }
 
@@ -238,7 +238,7 @@ export async function runRetentionCleanup(
       [HISTORY_STORAGE_KEY]: _historyCache,
     });
   } catch {
-    console.warn('[PhishGuard] Failed to persist cleaned history');
+    console.warn('[Phishtra] Failed to persist cleaned history');
   }
 
   const removedCount = beforeCount - _historyCache.length;

@@ -932,7 +932,7 @@ export class DomScanner {
       try {
         callback(anchors);
       } catch (err) {
-        console.warn('[PhishGuard] DomScanner: anchor callback error:', err);
+        console.warn('[Phishtra] DomScanner: anchor callback error:', err);
       }
     }
   }
@@ -948,7 +948,7 @@ export class DomScanner {
       try {
         callback(urls);
       } catch (err) {
-        console.warn('[PhishGuard] DomScanner: text-URL callback error:', err);
+        console.warn('[Phishtra] DomScanner: text-URL callback error:', err);
       }
     }
   }

@@ -353,7 +353,7 @@ export class GmailAdaptor extends BaseSocialAdaptor {
       for (const rawUrl of textUrls) {
         if (this._seenUrls.has(rawUrl)) continue;
         this._seenUrls.add(rawUrl);
-        console.log(`[PhishGuard] Gmail Discovery Pulse: Found potential threat URL: ${rawUrl}`);
+        console.log(`[Phishtra] Gmail Discovery Pulse: Found potential threat URL: ${rawUrl}`);
         result.push({
           url: rawUrl,
           sourceElement: bodyEl,

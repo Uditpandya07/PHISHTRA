@@ -170,7 +170,7 @@ class StreamedResultAccumulator {
     // Reference: Extension_ready.md Fix #5 — Fix Stream Handling
     if (this._streamComplete && chunkIndex > 0) {
       console.warn(
-        '[PhishGuard] Received chunk after stream completion — ignoring',
+        '[Phishtra] Received chunk after stream completion — ignoring',
       );
       return;
     }
@@ -189,7 +189,7 @@ class StreamedResultAccumulator {
     // Defensively reset and treat this as a new stream.
     if (this._expectedTotalChunks > 0 && totalChunks !== this._expectedTotalChunks) {
       console.warn(
-        '[PhishGuard] totalChunks changed mid-stream — resetting accumulator',
+        '[Phishtra] totalChunks changed mid-stream — resetting accumulator',
       );
       this._accumulated.clear();
       this._expectedTotalChunks = totalChunks;

@@ -259,7 +259,7 @@ function transformEntry(entry: ScanHistoryEntry): HistoryPageEntry {
             explanation = 'This URL has minor suspicious indicators but appears generally safe.';
             break;
           default:
-            explanation = 'This URL has been flagged by the PhishGuard security scanner. Please exercise caution.';
+            explanation = 'This URL has been flagged by the Phishtra security scanner. Please exercise caution.';
             break;
         }
       }

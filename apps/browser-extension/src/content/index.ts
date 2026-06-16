@@ -126,7 +126,7 @@ const CHUNK_INTER_MS = 0;
  *
  * These are globally trusted infrastructure domains that are NEVER
  * used for phishing. Adding a domain here means the user's browsing
- * on that domain will have ZERO PhishGuard CPU overhead — no DOM
+ * on that domain will have ZERO Phishtra CPU overhead — no DOM
  * scanning, no badges, no observer attachments.
  *
  * Rules for inclusion:
@@ -851,7 +851,7 @@ function _initPhase1(): void {
   try {
     proactiveAlert = new ProactiveAlert();
   } catch (err) {
-    console.warn('[PhishGuard] ProactiveAlert creation error:', err);
+    console.warn('[Phishtra] ProactiveAlert creation error:', err);
   }
 
   // ── Sprint 0 Task 0.5: Create singleton ToastNotification ─────────
@@ -862,7 +862,7 @@ function _initPhase1(): void {
   try {
     toastNotification = new ToastNotification();
   } catch (err) {
-    console.warn('[PhishGuard] ToastNotification creation error:', err);
+    console.warn('[Phishtra] ToastNotification creation error:', err);
   }
 
   // ── Create Link Shield instance ───────────────────────────────────
@@ -874,7 +874,7 @@ function _initPhase1(): void {
     linkShield = new LinkShield();
     linkShield.initialize();
   } catch (err) {
-    console.warn('[PhishGuard] LinkShield initialization error:', err);
+    console.warn('[Phishtra] LinkShield initialization error:', err);
   }
 
   // ── Register the Link Shield callback on the messenger ────────────
@@ -935,7 +935,7 @@ function _initPhase1(): void {
       }
     });
   } catch (err) {
-    console.warn('[PhishGuard] LinkShield callback registration error:', err);
+    console.warn('[Phishtra] LinkShield callback registration error:', err);
   }
 
 
@@ -946,7 +946,7 @@ function _initPhase1(): void {
   try {
     cleanupMessageListener = startBackgroundMessageListener();
   } catch (err) {
-    console.warn('[PhishGuard] Background message listener error:', err);
+    console.warn('[Phishtra] Background message listener error:', err);
   }
 
   // ── Create the debounced collector ─────────────────────────────────
@@ -1015,7 +1015,7 @@ function _initPhase1(): void {
       BATCH_CHUNK_SIZE, // P3 Task 3.2: maxBatchSize — flush when buffer exceeds chunk size
     );
   } catch (err) {
-    console.warn('[PhishGuard] Debounced collector creation error:', err);
+    console.warn('[Phishtra] Debounced collector creation error:', err);
   }
 
   // ── Sprint 4 Task 4.1: Performance measurement ────────────────────
@@ -1028,7 +1028,7 @@ function _initPhase1(): void {
 
   // Sprint 0 Task 0.8: Mark Phase 1 complete and log diagnostics
   DIAG.phase1 = true;
-  console.log('[PhishGuard] Phase 1 complete', DIAG);
+  console.log('[Phishtra] Phase 1 complete', DIAG);
 
   _initPhase = 1;
 
@@ -1071,7 +1071,7 @@ async function _initPhase2(): Promise<void> {
     sharedSeenUrls = new SeenUrlSet();
     domScanner = new DomScanner(sharedSeenUrls);
   } catch (err) {
-    console.warn('[PhishGuard] DomScanner/SeenUrlSet creation error:', err);
+    console.warn('[Phishtra] DomScanner/SeenUrlSet creation error:', err);
     return;
   }
 
@@ -1109,7 +1109,7 @@ async function _initPhase2(): Promise<void> {
       sharedSeenUrls,
     );
   } catch (err) {
-    console.warn('[PhishGuard] UrlExtractor creation error:', err);
+    console.warn('[Phishtra] UrlExtractor creation error:', err);
   }
 
   // ── 2. ProactiveObserver: in-page text-URLs + viewport-scan ────────
@@ -1143,7 +1143,7 @@ async function _initPhase2(): Promise<void> {
       sharedSeenUrls,
     );
   } catch (err) {
-    console.warn('[PhishGuard] ProactiveObserver creation error:', err);
+    console.warn('[Phishtra] ProactiveObserver creation error:', err);
   }
 
   // ── CRITICAL: Initialize Phase 2 systems in the CORRECT order ──────
@@ -1166,19 +1166,19 @@ async function _initPhase2(): Promise<void> {
   try {
     await extractor?.initialize();
   } catch (err) {
-    console.warn('[PhishGuard] UrlExtractor initialization error:', err);
+    console.warn('[Phishtra] UrlExtractor initialization error:', err);
   }
 
   try {
     await proactiveObserver?.initialize();
   } catch (err) {
-    console.warn('[PhishGuard] ProactiveObserver initialization error:', err);
+    console.warn('[Phishtra] ProactiveObserver initialization error:', err);
   }
 
   try {
     domScanner.initialize();
   } catch (err) {
-    console.warn('[PhishGuard] DomScanner initialization error:', err);
+    console.warn('[Phishtra] DomScanner initialization error:', err);
   }
 
   // ── Sprint 4 Task 4.1: Performance measurement ────────────────────
@@ -1194,7 +1194,7 @@ async function _initPhase2(): Promise<void> {
   const totalMeasure = performance.getEntriesByName('Total Init')[0];
   if (totalMeasure && totalMeasure.duration > 50) {
     console.warn(
-      '[PhishGuard] Initialization exceeded 50ms:',
+      '[Phishtra] Initialization exceeded 50ms:',
       totalMeasure.duration.toFixed(2) + 'ms',
     );
   }
@@ -1204,7 +1204,7 @@ async function _initPhase2(): Promise<void> {
   DIAG.domScanner = true;
   DIAG.urlExtractor = true;
   DIAG.proactiveObserver = true;
-  console.log('[PhishGuard] Phase 2 complete', DIAG);
+  console.log('[Phishtra] Phase 2 complete', DIAG);
 
   _initPhase = 2;
 
@@ -1292,13 +1292,13 @@ function _initPhase3(): void {
 
     if (active.length > 0) {
       console.log(
-        `[PhishGuard] Social adaptors active: ${active.join(', ')}`,
+        `[Phishtra] Social adaptors active: ${active.join(', ')}`,
       );
     }
   } catch (err) {
     // Never let social adaptor failure crash the content script
     console.warn(
-      '[PhishGuard] SocialAdaptorManager initialization error:',
+      '[Phishtra] SocialAdaptorManager initialization error:',
       err,
     );
   }
@@ -1386,7 +1386,7 @@ async function initialize(): Promise<void> {
   // Navigation to phish links on trusted pages (e.g., a Google search result)
   // is still intercepted by the NavigationInterceptor in the background.
   if (isGlobalTrustedDomain()) {
-    console.log('[PhishGuard] Global Trust List hit — early-exit content script');
+    console.log('[Phishtra] Global Trust List hit — early-exit content script');
     return;
   }
 
@@ -1452,7 +1452,7 @@ async function initialize(): Promise<void> {
       //
       // This reduces CPU usage by 5-20x on ad-heavy pages.
       console.log(
-        '[PhishGuard] Iframe early-exit — non-social iframe, minimal init only',
+        '[Phishtra] Iframe early-exit — non-social iframe, minimal init only',
       );
 
       // Register the background message listener so scan results can
@@ -1487,7 +1487,7 @@ async function initialize(): Promise<void> {
 
     // Social platform iframe — proceed with full initialization
     console.log(
-      '[PhishGuard] Social platform iframe detected — full initialization',
+      '[Phishtra] Social platform iframe detected — full initialization',
     );
   }
 
@@ -1547,7 +1547,7 @@ async function initialize(): Promise<void> {
 
 // Execute initialization as soon as the content script runs.
 initialize().catch((err: unknown) => {
-  console.warn('[PhishGuard] Content script failed to initialize:', err);
+  console.warn('[Phishtra] Content script failed to initialize:', err);
 });
 
 

@@ -520,7 +520,7 @@ export class LinkShield {
 
     const labelEl = document.createElement('div');
     labelEl.className = `${LINK_SHIELD_CLASS_PREFIX}tooltip-label`;
-    labelEl.textContent = `PhishGuard: ${label}`;
+    labelEl.textContent = `Phishtra: ${label}`;
     tooltip.appendChild(labelEl);
 
     if (cached) {
@@ -759,7 +759,7 @@ export class LinkShield {
         `.${LINK_SHIELD_CLASS_PREFIX}tooltip-label`,
       );
       if (tooltipLabel) {
-        tooltipLabel.textContent = `PhishGuard: ${label}`;
+        tooltipLabel.textContent = `Phishtra: ${label}`;
       }
 
       // Update domain display

@@ -322,7 +322,7 @@ export class SocialAdaptorManager {
       } catch (err) {
         // Log and continue with other adaptors
         console.warn(
-          `[PhishGuard] SocialAdaptorManager: error extracting URLs from ${platform}:`,
+          `[Phishtra] SocialAdaptorManager: error extracting URLs from ${platform}:`,
           err,
         );
       }
@@ -353,7 +353,7 @@ export class SocialAdaptorManager {
       return adaptor.extractUrls();
     } catch (err) {
       console.warn(
-        `[PhishGuard] SocialAdaptorManager: error extracting URLs from ${platform}:`,
+        `[Phishtra] SocialAdaptorManager: error extracting URLs from ${platform}:`,
         err,
       );
       return null;
@@ -413,7 +413,7 @@ export class SocialAdaptorManager {
         adaptor.destroy();
       } catch (err) {
         console.warn(
-          `[PhishGuard] SocialAdaptorManager: error destroying ${platform}:`,
+          `[Phishtra] SocialAdaptorManager: error destroying ${platform}:`,
           err,
         );
       }
