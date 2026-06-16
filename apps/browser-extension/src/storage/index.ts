@@ -40,7 +40,7 @@ export async function writeToStorage<T>(key: string, value: T): Promise<void> {
   try {
     await chrome.storage.local.set({ [key]: value });
   } catch {
-    console.warn(`[PhishGuard] Failed to write storage key: ${key}`);
+    console.warn(`[Phishtra] Failed to write storage key: ${key}`);
   }
 }
 
@@ -53,7 +53,7 @@ export async function removeFromStorage(key: string): Promise<void> {
   try {
     await chrome.storage.local.remove(key);
   } catch {
-    console.warn(`[PhishGuard] Failed to remove storage key: ${key}`);
+    console.warn(`[Phishtra] Failed to remove storage key: ${key}`);
   }
 }
 

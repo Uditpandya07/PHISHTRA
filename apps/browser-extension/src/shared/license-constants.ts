@@ -1,5 +1,5 @@
 /**
- * License state constants and types for PhishGuard Browser Extension.
+ * License state constants and types for Phishtra Browser Extension.
  *
  * This module mirrors the Rust `pg-license` types so the browser extension
  * can check and display license state without needing the WASM licensing

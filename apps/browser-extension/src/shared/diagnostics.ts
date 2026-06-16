@@ -46,7 +46,7 @@ async function saveCrashReport(report: CrashReport): Promise<void> {
     
     await chrome.storage.local.set({ [STORAGE_KEY]: crashes });
   } catch (err) {
-    console.error('[PhishGuard Diagnostics] Failed to save crash report:', err);
+    console.error('[Phishtra Diagnostics] Failed to save crash report:', err);
   }
 }
 

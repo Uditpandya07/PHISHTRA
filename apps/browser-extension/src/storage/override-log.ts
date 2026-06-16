@@ -147,7 +147,7 @@ export async function addOverrideLogEntry(
   // Validate the entry before adding
   if (!isValidOverrideEntry(entry)) {
     console.warn(
-      '[PhishGuard] Attempted to add invalid override log entry:',
+      '[Phishtra] Attempted to add invalid override log entry:',
       (entry as Record<string, unknown>).id ?? '(unknown)',
     );
     return;

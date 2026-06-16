@@ -234,7 +234,7 @@ export const PACK_STORAGE_KEYS = {
  * This is a hex-encoded 32-byte Ed25519 verifying key.
  *
  * During development, this matches the key used by fixture-gen.
- * In production, this is replaced with the official PhishGuard signing key.
+ * In production, this is replaced with the official Phishtra signing key.
  *
  * Current development public key (hex, 64 chars):
  *   40d30dc96bd9314a84031d22ae7b06aa6757494f1eb8b66759e1d222c224a1fc

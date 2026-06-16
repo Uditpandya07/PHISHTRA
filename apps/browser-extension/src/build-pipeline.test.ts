@@ -76,7 +76,7 @@ describe('S7-T2: Production build pipeline', () => {
     const content = readFileSync(path, 'utf-8');
     expect(content.length).toBeGreaterThan(0);
     // Verify it references popup UI logic
-    expect(content).toContain('PhishGuard');
+    expect(content).toContain('Phishtra');
   });
 
   it('should output warning/index.js', () => {
@@ -92,7 +92,7 @@ describe('S7-T2: Production build pipeline', () => {
     const content = readFileSync(path, 'utf-8');
     expect(content.length).toBeGreaterThan(0);
     // Verify it contains settings-related code
-    expect(content).toContain('PhishGuard Settings');
+    expect(content).toContain('Phishtra Settings');
   });
 
   // ── Static asset outputs ──────────────────────────────────────────

@@ -1,5 +1,5 @@
 /**
- * URL utility functions for the PhishGuard browser extension.
+ * URL utility functions for the Phishtra browser extension.
  *
  * S11-T4: Unwrap redirector URLs (Gmail, Outlook, etc.) to reveal the actual
  * target destination. This prevents phishing links hidden behind tracking

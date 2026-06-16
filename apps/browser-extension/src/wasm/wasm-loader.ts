@@ -291,13 +291,13 @@ export async function initWasm(): Promise<boolean> {
 
       const elapsed = Math.round(performance.now() - startTime);
       console.log(
-        `[PhishGuard] WASM core v${_moduleVersion} loaded in ${elapsed}ms`,
+        `[Phishtra] WASM core v${_moduleVersion} loaded in ${elapsed}ms`,
       );
 
       return true;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      console.error('[PhishGuard] WASM load failed:', message);
+      console.error('[Phishtra] WASM load failed:', message);
 
       _moduleStatus = WasmModuleStatus.Failed;
       _moduleError = message;
@@ -428,7 +428,7 @@ export async function scanUrl(
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    console.error('[PhishGuard] scanUrl error:', message);
+    console.error('[Phishtra] scanUrl error:', message);
 
     return {
       ok: false,
@@ -682,7 +682,7 @@ export async function batchScanUrl(
     return parsed as unknown as BatchScanResult;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    console.error('[PhishGuard] batchScanUrl error:', message);
+    console.error('[Phishtra] batchScanUrl error:', message);
 
     return {
       results: validatedEntries.map(() => ({

@@ -1,5 +1,5 @@
 /**
- * Message contract types for PhishGuard Browser Extension.
+ * Message contract types for Phishtra Browser Extension.
  *
  * All messages between content script, background service worker, popup,
  * warning page, and settings page MUST be typed using these contracts.

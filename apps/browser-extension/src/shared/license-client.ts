@@ -244,7 +244,7 @@ async function getVerifiedTrialStart(): Promise<number | null> {
     const expectedSig = await hmacSign(String(timestamp), hmacKey);
     if (signature !== expectedSig) {
       // Tampered! Treat as if no trial start exists.
-      console.warn('[PhishGuard] Trial start timestamp HMAC mismatch — possible tampering detected');
+      console.warn('[Phishtra] Trial start timestamp HMAC mismatch — possible tampering detected');
       return null;
     }
   } catch {
@@ -352,7 +352,7 @@ async function tryServerTrial(): Promise<LicenseValidationResult | null> {
   } catch (err) {
     // Server unreachable — fall through to local fallback
     const errMsg = err instanceof Error ? err.message : String(err);
-    console.warn('[PhishGuard] Server trial check failed, falling back to local:', errMsg);
+    console.warn('[Phishtra] Server trial check failed, falling back to local:', errMsg);
     return null;
   }
 }
@@ -444,7 +444,7 @@ async function checkLocalTrialFallback(): Promise<LicenseValidationResult> {
       // L2.4.4: A trial was started but HMAC verification failed — tampered!
       // Treat as trial expired to prevent timestamp manipulation.
       console.warn(
-        '[PhishGuard] Local trial timestamp HMAC verification failed and trial was previously started — ' +
+        '[Phishtra] Local trial timestamp HMAC verification failed and trial was previously started — ' +
         'treating as tampered and expired (L2.4.4)',
       );
       return {
@@ -679,7 +679,7 @@ export async function validateLicense(
   } catch (err) {
     // If validation fails (offline, server down), fall back to cache or trial
     const errMsg = err instanceof Error ? err.message : String(err);
-    console.warn('[PhishGuard] License validation failed, checking local state:', errMsg);
+    console.warn('[Phishtra] License validation failed, checking local state:', errMsg);
 
     // Check if we have a stored key and cached result that's expired
     const staleData = await chrome.storage.local.get(LICENSE_STORAGE_KEYS.CACHED_RESULT);
@@ -739,7 +739,7 @@ export async function activateLicense(
   } catch (err) {
     // L3.2.2: Network or unexpected error — extract and map the message
     const friendlyMessage = extractErrorMessage(err);
-    console.warn('[PhishGuard] License activation failed:', friendlyMessage);
+    console.warn('[Phishtra] License activation failed:', friendlyMessage);
     return {
       success: false,
       license_key: licenseKey,
@@ -785,7 +785,7 @@ export async function regenerateLicense(
   } catch (err) {
     // L3.2.2: Network or unexpected error — extract and map the message
     const friendlyMessage = extractErrorMessage(err);
-    console.warn('[PhishGuard] License regeneration failed:', friendlyMessage);
+    console.warn('[Phishtra] License regeneration failed:', friendlyMessage);
     return {
       success: false,
       new_license_key: null,
