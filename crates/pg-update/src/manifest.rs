@@ -1,7 +1,7 @@
 //! Signed update manifest schema and data models.
 //!
 //! Defines the `SignedManifest` struct and the supported pack types
-//! for the PhishGuard AI update system. Every signed update package
+//! for the Phishtra update system. Every signed update package
 //! carries a manifest that describes its contents, compatibility, and
 //! signature metadata.
 
@@ -233,14 +233,14 @@ mod tests {
         }];
         let manifest = SignedManifest::new(
             PackType::RulePack,
-            "PhishGuard".to_string(),
+            "Phishtra".to_string(),
             "2026-04-27T00:00:00Z".to_string(),
             compat,
             checksums,
         );
         assert_eq!(manifest.manifest_version, "1.0.0");
         assert_eq!(manifest.pack_type, PackType::RulePack);
-        assert_eq!(manifest.author, "PhishGuard");
+        assert_eq!(manifest.author, "Phishtra");
         assert!(manifest.signature.is_none());
     }
 

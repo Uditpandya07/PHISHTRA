@@ -1,6 +1,6 @@
 //! `pg-url` — URL parsing and canonicalization crate.
 //!
-//! This crate is the foundation of the PhishGuard AI detection engine.
+//! This crate is the foundation of the Phishtra detection engine.
 //! It provides safe URL parsing, deterministic normalization, eTLD+1
 //! extraction, IDN/punycode handling, and redirect candidate detection.
 //!

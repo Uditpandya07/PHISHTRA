@@ -1,6 +1,6 @@
 //! `pg-update` — Pack management, signing, verification, staging, activation, and rollback.
 //!
-//! This crate implements the offline pack update system for PhishGuard AI.
+//! This crate implements the offline pack update system for Phishtra.
 //! It replaces the need for external threat APIs by managing signed update
 //! packs that include detection rules, ML models, policy configs, and
 //! localization data.

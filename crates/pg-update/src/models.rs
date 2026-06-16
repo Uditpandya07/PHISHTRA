@@ -1,7 +1,7 @@
 //! Core pack data models for the `pg-update` crate.
 //!
 //! Defines the `Pack` struct that represents a loaded, verified pack ready
-//! for use by the PhishGuard AI detection engine.
+//! for use by the Phishtra detection engine.
 
 use serde::{Deserialize, Serialize};
 
@@ -182,7 +182,7 @@ mod tests {
             version: "2.0.0".to_string(),
             activation_date: "2026-04-27T12:00:00Z".to_string(),
             rollback_available: true,
-            author: Some("PhishGuard".to_string()),
+            author: Some("Phishtra".to_string()),
             description: Some("ML model v2".to_string()),
             active_path: Some("/data/packs/model-v2".to_string()),
         };

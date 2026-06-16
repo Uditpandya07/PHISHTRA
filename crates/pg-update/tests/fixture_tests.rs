@@ -76,7 +76,7 @@ fn test_fixture_valid_pack_loads() {
     let pack = pg_update::load_pack(&pack_path)
         .expect("Should load the valid signed pack");
     assert!(!pack.is_verified(), "Pack should not be marked verified yet");
-    assert_eq!(pack.manifest.author, "PhishGuard Engineering");
+    assert_eq!(pack.manifest.author, "Phishtra Engineering");
 }
 
 #[test]

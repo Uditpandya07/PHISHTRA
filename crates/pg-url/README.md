@@ -1,6 +1,6 @@
 # pg-url
 
-URL parsing and canonicalization crate for the PhishGuard AI detection engine.
+URL parsing and canonicalization crate for the Phishtra detection engine.
 
 ## Purpose
 
