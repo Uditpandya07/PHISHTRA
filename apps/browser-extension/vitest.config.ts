@@ -1,5 +1,5 @@
 /**
- * Vitest configuration for PhishGuard Browser Extension.
+ * Vitest configuration for Phishtra Browser Extension.
  *
  * S7-T3: Load WASM detection core — Tests for WASM loader, types, and messages.
  *

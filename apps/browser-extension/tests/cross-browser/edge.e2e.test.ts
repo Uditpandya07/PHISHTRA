@@ -1,7 +1,7 @@
 /**
  * Cross-browser E2E test for Edge (Sprint 5, Task 5.3).
  *
- * Validates that the PhishGuard extension loads, initialises, and
+ * Validates that the Phishtra extension loads, initialises, and
  * performs core detection functions in the Microsoft Edge browser.
  *
  * Edge is Chromium-based, so it shares the same MV3 manifest and

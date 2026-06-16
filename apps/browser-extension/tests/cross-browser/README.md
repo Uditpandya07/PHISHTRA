@@ -1,6 +1,6 @@
 # Cross-Browser Tests (Sprint 5)
 
-This directory contains cross-browser E2E and compatibility tests for the PhishGuard browser extension.
+This directory contains cross-browser E2E and compatibility tests for the Phishtra browser extension.
 
 ## Test Files
 

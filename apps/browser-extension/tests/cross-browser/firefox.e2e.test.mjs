@@ -1,7 +1,7 @@
 /**
  * Cross-browser E2E test for Firefox (Sprint 5, Task 5.2).
  *
- * Validates that the PhishGuard extension loads, initialises, and
+ * Validates that the Phishtra extension loads, initialises, and
  * performs core detection functions in the Firefox browser.
  *
  * Firefox-specific considerations:

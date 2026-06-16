@@ -1,7 +1,7 @@
 /**
  * Full Regression Test Suite (Sprint 5, Task 5.4).
  *
- * Comprehensive regression tests that validate the entire PhishGuard
+ * Comprehensive regression tests that validate the entire Phishtra
  * extension pipeline end-to-end. This suite ensures that no regressions
  * have been introduced by the mid-term performance changes or any
  * subsequent fixes.
@@ -66,7 +66,7 @@ const REGRESSION_FIXTURES: TestFixture[] = [
   },
   {
     id: 'reg-legit-2',
-    url: 'https://github.com/PhishGuard/extension',
+    url: 'https://github.com/Phishtra/extension',
     category: 'legitimate',
     expectedRisk: 'safe',
     description: 'Legitimate GitHub repository URL',
@@ -257,7 +257,7 @@ describe('Sprint 5.4.a: Regression — Core Detection Pipeline (Sprint 0)', () =
     // Check for diagnostic logging patterns
     const hasConsoleLog = contentIndex.includes('console.log');
     const hasConsoleWarn = contentIndex.includes('console.warn');
-    const hasDiagLogger = contentIndex.includes('DIAG') || contentIndex.includes('[PhishGuard]');
+    const hasDiagLogger = contentIndex.includes('DIAG') || contentIndex.includes('[Phishtra]');
 
     expect(hasConsoleLog || hasConsoleWarn).toBe(true);
     console.log('  [Regression] Console diagnostics: pipeline progress visible:', hasDiagLogger);

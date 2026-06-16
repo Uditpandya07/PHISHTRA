@@ -1,7 +1,7 @@
 /**
  * Cross-browser E2E test for Chrome (Sprint 5, Task 5.1).
  *
- * Validates that the PhishGuard extension loads, initialises, and
+ * Validates that the Phishtra extension loads, initialises, and
  * performs core detection functions in the Chrome browser.
  *
  * These tests are structural/validation tests that verify the

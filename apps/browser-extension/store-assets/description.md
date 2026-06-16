@@ -25,7 +25,7 @@ We believe in full transparency. Phishtra requires the following permissions to 
 
 ### Privacy Policy
 Phishtra collects **zero** browsing data. We do not track you, we do not log your activity, and we do not transmit any telemetry to our servers. 
-Read our full Privacy Policy at: [https://phishguard.dev/privacy](https://phishguard.dev/privacy)
+Read our full Privacy Policy at: [https://phishtra.dev/privacy](https://phishtra.dev/privacy)
 
 ---
 

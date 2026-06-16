@@ -1,6 +1,6 @@
 # Regression Test Suite (Sprint 5, Task 5.4)
 
-This directory contains the full regression test suite for the PhishGuard browser extension. The suite validates that no regressions have been introduced by the mid-term performance changes or any subsequent fixes.
+This directory contains the full regression test suite for the Phishtra browser extension. The suite validates that no regressions have been introduced by the mid-term performance changes or any subsequent fixes.
 
 ## Test Coverage
 

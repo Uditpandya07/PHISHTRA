@@ -1,5 +1,5 @@
 /**
- * Vitest E2E configuration for PhishGuard Browser Extension.
+ * Vitest E2E configuration for Phishtra Browser Extension.
  *
  * This config is used for cross-browser E2E tests (Sprint 5, Tasks 5.1-5.3)
  * and the full regression test suite (Sprint 5, Task 5.4).
