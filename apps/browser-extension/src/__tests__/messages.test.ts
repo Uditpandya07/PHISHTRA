@@ -250,7 +250,7 @@ describe('ScannerUnavailableMessage', () => {
     const message: ScannerUnavailableMessage = {
       type: SCAN_MESSAGE_TYPES.SCANNER_UNAVAILABLE,
       version: '1.0',
-      degradationMessage: 'PhishGuard scanner module is not available.',
+      degradationMessage: 'Phishtra scanner module is not available.',
     };
 
     expect(message.type).toBe('scan:unavailable');

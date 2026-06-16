@@ -635,7 +635,7 @@ describe('5.2: Test Scenarios', () => {
     });
 
     it('S2.4: Click "Buy License" — should open pricing page URL', async () => {
-      const pricingUrl = 'https://phishguard.dev/pricing';
+      const pricingUrl = 'https://phishtra.dev/pricing';
       expect(pricingUrl).toBeDefined();
       expect(pricingUrl.startsWith('https://')).toBe(true);
     });

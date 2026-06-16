@@ -34,7 +34,7 @@ import type { LinkShieldResultEntry } from '../content/link-shield-types';
  * Shape of the DIAG object exposed as `__PHISHGUARD_DIAG` on window.
  * Mirrors the definition in content/index.ts.
  */
-interface PhishGuardDiag {
+interface PhishtraDiag {
   phase1: boolean;
   phase2: boolean;
   domScanner: boolean;
@@ -202,8 +202,8 @@ function setPageHostname(hostname: string): void {
  * Expose a mock DIAG object on window for testing.
  * This simulates what the content script does at initialization.
  */
-function setupMockDiag(): PhishGuardDiag {
-  const diag: PhishGuardDiag = {
+function setupMockDiag(): PhishtraDiag {
+  const diag: PhishtraDiag = {
     phase1: false,
     phase2: false,
     domScanner: false,
@@ -221,15 +221,15 @@ function setupMockDiag(): PhishGuardDiag {
 /**
  * Get the current DIAG object from window.
  */
-function getDiag(): PhishGuardDiag | undefined {
-  return (window as unknown as Record<string, unknown>).__PHISHGUARD_DIAG as PhishGuardDiag | undefined;
+function getDiag(): PhishtraDiag | undefined {
+  return (window as unknown as Record<string, unknown>).__PHISHGUARD_DIAG as PhishtraDiag | undefined;
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────
 
 describe('Sprint 5 — Task 5.1: End-to-End Integration Test', () => {
   let shield: LinkShield;
-  let diag: PhishGuardDiag;
+  let diag: PhishtraDiag;
 
   beforeEach(() => {
     // Set up test environment

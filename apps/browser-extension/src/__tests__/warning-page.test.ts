@@ -424,7 +424,7 @@ describe('S8-T1: Navigation interceptor redirect to warning.html', () => {
     const tabId = 42;
 
     // Simulate the same logic as navigation-interceptor.ts
-    const warningUrl = `chrome-extension://mock-extension-id-phishguard-test/warning/warning.html?url=${encodeURIComponent(originalUrl)}&risk=${encodeURIComponent(riskLevel)}&tabId=${tabId}`;
+    const warningUrl = `chrome-extension://mock-extension-id-phishtra-test/warning/warning.html?url=${encodeURIComponent(originalUrl)}&risk=${encodeURIComponent(riskLevel)}&tabId=${tabId}`;
 
     // Verify the URL points to warning.html (NOT /warning/index.html)
     expect(warningUrl).toContain('/warning/warning.html');
@@ -442,7 +442,7 @@ describe('S8-T1: Navigation interceptor redirect to warning.html', () => {
     const riskLevel = 'Medium';
     const tabId = 7;
 
-    const warningUrl = `chrome-extension://mock-extension-id-phishguard-test/warning/warning.html?url=${encodeURIComponent(originalUrl)}&risk=${encodeURIComponent(riskLevel)}&tabId=${tabId}`;
+    const warningUrl = `chrome-extension://mock-extension-id-phishtra-test/warning/warning.html?url=${encodeURIComponent(originalUrl)}&risk=${encodeURIComponent(riskLevel)}&tabId=${tabId}`;
 
     const parsed = new URL(warningUrl);
     expect(parsed.searchParams.get('url')).toBe(originalUrl);
@@ -451,13 +451,13 @@ describe('S8-T1: Navigation interceptor redirect to warning.html', () => {
   it('should encode risk level in warning page URL', () => {
 // @ts-ignore
     const riskLevel = 'High';
-    const warningUrl = `chrome-extension://mock-extension-id-phishguard-test/warning/warning.html?url=https://example.com&risk=High&tabId=1`;
+    const warningUrl = `chrome-extension://mock-extension-id-phishtra-test/warning/warning.html?url=https://example.com&risk=High&tabId=1`;
     const parsed = new URL(warningUrl);
     expect(parsed.searchParams.get('risk')).toBe('High');
   });
 
   it('should encode tabId as a numeric string', () => {
-    const warningUrl = `chrome-extension://mock-extension-id-phishguard-test/warning/warning.html?url=https://example.com&risk=Medium&tabId=42`;
+    const warningUrl = `chrome-extension://mock-extension-id-phishtra-test/warning/warning.html?url=https://example.com&risk=Medium&tabId=42`;
     const parsed = new URL(warningUrl);
     expect(parsed.searchParams.get('tabId')).toBe('42');
   });

@@ -87,7 +87,7 @@ describe('L5.2: License State Toolbar Badge', () => {
         color: [52, 152, 219, 255], // Blue
       });
       expect(chrome.action.setTitle).toHaveBeenCalledWith({
-        title: 'PhishGuard: Trial active — 25 day(s) remaining',
+        title: 'Phishtra: Trial active — 25 day(s) remaining',
       });
     });
 
@@ -160,7 +160,7 @@ describe('L5.2: License State Toolbar Badge', () => {
         color: [230, 126, 34, 255], // Orange
       });
       expect(chrome.action.setTitle).toHaveBeenCalledWith({
-        title: 'PhishGuard: Trial expired — activate a license to continue scanning',
+        title: 'Phishtra: Trial expired — activate a license to continue scanning',
       });
     });
 
@@ -182,7 +182,7 @@ describe('L5.2: License State Toolbar Badge', () => {
         color: [39, 174, 96, 255], // Green
       });
       expect(chrome.action.setTitle).toHaveBeenCalledWith({
-        title: 'PhishGuard: Licensed — 30 day(s) remaining',
+        title: 'Phishtra: Licensed — 30 day(s) remaining',
       });
     });
 
@@ -201,7 +201,7 @@ describe('L5.2: License State Toolbar Badge', () => {
       // Assert: Badge should be cleared
       expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '' });
       expect(chrome.action.setTitle).toHaveBeenCalledWith({
-        title: 'PhishGuard: Licensed',
+        title: 'Phishtra: Licensed',
       });
     });
 
@@ -220,7 +220,7 @@ describe('L5.2: License State Toolbar Badge', () => {
       // Assert: Badge should be cleared
       expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '' });
       expect(chrome.action.setTitle).toHaveBeenCalledWith({
-        title: 'PhishGuard AI',
+        title: 'Phishtra',
       });
     });
 
@@ -239,7 +239,7 @@ describe('L5.2: License State Toolbar Badge', () => {
       // Assert: Badge should be cleared
       expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '' });
       expect(chrome.action.setTitle).toHaveBeenCalledWith({
-        title: 'PhishGuard AI',
+        title: 'Phishtra',
       });
     });
 
@@ -258,7 +258,7 @@ describe('L5.2: License State Toolbar Badge', () => {
       // Assert: Badge should be cleared
       expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '' });
       expect(chrome.action.setTitle).toHaveBeenCalledWith({
-        title: 'PhishGuard AI',
+        title: 'Phishtra',
       });
     });
 
@@ -293,7 +293,7 @@ describe('L5.2: License State Toolbar Badge', () => {
         color: [52, 152, 219, 255], // Blue
       });
       expect(chrome.action.setTitle).toHaveBeenCalledWith({
-        title: 'PhishGuard: Trial active — less than 1 day remaining',
+        title: 'Phishtra: Trial active — less than 1 day remaining',
       });
     });
   });
@@ -382,7 +382,7 @@ describe('L5.2: License State Toolbar Badge', () => {
       const alarmListeners = (chrome.alarms.onAlarm.addListener as ReturnType<typeof vi.fn>).mock.calls;
       for (const [listener] of alarmListeners) {
         await (listener as (alarm: chrome.alarms.Alarm) => void)({
-          name: 'phishguard-trial-expiry-check',
+          name: 'phishtra-trial-expiry-check',
           scheduledTime: Date.now(),
         });
       }

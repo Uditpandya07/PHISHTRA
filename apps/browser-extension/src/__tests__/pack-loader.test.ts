@@ -36,7 +36,7 @@ function createTestManifest(overrides: Partial<SignedManifest> = {}): SignedMani
   return {
     manifest_version: '1.0.0',
     pack_type: PackType.RulePack,
-    author: 'PhishGuard Test',
+    author: 'Phishtra Test',
     created_at: '2026-04-01T00:00:00Z',
     compatibility: {
       min_app_version: '1.0.0',

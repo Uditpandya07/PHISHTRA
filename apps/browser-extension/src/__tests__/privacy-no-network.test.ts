@@ -12,7 +12,7 @@
  *
  * # Privacy Invariant
  *
- * The PhishGuard extension MUST NEVER make external network requests during
+ * The Phishtra extension MUST NEVER make external network requests during
  * scanning. All scan operations must be performed locally via the WASM
  * detection core. The only allowed "network-like" operations are:
  *   - Reading chrome.storage.local (Chrome internal API)
@@ -526,7 +526,7 @@ describe('S7-T8: Privacy No-Network Test Harness', () => {
     const reportObj = monitor.getReport();
 
     // Validate report string structure
-    expect(reportStr).toContain('PhishGuard Privacy No-Network Test Report');
+    expect(reportStr).toContain('Phishtra Privacy No-Network Test Report');
     expect(reportStr).toContain('Total Requests:');
     expect(reportStr).toContain('External Requests:');
     expect(reportStr).toContain('Internal Requests:');

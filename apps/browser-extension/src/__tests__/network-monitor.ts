@@ -37,7 +37,7 @@
  *
  * # Privacy Assertion
  *
- * The PhishGuard extension MUST never make external network requests during
+ * The Phishtra extension MUST never make external network requests during
  * scanning.  The only allowed network-like operations are:
  *   1. Loading the WASM module from the extension package (chrome-extension://).
  *   2. Reading/writing chrome.storage.local (Chrome internal API, not a fetch).
@@ -286,7 +286,7 @@ export class NetworkMonitor {
 
     const lines: string[] = [];
     lines.push('╔═══════════════════════════════════════════════════════════════╗');
-    lines.push('║         PhishGuard Privacy No-Network Test Report           ║');
+    lines.push('║         Phishtra Privacy No-Network Test Report           ║');
     lines.push('╚═══════════════════════════════════════════════════════════════╝');
     lines.push('');
     lines.push(`  Test Time:          ${new Date().toISOString()}`);
@@ -421,7 +421,7 @@ export class NetworkMonitor {
       // we want that to fail fast so the test is clearly red.
       return Promise.reject(
         new Error(
-          `[PhishGuard Test] Network blocked: ${method} ${url}. ` +
+          `[Phishtra Test] Network blocked: ${method} ${url}. ` +
           'The scanner must not make external network requests.',
         ),
       );

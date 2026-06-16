@@ -1,5 +1,5 @@
 /**
- * Global test setup for PhishGuard Browser Extension tests.
+ * Global test setup for Phishtra Browser Extension tests.
  *
  * Provides Chrome API stubs and global mocks for the test environment.
  * WASM detection core tests use these stubs to simulate the extension
@@ -21,7 +21,7 @@ import { vi } from 'vitest';
 
 // ── Chrome Runtime API Stubs ──────────────────────────────────────────────
 
-const mockId = 'mock-extension-id-phishguard-test';
+const mockId = 'mock-extension-id-phishtra-test';
 
 vi.stubGlobal('chrome', {
   runtime: {

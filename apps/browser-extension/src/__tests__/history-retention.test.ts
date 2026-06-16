@@ -103,10 +103,10 @@ function resetTestEnvironment(): void {
   chrome.storage.local.remove = vi.fn(() => Promise.resolve()) as any;
 
   // Re-stub chrome.runtime essentials
-  chrome.runtime.id = 'mock-extension-id-phishguard-test';
+  chrome.runtime.id = 'mock-extension-id-phishtra-test';
   chrome.runtime.getURL = vi.fn(
     (path: string) =>
-      `chrome-extension://mock-extension-id-phishguard-test/${path}`,
+      `chrome-extension://mock-extension-id-phishtra-test/${path}`,
   ) as any;
   chrome.runtime.onMessage = {
     addListener: vi.fn() as any,

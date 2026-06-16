@@ -62,7 +62,7 @@ describe('L5.1: Trial Expiry Notification', () => {
     // Extract constants for assertions
     // These are not exported, so we access them via the module's scope
     // by re-reading the source. For test purposes, we define them inline.
-    TRIAL_EXPIRY_ALARM_NAME = 'phishguard-trial-expiry-check';
+    TRIAL_EXPIRY_ALARM_NAME = 'phishtra-trial-expiry-check';
     DAILY_ALARM_INTERVAL_MINUTES = 24 * 60;
   });
 
@@ -97,7 +97,7 @@ describe('L5.1: Trial Expiry Notification', () => {
       const notificationId = callArgs[0] as string;
       const notificationOptions = callArgs[1] as chrome.notifications.NotificationOptions;
 
-      expect(notificationId).toContain('phishguard-trial-expired-');
+      expect(notificationId).toContain('phishtra-trial-expired-');
       expect(notificationOptions.title).toContain('Trial Ended');
       expect(notificationOptions.message).toContain('ended');
       const buttons = notificationOptions.buttons!;
@@ -130,7 +130,7 @@ describe('L5.1: Trial Expiry Notification', () => {
       const notificationId = callArgs[0] as string;
       const notificationOptions = callArgs[1] as chrome.notifications.NotificationOptions;
 
-      expect(notificationId).toContain('phishguard-trial-expiring-3-');
+      expect(notificationId).toContain('phishtra-trial-expiring-3-');
       expect(notificationOptions.title).toContain('Trial Expiring Soon');
       expect(notificationOptions.message).toContain('3 days');
       const buttons = notificationOptions.buttons as chrome.notifications.ButtonOptions[];
@@ -312,7 +312,7 @@ describe('L5.1: Trial Expiry Notification', () => {
       // Act: Simulate clicking "Activate Now" (buttonIndex === 0) on a trial expired notification
       for (const [listener] of buttonClickListeners) {
         await (listener as (notificationId: string, buttonIndex: number) => void)(
-          'phishguard-trial-expired-1234567890',
+          'phishtra-trial-expired-1234567890',
           0,
         );
       }
@@ -328,7 +328,7 @@ describe('L5.1: Trial Expiry Notification', () => {
       // Act: Simulate clicking "Activate Now" (buttonIndex === 0) on a trial expiring notification
       for (const [listener] of buttonClickListeners) {
         await (listener as (notificationId: string, buttonIndex: number) => void)(
-          'phishguard-trial-expiring-3-1234567890',
+          'phishtra-trial-expiring-3-1234567890',
           0,
         );
       }
@@ -340,7 +340,7 @@ describe('L5.1: Trial Expiry Notification', () => {
     it('should clear the notification when "Dismiss" is clicked', async () => {
       // Arrange: Get the registered onButtonClicked listener
       const buttonClickListeners = (chrome.notifications.onButtonClicked.addListener as ReturnType<typeof vi.fn>).mock.calls;
-      const notificationId = 'phishguard-trial-expired-1234567890';
+      const notificationId = 'phishtra-trial-expired-1234567890';
 
       // Act: Simulate clicking "Dismiss" (buttonIndex === 1)
       for (const [listener] of buttonClickListeners) {
@@ -357,7 +357,7 @@ describe('L5.1: Trial Expiry Notification', () => {
     it('should clear the notification when "Activate Now" is clicked (dismiss after opening popup)', async () => {
       // Arrange: Get the registered onButtonClicked listener
       const buttonClickListeners = (chrome.notifications.onButtonClicked.addListener as ReturnType<typeof vi.fn>).mock.calls;
-      const notificationId = 'phishguard-trial-expiring-1-1234567890';
+      const notificationId = 'phishtra-trial-expiring-1-1234567890';
 
       // Act: Simulate clicking "Activate Now" (buttonIndex === 0)
       for (const [listener] of buttonClickListeners) {
@@ -378,7 +378,7 @@ describe('L5.1: Trial Expiry Notification', () => {
       // Act: Simulate clicking on a threat notification (should be handled by the existing handler)
       for (const [listener] of buttonClickListeners) {
         await (listener as (notificationId: string, buttonIndex: number) => void)(
-          'phishguard-threat-1-1234567890',
+          'phishtra-threat-1-1234567890',
           0,
         );
       }
@@ -386,7 +386,7 @@ describe('L5.1: Trial Expiry Notification', () => {
       // Assert: The trial handler should not have opened the popup for this
       // (the existing threat handler also opens the popup, so we just verify
       // that no errors were thrown and the notification was cleared)
-      expect(chrome.notifications.clear).toHaveBeenCalledWith('phishguard-threat-1-1234567890');
+      expect(chrome.notifications.clear).toHaveBeenCalledWith('phishtra-threat-1-1234567890');
     });
   });
 });
