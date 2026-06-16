@@ -1,6 +1,6 @@
 //
 //  LicenseView.swift
-//  PhishGuard
+//  Phishtra
 //
 //  S6_75-T5, T6, T7, T8: License enforcement gate, activation screen,
 //  regeneration flow, and license state badge for iOS.
@@ -225,7 +225,7 @@ final class LicenseViewModel: ObservableObject {
 
     /// T6: Open the in-app purchase URL.
     func buyLicense() {
-        guard let url = URL(string: "https://phishguard.dev/pricing") else { return }
+        guard let url = URL(string: "https://phishtra.dev/pricing") else { return }
         #if os(iOS)
         UIApplication.shared.open(url)
         #endif
@@ -375,7 +375,7 @@ struct RegenerationView: View {
             Form {
                 Section(
                     header: Text("Lost Your License Key?"),
-                    footer: Text("Enter the email you used to purchase PhishGuard. A new key will be issued.")
+                    footer: Text("Enter the email you used to purchase Phishtra. A new key will be issued.")
                 ) {
                     TextField("Purchase email", text: $email)
                         .keyboardType(.emailAddress)

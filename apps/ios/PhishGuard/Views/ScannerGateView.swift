@@ -1,6 +1,6 @@
 //
 //  ScannerGateView.swift
-//  PhishGuard
+//  Phishtra
 //
 //  S6_75-T5: Wraps the scanner behind a license enforcement gate.
 //  If the user is unlicensed, shows a locked state with activation CTA.

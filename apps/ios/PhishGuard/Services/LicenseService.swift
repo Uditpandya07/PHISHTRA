@@ -1,6 +1,6 @@
 //
 //  LicenseService.swift
-//  PhishGuard
+//  Phishtra
 //
 //  S6_75-T5, T6, T7, T8: License enforcement gate, activation,
 //  regeneration, and state indicators for iOS.
@@ -151,7 +151,7 @@ final class LicenseService {
                 state: .trialExpired,
                 daysRemaining: 0,
                 productTier: nil,
-                message: "Your 30-day free trial has ended. Please purchase a license to continue using PhishGuard."
+                message: "Your 30-day free trial has ended. Please purchase a license to continue using Phishtra."
             )
         }
 
