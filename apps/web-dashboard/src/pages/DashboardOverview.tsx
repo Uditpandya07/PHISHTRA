@@ -15,8 +15,8 @@ const DEFAULT_TIER_DIST_DATA = [
 ];
 
 export default function DashboardOverview() {
-  const [requestsPerSec, setRequestsPerSec] = useState(48);
-  const [activeConnections, setActiveConnections] = useState(6);
+  const [requestsPerSec] = useState(48);
+  const [activeConnections] = useState(6);
   const [isSyncing, setIsSyncing] = useState(false);
   
   const [tierData, setTierData] = useState(DEFAULT_TIER_DIST_DATA);

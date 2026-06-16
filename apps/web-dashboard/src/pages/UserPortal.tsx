@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { 
-  Key, Shield, AlertTriangle, ShieldCheck, RefreshCw, Download, 
-  Smartphone, Globe, Monitor, Check, Copy, LogOut, User, Settings as SettingsIcon, CreditCard, Lock, Bell, Search
+  Key, Shield, ShieldCheck, Globe, Check, Copy, LogOut, User, Settings as SettingsIcon, CreditCard, Lock, Bell
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
@@ -44,8 +43,6 @@ export default function UserPortal() {
   const [error, setError] = useState<string | null>(null);
   const [license, setLicense] = useState<ActiveLicense | null>(null);
   const [copied, setCopied] = useState(false);
-  const [actionLoading, setActionLoading] = useState(false);
-
   // Settings State
   const [notifications, setNotifications] = useState(true);
   const [twoFactor, setTwoFactor] = useState(false);
@@ -392,7 +389,7 @@ export default function UserPortal() {
         <div>
           <span style={{ color: 'var(--primary)', fontWeight: 700, fontSize: '14px', textTransform: 'uppercase', letterSpacing: 1 }}>Current Plan</span>
           <h3 style={{ fontSize: '24px', margin: '4px 0 8px' }}>Free Tier</h3>
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14px' }}>You are currently evaluating PhishGuard with 1 trial license.</p>
+          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14px' }}>You are currently evaluating Phishtra with 1 trial license.</p>
         </div>
         <button className="btn-gradient">Upgrade Plan</button>
       </div>

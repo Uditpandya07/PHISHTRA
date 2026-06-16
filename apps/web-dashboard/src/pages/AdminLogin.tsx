@@ -41,7 +41,7 @@ export default function AdminLogin() {
             Admin Portal
           </h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '14px', textAlign: 'center' }}>
-            Enter your credentials to access the PhishGuard command center.
+            Enter your credentials to access the Phishtra command center.
           </p>
         </div>
 

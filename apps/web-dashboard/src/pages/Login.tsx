@@ -41,13 +41,13 @@ export default function Login() {
         }
       } else {
         // Check if admin login
-        if (email.toLowerCase() === 'admin@phishguard.com' || email.toLowerCase() === 'admin') {
+        if (email.toLowerCase() === 'admin@phishtra.com' || email.toLowerCase() === 'admin') {
           // Send 'admin' to the backend since it expects username
           const response = await api.login('admin', password);
           if (response.access_token) {
             localStorage.setItem('token', response.access_token);
             localStorage.setItem('isLoggedIn', 'true');
-            localStorage.setItem('userEmail', 'admin@phishguard.com');
+            localStorage.setItem('userEmail', 'admin@phishtra.com');
             window.dispatchEvent(new Event('auth-change'));
             navigate('/admin');
           } else {
@@ -91,7 +91,7 @@ export default function Login() {
               {isRegistering ? 'Create Account' : 'Welcome Back'}
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '15px', margin: 0 }}>
-              {isRegistering ? 'Join PhishGuard and secure your devices.' : 'Sign in to access your dashboard and portal.'}
+              {isRegistering ? 'Join Phishtra and secure your devices.' : 'Sign in to access your dashboard and portal.'}
             </p>
           </div>
         </div>

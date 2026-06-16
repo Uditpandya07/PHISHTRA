@@ -12,8 +12,8 @@ interface FAQItem {
 
 const FAQS: FAQItem[] = [
   {
-    question: 'How does PhishGuard protect my browser and mobile device?',
-    answer: 'PhishGuard executes local heuristic rules and lightweight machine learning models directly on your device. By evaluating host patterns, structural signatures, and whitelist mismatches, it identifies phishing domains in milliseconds before your browser executes scripts.'
+    question: 'How does Phishtra protect my browser and mobile device?',
+    answer: 'Phishtra executes local heuristic rules and lightweight machine learning models directly on your device. By evaluating host patterns, structural signatures, and whitelist mismatches, it identifies phishing domains in milliseconds before your browser executes scripts.'
   },
   {
     question: 'Does the licensing service track my browsing history?',
@@ -24,7 +24,7 @@ const FAQS: FAQItem[] = [
     answer: 'You can do this easily through the User Portal. Log in with your license key, click "Release Device" to unbind your old hardware, and enter the key on your new device to bind it instantly.'
   },
   {
-    question: 'Can I test PhishGuard for free?',
+    question: 'Can I test Phishtra for free?',
     answer: 'Yes! We offer a 30-day free trial on all platforms. No payment credentials or credit cards are required. Simply register your device fingerprint in the extension or mobile application to begin.'
   }
 ];
@@ -198,7 +198,7 @@ export default function Landing() {
       {/* How it Works / Architecture Flowchart */}
       <section style={{ padding: '80px 32px', background: 'rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         <div style={{ textAlign: 'center', marginBottom: 60 }}>
-          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '32px', fontWeight: 800 }}>How PhishGuard Works</h2>
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '32px', fontWeight: 800 }}>How Phishtra Works</h2>
           <p style={{ color: 'var(--text-secondary)', marginTop: 8, maxWidth: '600px' }}>
             Unlike traditional antiviruses that send your browsing history to the cloud, our architecture guarantees your data never leaves your device.
           </p>
@@ -227,7 +227,7 @@ export default function Landing() {
           <div className="card-glass" style={{ flex: '1 1 200px', minWidth: '220px', textAlign: 'center', padding: '24px', border: '1px solid var(--secondary)' }}>
             <Cpu size={40} style={{ color: 'var(--secondary)', marginBottom: 16, margin: '0 auto' }} />
             <h4 style={{ fontSize: '16px', fontWeight: 700, marginBottom: 8 }}>2. Local AI Engine</h4>
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>PhishGuard analyzes the page structure and hidden code instantly, 100% offline.</p>
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Phishtra analyzes the page structure and hidden code instantly, 100% offline.</p>
           </div>
 
           <div style={{ color: 'var(--text-muted)' }}><ArrowRight size={32} /></div>
