@@ -80,7 +80,7 @@ class NotificationOnboardingScreenTest {
             )
         }
         composeTestRule.onNodeWithText(
-            "PhishGuard can automatically scan URLs from incoming notifications and warn you about phishing links before you open them."
+            "Phishtra can automatically scan URLs from incoming notifications and warn you about phishing links before you open them."
         ).assertIsDisplayed()
     }
 

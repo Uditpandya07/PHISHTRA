@@ -165,7 +165,7 @@ class NotificationAppConfigScreenTest {
         }
 
         composeTestRule.onNodeWithText(
-            "Disabling scanning for an app means PhishGuard cannot detect phishing URLs in that app's notifications"
+            "Disabling scanning for an app means Phishtra cannot detect phishing URLs in that app's notifications"
         ).assertIsDisplayed()
     }
 
@@ -451,7 +451,7 @@ class NotificationAppConfigScreenTest {
         composeTestRule.onNodeWithText("About Notification Scanning")
             .assertIsDisplayed()
         composeTestRule.onNodeWithText(
-            "PhishGuard scans URLs in notifications from selected apps to detect phishing attempts before you open them. Only URLs are extracted — no message content is stored or sent anywhere."
+            "Phishtra scans URLs in notifications from selected apps to detect phishing attempts before you open them. Only URLs are extracted — no message content is stored or sent anywhere."
         ).assertIsDisplayed()
     }
 

@@ -9,14 +9,14 @@ use license::LicenseManager;
 
 /// Determine the platform-appropriate storage directory for license state.
 ///
-/// On Windows: %APPDATA%\phishguard
-/// On Linux/macOS: ~/.local/share/phishguard
+/// On Windows: %APPDATA%\Phishtra
+/// On Linux/macOS: ~/.local/share/Phishtra
 /// Fallback: current working directory
 fn get_storage_dir() -> PathBuf {
     #[cfg(target_os = "windows")]
     {
         if let Ok(appdata) = std::env::var("APPDATA") {
-            return PathBuf::from(appdata).join("phishguard");
+            return PathBuf::from(appdata).join("Phishtra");
         }
     }
 
@@ -24,10 +24,10 @@ fn get_storage_dir() -> PathBuf {
     {
         // Prefer XDG_DATA_HOME, fall back to ~/.local/share
         if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
-            return PathBuf::from(xdg).join("phishguard");
+            return PathBuf::from(xdg).join("Phishtra");
         }
         if let Ok(home) = std::env::var("HOME") {
-            return PathBuf::from(home).join(".local/share/phishguard");
+            return PathBuf::from(home).join(".local/share/Phishtra");
         }
     }
 
@@ -64,7 +64,7 @@ fn main() {
             license::remove_license,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running PhishGuard Desktop");
+        .expect("error while running Phishtra Desktop");
 }
 
 

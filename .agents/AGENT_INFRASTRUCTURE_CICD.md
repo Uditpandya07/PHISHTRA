@@ -59,7 +59,7 @@ And contributes to (does not own):
 ## 3. CI Pipeline Architecture
 
 ```
-Pull Request → [CI: phishguard-pr.yml]
+Pull Request → [CI: Phishtra-pr.yml]
   ├── rust-check       : cargo fmt, cargo clippy, cargo test --workspace
   ├── wasm-build       : cargo build --target wasm32-unknown-unknown (pg-ffi)
   ├── browser-check    : TypeScript lint, TypeScript tests, extension build
@@ -71,10 +71,10 @@ Pull Request → [CI: phishguard-pr.yml]
   ├── docs-links       : ci/scripts/check-docs-links.ps1
   └── golden-corpus    : pg-core golden corpus evaluation (Sprint 4+)
 
-Main Branch → [CI: phishguard-main.yml]
+Main Branch → [CI: Phishtra-main.yml]
   └── Everything above + release artifact build + benchmark regression check
 
-Scheduled → [CI: phishguard-security.yml]
+Scheduled → [CI: Phishtra-security.yml]
   └── cargo audit, npm audit, license scan (nightly)
 ```
 

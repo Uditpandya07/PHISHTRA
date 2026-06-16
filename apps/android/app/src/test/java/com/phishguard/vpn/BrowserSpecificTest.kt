@@ -6,7 +6,7 @@ import org.junit.Test
 import java.net.InetAddress
 
 /**
- * Browser-specific behavioral tests for PhishGuard VPN.
+ * Browser-specific behavioral tests for Phishtra VPN.
  *
  * AGENT_ANDROID — Sprint 8, Task 8.8.4 (P28): Browser-Specific Optimization
  *

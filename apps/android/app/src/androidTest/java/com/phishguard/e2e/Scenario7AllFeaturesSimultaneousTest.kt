@@ -36,7 +36,7 @@ class Scenario7AllFeaturesSimultaneousTest {
         context = ApplicationProvider.getApplicationContext()
         clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
-        // Open PhishGuard
+        // Open Phishtra
         val launchIntent = context.packageManager.getLaunchIntentForPackage("com.phishguard")
         launchIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(launchIntent)

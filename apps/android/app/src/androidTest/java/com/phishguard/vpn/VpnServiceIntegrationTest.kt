@@ -1,5 +1,5 @@
 /**
- * Integration tests for PhishGuard VPN service.
+ * Integration tests for Phishtra VPN service.
  *
  * AGENT_ANDROID — Sprint 17: Local VPN/DNS URL Blocker (S17-T1)
  *

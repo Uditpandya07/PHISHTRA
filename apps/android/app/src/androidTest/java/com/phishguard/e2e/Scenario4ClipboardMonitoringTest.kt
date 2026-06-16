@@ -35,7 +35,7 @@ class Scenario4ClipboardMonitoringTest {
         context = ApplicationProvider.getApplicationContext()
         clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
-        // Open PhishGuard and enable clipboard monitoring
+        // Open Phishtra and enable clipboard monitoring
         val launchIntent = context.packageManager.getLaunchIntentForPackage("com.phishguard")
         launchIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(launchIntent)

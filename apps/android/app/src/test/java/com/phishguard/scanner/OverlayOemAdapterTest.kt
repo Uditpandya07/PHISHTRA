@@ -372,8 +372,8 @@ class OverlayOemAdapterTest {
         val adapter = OverlayOemAdapter.getInstance(context)
         val guidance = adapter.getOverlayPermissionGuidance()
         assertTrue(
-            "Guidance should mention PhishGuard",
-            guidance.contains("PhishGuard", ignoreCase = true)
+            "Guidance should mention Phishtra",
+            guidance.contains("Phishtra", ignoreCase = true)
         )
     }
 

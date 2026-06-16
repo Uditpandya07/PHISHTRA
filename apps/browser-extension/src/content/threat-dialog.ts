@@ -572,7 +572,7 @@ export class ThreatDialog {
     if (this.hostElement) return;
 
     this.hostElement = document.createElement('div');
-    this.hostElement.id = 'phishguard-threat-dialog-host';
+    this.hostElement.id = 'Phishtra-threat-dialog-host';
     this.hostElement.style.cssText = 'all: initial; display: block;';
 
     this.shadowRoot = this.hostElement.attachShadow({ mode: 'closed' });

@@ -31,7 +31,7 @@ class Scenario3BrowserVpnBlockTest {
         device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         context = ApplicationProvider.getApplicationContext()
 
-        // Open PhishGuard and ensure VPN is configured
+        // Open Phishtra and ensure VPN is configured
         val launchIntent = context.packageManager.getLaunchIntentForPackage("com.phishguard")
         launchIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(launchIntent)

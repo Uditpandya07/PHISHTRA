@@ -336,7 +336,7 @@ export class ToastNotification {
     if (this.hostElement) return;
 
     this.hostElement = document.createElement('div');
-    this.hostElement.id = 'phishguard-toast-host';
+    this.hostElement.id = 'Phishtra-toast-host';
     this.hostElement.style.cssText = 'all: initial; display: block;';
 
     this.shadowRoot = this.hostElement.attachShadow({ mode: 'closed' });

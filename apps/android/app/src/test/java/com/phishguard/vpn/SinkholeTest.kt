@@ -9,7 +9,7 @@
  * - Sinkhole response has TTL=0
  * - Configurable sinkhole IP address
  * - SinkholeServer HTTP response
- * - Integration: Browser shows "Blocked by PhishGuard" page
+ * - Integration: Browser shows "Blocked by Phishtra" page
  * - Integration: After domain is removed from blocklist, next query returns real IP
  *
  * Privacy: No real DNS queries are made. All tests use mock data.
@@ -233,7 +233,7 @@ class SinkholeTest {
      * Test that SinkholeServer builds a valid HTTP response.
      *
      * Acceptance Criteria: SinkholeServer returns a valid HTTP response
-     * with "Blocked by PhishGuard" in the body.
+     * with "Blocked by Phishtra" in the body.
      */
     @Test
     fun testSinkholeServerHttpResponse() = kotlinx.coroutines.runBlocking {

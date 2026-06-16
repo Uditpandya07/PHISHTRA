@@ -60,7 +60,7 @@ export async function buildDiagnosticsPanel(): Promise<HTMLElement> {
       
       const a = document.createElement('a');
       a.href = url;
-      a.download = `phishguard-diagnostics-${new Date().toISOString().split('T')[0]}.json`;
+      a.download = `Phishtra-diagnostics-${new Date().toISOString().split('T')[0]}.json`;
       a.click();
       
       URL.revokeObjectURL(url);

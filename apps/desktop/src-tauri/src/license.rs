@@ -26,7 +26,7 @@ use tauri::State;
 
 const CACHE_TTL_MS: u128 = 60 * 60 * 1000; // 1 hour
 const TRIAL_DURATION_DAYS: i32 = 30;
-const STORAGE_FILENAME: &str = "phishguard-license-state.json";
+const STORAGE_FILENAME: &str = "Phishtra-license-state.json";
 
 // ── License State ───────────────────────────────────────────────────────────
 
@@ -116,8 +116,8 @@ impl LicenseManager {
     /// Create a new LicenseManager backed by the given storage directory.
     ///
     /// The storage directory should be the platform-appropriate app data dir
-    /// (e.g. `%APPDATA%/phishguard` on Windows, `~/.local/share/phishguard`
-    /// on Linux, `~/Library/Application Support/phishguard` on macOS).
+    /// (e.g. `%APPDATA%/Phishtra` on Windows, `~/.local/share/Phishtra`
+    /// on Linux, `~/Library/Application Support/Phishtra` on macOS).
     pub fn new(storage_dir: PathBuf) -> Self {
         // Ensure the storage directory exists
         let _ = fs::create_dir_all(&storage_dir);

@@ -1,15 +1,15 @@
-# APEX — PhishGuard AI Agent Orchestrator
+# APEX — Phishtra AI Agent Orchestrator
 
 **Version:** 1.0  
 **Status:** Active  
-**Project:** PhishGuard AI (offline-first anti-phishing product)  
+**Project:** Phishtra AI (offline-first anti-phishing product)  
 **Scope:** This file is the single source of truth for how all AI coding agents MUST coordinate. Every agent MUST read this file before acting.
 
 ---
 
 ## 1. Product North Star
 
-PhishGuard AI is an **offline-first** anti-phishing product. It detects malicious URLs locally without sending any user data — scanned URLs, browsing history, notifications, messages — to external servers. The ONLY permitted external network contact from the client side is:
+Phishtra AI is an **offline-first** anti-phishing product. It detects malicious URLs locally without sending any user data — scanned URLs, browsing history, notifications, messages — to external servers. The ONLY permitted external network contact from the client side is:
 
 1. The **signed update channel** (app binaries, rule packs, model packs, policy packs, allowlists, blocklists).
 2. The **licensing service** (key generation, validation, device binding, key regeneration) — fully separated from all scanning paths.

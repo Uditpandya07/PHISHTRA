@@ -1,8 +1,8 @@
-# PhishGuard Android App
+# Phishtra Android App
 
 ## Overview
 
-The PhishGuard Android app provides offline phishing URL scanning via a shared Rust core
+The Phishtra Android app provides offline phishing URL scanning via a shared Rust core
 through JNI. It includes a manual URL scanner, share-target integration, QR scanner,
 notification-based URL scanning (with explicit user permission), real-time on-screen phishing detection
 via Accessibility Service, interactive threat badge overlays, a local on-device VPN for network-level blocking,
@@ -53,12 +53,12 @@ Release builds require the following environment variables to be set:
 |---|---|
 | `PHISHGUARD_KEYSTORE_PATH` | Path to the keystore file |
 | `PHISHGUARD_KEYSTORE_PASSWORD` | Keystore password |
-| `PHISHGUARD_KEY_ALIAS` | Key alias (default: `phishguard-upload`) |
+| `PHISHGUARD_KEY_ALIAS` | Key alias (default: `Phishtra-upload`) |
 | `PHISHGUARD_KEY_PASSWORD` | Key password |
 
 **⚠️ Important for local development:**
 If these environment variables are not set, the release signing config will fall back to
-`phishguard-upload-keystore.jks` (which does not exist in the repository) and empty passwords.
+`Phishtra-upload-keystore.jks` (which does not exist in the repository) and empty passwords.
 This means `assembleRelease` will **fail** on a dev machine without the proper env vars configured.
 This is by design — release builds should only be performed in CI or by developers who have
 the signing credentials.

@@ -26,7 +26,7 @@ apps/ios/
 | `apps/ios/QRScanner/` | QR scanner (AVFoundation) |
 | `apps/ios/SafariExtension/` | Safari web extension or content blocker (feasibility-gated) |
 | `apps/ios/SMSFilter/` | SMS/MMS filter extension (feasibility-gated) |
-| `apps/ios/PhishGuard.xcodeproj/` | Xcode project configuration |
+| `apps/ios/Phishtra.xcodeproj/` | Xcode project configuration |
 
 ### Out of Scope
 

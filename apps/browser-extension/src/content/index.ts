@@ -815,7 +815,7 @@ function _initPhase1(): void {
   // Mark the start of Phase 1 initialization. Combined with the Phase 2
   // end mark, this measures the total initialization time of the core
   // detection pipeline. If the total exceeds 50ms, a warning is logged.
-  performance.mark('phishguard-phase1-start');
+  performance.mark('Phishtra-phase1-start');
 
   // ── Sprint 0 Task 0.6: Reset DomBatcher to clear stale state ──────
   //
@@ -1023,8 +1023,8 @@ function _initPhase1(): void {
   // Mark the end of Phase 1 initialization. The duration of Phase 1
   // is measured and logged. Combined with the Phase 2 end mark, this
   // measures the total initialization time of the core detection pipeline.
-  performance.mark('phishguard-phase1-end');
-  performance.measure('Phase 1', 'phishguard-phase1-start', 'phishguard-phase1-end');
+  performance.mark('Phishtra-phase1-end');
+  performance.measure('Phase 1', 'Phishtra-phase1-start', 'Phishtra-phase1-end');
 
   // Sprint 0 Task 0.8: Mark Phase 1 complete and log diagnostics
   DIAG.phase1 = true;
@@ -1056,7 +1056,7 @@ async function _initPhase2(): Promise<void> {
   // Mark the start of Phase 2 initialization. Combined with the Phase 1
   // start mark, this measures the total initialization time of the core
   // detection pipeline. If the total exceeds 50ms, a warning is logged.
-  performance.mark('phishguard-phase2-start');
+  performance.mark('Phishtra-phase2-start');
 
   // ── Create shared DomScanner and SeenUrlSet ─────────────────────────
 
@@ -1186,9 +1186,9 @@ async function _initPhase2(): Promise<void> {
   // Mark the end of Phase 2 initialization. Combined with the Phase 1
   // start mark, this measures the total initialization time of the core
   // detection pipeline. If the total exceeds 50ms, a warning is logged.
-  performance.mark('phishguard-phase2-end');
-  performance.measure('Phase 2', 'phishguard-phase2-start', 'phishguard-phase2-end');
-  performance.measure('Total Init', 'phishguard-phase1-start', 'phishguard-phase2-end');
+  performance.mark('Phishtra-phase2-end');
+  performance.measure('Phase 2', 'Phishtra-phase2-start', 'Phishtra-phase2-end');
+  performance.measure('Total Init', 'Phishtra-phase1-start', 'Phishtra-phase2-end');
 
   // Log a warning if total initialization exceeds 50ms
   const totalMeasure = performance.getEntriesByName('Total Init')[0];

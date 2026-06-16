@@ -177,7 +177,7 @@ export class ProactiveAlert {
 
     // Create the Shadow DOM host element
     this.hostElement = document.createElement('div');
-    this.hostElement.id = 'phishguard-proactive-alert-host';
+    this.hostElement.id = 'Phishtra-proactive-alert-host';
     document.body.prepend(this.hostElement);
 
     // Attach closed Shadow DOM for style isolation
@@ -222,9 +222,9 @@ export class ProactiveAlert {
       }
       /* S16: Pulsing animation for Critical alerts */
       .alert.pulse {
-        animation: phishguard-pulse 2s ease-in-out infinite;
+        animation: Phishtra-pulse 2s ease-in-out infinite;
       }
-      @keyframes phishguard-pulse {
+      @keyframes Phishtra-pulse {
         0%, 100% {
           box-shadow: 0 3px 12px rgba(0,0,0,0.3);
           background: #b42318;

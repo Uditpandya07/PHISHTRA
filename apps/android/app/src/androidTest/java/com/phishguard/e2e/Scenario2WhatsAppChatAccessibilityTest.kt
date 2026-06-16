@@ -31,7 +31,7 @@ class Scenario2WhatsAppChatAccessibilityTest {
         device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         context = ApplicationProvider.getApplicationContext()
 
-        // Open PhishGuard and ensure Accessibility Service is enabled
+        // Open Phishtra and ensure Accessibility Service is enabled
         val launchIntent = context.packageManager.getLaunchIntentForPackage("com.phishguard")
         launchIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(launchIntent)

@@ -7,7 +7,7 @@ import java.net.InetAddress
 import java.nio.ByteBuffer
 
 /**
- * Adversarial test suite for PhishGuard VPN.
+ * Adversarial test suite for Phishtra VPN.
  *
  * AGENT_ANDROID — Sprint 8, Task 8.9.1 (P29): Realistic Adversarial Testing
  *

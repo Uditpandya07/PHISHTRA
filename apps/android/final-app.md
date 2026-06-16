@@ -1,4 +1,4 @@
-# PhishGuard Android App — Final Remediation Plan
+# Phishtra Android App — Final Remediation Plan
 
 > **Date:** 2026-05-07  
 > **Scope:** Full audit remediation for Android application  
@@ -358,7 +358,7 @@ private fun showBlockedUrlOverlay(domain: String, decision: BlockingDecision?) {
     val notification = NotificationCompat.Builder(this, CHANNEL_BLOCKED_URL)
         .setSmallIcon(android.R.drawable.ic_dialog_alert)
         .setContentTitle("Phishing URL Blocked")
-        .setContentText("PhishGuard blocked access to $domain")
+        .setContentText("Phishtra blocked access to $domain")
         .setPriority(NotificationCompat.PRIORITY_MAX)
         .setFullScreenIntent(pendingIntent, true)
         .setAutoCancel(true)
@@ -724,7 +724,7 @@ fun generateSinkholeResponse(query: DnsQuery): ByteArray {
 
 #### Step 13.3 — Sinkhole with HTTP Redirect
 - For advanced users, set up a local HTTP server on the sinkhole IP
-- When the browser connects to the sinkhole, serve a "Blocked by PhishGuard" page
+- When the browser connects to the sinkhole, serve a "Blocked by Phishtra" page
 - This provides a better user experience than a connection error
 
 #### Step 13.4 — DNS Response Caching Prevention

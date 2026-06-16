@@ -367,8 +367,8 @@ class QueryAllPackagesJustificationTest {
         )
         val content = justificationFile.readText()
         assertTrue(
-            "Document should mention PhishGuard",
-            content.contains("PhishGuard")
+            "Document should mention Phishtra",
+            content.contains("Phishtra")
         )
     }
 }

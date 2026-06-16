@@ -36,7 +36,7 @@ class Scenario1WhatsAppNotificationTest {
         notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         // Ensure notification listener permission is granted (test assumes manual grant)
-        // Open PhishGuard and ensure notification listener is enabled
+        // Open Phishtra and ensure notification listener is enabled
         val launchIntent = context.packageManager.getLaunchIntentForPackage("com.phishguard")
         launchIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(launchIntent)
