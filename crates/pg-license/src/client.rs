@@ -47,7 +47,7 @@ use crate::{
 /// `LicenseClient` wraps validation, activation, regeneration, and local
 /// caching into a single convenient API. It requires:
 ///
-/// - A **base URL** pointing to the PhishGuard Licensing Service.
+/// - A **base URL** pointing to the Phishtra Licensing Service.
 /// - A **device fingerprint provider** that returns a stable, privacy-preserving
 ///   device identifier.
 ///

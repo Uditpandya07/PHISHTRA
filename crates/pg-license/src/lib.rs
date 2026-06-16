@@ -1,7 +1,7 @@
-//! `pg-license` — Shared licensing client contract for PhishGuard AI.
+//! `pg-license` — Shared licensing client contract for Phishtra.
 //!
 //! This crate defines the **shared licensing client contract** that all platform
-//! consumers (browser, Android, iOS, desktop) use to interact with the PhishGuard
+//! consumers (browser, Android, iOS, desktop) use to interact with the Phishtra
 //! Licensing Service. It provides the type definitions for license state,
 //! validation results, activation/regeneration payloads, and error handling,
 //! as well as the HTTP-based client (gated behind `licensing-client` feature).

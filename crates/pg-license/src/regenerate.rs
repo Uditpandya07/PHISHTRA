@@ -1,4 +1,4 @@
-//! License key regeneration against the PhishGuard Licensing Service.
+//! License key regeneration against the Phishtra Licensing Service.
 //!
 //! This module provides [`regenerate_license`] which contacts the licensing
 //! service to regenerate a lost or forgotten license key. It also provides

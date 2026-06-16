@@ -1,4 +1,4 @@
-//! License validation against the PhishGuard Licensing Service.
+//! License validation against the Phishtra Licensing Service.
 //!
 //! This module provides [`validate_license`] which contacts the licensing
 //! service to validate a license key + device fingerprint pair. The HTTP

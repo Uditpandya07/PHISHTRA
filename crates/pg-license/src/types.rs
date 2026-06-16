@@ -1,7 +1,7 @@
-//! Shared licensing contract types for PhishGuard AI.
+//! Shared licensing contract types for Phishtra.
 //!
 //! These types define the **shared platform contract** (Sprint 6.75, Task T1)
-//! that all platform consumers use to interact with the PhishGuard Licensing
+//! that all platform consumers use to interact with the Phishtra Licensing
 //! Service. They are the canonical Rust representation of the licensing API
 //! contract defined in `backend/licensing-service/api-spec.yaml`.
 //!
@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 
 // ── Product Tier ───────────────────────────────────────────────────────────
 
-/// Which PhishGuard product a licence unlocks.
+/// Which Phishtra product a licence unlocks.
 ///
 /// This maps to the ``product_tier`` field in the licensing service API.
 ///

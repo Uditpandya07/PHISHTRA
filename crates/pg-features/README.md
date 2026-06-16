@@ -1,6 +1,6 @@
 # pg-features
 
-Deterministic local URL feature extraction crate for the PhishGuard AI detection engine.
+Deterministic local URL feature extraction crate for the Phishtra detection engine.
 
 ## Purpose
 

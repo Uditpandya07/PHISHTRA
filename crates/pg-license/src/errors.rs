@@ -1,4 +1,4 @@
-//! License error types for the PhishGuard licensing client.
+//! License error types for the Phishtra licensing client.
 //!
 //! This module defines the [`LicenseError`] enum that all licensing client
 //! operations return. The error types are designed to be:

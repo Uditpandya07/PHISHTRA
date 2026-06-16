@@ -1,4 +1,4 @@
-//! License activation against the PhishGuard Licensing Service.
+//! License activation against the Phishtra Licensing Service.
 //!
 //! This module provides [`activate_license`] which contacts the licensing
 //! service to activate and bind a license key to the current device. The
