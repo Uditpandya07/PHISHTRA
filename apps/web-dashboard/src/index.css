@@ -2,11 +2,11 @@
 
 :root {
   /* HSL Colors */
-  --hue: 260;
+  --hue: 215;
   --primary: hsl(var(--hue), 85%, 60%);
   --primary-glow: hsla(var(--hue), 85%, 60%, 0.15);
   --primary-hover: hsl(var(--hue), 90%, 55%);
-  --secondary: hsl(280, 80%, 60%);
+  --secondary: hsl(190, 80%, 55%);
   --accent: hsl(320, 85%, 55%);
   
   --success: hsl(145, 80%, 45%);
