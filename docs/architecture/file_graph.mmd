@@ -1,0 +1,140 @@
+graph TD
+    classDef file fill:#1e293b,stroke:#64748b,stroke-width:1px,color:#f1f5f9;
+
+    subgraph crates_pg_core ["crates/pg-core"]
+        core_lib["lib.rs<br>Public re-exports, API version"]:::file
+        core_scanner["scanner.rs<br>Scanner struct, scan_url, scan_batch"]:::file
+        core_models["models.rs<br>ScanResult, BatchScanInput"]:::file
+        core_errors["errors.rs<br>ScanError enum"]:::file
+        core_context["context.rs<br>ScanContext enum"]:::file
+    end
+
+    subgraph crates_pg_url ["crates/pg-url"]
+        url_lib["lib.rs<br>parse_url, normalize_url"]:::file
+        url_parser["parser.rs<br>URL scheme/port parser"]:::file
+        url_normalize["normalize.rs<br>Path/query normalization"]:::file
+        url_idn["idn.rs<br>Unicode punycode checking"]:::file
+        url_domain["domain.rs<br>Public Suffix List extraction"]:::file
+        url_redirect["redirect.rs<br>Extract redirect candidates"]:::file
+        url_errors["errors.rs<br>UrlParseError enum"]:::file
+        url_models["models.rs<br>ParsedUrl, NormalizedUrl"]:::file
+    end
+
+    subgraph crates_pg_features ["crates/pg-features"]
+        feat_lib["lib.rs<br>extract_features"]:::file
+        feat_domain["domain.rs<br>Subdomains, hyphen counts"]:::file
+        feat_lexical["lexical.rs<br>URL lengths, symbol counts"]:::file
+        feat_tokens["tokens.rs<br>Urgent/suspicious keywords"]:::file
+        feat_security["security.rs<br>HTTP scheme, credentials"]:::file
+        feat_redirect["redirect.rs<br>Redirection features"]:::file
+        feat_homograph["homograph.rs<br>Unicode script confusables"]:::file
+        feat_models["models.rs<br>UrlFeatures struct"]:::file
+        feat_leet["leet_normalizer.rs<br>Leetspeak normalization"]:::file
+        feat_brands["brands.rs<br>Brand dictionary list"]:::file
+    end
+
+    subgraph crates_pg_rules ["crates/pg-rules"]
+        rules_lib["lib.rs<br>RuleSet, RuleMatcher"]:::file
+        rules_matcher["matcher.rs<br>Domain & suffix matches"]:::file
+        rules_compiler["compiler.rs<br>Compiles JSON to binary"]:::file
+        rules_patterns["patterns.rs<br>Regex complexity guards"]:::file
+        rules_schema["schema.rs<br>RulePack JSON validation"]:::file
+        rules_models["models.rs<br>Rule, RuleMatch structs"]:::file
+        rules_errors["errors.rs<br>RuleCompileError enum"]:::file
+    end
+
+    subgraph crates_pg_policy_explain ["crates/pg-policy & pg-explain"]
+        pol_lib["crates/pg-policy/src/lib.rs<br>PolicyEngine"]:::file
+        pol_config["crates/pg-policy/src/config.rs<br>PolicyConfig"]:::file
+        pol_decision["crates/pg-policy/src/decision.rs<br>RiskDecision, RiskLevel"]:::file
+        exp_lib["crates/pg-explain/src/lib.rs<br>generate_explanation"]:::file
+        exp_temp["crates/pg-explain/src/templates.rs<br>Warning copy strings"]:::file
+        exp_redact["crates/pg-explain/src/redact.rs<br>Domain/URL redaction"]:::file
+    end
+
+    subgraph crates_pg_ffi ["crates/pg-ffi"]
+        ffi_lib["lib.rs<br>Module configuration"]:::file
+        ffi_c["ffi.rs<br>C ABI functions: pg_scan_url"]:::file
+        ffi_jni["android_jni.rs<br>JNI mapping for Android"]:::file
+        ffi_wasm["wasm.rs<br>wasm-bindgen exports"]:::file
+    end
+
+    subgraph crates_pg_license ["crates/pg-license"]
+        lic_lib["lib.rs<br>Re-exports client APIs"]:::file
+        lic_client["client.rs<br>LicenseClient struct"]:::file
+        lic_device["device.rs<br>DeviceFingerprintProvider"]:::file
+        lic_cache["cache.rs<br>TTL in-memory cache"]:::file
+        lic_validation["validation.rs<br>validate_license call"]:::file
+        lic_activation["activation.rs<br>activate_license call"]:::file
+        lic_regenerate["regenerate.rs<br>regenerate_license call"]:::file
+    end
+
+    subgraph ext_browser ["apps/browser-extension"]
+        ext_bg_idx["src/background/index.ts<br>Worker entry, WASM loading"]:::file
+        ext_bg_int["src/background/navigation-interceptor.ts<br>Navigation override engine"]:::file
+        ext_ct_idx["src/content/index.ts<br>Phased initializer, callbacks"]:::file
+        ext_ct_scan["src/content/dom-scanner.ts<br>DomScanner single pass"]:::file
+        ext_ct_batch["src/content/dom-batcher.ts<br>DomBatcher rAF layout queue"]:::file
+        ext_ct_shield["src/content/link-shield.ts<br>LinkShield badge injection"]:::file
+        ext_ct_msg["src/content/messenger.ts<br>Result accumulator receiver"]:::file
+        ext_ct_obs["src/content/proactive-observer.ts<br>Viewport text URL observer"]:::file
+        ext_ct_gmail["src/content/social-adaptors/gmail-adaptor.ts<br>Gmail container scans"]:::file
+        ext_ct_wa["src/content/social-adaptors/whatsapp-adaptor.ts<br>WhatsApp container scans"]:::file
+    end
+
+    subgraph app_android ["apps/android"]
+        and_main["MainActivity.kt<br>View binding, navigation host"]:::file
+        and_app["PhishGuardApp.kt<br>App init, JNI loading"]:::file
+        and_bridge["RustBridge.kt<br>JNI native declarations"]:::file
+        and_svc["ScannerService.kt<br>Scan manager, database wrapper"]:::file
+        and_notif["NotificationListenerService.kt<br>Scans incoming notifications"]:::file
+        and_vpn["PhishGuardVpnService.kt<br>Starts loopback VPN tunnel"]:::file
+        and_fwd["AuthoritativeForwarder.kt<br>Payload forwarding, DNS/TCP"]:::file
+        and_dns["DnsProxy.kt<br>Local DNS resolver, blocklist checks"]:::file
+        and_tls["TlsSniParser.kt<br>Extracts SNI from ClientHello"]:::file
+        and_tcp["TcpForwarder.kt<br>TCP socket forwarding loops"]:::file
+    end
+
+    subgraph svc_licensing ["backend/licensing-service"]
+        lic_srv_main["src/main.py<br>FastAPI instance, mounts"]:::file
+        lic_srv_rt["src/routes/licenses.py<br>/generate, /validate routes"]:::file
+        lic_srv_biz["src/services/license_service.py<br>Key generation, trials"]:::file
+        lic_srv_db["src/database.py<br>Async engine, sessionmaker"]:::file
+        lic_srv_mod["src/models.py<br>Licenses database tables"]:::file
+    end
+
+    %% Dependency mappings
+    core_scanner --> core_models
+    core_scanner --> core_errors
+    core_scanner --> core_context
+    core_scanner --> url_lib
+    core_scanner --> feat_lib
+    core_scanner --> rules_lib
+    core_scanner --> pol_lib
+    core_scanner --> exp_lib
+
+    ffi_c --> core_scanner
+    ffi_jni --> ffi_c
+    ffi_wasm --> core_scanner
+
+    ext_bg_idx --> ffi_wasm
+    ext_ct_idx --> ext_ct_scan
+    ext_ct_idx --> ext_ct_batch
+    ext_ct_idx --> ext_ct_shield
+    ext_ct_idx --> ext_ct_msg
+    ext_ct_scan --> ext_ct_obs
+    ext_ct_obs --> ext_ct_gmail
+    ext_ct_obs --> ext_ct_wa
+
+    and_app --> and_bridge
+    and_svc --> and_bridge
+    and_notif --> and_svc
+    and_vpn --> and_fwd
+    and_fwd --> and_dns
+    and_fwd --> and_tcp
+    and_tcp --> and_tls
+
+    lic_srv_main --> lic_srv_rt
+    lic_srv_rt --> lic_srv_biz
+    lic_srv_biz --> lic_srv_db
+    lic_srv_db --> lic_srv_mod
