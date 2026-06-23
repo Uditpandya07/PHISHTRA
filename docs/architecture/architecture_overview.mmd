@@ -1,0 +1,96 @@
+graph TD
+    classDef client fill:#1f2937,stroke:#3b82f6,stroke-width:2px,color:#f3f4f6;
+    classDef core fill:#111827,stroke:#10b981,stroke-width:2px,color:#f3f4f6;
+    classDef cloud fill:#311042,stroke:#a855f7,stroke-width:2px,color:#f3f4f6;
+    classDef storage fill:#374151,stroke:#f59e0b,stroke-width:2px,color:#f3f4f6;
+
+    subgraph User Devices ["User Device Environment"]
+        subgraph BrowserExt ["Browser Extension MV3"]
+            ContentScript["Content Script / DOM Interceptor"]:::client
+            BackgroundWorker["Background Service Worker"]:::client
+            WasmLoader["WASM Loader / WebAssembly Core"]:::client
+            ExtStorage[("Extension Storage / IndexedDB")]:::storage
+        end
+
+        subgraph AndroidApp ["Android Application Kotlin"]
+            AndroidUI["Compose UI / Activities"]:::client
+            ScannerService["Scanner Service / Coroutines"]:::client
+            VpnService["PhishGuardVpnService Loopback"]:::client
+            NotificationScanner["Notification Listener Service"]:::client
+            JniBridge["JNI Bridge / RustBridge.kt"]:::client
+            AndroidDb[("SQLite / Room Database")]:::storage
+        end
+
+        subgraph DesktopApp ["Desktop Application Tauri"]
+            DesktopUI["React Frontend / Webview"]:::client
+            TauriBackend["Tauri Rust Backend"]:::client
+            DesktopDb[("SQLite Database")]:::storage
+        end
+
+        subgraph IosApp ["iOS Application SwiftUI"]
+            IosUI["SwiftUI Views / App Shell"]:::client
+            SafariExtension["Safari Extension / Content Blocker"]:::client
+            SmsFilter["SMS / MMS Message Filter"]:::client
+        end
+
+        subgraph RustCore ["Shared Rust Detection Core"]
+            pg-ffi["pg-ffi - WASM & C FFI Layer"]:::core
+            pg-core["pg-core - Orchestrator"]:::core
+            pg-url["pg-url - Canonicalizer"]:::core
+            pg-features["pg-features - Feature Extractor"]:::core
+            pg-rules["pg-rules - Rule Matcher"]:::core
+            pg-model["pg-model - Offline ML GBDT"]:::core
+            pg-policy["pg-policy - Precedence Engine"]:::core
+            pg-explain["pg-explain - Explain Copy"]:::core
+            pg-update["pg-update - Pack Installer"]:::core
+            pg-storage["pg-storage - Storage Manager"]:::core
+            pg-license["pg-license - Licensing Client"]:::core
+        end
+    end
+
+    subgraph Cloud Infrastructure ["Cloud Infrastructure"]
+        LicensingBackend["FastAPI Licensing Service"]:::cloud
+        PortalUI["Admin Licensing Portal"]:::cloud
+        Postgres[("PostgreSQL Database")]:::storage
+        UpdateServer["Signed CDN Update Server"]:::cloud
+    end
+
+    %% FFI and IPC Boundaries
+    ContentScript <-->|Message Passing| BackgroundWorker
+    BackgroundWorker <-->|WASM Bindings| WasmLoader
+    WasmLoader <-->|load_pack / scan_url_wasm| pg-ffi
+    
+    AndroidUI <-->|Scanner ViewModel| ScannerService
+    ScannerService <-->|JNI Bridges| JniBridge
+    JniBridge <-->|nScanUrl / nInitScanner| pg-ffi
+    VpnService -->|Extract SNI Domain| ScannerService
+    NotificationScanner -->|Extract Text URL| ScannerService
+    
+    DesktopUI <-->|Tauri IPC Invocation| TauriBackend
+    TauriBackend <-->|Direct C ABI Linking| pg-ffi
+    
+    IosUI <-->|Swift FFI| pg-ffi
+
+    %% Data Store Access
+    BackgroundWorker <-->|Read / Write| ExtStorage
+    ScannerService <-->|Read / Write| AndroidDb
+    TauriBackend <-->|Read / Write| DesktopDb
+    pg-core <-->|Access Cache / Local State| pg-storage
+
+    %% Rust Core Internal Flows
+    pg-ffi --> pg-core
+    pg-core --> pg-url
+    pg-core --> pg-features
+    pg-core --> pg-rules
+    pg-core --> pg-model
+    pg-core --> pg-policy
+    pg-core --> pg-explain
+    pg-core --> pg-update
+    pg-core --> pg-storage
+    pg-core --> pg-license
+
+    %% External Network Communications
+    pg-license <-->|HTTPS API / Validate & Activate Key| LicensingBackend
+    pg-update <-- |HTTPS API / Signed Pack Downloader| UpdateServer
+    LicensingBackend <-->|Read / Write Metadata| Postgres
+    PortalUI <-->|Admin Key Ops| LicensingBackend
