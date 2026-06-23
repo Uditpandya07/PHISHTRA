@@ -1,0 +1,51 @@
+graph TD
+    subgraph RustCoreScanPipeline ["crates/pg-core/scanner.rs - scan_url Pipeline"]
+        entry["Scanner.scan_url url: &str, context: ScanContext"]
+        parse["pg_url::parse_url"]
+        norm["pg_url::normalize_url"]
+        feat["pg_features::extract_features"]
+        rules["pg_rules::RuleMatcher::match_rules"]
+        model["pg_model::ModelScoreProvider::score"]
+        policy["pg_policy::PolicyEngine::evaluate"]
+        explain["pg_explain::generate_explanation"]
+        
+        entry -->|Step 1: Parse| parse
+        parse -->|Ok| norm
+        parse -->|Err| err_out["Return ScanError::UrlParse"]
+        
+        norm -->|Step 2: Normalise| feat
+        norm -->|Err| err_out
+        
+        feat -->|Step 3: Extract Features| rules
+        feat -->|Extract lexical/domain/homographs| feat
+        
+        rules -->|Step 4: Check Rules| model
+        rules -->|Match exact domains / suffix lists| rules
+        rules -->|Identify brand spoofing| rules
+        
+        model -->|Step 5: GBDT Inference| policy
+        
+        policy -->|Step 6: Resolve Precedence| explain
+        policy -->|Check User Blocklist / Allowlist| policy
+        policy -->|Evaluate Risk Level Thresholds| policy
+        
+        explain -->|Step 7: Format Warnings| return_res["Return ScanResult JSON"]
+    end
+
+    subgraph pg_url_flow ["pg-url Details"]
+        parse --> idna_conv["idna::to_ascii"]
+        norm --> query_sort["Sort Query Keys"]
+        norm --> percent_dec["percent_decode"]
+        norm --> etld_ext["domain::extract_etld_plus_one"]
+    end
+
+    subgraph pg_features_flow ["pg-features Details"]
+        feat --> leet_norm["LeetNormalizer::normalize"]
+        feat --> entropy_calc["Entropy Calculation"]
+        feat --> unicode_script["Identify Script Confusables"]
+    end
+
+    subgraph pg_rules_flow ["pg-rules Details"]
+        rules --> db_lookup["Exact Hash / Domain Suffix BTree Lookup"]
+        rules --> regex_guard["ComplexityGuard::validate_patterns"]
+    end
