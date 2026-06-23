@@ -1,0 +1,81 @@
+graph TD
+    classDef module fill:#0f172a,stroke:#0ea5e9,stroke-width:2px,color:#f8fafc;
+
+    subgraph shared_crates ["Shared Rust Core Modules"]
+        pg-ffi["pg-ffi<br>FFI & WASM Wrapper Layer"]:::module
+        pg-core["pg-core<br>High-Level Orchestrator"]:::module
+        pg-url["pg-url<br>URL Parser & Canonicalizer"]:::module
+        pg-features["pg-features<br>Feature Extraction System"]:::module
+        pg-rules["pg-rules<br>Rule Matcher & Compiler"]:::module
+        pg-model["pg-model<br>Offline ML Inference Adapter"]:::module
+        pg-policy["pg-policy<br>Precedence & Threshold Engine"]:::module
+        pg-explain["pg-explain<br>Plain-Language Explanation Generator"]:::module
+        pg-update["pg-update<br>Ed25519 Signed Pack Manager"]:::module
+        pg-storage["pg-storage<br>Storage Adaptor & Schema Models"]:::module
+        pg-license["pg-license<br>Activation & Licensing Client"]:::module
+    end
+
+    %% Internal Dependencies within Rust Core
+    pg-ffi -->|calls scan_url / init| pg-core
+    pg-ffi -->|calls compile_rules / load_pack| pg-rules
+    pg-ffi -->|calls verify_pack| pg-update
+    
+    pg-core -->|normalizes URLs| pg-url
+    pg-core -->|extracts features| pg-features
+    pg-core -->|matches regex/exact| pg-rules
+    pg-core -->|scores URL lexically| pg-model
+    pg-core -->|applies policy thresholds| pg-policy
+    pg-core -->|explains decisions| pg-explain
+    pg-core -->|accesses pack metadata| pg-storage
+    
+    pg-features -->|depends on models| pg-url
+    pg-rules -->|consumes| pg-url
+    pg-rules -->|consumes| pg-features
+    pg-policy -->|evaluates| pg-rules
+    pg-policy -->|evaluates| pg-model
+    pg-explain -->|describes| pg-rules
+    pg-explain -->|describes| pg-features
+    
+    pg-license -->|depends on schemas| pg-storage
+    pg-update -->|stores active pack to disk| pg-storage
+
+    %% Define Module Details via Click Actions or Sub-nodes
+    subgraph pg_url_detail ["pg-url Details"]
+        url_in["Raw URL String"] -->|Input| pg-url
+        pg-url -->|Output| url_out["ParsedUrl / NormalizedUrl Structs"]
+    end
+
+    subgraph pg_features_detail ["pg-features Details"]
+        feat_in["NormalizedUrl"] -->|Input| pg-features
+        pg-features -->|Output| feat_out["UrlFeatures Map / Signatures"]
+    end
+
+    subgraph pg_rules_detail ["pg-rules Details"]
+        rule_in_1["JSON Rule Pack"] -->|Input| pg-rules
+        rule_in_2["NormalizedUrl & UrlFeatures"] -->|Input| pg-rules
+        pg-rules -->|Output| rule_out_1["CompiledRules Bin"]
+        pg-rules -->|Output| rule_out_2["RuleMatch Struct"]
+    end
+
+    subgraph pg_model_detail ["pg-model Details"]
+        model_in["UrlFeatures"] -->|Input| pg-model
+        pg-model -->|Output| model_out["GBDT Probability Score 0.0-1.0"]
+    end
+
+    subgraph pg_policy_detail ["pg-policy Details"]
+        pol_in_1["RuleMatch Results"] -->|Input| pg-policy
+        pol_in_2["ML GBDT Probability"] -->|Input| pg-policy
+        pol_in_3["ScanContext"] -->|Input| pg-policy
+        pg-policy -->|Output| pol_out["RiskDecision - Safe/Low/Med/High/Critical"]
+    end
+
+    subgraph pg_explain_detail ["pg-explain Details"]
+        exp_in["RiskDecision & Matched Signals"] -->|Input| pg-explain
+        pg-explain -->|Output| exp_out["Plain-Language Warning Copy"]
+    end
+
+    subgraph pg_update_detail ["pg-update Details"]
+        up_in_1["Signed Pack Bytes"] -->|Input| pg-update
+        up_in_2["Ed25519 Public Key"] -->|Input| pg-update
+        pg-update -->|Output| up_out["Staged & Activated Packs / Rollback"]
+    end
