@@ -35,7 +35,7 @@ export default function AdminLogin() {
       <div className="card-glass" style={{ width: '100%', maxWidth: '400px', display: 'flex', flexDirection: 'column', gap: 24, padding: '32px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <div style={{ background: 'var(--primary-glow)', padding: '16px', borderRadius: '50%', color: 'var(--primary)', display: 'flex' }}>
-            <Shield size={48} />
+            <img src="/logo.png" alt="Phishtra Logo" style={{ width: 48, height: 48, objectFit: 'contain' }} />
           </div>
           <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
             Admin Portal
