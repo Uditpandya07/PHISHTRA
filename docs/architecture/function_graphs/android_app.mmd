@@ -1,0 +1,48 @@
+graph TD
+    subgraph AndroidVpnInterception [Android VPN Loopback Enforcer]
+        vpn_loop["PhishGuardVpnService Loop: read packets from FD"]
+        fwd["AuthoritativeForwarder.forward()"]
+        
+        vpn_loop --> fwd
+        
+        fwd -->|DNS Query UDP 53| dns_proxy["DnsProxy.handleQuery()"]
+        dns_proxy --> dns_parse["DnsPacketParser.parse()"]
+        dns_parse --> dns_check["UrlBlockingEngine.shouldBlockDomain()"]
+        dns_check -->|Domain Blocked| dns_sink["Inject DNS Response with Sinkhole IP"]
+        
+        fwd -->|TCP Segment| tcp_fwd["TcpForwarder.handlePacket()"]
+        tcp_fwd --> tcp_re["TcpStreamReassembler.reassemble()"]
+        tcp_re --> tls_sni["TlsSniParser.parse()"]
+        tls_sni -->|Extract Hostname SNI| tcp_check["UrlBlockingEngine.shouldBlockDomain()"]
+        tcp_check -->|Domain Blocked| tcp_abort["ConnectionTracker.abortAllConnectionsToDomain()"]
+        tcp_abort -->|Inject Bidirectional TCP RST Packets| tcp_abort
+        tcp_check -->|Trigger Warning Overlay| overlay_trig["PhishGuardVpnService.showBlockedUrlOverlay()"]
+        overlay_trig -->|PendingIntent| overlay_act["BlockedUrlOverlayActivity.onCreate()"]
+    end
+
+    subgraph AndroidUiScanFlow [Compose UI Manual Scanner Flow]
+        ui_paste["ScannerScreen: User pastes URL & clicks Scan"]
+        vm_scan["ScannerViewModel.scanUrl()"]
+        rust_jni["RustBridge.nScanUrl()"]
+        ffi_c["pg_scan_url FFI C ABI"]
+        core_scan["Scanner.scan_url"]
+
+        ui_paste --> vm_scan
+        vm_scan -->|Coroutine Dispatchers.Default| rust_jni
+        rust_jni -->|JNI Bridge| ffi_c
+        ffi_c --> core_scan
+        core_scan -->|JSON Result String| ffi_c
+        ffi_c -->|jlong pointer| rust_jni
+        rust_jni -->|Parse JSON to ScanResult| vm_scan
+        vm_scan -->|Update Compose UI State| ui_paste
+    end
+
+    subgraph AndroidNotificationScanFlow [Notification Scanner Flow]
+        notif_recv["NotificationListenerService.onNotificationPosted()"]
+        notif_ext["NotificationUrlExtractor.extractUrls()"]
+        notif_scan["ScannerService.scanUrl()"]
+        
+        notif_recv --> notif_ext
+        notif_ext -->|URLs Found| notif_scan
+        notif_scan -->|If High / Critical Risk| notif_warn["WarningNotificationManager.postWarningNotification()"]
+    end
