@@ -65,11 +65,15 @@ export default function DashboardLayout() {
           borderBottom: '1px solid var(--border-color)',
           overflow: 'hidden'
         }}>
-          <Shield size={32} style={{ color: 'var(--primary)', flexShrink: 0 }} />
-          {sidebarOpen && (
-            <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '18px', color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
-              Phishtra <span style={{ color: 'var(--primary)' }}>Admin</span>
-            </span>
+          {sidebarOpen ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <img src="/logo-wordmark.png" alt="PHISHTRA Logo" style={{ height: 24, objectFit: 'contain' }} />
+              <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '14px', color: 'var(--primary)', whiteSpace: 'nowrap', alignSelf: 'flex-end' }}>
+                ADMIN
+              </span>
+            </div>
+          ) : (
+            <img src="/logo.png" alt="PHISHTRA Logo" style={{ width: 32, height: 32, flexShrink: 0, objectFit: 'contain' }} />
           )}
         </div>
 
