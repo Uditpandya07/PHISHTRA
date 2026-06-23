@@ -84,7 +84,7 @@ export default function Login() {
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, zIndex: 1 }}>
           <div style={{ background: 'var(--primary-glow)', padding: '16px', borderRadius: '20px', color: 'var(--primary)', display: 'flex', boxShadow: '0 0 20px rgba(138, 43, 226, 0.2)' }}>
-            {isRegistering ? <UserPlus size={40} /> : <Shield size={40} />}
+            {isRegistering ? <UserPlus size={40} /> : <img src="/logo.png" alt="Phishtra Logo" style={{ width: 40, height: 40, objectFit: 'contain' }} />}
           </div>
           <div style={{ textAlign: 'center' }}>
             <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '28px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px 0' }}>
