@@ -1,0 +1,49 @@
+graph TD
+    subgraph ContentScriptFlow ["Content Script Lifecycle & Call Graph"]
+        init["initialize(")] -->|Phase 1 - Immediate| init_p1["_initPhase1(")]
+        init -->|Phase 2 - Idle 1s| init_p2["_initPhase2(")]
+        init -->|Phase 3 - Idle 3s| init_p3["_initPhase3(")]
+
+        init_p1 --> ls_init["LinkShield.initialize(")]
+        init_p1 --> pa_init["ProactiveAlert.initialize(")]
+        init_p1 --> listener_init["startBackgroundMessageListener(")]
+        init_p1 --> coll_init["createDebouncedCollector(")]
+
+        init_p2 --> ds_init["DomScanner.initialize(")]
+        ds_init --> ds_obs["setupMutationObserver(")]
+        ds_init --> ds_scroll["setupScrollListener(")]
+        ds_init --> ds_io["setupIntersectionObserver(")]
+
+        init_p3 --> social_init["SocialAdaptorManager.initialize(")]
+
+        %% Scan discovery path
+        ds_obs -->|New Nodes| ds_cb["onAnchorsDiscovered(")]
+        ds_scroll -->|Viewport Change| ds_cb
+        ds_io -->|Viewport Entry| ds_cb
+
+        ds_cb --> ext_url["UrlExtractor._extractVisibleAnchorsFromDom(")]
+        ext_url --> coll_add["DebouncedCollector.addMany(")]
+
+        coll_add -->|Buffer Max / Debounce Timeout| coll_flush["processBatch(")]
+        coll_flush -->|chrome.runtime.sendMessage| bg_recv["background/index.ts"]
+
+        %% Results path
+        bg_send["background/index.ts"] -->|chrome.tabs.sendMessage| listener_recv["linkShieldCallback"]
+        listener_recv --> accum["StreamedResultAccumulator.accumulate(")]
+        accum --> shield_apply["LinkShield.applyScanResults(")]
+        shield_apply --> shield_inject["LinkShield.injectBadge(")]
+        shield_inject --> batch_sched["DomBatcher.schedule(")]
+        batch_sched -->|requestAnimationFrame| batch_flush["DomBatcher.flush(")]
+        batch_flush -->|append badge DOM| append_dom["Element.appendChild(")]
+    end
+
+    subgraph BackgroundWorkerFlow ["Background Service Worker Lifecycle"]
+        bg_init["Service Worker Init"] --> wasm_init["initWasm(")]
+        wasm_init --> wasm_load["WASM.init_scanner(")]
+        wasm_init --> wasm_rules["WASM.load_rules_json(")]
+
+        bg_recv --> bg_batch["handleBatchScan(")]
+        bg_batch --> wasm_scan["WASM.scan_batch_wasm(")]
+        wasm_scan --> bg_chunk["chunk results into sets of 5"]
+        bg_chunk -->|setTimeout 50ms delay| bg_send
+    end
