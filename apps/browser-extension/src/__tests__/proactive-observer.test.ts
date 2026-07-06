@@ -51,7 +51,7 @@ const mockChromeStorage = {
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
-const SCANNER_CONFIG_KEY = 'phishguard_scanner_config';
+const SCANNER_CONFIG_KEY = 'phishtra_scanner_config';
 
 function setupDom(bodyHtml: string): void {
   document.body.innerHTML = bodyHtml;

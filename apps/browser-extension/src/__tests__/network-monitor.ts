@@ -459,16 +459,16 @@ export class NetworkMonitor {
     ): void {
       const urlStr = typeof url === 'string' ? url : url.href;
       // Store URL and method on the instance for the send spy to read
-      (this as unknown as Record<string, unknown>).__phishguard_url = urlStr;
-      (this as unknown as Record<string, unknown>).__phishguard_method = method.toUpperCase();
+      (this as unknown as Record<string, unknown>).__phishtra_url = urlStr;
+      (this as unknown as Record<string, unknown>).__phishtra_method = method.toUpperCase();
     };
 
     // Wrap send
     this._originalXhrSend = XhrProto.send;
     XhrProto.send = function xhrSendSpy(body?: Document | XMLHttpRequestBodyInit | null): void {
       const xhr = this as unknown as Record<string, unknown>;
-      const url = xhr.__phishguard_url as string | undefined;
-      const method = (xhr.__phishguard_method as string | undefined) ?? 'GET';
+      const url = xhr.__phishtra_url as string | undefined;
+      const method = (xhr.__phishtra_method as string | undefined) ?? 'GET';
 
       if (url) {
         const bodyStr = typeof body === 'string' ? body : null;
