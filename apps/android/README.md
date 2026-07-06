@@ -51,10 +51,10 @@ Release builds require the following environment variables to be set:
 
 | Variable | Description |
 |---|---|
-| `PHISHGUARD_KEYSTORE_PATH` | Path to the keystore file |
-| `PHISHGUARD_KEYSTORE_PASSWORD` | Keystore password |
-| `PHISHGUARD_KEY_ALIAS` | Key alias (default: `Phishtra-upload`) |
-| `PHISHGUARD_KEY_PASSWORD` | Key password |
+| `PHISHTRA_KEYSTORE_PATH` | Path to the keystore file |
+| `PHISHTRA_KEYSTORE_PASSWORD` | Keystore password |
+| `PHISHTRA_KEY_ALIAS` | Key alias (default: `Phishtra-upload`) |
+| `PHISHTRA_KEY_PASSWORD` | Key password |
 
 **⚠️ Important for local development:**
 If these environment variables are not set, the release signing config will fall back to
@@ -78,10 +78,10 @@ apps/android/
 │   └── src/
 │       ├── main/
 │       │   ├── AndroidManifest.xml
-│       │   ├── java/com/phishguard/
+│       │   ├── java/com/phishtra/
 │       │   │   ├── MainActivity.kt
-│       │   │   ├── PhishGuardApp.kt
-│       │   │   ├── PhishGuardNavHost.kt
+│       │   │   ├── PhishtraApp.kt
+│       │   │   ├── PhishtraNavHost.kt
 │       │   │   ├── data/          # Room database, DAOs, entities
 │       │   │   ├── license/       # License management UI
 │       │   │   ├── scanner/       # Scanner service, JNI bridge, accessibility monitoring, threat badge overlays, background workers
@@ -102,9 +102,9 @@ apps/android/
 
 | Component | Description |
 |---|---|
-| `PhishGuardApp.kt` | Application class; initialises DB, scanner, CrashHandler, notification channels |
+| `PhishtraApp.kt` | Application class; initialises DB, scanner, CrashHandler, notification channels |
 | `MainActivity.kt` | Compose entry point |
-| `PhishGuardNavHost.kt` | Full nav graph: Scanner, Result, Settings, History, AllowBlockList, Onboarding, License |
+| `PhishtraNavHost.kt` | Full nav graph: Scanner, Result, Settings, History, AllowBlockList, Onboarding, License |
 | `RustBridge.kt` | JNI bridge with `initScanner`, `scanUrl`, `scanBatch`, `getVersion`, memory helpers |
 | `ScannerService.kt` | Orchestration: validate → allow/block check → JNI scan → DB store → retention |
 | `AppDatabase.kt` | Room database with three DAOs |
@@ -112,7 +112,7 @@ apps/android/
 | `DiagnosticsExporter.kt` | User-initiated diagnostics export (URLs redacted) |
 | `ScreenMonitorAccessibilityService.kt` | Real-time on-screen phishing detection using delta-based spatial tracking (`NodeTreeDiffer`) |
 | `ThreatBadgeOverlayService.kt` | Displays interactive, color-coded threat badges over detected URLs via `SYSTEM_ALERT_WINDOW` |
-| `PhishGuardVpnService.kt` | Local on-device VPN intercepting DNS queries and TLS SNI handshakes to block phishing URLs |
+| `PhishtraVpnService.kt` | Local on-device VPN intercepting DNS queries and TLS SNI handshakes to block phishing URLs |
 | `OverlayDispatchWorker.kt` | WorkManager-based non-blocking worker decoupling accessibility parsing from JNI threat analysis |
 | `NotificationListenerService.kt` | Proactively scans incoming notifications and groups/prioritizes warnings |
 | `PreClickShield.kt` / `BlockedUrlOverlayActivity.kt` | Pre-click warnings, notification tap interception, and custom browser overlay cards |

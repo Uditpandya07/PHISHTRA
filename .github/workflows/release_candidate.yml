@@ -1,0 +1,71 @@
+name: Cross-Platform Release Candidate
+
+on:
+  push:
+    tags:
+      - 'v*.*.*-rc*'
+
+jobs:
+  build-and-test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: browser-extension
+          - os: ubuntu-latest
+            platform: android
+          - os: macos-latest
+            platform: ios
+          - os: windows-latest
+            platform: desktop
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc, aarch64-apple-ios, aarch64-linux-android, wasm32-unknown-unknown
+
+      - name: Setup Node.js (Browser Extension)
+        if: matrix.platform == 'browser-extension'
+        uses: actions/setup-node@v3
+        with:
+          node-version: '20'
+
+      - name: Setup Java (Android)
+        if: matrix.platform == 'android'
+        uses: actions/setup-java@v3
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Build Platform
+        run: |
+          if [ "${{ matrix.platform }}" == "browser-extension" ]; then
+            cd apps/browser-extension && npm ci && npm run build
+          elif [ "${{ matrix.platform }}" == "android" ]; then
+            cd apps/android && ./gradlew assembleRelease
+          elif [ "${{ matrix.platform }}" == "ios" ]; then
+            cd apps/ios && xcodebuild -workspace Phishtra.xcworkspace -scheme Phishtra -configuration Release archive -archivePath build/Phishtra.xcarchive
+          elif [ "${{ matrix.platform }}" == "desktop" ]; then
+            cd apps/desktop && cargo build --release
+          fi
+        shell: bash
+
+      - name: Run Full Regression Suite
+        run: |
+          bash scripts/run_regression_suite.sh ${{ matrix.platform }}
+        shell: bash
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v3
+        with:
+          name: ${{ matrix.platform }}-build
+          path: |
+            apps/browser-extension/dist/
+            apps/android/app/build/outputs/apk/release/
+            apps/ios/build/Phishtra.xcarchive/
+            apps/desktop/target/release/phishtra.exe
