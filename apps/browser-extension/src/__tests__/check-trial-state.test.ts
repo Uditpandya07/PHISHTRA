@@ -172,24 +172,24 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
       expect(fetchBody.device_fingerprint.length).toBeGreaterThan(0);
 
       // Verify the trial token was stored locally
-      const storedToken = storageStore.get('phishguard_trial_token');
+      const storedToken = storageStore.get('phishtra_trial_token');
       expect(storedToken).toBe('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.valid-trial-token');
 
       // Verify the HMAC-signed local timestamp was stored (offline fallback)
-      const trialStart = storageStore.get('phishguard_trial_start');
+      const trialStart = storageStore.get('phishtra_trial_start');
       expect(trialStart).toBeGreaterThan(0);
-      const trialSig = storageStore.get('phishguard_trial_start_sig');
+      const trialSig = storageStore.get('phishtra_trial_start_sig');
       expect(trialSig).toBeDefined();
       expect(typeof trialSig).toBe('string');
       expect((trialSig as string).length).toBeGreaterThan(0);
 
       // Verify the TRIAL_STARTED flag was set
-      expect(storageStore.get('phishguard_trial_started')).toBe(true);
+      expect(storageStore.get('phishtra_trial_started')).toBe(true);
     });
 
     it('should skip trial check when a license key is already stored', async () => {
       // Arrange: Store a license key
-      storageStore.set('phishguard_license_key', 'existing-license-key');
+      storageStore.set('phishtra_license_key', 'existing-license-key');
 
       // Act: Check trial state
       const result = await licenseClient.checkTrialState();
@@ -207,9 +207,9 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
   describe('T2: Server-side trial validation (subsequent launches)', () => {
     it('should validate an existing trial token on subsequent launch', async () => {
       // Arrange: Store a trial token (simulating a previous trial start)
-      storageStore.set('phishguard_trial_token', 'eyJhbGciOiJIUzI1NiJ9.existing-trial-token');
+      storageStore.set('phishtra_trial_token', 'eyJhbGciOiJIUzI1NiJ9.existing-trial-token');
       // Also store a device fingerprint
-      storageStore.set('phishguard_device_fingerprint', 'test-device-fp-12345');
+      storageStore.set('phishtra_device_fingerprint', 'test-device-fp-12345');
 
       // Server responds with trial active
       mockFetch.mockResolvedValue({
@@ -244,7 +244,7 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
 
     it('should return trial expired when server says trial has expired', async () => {
       // Arrange: Store a trial token
-      storageStore.set('phishguard_trial_token', 'eyJhbGciOiJIUzI1NiJ9.expired-trial-token');
+      storageStore.set('phishtra_trial_token', 'eyJhbGciOiJIUzI1NiJ9.expired-trial-token');
 
       // Server responds with trial expired
       mockFetch.mockResolvedValue({
@@ -286,11 +286,11 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
       expect(result.message).toContain('30 day(s)');
 
       // Verify the HMAC-signed timestamp was stored
-      const trialStart = storageStore.get('phishguard_trial_start');
+      const trialStart = storageStore.get('phishtra_trial_start');
       expect(trialStart).toBeGreaterThan(0);
-      const trialSig = storageStore.get('phishguard_trial_start_sig');
+      const trialSig = storageStore.get('phishtra_trial_start_sig');
       expect(trialSig).toBeDefined();
-      expect(storageStore.get('phishguard_trial_started')).toBe(true);
+      expect(storageStore.get('phishtra_trial_started')).toBe(true);
     });
 
     it('should fall back to HMAC-signed local timestamp when server is unreachable on subsequent launch', async () => {
@@ -302,13 +302,13 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
 
       // Now simulate a subsequent launch by clearing the trial token
       // (so the code path goes through local fallback, not server validation)
-      storageStore.delete('phishguard_trial_token');
+      storageStore.delete('phishtra_trial_token');
       // Also move the trial start back by 5 days to simulate time passing.
       // We need to update the HMAC signature to match the new timestamp.
       const fiveDaysAgo = Date.now() - 5 * 24 * 60 * 60 * 1000;
-      storageStore.set('phishguard_trial_start', fiveDaysAgo);
+      storageStore.set('phishtra_trial_start', fiveDaysAgo);
       // Re-sign the new timestamp using the stored HMAC key
-      const hmacKey = storageStore.get('phishguard_trial_hmac_key') as string;
+      const hmacKey = storageStore.get('phishtra_trial_hmac_key') as string;
       const encoder = new TextEncoder();
       const keyBuffer = Uint8Array.from(atob(hmacKey), (c) => c.charCodeAt(0)).buffer;
       const cryptoKey = await crypto.subtle.importKey(
@@ -318,7 +318,7 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
       const newSigHex = Array.from(new Uint8Array(newSig))
         .map((b) => b.toString(16).padStart(2, '0'))
         .join('');
-      storageStore.set('phishguard_trial_start_sig', newSigHex);
+      storageStore.set('phishtra_trial_start_sig', newSigHex);
 
       // Server is still unreachable
       mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
@@ -335,13 +335,13 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
 
     it('should detect tampered local timestamp and treat as trial expired', async () => {
       // Arrange: Store a trial token (server-side trial was started)
-      storageStore.set('phishguard_trial_token', 'eyJhbGciOiJIUzI1NiJ9.existing-trial-token');
+      storageStore.set('phishtra_trial_token', 'eyJhbGciOiJIUzI1NiJ9.existing-trial-token');
       // Store a tampered trial start timestamp (modified by user)
-      storageStore.set('phishguard_trial_start', Date.now() - 1); // Just 1ms ago (too good to be true)
+      storageStore.set('phishtra_trial_start', Date.now() - 1); // Just 1ms ago (too good to be true)
       // Store an INVALID HMAC signature (doesn't match the timestamp)
-      storageStore.set('phishguard_trial_start_sig', 'tampered-signature-that-wont-verify');
+      storageStore.set('phishtra_trial_start_sig', 'tampered-signature-that-wont-verify');
       // Mark that a trial was started
-      storageStore.set('phishguard_trial_started', true);
+      storageStore.set('phishtra_trial_started', true);
 
       // Server is unreachable
       mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
@@ -381,7 +381,7 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
       await licenseClient.checkTrialState();
 
       // Assert: HMAC key was generated and stored
-      const hmacKey = storageStore.get('phishguard_trial_hmac_key');
+      const hmacKey = storageStore.get('phishtra_trial_hmac_key');
       expect(hmacKey).toBeDefined();
       expect(typeof hmacKey).toBe('string');
       // Base64-encoded 32-byte key should be ~44 characters
@@ -391,14 +391,14 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
     it('should reuse an existing HMAC key across calls', async () => {
       // Arrange: Pre-store an HMAC key
       const existingKey = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo='; // base64 of "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-      storageStore.set('phishguard_trial_hmac_key', existingKey);
+      storageStore.set('phishtra_trial_hmac_key', existingKey);
       mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
 
       // Act: Check trial state
       await licenseClient.checkTrialState();
 
       // Assert: The existing key was reused (not overwritten)
-      expect(storageStore.get('phishguard_trial_hmac_key')).toBe(existingKey);
+      expect(storageStore.get('phishtra_trial_hmac_key')).toBe(existingKey);
     });
 
     it('should produce a verifiable HMAC signature for the trial start timestamp', async () => {
@@ -410,9 +410,9 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
       expect(result1.state).toBe(LicenseState.TrialActive);
 
       // Get the stored timestamp and signature
-      const storedTimestamp = storageStore.get('phishguard_trial_start') as number;
-      const storedSignature = storageStore.get('phishguard_trial_start_sig') as string;
-      const hmacKey = storageStore.get('phishguard_trial_hmac_key') as string;
+      const storedTimestamp = storageStore.get('phishtra_trial_start') as number;
+      const storedSignature = storageStore.get('phishtra_trial_start_sig') as string;
+      const hmacKey = storageStore.get('phishtra_trial_hmac_key') as string;
 
       expect(storedTimestamp).toBeGreaterThan(0);
       expect(storedSignature).toBeDefined();
@@ -438,11 +438,11 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
     it('should detect when the HMAC signature has been tampered with', async () => {
       // Arrange: Store a valid trial start with a tampered signature
       const validTimestamp = Date.now() - 1 * 24 * 60 * 60 * 1000; // 1 day ago
-      storageStore.set('phishguard_trial_start', validTimestamp);
-      storageStore.set('phishguard_trial_start_sig', 'this-is-a-tampered-signature');
-      storageStore.set('phishguard_trial_started', true);
+      storageStore.set('phishtra_trial_start', validTimestamp);
+      storageStore.set('phishtra_trial_start_sig', 'this-is-a-tampered-signature');
+      storageStore.set('phishtra_trial_started', true);
       // Store a valid HMAC key (the signature won't match)
-      storageStore.set('phishguard_trial_hmac_key', 'dGVzdC1obWFjLWtleS0zMi1ieXRlcy0tLS0t'); // 32 bytes base64
+      storageStore.set('phishtra_trial_hmac_key', 'dGVzdC1obWFjLWtleS0zMi1ieXRlcy0tLS0t'); // 32 bytes base64
 
       mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
 
@@ -457,7 +457,7 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
 
     it('should detect when the TRIAL_STARTED flag is true but HMAC verification fails', async () => {
       // Arrange: TRIAL_STARTED is true, but no valid HMAC signature exists
-      storageStore.set('phishguard_trial_started', true);
+      storageStore.set('phishtra_trial_started', true);
       // No trial_start or trial_start_sig stored (simulates data corruption)
       mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
 
@@ -484,7 +484,7 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
       expect(result.message).toContain('Offline mode');
 
       // Verify the TRIAL_STARTED flag was set
-      expect(storageStore.get('phishguard_trial_started')).toBe(true);
+      expect(storageStore.get('phishtra_trial_started')).toBe(true);
     });
   });
 
@@ -517,11 +517,11 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
       expect(result.days_remaining).toBe(30);
 
       // Verify the license key was stored
-      const storedKey = storageStore.get('phishguard_license_key');
+      const storedKey = storageStore.get('phishtra_license_key');
       expect(storedKey).toBe('test-license-key-12345');
 
       // Verify the result was cached
-      const cachedResult = storageStore.get('phishguard_license_cached_result') as LicenseValidationResult;
+      const cachedResult = storageStore.get('phishtra_license_cached_result') as LicenseValidationResult;
       expect(cachedResult).toBeDefined();
       expect(cachedResult.state).toBe(LicenseState.Licensed);
       expect(cachedResult.days_remaining).toBe(30);
@@ -574,7 +574,7 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
 
     it('should validate a stored license key successfully', async () => {
       // Arrange: Store a license key
-      storageStore.set('phishguard_license_key', 'test-license-key-12345');
+      storageStore.set('phishtra_license_key', 'test-license-key-12345');
 
       // Server responds with valid license
       mockFetch.mockResolvedValue({
@@ -598,7 +598,7 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
       expect(result.valid).toBe(true);
 
       // Verify the result was cached
-      const cachedResult = storageStore.get('phishguard_license_cached_result') as LicenseValidationResult;
+      const cachedResult = storageStore.get('phishtra_license_cached_result') as LicenseValidationResult;
       expect(cachedResult).toBeDefined();
       expect(cachedResult.state).toBe(LicenseState.Licensed);
     });
@@ -612,8 +612,8 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now()); // Fresh cache
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now()); // Fresh cache
 
       // Act: Validate the license (should use cache, not contact server)
       const result = await licenseClient.validateLicense();
@@ -644,12 +644,12 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
       expect(result.new_license_key).toBe('new-license-key-67890');
 
       // Verify the new key was stored
-      const storedKey = storageStore.get('phishguard_license_key');
+      const storedKey = storageStore.get('phishtra_license_key');
       expect(storedKey).toBe('new-license-key-67890');
 
       // Verify the cache was cleared
-      expect(storageStore.has('phishguard_license_cached_result')).toBe(false);
-      expect(storageStore.has('phishguard_license_cache_timestamp')).toBe(false);
+      expect(storageStore.has('phishtra_license_cached_result')).toBe(false);
+      expect(storageStore.has('phishtra_license_cache_timestamp')).toBe(false);
     });
 
     it('should handle regeneration failure with user-friendly error message', async () => {
@@ -712,7 +712,7 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
 
     it('should allow scanning when licensed', async () => {
       // Arrange: Store a license key and cache a valid result
-      storageStore.set('phishguard_license_key', 'test-license-key');
+      storageStore.set('phishtra_license_key', 'test-license-key');
       const cachedResult: LicenseValidationResult = {
         state: LicenseState.Licensed,
         days_remaining: 30,
@@ -720,8 +720,8 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       // Act: Check if scanning is allowed
       const result = await licenseClient.checkScanAllowed();
@@ -733,7 +733,7 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
 
     it('should block scanning when trial has expired', async () => {
       // Arrange: Store a trial token that has expired
-      storageStore.set('phishguard_trial_token', 'eyJhbGciOiJIUzI1NiJ9.expired-trial-token');
+      storageStore.set('phishtra_trial_token', 'eyJhbGciOiJIUzI1NiJ9.expired-trial-token');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -755,7 +755,7 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
 
     it('should block scanning when license is invalid', async () => {
       // Arrange: Store an invalid license key
-      storageStore.set('phishguard_license_key', 'invalid-license-key');
+      storageStore.set('phishtra_license_key', 'invalid-license-key');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,

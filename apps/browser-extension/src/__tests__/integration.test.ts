@@ -11,7 +11,7 @@
  * # Test Environment
  *
  * - Runs on `http://localhost` test page (simulated via jsdom)
- * - Uses `__PHISHGUARD_DIAG` diagnostic counters for verification
+ * - Uses `__PHISHTRA_DIAG` diagnostic counters for verification
  * - Measures timing for badge appearance and result application
  *
  * # Guard Rails
@@ -31,7 +31,7 @@ import type { LinkShieldResultEntry } from '../content/link-shield-types';
 // ── Types ──────────────────────────────────────────────────────────────────
 
 /**
- * Shape of the DIAG object exposed as `__PHISHGUARD_DIAG` on window.
+ * Shape of the DIAG object exposed as `__PHISHTRA_DIAG` on window.
  * Mirrors the definition in content/index.ts.
  */
 interface PhishtraDiag {
@@ -214,7 +214,7 @@ function setupMockDiag(): PhishtraDiag {
     urlsSentForScan: 0,
     resultsReceived: 0,
   };
-  (window as unknown as Record<string, unknown>).__PHISHGUARD_DIAG = diag;
+  (window as unknown as Record<string, unknown>).__PHISHTRA_DIAG = diag;
   return diag;
 }
 
@@ -222,7 +222,7 @@ function setupMockDiag(): PhishtraDiag {
  * Get the current DIAG object from window.
  */
 function getDiag(): PhishtraDiag | undefined {
-  return (window as unknown as Record<string, unknown>).__PHISHGUARD_DIAG as PhishtraDiag | undefined;
+  return (window as unknown as Record<string, unknown>).__PHISHTRA_DIAG as PhishtraDiag | undefined;
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────
@@ -249,7 +249,7 @@ describe('Sprint 5 — Task 5.1: End-to-End Integration Test', () => {
       .querySelectorAll('[data-test-anchor]')
       .forEach((el) => el.remove());
     // Clean up DIAG
-    delete (window as unknown as Record<string, unknown>).__PHISHGUARD_DIAG;
+    delete (window as unknown as Record<string, unknown>).__PHISHTRA_DIAG;
   });
 
   // ── Subtask 5.1.1: Full Pipeline Simulation ─────────────────────────────
@@ -342,7 +342,7 @@ describe('Sprint 5 — Task 5.1: End-to-End Integration Test', () => {
 
   // ── Subtask 5.1.2: urlsDiscovered > 0 ──────────────────────────────────
 
-  describe('5.1.2 — urlsDiscovered > 0 via __PHISHGUARD_DIAG', () => {
+  describe('5.1.2 — urlsDiscovered > 0 via __PHISHTRA_DIAG', () => {
     it('should have urlsDiscovered > 0 after URL discovery', () => {
       // Simulate URL discovery
       const urls: string[] = [
@@ -371,7 +371,7 @@ describe('Sprint 5 — Task 5.1: End-to-End Integration Test', () => {
 
   // ── Subtask 5.1.3: badgesInjected > 0 ──────────────────────────────────
 
-  describe('5.1.3 — badgesInjected > 0 via __PHISHGUARD_DIAG', () => {
+  describe('5.1.3 — badgesInjected > 0 via __PHISHTRA_DIAG', () => {
     it('should have badgesInjected > 0 after badge injection', () => {
       const anchor = createAnchor('https://example.com');
       const injected = shield.injectBadge(anchor, 'https://example.com');
