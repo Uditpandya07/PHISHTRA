@@ -164,8 +164,8 @@ This plan directly implements all 8 fixes identified in `Extension_ready.md`:
 ### Sprint 1 Exit Criteria
 
 - [ ] All 5 tasks completed and merged
-- [ ] `urlsDiscovered > 0` in `__PHISHGUARD_DIAG` console output
-- [ ] `badgesInjected > 0` in `__PHISHGUARD_DIAG` console output
+- [ ] `urlsDiscovered > 0` in `__PHISHTRA_DIAG` console output
+- [ ] `badgesInjected > 0` in `__PHISHTRA_DIAG` console output
 - [ ] All unit tests pass (URL extraction, index.ts callbacks)
 - [ ] No regression in existing badge injection tests
 - [ ] Performance: no new `querySelectorAll` calls introduced
@@ -524,8 +524,8 @@ This plan directly implements all 8 fixes identified in `Extension_ready.md`:
 | # | Subtask | Owner | Guard Rails |
 |---|---------|-------|-------------|
 | 5.1.1 | Create integration test that simulates full pipeline | Agent-Alpha | Test must run on `http://localhost` test page |
-| 5.1.2 | Verify `urlsDiscovered > 0` via `__PHISHGUARD_DIAG` | Agent-Alpha | Diagnostic counter must be accessible from console |
-| 5.1.3 | Verify `badgesInjected > 0` via `__PHISHGUARD_DIAG` | Agent-Beta | Diagnostic counter must reflect actual badge injections |
+| 5.1.2 | Verify `urlsDiscovered > 0` via `__PHISHTRA_DIAG` | Agent-Alpha | Diagnostic counter must be accessible from console |
+| 5.1.3 | Verify `badgesInjected > 0` via `__PHISHTRA_DIAG` | Agent-Beta | Diagnostic counter must reflect actual badge injections |
 | 5.1.4 | Verify badge appears instantly (grey, "Scanning...") | Agent-Beta | Measure time from URL discovery to badge appearance |
 | 5.1.5 | Verify badge updates to correct colour when scan results arrive | Agent-Beta | Test with Safe, Low, Medium, High, Critical results |
 | 5.1.6 | Verify Safe/Low results remove the badge | Agent-Beta | Badge must be removed within 2 frames of result arrival |
@@ -586,8 +586,8 @@ This plan directly implements all 8 fixes identified in `Extension_ready.md`:
 
 | # | Subtask | Owner | Guard Rails |
 |---|---------|-------|-------------|
-| 5.4.1 | Verify `urlsDiscovered > 0` on test page | Agent-Alpha | Check via `__PHISHGUARD_DIAG` in console |
-| 5.4.2 | Verify `badgesInjected > 0` on test page | Agent-Beta | Check via `__PHISHGUARD_DIAG` in console |
+| 5.4.1 | Verify `urlsDiscovered > 0` on test page | Agent-Alpha | Check via `__PHISHTRA_DIAG` in console |
+| 5.4.2 | Verify `badgesInjected > 0` on test page | Agent-Beta | Check via `__PHISHTRA_DIAG` in console |
 | 5.4.3 | Verify badge appears instantly (grey) when link discovered | Agent-Beta | Visual inspection + timing measurement |
 | 5.4.4 | Verify badge updates to correct colour on scan result | Agent-Beta | Test all 5 risk levels |
 | 5.4.5 | Verify Safe/Low results remove the badge | Agent-Beta | Badge must disappear within 2 frames |

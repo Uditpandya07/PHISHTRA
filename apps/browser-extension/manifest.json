@@ -9,7 +9,8 @@
     "webNavigation",
     "notifications",
     "downloads",
-    "alarms"
+    "alarms",
+    "nativeMessaging"
   ],
 
   "host_permissions": [
