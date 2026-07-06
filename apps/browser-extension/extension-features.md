@@ -179,7 +179,7 @@ User clicks link → chrome.webNavigation.onBeforeNavigate
 | ThreatDialog | ✅ Implemented | Modal with risk details, signals |
 | Streamed result accumulator | ✅ Implemented | Chunked scan results processing |
 | Iframe early-exit | ✅ Implemented | Minimal init for non-social iframes |
-| Pipeline diagnostics | ✅ Implemented | `__PHISHGUARD_DIAG` global |
+| Pipeline diagnostics | ✅ Implemented | `__PHISHTRA_DIAG` global |
 
 ### 3.3 Navigation Interception
 

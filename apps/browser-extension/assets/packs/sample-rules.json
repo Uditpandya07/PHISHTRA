@@ -1,8 +1,8 @@
 {
-  "pack_id": "phishguard-rules-v1-builtin-flat",
+  "pack_id": "phishtra-rules-v1-builtin-flat",
   "version": "1.0.0",
   "schema_version": "1.0.0",
-  "description": "Built-in PhishGuard detection rules (flat JSON)",
+  "description": "Built-in Phishtra detection rules (flat JSON)",
   "rules": [
     {
       "id": "block-test-phish",
