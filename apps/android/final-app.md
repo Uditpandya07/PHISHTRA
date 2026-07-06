@@ -40,7 +40,7 @@ In `VpnPacketForwarder.kt`, the `inspectUdpPacket()` method only intercepts UDP 
 ### Remediation Plan
 
 #### Step 1.1 — Block UDP Port 443 (QUIC)
-**File:** `apps/android/app/src/main/java/com/phishguard/vpn/VpnPacketForwarder.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/vpn/VpnPacketForwarder.kt`
 
 - Add a `QUIC_PORT = 443` constant in the companion object
 - In `inspectUdpPacket()`, add a check: if `dstPort == 443`, return `PacketAction.Drop` (silently drop QUIC packets)
@@ -55,7 +55,7 @@ if (dstPort == QUIC_PORT) {
 ```
 
 #### Step 1.2 — Add QUIC Blocking Toggle in Settings
-**File:** `apps/android/app/src/main/java/com/phishguard/data/entity/SettingsEntity.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/data/entity/SettingsEntity.kt`
 
 - Add a new settings key: `KEY_QUIC_BLOCKING_ENABLED` (default: `true`)
 - Add a UI toggle in the VPN settings screen
@@ -74,7 +74,7 @@ After blocking QUIC, verify that Chrome successfully falls back to TCP/TLS. On s
 The current `VpnPacketForwarder.writePacket()` writes packets back to the TUN interface output stream. This is **incorrect** for pass-through traffic. Writing to the TUN output stream sends packets back to the local device stack, NOT to the internet. The TUN interface is a virtual point-to-point link — packets written to it go back to the kernel for local routing, not to the actual destination.
 
 ### Root Cause
-In `PhishGuardVpnService.kt`, line 444:
+In `PhishtraVpnService.kt`, line 444:
 ```kotlin
 is PacketAction.PassThrough -> {
     packetForwarder.writePacket(outputStream, packet)
@@ -85,7 +85,7 @@ This writes the packet back to TUN, which means the packet never reaches the act
 ### Remediation Plan
 
 #### Step 2.1 — Implement True Socket Forwarding for TCP
-**File:** `apps/android/app/src/main/java/com/phishguard/vpn/VpnPacketForwarder.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/vpn/VpnPacketForwarder.kt`
 
 Create a new `TcpForwarder` class that:
 1. Reads the destination IP and port from the IP/TCP header
@@ -155,7 +155,7 @@ The current DNS interception in `VpnPacketForwarder.kt` intercepts UDP port 53 q
 ### Remediation Plan
 
 #### Step 3.1 — Block DNS-over-HTTPS (DoH)
-**File:** `apps/android/app/src/main/java/com/phishguard/vpn/VpnPacketForwarder.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/vpn/VpnPacketForwarder.kt`
 
 - Add known DoH provider IPs to a blocklist:
   - Cloudflare: `1.1.1.1`, `1.0.0.1`
@@ -170,7 +170,7 @@ The current DNS interception in `VpnPacketForwarder.kt` intercepts UDP port 53 q
 - This prevents apps from using encrypted DNS that bypasses the VPN
 
 #### Step 3.3 — Implement Authoritative DNS Sinkhole
-**File:** `apps/android/app/src/main/java/com/phishguard/vpn/DnsPacketParser.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/vpn/DnsPacketParser.kt`
 
 - Add a `generateSinkholeResponse()` method that returns `0.0.0.0` for blocked domains
 - This is more authoritative than NXDOMAIN because:
@@ -206,7 +206,7 @@ The `TlsSniParser.kt` extracts SNI from TLS ClientHello messages, but it assumes
 ### Remediation Plan
 
 #### Step 4.1 — Implement TCP Stream Reassembly
-**File:** `apps/android/app/src/main/java/com/phishguard/vpn/VpnPacketForwarder.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/vpn/VpnPacketForwarder.kt`
 
 Create a `TcpStreamReassembler` class that:
 1. Tracks TCP connections by (src_ip, dst_ip, src_port, dst_port)
@@ -238,7 +238,7 @@ class TcpStreamReassembler {
 ```
 
 #### Step 4.2 — Proper TLS ClientHello Parsing
-**File:** `apps/android/app/src/main/java/com/phishguard/vpn/TlsSniParser.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/vpn/TlsSniParser.kt`
 
 - After reassembly, parse the complete TLS record
 - Handle TLS 1.3 (which has a different handshake structure)
@@ -274,7 +274,7 @@ In `VpnPacketForwarder.kt`, `readPacket()` reads up to MTU (1500 bytes) and proc
 ### Remediation Plan
 
 #### Step 5.1 — IP Fragment Reassembly
-**File:** `apps/android/app/src/main/java/com/phishguard/vpn/VpnPacketForwarder.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/vpn/VpnPacketForwarder.kt`
 
 - Check the IP header's fragment offset and MF (More Fragments) flag
 - If fragmented, buffer fragments and reassemble when all are received
@@ -337,7 +337,7 @@ Additionally, Android 12-15 heavily restricts background activity launches:
 ### Remediation Plan
 
 #### Step 6.1 — Make Overlay Launch More Reliable
-**File:** `apps/android/app/src/main/java/com/phishguard/vpn/PhishGuardVpnService.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/vpn/PhishtraVpnService.kt`
 
 - Use `NotificationCompat.Builder.setFullScreenIntent()` for critical alerts
 - This creates a high-priority notification that can break through Do Not Disturb
@@ -374,7 +374,7 @@ private fun showBlockedUrlOverlay(domain: String, decision: BlockingDecision?) {
 - Log failures for diagnostics
 
 #### Step 6.3 — Use TYPE_APPLICATION_OVERLAY Window Type
-**File:** `apps/android/app/src/main/java/com/phishguard/ui/blocked/BlockedUrlOverlayActivity.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/ui/blocked/BlockedUrlOverlayActivity.kt`
 
 - On Android 11+, use `WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY` for the overlay window
 - This is the only allowed overlay type on modern Android
@@ -404,7 +404,7 @@ If overlay launch fails after all retries:
 ### Remediation Plan
 
 #### Step 7.1 — Use PendingIntent with Cancel
-**File:** `apps/android/app/src/main/java/com/phishguard/scanner/NotificationTapInterceptor.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/scanner/NotificationTapInterceptor.kt`
 
 - When creating the notification's content intent, use `PendingIntent.getActivity()` with `FLAG_CANCEL_CURRENT`
 - This ensures the original intent (which would open the URL) is cancelled
@@ -442,7 +442,7 @@ The app treats all browser traffic generically. Different browsers have differen
 ### Remediation Plan
 
 #### Step 8.1 — Browser Detection Enhancement
-**File:** `apps/android/app/src/main/java/com/phishguard/vpn/PhishGuardVpnService.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/vpn/PhishtraVpnService.kt`
 
 - Expand the browser detection to include more browser variants
 - Add browser-specific configuration profiles:
@@ -486,7 +486,7 @@ The app uses foreground services (VPN, Notification Listener, Accessibility Serv
 ### Remediation Plan
 
 #### Step 9.1 — Battery Optimization Exclusion
-**File:** `apps/android/app/src/main/java/com/phishguard/PhishGuardApp.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/PhishtraApp.kt`
 
 - On first launch, request the user to disable battery optimization for the app
 - Use `PowerManager.isIgnoringBatteryOptimizations()` to check
@@ -509,7 +509,7 @@ private fun requestBatteryOptimizationExclusion() {
 ```
 
 #### Step 9.2 — VPN Auto-Recovery
-**File:** `apps/android/app/src/main/java/com/phishguard/vpn/PhishGuardVpnService.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/vpn/PhishtraVpnService.kt`
 
 - Implement a watchdog timer that checks VPN health every 30 seconds
 - If the VPN stops unexpectedly (e.g., killed by OEM), restart it automatically
@@ -585,7 +585,7 @@ The app uses `SYSTEM_ALERT_WINDOW` permission for overlays. This permission is i
 - Overlays should only inform the user, not be the sole blocking mechanism
 
 #### Step 10.2 — Use Activity-Based Overlay (Already Implemented)
-- The current `BlockedUrlOverlayActivity` uses `Theme.PhishGuard.BlockedOverlay` which is an Activity, not a system overlay
+- The current `BlockedUrlOverlayActivity` uses `Theme.Phishtra.BlockedOverlay` which is an Activity, not a system overlay
 - This is the correct approach — Activities are more reliable than system overlays
 - Ensure the Activity uses `singleTask` launch mode and `noHistory=true`
 
@@ -595,7 +595,7 @@ The app uses `SYSTEM_ALERT_WINDOW` permission for overlays. This permission is i
 - Consider using `NotificationCompat.Builder.setFullScreenIntent()` as alternative
 
 #### Step 10.4 — Threat Badge Overlay Optimization
-**File:** `apps/android/app/src/main/java/com/phishguard/scanner/ThreatBadgeOverlayService.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/scanner/ThreatBadgeOverlayService.kt`
 
 - Ensure the badge overlay uses `TYPE_APPLICATION_OVERLAY` (Android 10+)
 - Make the overlay touch-transparent (already implemented)
@@ -617,7 +617,7 @@ The app currently detects threats reactively (after the user taps/clicks). A val
 ### Remediation Plan
 
 #### Step 11.1 — Accessibility Service URL Detection
-**File:** `apps/android/app/src/main/java/com/phishguard/scanner/ScreenMonitorAccessibilityService.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/scanner/ScreenMonitorAccessibilityService.kt`
 
 - The Accessibility Service already detects URLs on screen
 - Add real-time scanning of detected URLs before the user interacts with them
@@ -656,7 +656,7 @@ The current implementation sends a TCP RST packet when blocking a TLS connection
 ### Remediation Plan
 
 #### Step 12.1 — Improve TCP RST Generation
-**File:** `apps/android/app/src/main/java/com/phishguard/vpn/VpnPacketForwarder.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/vpn/VpnPacketForwarder.kt`
 
 - Ensure the RST packet has correct sequence and acknowledgment numbers
 - Send RST in both directions (client→server and server→client)
@@ -702,7 +702,7 @@ The current DNS blocking returns NXDOMAIN (domain not found). While this works f
 ### Remediation Plan
 
 #### Step 13.1 — Implement DNS Sinkhole
-**File:** `apps/android/app/src/main/java/com/phishguard/vpn/DnsPacketParser.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/vpn/DnsPacketParser.kt`
 
 - Add a `generateSinkholeResponse()` method that returns `0.0.0.0` for A records and `::` for AAAA records
 - This is more effective than NXDOMAIN because:
@@ -746,7 +746,7 @@ The VPN service processes every packet on the device. Without proper optimizatio
 ### Remediation Plan
 
 #### Step 14.1 — Packet Processing Optimization
-**File:** `apps/android/app/src/main/java/com/phishguard/vpn/PhishGuardVpnService.kt`
+**File:** `apps/android/app/src/main/java/com/phishtra/vpn/PhishtraVpnService.kt`
 
 - Current: Processes up to 100 packets per cycle with 10ms delay
 - Optimize: Use adaptive polling based on traffic volume
@@ -839,7 +839,7 @@ The app lacks comprehensive testing for the VPN interception pipeline. Without p
 ### Remediation Plan
 
 #### Step 15.1 — Unit Tests for Packet Parsing
-**File:** `apps/android/app/src/test/java/com/phishguard/vpn/`
+**File:** `apps/android/app/src/test/java/com/phishtra/vpn/`
 
 Create unit tests for:
 - `DnsPacketParser`: Test parsing of valid/invalid DNS queries, NXDOMAIN generation, sinkhole generation, response forwarding
@@ -948,7 +948,7 @@ The remediation will be considered successful when:
 
 | File | Purpose | Priority Impact |
 |------|---------|-----------------|
-| `PhishGuardVpnService.kt` | VPN service lifecycle, packet processing loop | P1, P2, P5, P6, P9, P14 |
+| `PhishtraVpnService.kt` | VPN service lifecycle, packet processing loop | P1, P2, P5, P6, P9, P14 |
 | `VpnPacketForwarder.kt` | Packet inspection, forwarding, blocking | P1, P2, P3, P4, P5, P12 |
 | `DnsPacketParser.kt` | DNS query parsing, response generation | P3, P13 |
 | `TlsSniParser.kt` | TLS SNI extraction from ClientHello | P4 |
@@ -958,7 +958,7 @@ The remediation will be considered successful when:
 | `BlockedUrlOverlayActivity.kt` | Blocked URL warning overlay UI | P6, P10 |
 | `BlockedUrlOverlayViewModel.kt` | Override flow state machine | P6 |
 | `ProactiveFeatureCoordinator.kt` | Cross-feature coordination | P9 |
-| `PhishGuardApp.kt` | Application initialization | P9 |
+| `PhishtraApp.kt` | Application initialization | P9 |
 | `AndroidManifest.xml` | Service/activity declarations | P6, P9, P10 |
 | `build.gradle.kts` | Build configuration | P14 |
 | `ScreenMonitorAccessibilityService.kt` | Accessibility-based URL detection | P11 |

@@ -952,8 +952,8 @@ URL detected (via UrlExtractor or ProactiveObserver)
 
 System is correct ONLY IF:
 
-* `urlsDiscovered > 0` (check via `__PHISHGUARD_DIAG` in console)
-* `badgesInjected > 0` (check via `__PHISHGUARD_DIAG` in console)
+* `urlsDiscovered > 0` (check via `__PHISHTRA_DIAG` in console)
+* `badgesInjected > 0` (check via `__PHISHTRA_DIAG` in console)
 * Badge appears instantly (grey) when a link is discovered
 * Badge updates to correct colour when scan results arrive
 * Safe/Low results remove the badge
