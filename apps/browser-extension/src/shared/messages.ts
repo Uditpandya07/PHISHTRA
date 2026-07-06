@@ -788,9 +788,9 @@ export const SCAN_MESSAGE_TYPES = {
   /** Background → Settings: paginated scan history entries result */
   GET_HISTORY_PAGE_RESULT: 'history:get-page-result',
   /** S7-T6: Content script → Background: get tab ID for the sender */
-  GET_TAB_ID: '__phishguard_get_tab_id__',
+  GET_TAB_ID: '__phishtra_get_tab_id__',
   /** Background → Content script: tab ID result */
-  GET_TAB_ID_RESULT: '__phishguard_get_tab_id_result__',
+  GET_TAB_ID_RESULT: '__phishtra_get_tab_id_result__',
   // ═══════════════════════════════════════════════════════════════════
   // S7-T7: Navigation interception — Warning page messages
   // ═══════════════════════════════════════════════════════════════════
@@ -848,7 +848,7 @@ export const SCAN_MESSAGE_TYPES = {
   // Proactive Alert messages (browser_content_read.md §5.1, §5.5, §5.6)
   // ═══════════════════════════════════════════════════════════════════
   /** Content script → Background: request to open the extension popup */
-  OPEN_POPUP: '__phishguard_open_popup__',
+  OPEN_POPUP: '__phishtra_open_popup__',
   /** Background → Content script: proactive alert with threat details */
   PROACTIVE_ALERT: 'proactive:alert',
 } as const;

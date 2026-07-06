@@ -18,10 +18,10 @@ apps/ios/
 
 | Directory | Responsibility |
 |---|---|
-| `apps/ios/PhishGuard/` | Main SwiftUI app target |
-| `apps/ios/PhishGuard/Views/` | SwiftUI views: scanner, result/warning, settings, history |
-| `apps/ios/PhishGuard/Services/` | Scanner service, pack loading, local storage |
-| `apps/ios/PhishGuard/FFI/` | Swift ↔ Rust FFI bridge (C ABI headers) |
+| `apps/ios/Phishtra/` | Main SwiftUI app target |
+| `apps/ios/Phishtra/Views/` | SwiftUI views: scanner, result/warning, settings, history |
+| `apps/ios/Phishtra/Services/` | Scanner service, pack loading, local storage |
+| `apps/ios/Phishtra/FFI/` | Swift ↔ Rust FFI bridge (C ABI headers) |
 | `apps/ios/ShareExtension/` | iOS share extension target |
 | `apps/ios/QRScanner/` | QR scanner (AVFoundation) |
 | `apps/ios/SafariExtension/` | Safari web extension or content blocker (feasibility-gated) |

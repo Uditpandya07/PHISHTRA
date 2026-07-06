@@ -74,7 +74,7 @@ apps/android/
 
 ## 4. JNI Contract Rules
 
-- JNI function names MUST follow the pattern: `Java_com_phishguard_<module>_<ClassName>_<methodName>`.
+- JNI function names MUST follow the pattern: `Java_com_phishtra_<module>_<ClassName>_<methodName>`.
 - JNI MUST NOT hold references to Java objects across calls (no global refs without documented lifecycle).
 - JNI bridge MUST handle Rust panics gracefully — panics MUST be caught at the FFI boundary and returned as a `ScanError` JSON rather than crashing the JVM.
 - All JNI tests MUST run on Android emulator in CI; physical device tests are supplementary.
