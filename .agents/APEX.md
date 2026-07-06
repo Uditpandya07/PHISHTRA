@@ -21,7 +21,7 @@ Phishtra AI is an **offline-first** anti-phishing product. It detects malicious 
 ## 2. Repository Structure Contract
 
 ```
-phishguard/                        (repo root)
+phishtra/                        (repo root)
 ├── .agents/                       ← ALL agent instruction files live here
 │   ├── APEX.md                    ← THIS FILE — orchestrator
 │   ├── AGENT_CORE_ENGINE.md
