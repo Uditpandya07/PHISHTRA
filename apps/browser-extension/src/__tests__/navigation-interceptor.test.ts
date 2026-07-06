@@ -840,7 +840,7 @@ describe('NavigationInterceptor', () => {
   // ── User Rule Integration (S8-T7) ─────────────────────────────────────
 
   describe('user rule integration (S8-T7)', () => {
-    const USER_RULES_STORAGE_KEY = 'phishguard_user_rules';
+    const USER_RULES_STORAGE_KEY = 'phishtra_user_rules';
 
     /**
      * Pre-populate chrome.storage.local with user rules for testing.

@@ -247,7 +247,7 @@ describe('L5.3.3: License Validation Performance Tests', () => {
 
     it('should complete within 50ms when license key is already stored (no-op)', async () => {
       // Arrange: Store a license key (makes checkTrialState a no-op)
-      storageStore.set('phishguard_license_key', 'existing-license-key');
+      storageStore.set('phishtra_license_key', 'existing-license-key');
 
       // Act: Measure median time
       const medianTime = await measureMedianTime(
@@ -274,9 +274,9 @@ describe('L5.3.3: License Validation Performance Tests', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
-      storageStore.set('phishguard_license_key', 'test-license-key');
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_key', 'test-license-key');
 
       // Act: Measure median time
       const medianTime = await measureMedianTime(
@@ -292,7 +292,7 @@ describe('L5.3.3: License Validation Performance Tests', () => {
 
     it('should complete within 500ms when making server call', async () => {
       // Arrange: Store a license key, server responds quickly
-      storageStore.set('phishguard_license_key', 'test-license-key');
+      storageStore.set('phishtra_license_key', 'test-license-key');
       mockFetch.mockImplementation(async () => ({
         ok: true,
         status: 200,
@@ -440,9 +440,9 @@ describe('L5.3.3: License Validation Performance Tests', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
-      storageStore.set('phishguard_license_key', 'test-license-key');
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_key', 'test-license-key');
 
       // Act: Measure median time
       const medianTime = await measureMedianTime(
@@ -620,9 +620,9 @@ describe('L5.3.3: License Validation Performance Tests', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
-      storageStore.set('phishguard_license_key', 'test-license-key');
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_key', 'test-license-key');
 
       // Act: Fire 5 concurrent calls
       const start = performance.now();
@@ -649,13 +649,13 @@ describe('L5.3.3: License Validation Performance Tests', () => {
   describe('P9: Storage operation performance', () => {
     it('should complete storage read within 5ms', async () => {
       // Arrange: Pre-populate storage with some data
-      storageStore.set('phishguard_license_key', 'test-key');
-      storageStore.set('phishguard_trial_token', 'test-trial-token');
+      storageStore.set('phishtra_license_key', 'test-key');
+      storageStore.set('phishtra_trial_token', 'test-trial-token');
 
       // Act: Measure storage read time
       const medianTime = await measureMedianTime(
         async () => {
-          await mockStorageGet(['phishguard_license_key', 'phishguard_trial_token']);
+          await mockStorageGet(['phishtra_license_key', 'phishtra_trial_token']);
         },
         10,
         3,
@@ -670,7 +670,7 @@ describe('L5.3.3: License Validation Performance Tests', () => {
       // Act: Measure storage write time
       const medianTime = await measureMedianTime(
         async () => {
-          await mockStorageSet({ 'phishguard_test_key': 'test-value-' + Date.now() });
+          await mockStorageSet({ 'phishtra_test_key': 'test-value-' + Date.now() });
         },
         10,
         3,
