@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://phishguard.app/schemas/rules.schema.json",
-  "title": "PhishGuard Rule Pack Schema",
-  "description": "Schema for PhishGuard AI source rule packs. Defines the JSON format for authoring local detection rules used by the pg-rules compiler.",
+  "$id": "https://phishtra.app/schemas/rules.schema.json",
+  "title": "Phishtra Rule Pack Schema",
+  "description": "Schema for Phishtra source rule packs. Defines the JSON format for authoring local detection rules used by the pg-rules compiler.",
   "type": "object",
   "required": ["pack_id", "version", "schema_version", "rules"],
   "properties": {

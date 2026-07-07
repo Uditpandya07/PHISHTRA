@@ -33,7 +33,7 @@ fn repo_path(relative: &str) -> PathBuf {
 }
 
 fn main() {
-    println!("=== PhishGuard Pack Fixture Generator ===");
+    println!("=== Phishtra Pack Fixture Generator ===");
     println!("Generating pack fixture files for S5-T10...\n");
 
     let fixture_root = repo_path("test-fixtures/packs");
@@ -101,9 +101,9 @@ fn main() {
 
     fn make_provenance() -> ProvenanceFields {
         ProvenanceFields {
-            source_repo: Some("https://github.com/phishguard/phishguard-ai".to_string()),
+            source_repo: Some("https://github.com/phishtra/phishtra-ai".to_string()),
             build_commit: Some("abc123def456".to_string()),
-            reviewer: Some("security-team@phishguard.app".to_string()),
+            reviewer: Some("security-team@phishtra.app".to_string()),
         }
     }
 
@@ -128,7 +128,7 @@ fn main() {
         let checksums = make_checksums();
         let mut manifest = make_manifest(
             PackType::RulePack,
-            "PhishGuard Engineering",
+            "Phishtra Engineering",
             "2026-04-27T00:00:00Z",
             "1.0.0",
             None,
@@ -157,7 +157,7 @@ fn main() {
         let checksums = make_checksums();
         let mut manifest = make_manifest(
             PackType::RulePack,
-            "PhishGuard Engineering",
+            "Phishtra Engineering",
             "2026-04-27T00:00:00Z",
             "1.0.0",
             None,
@@ -190,7 +190,7 @@ fn main() {
         let checksums = make_checksums();
         let mut manifest = make_manifest(
             PackType::RulePack,
-            "PhishGuard Engineering",
+            "Phishtra Engineering",
             "2026-04-27T00:00:00Z",
             "1.0.0",
             None,
@@ -210,7 +210,7 @@ fn main() {
     {
         let mut manifest = make_manifest(
             PackType::RulePack,
-            "PhishGuard Engineering",
+            "Phishtra Engineering",
             "2023-01-15T00:00:00Z",
             "0.5.0",
             None,
@@ -233,7 +233,7 @@ fn main() {
     {
         let mut manifest = make_manifest(
             PackType::RulePack,
-            "PhishGuard Engineering",
+            "Phishtra Engineering",
             "2026-04-27T00:00:00Z",
             "99.0.0",
             None,
@@ -256,7 +256,7 @@ fn main() {
     {
         let mut manifest = make_manifest(
             PackType::RulePack,
-            "PhishGuard",
+            "Phishtra",
             "2026-04-27T00:00:00Z",
             "1.0.0",
             None,
@@ -336,7 +336,7 @@ fn main() {
         let loose = LooseManifest {
             manifest_version: "1.0.0".to_string(),
             pack_type: "invalid_type".to_string(),
-            author: "PhishGuard".to_string(),
+            author: "Phishtra".to_string(),
             created_at: "2026-04-27T00:00:00Z".to_string(),
             compatibility: compat,
             min_core_version: "1.0.0".to_string(),
@@ -362,7 +362,7 @@ fn main() {
     {
         let mut manifest = make_manifest(
             PackType::RulePack,
-            "PhishGuard",
+            "Phishtra",
             "2026-04-27T00:00:00Z",
             "1.0.0",
             None,
@@ -384,7 +384,7 @@ fn main() {
     {
         let mut manifest = make_manifest(
             PackType::RulePack,
-            "PhishGuard Engineering",
+            "Phishtra Engineering",
             "2026-04-27T00:00:00Z",
             "1.0.0",
             None,

@@ -2,12 +2,12 @@
   "pack_id": "base-rules-v1",
   "version": "1.0.0",
   "schema_version": "1.0.0",
-  "description": "Base rule pack for PhishGuard AI. Covers common phishing, brand impersonation, shorteners, redirectors, and malware download patterns.",
-  "author": "PhishGuard Engineering",
+  "description": "Base rule pack for Phishtra. Covers common phishing, brand impersonation, shorteners, redirectors, and malware download patterns.",
+  "author": "Phishtra Engineering",
   "metadata": {
     "created": "2026-04-26T00:00:00Z",
     "target_platforms": ["all"],
-    "reference": "https://phishguard.app/docs/rule-packs/base-v1"
+    "reference": "https://phishtra.app/docs/rule-packs/base-v1"
   },
   "rules": [
     {

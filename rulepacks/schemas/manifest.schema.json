@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://phishguard.app/schemas/manifest.schema.json",
-  "title": "PhishGuard Signed Update Manifest Schema",
-  "description": "Schema for PhishGuard AI signed update pack manifests. Defines the JSON format for authenticating and validating rule, model, policy, and localization packs distributed through the signed update channel.",
+  "$id": "https://phishtra.app/schemas/manifest.schema.json",
+  "title": "Phishtra Signed Update Manifest Schema",
+  "description": "Schema for Phishtra signed update pack manifests. Defines the JSON format for authenticating and validating rule, model, policy, and localization packs distributed through the signed update channel.",
   "type": "object",
   "required": [
     "manifest_version",

@@ -73,7 +73,7 @@ def sign_manifest(manifest: dict, private_key: Ed25519PrivateKey) -> str:
 
 def make_manifest(
     pack_type: str = "rule",
-    author: str = "PhishGuard Engineering",
+    author: str = "Phishtra Engineering",
     created_at: str = None,
     min_app_version: str = "1.0.0",
     max_app_version: str = None,
@@ -134,9 +134,9 @@ def generate_all_fixtures(output_dir: str):
 
     # Provenance fields for the valid pack
     provenance = {
-        "source_repo": "https://github.com/phishguard/phishguard-ai",
+        "source_repo": "https://github.com/phishtra/phishtra-ai",
         "build_commit": "abc123def456",
-        "reviewer": "security-team@phishguard.app"
+        "reviewer": "security-team@phishtra.app"
     }
 
     checksums = [
@@ -147,7 +147,7 @@ def generate_all_fixtures(output_dir: str):
     # ── 1. Valid signed pack ──────────────────────────────────────────
     manifest_valid = make_manifest(
         pack_type="rule",
-        author="PhishGuard Engineering",
+        author="Phishtra Engineering",
         min_app_version="1.0.0",
         min_core_version="1.0.0",
         checksums=checksums,
@@ -176,7 +176,7 @@ def generate_all_fixtures(output_dir: str):
     # ── 2. Corrupted: bit-flipped bytes ──────────────────────────────
     manifest_corrupt = make_manifest(
         pack_type="rule",
-        author="PhishGuard Engineering",
+        author="Phishtra Engineering",
         min_app_version="1.0.0",
         min_core_version="1.0.0",
         checksums=checksums,
@@ -198,7 +198,7 @@ def generate_all_fixtures(output_dir: str):
     # ── 3. Wrong signature (signed with different key) ────────────────
     manifest_wrong = make_manifest(
         pack_type="rule",
-        author="PhishGuard Engineering",
+        author="Phishtra Engineering",
         min_app_version="1.0.0",
         min_core_version="1.0.0",
         checksums=checksums,
@@ -214,7 +214,7 @@ def generate_all_fixtures(output_dir: str):
     # Set created_at to a date in the past
     manifest_expired = make_manifest(
         pack_type="rule",
-        author="PhishGuard Engineering",
+        author="Phishtra Engineering",
         created_at="2023-01-15T00:00:00Z",  # More than 3 years ago
         min_app_version="0.5.0",
         min_core_version="0.5.0",
@@ -231,7 +231,7 @@ def generate_all_fixtures(output_dir: str):
     # min_core_version is higher than current engine
     manifest_incompat = make_manifest(
         pack_type="rule",
-        author="PhishGuard Engineering",
+        author="Phishtra Engineering",
         min_app_version="99.0.0",  # Requires app version 99
         min_core_version="99.0.0",  # Requires core version 99
         checksums=[{"path": "rules.json", "sha256": "2222222222222222222222222222222222222222222222222222222222222222"}],
@@ -246,7 +246,7 @@ def generate_all_fixtures(output_dir: str):
     # ── 6. Truncated pack (cut off last 64 bytes) ─────────────────────
     manifest_trunc = make_manifest(
         pack_type="rule",
-        author="PhishGuard",
+        author="Phishtra",
         min_app_version="1.0.0",
         min_core_version="1.0.0",
         checksums=[{"path": "rules.json", "sha256": "3333333333333333333333333333333333333333333333333333333333333333"}],
@@ -281,7 +281,7 @@ def generate_all_fixtures(output_dir: str):
     # ── 9. Invalid pack type ─────────────────────────────────────────
     manifest_badtype = make_manifest(
         pack_type="invalid_type",
-        author="PhishGuard",
+        author="Phishtra",
         min_app_version="1.0.0",
         min_core_version="1.0.0",
         checksums=[{"path": "rules.json", "sha256": "4444444444444444444444444444444444444444444444444444444444444444"}],
@@ -296,7 +296,7 @@ def generate_all_fixtures(output_dir: str):
     # ── 10. Invalid checksum format ──────────────────────────────────
     manifest_badchk = make_manifest(
         pack_type="rule",
-        author="PhishGuard",
+        author="Phishtra",
         min_app_version="1.0.0",
         min_core_version="1.0.0",
         checksums=[
@@ -313,7 +313,7 @@ def generate_all_fixtures(output_dir: str):
     # ── 11. Corrupted missing fields (signature present but canonical fields altered) ──
     manifest_corrupt_fields = make_manifest(
         pack_type="rule",
-        author="PhishGuard Engineering",
+        author="Phishtra Engineering",
         min_app_version="1.0.0",
         min_core_version="1.0.0",
         checksums=[{"path": "rules.json", "sha256": "5555555555555555555555555555555555555555555555555555555555555555"}],

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://phishguard.local/schemas/rules.placeholder.json",
+  "$id": "https://phishtra.local/schemas/rules.placeholder.json",
   "title": "RulePackPlaceholder",
   "type": "object",
   "required": ["pack_id", "version", "rules"],
