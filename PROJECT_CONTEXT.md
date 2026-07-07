@@ -8,9 +8,9 @@
 
 ## 1. Executive Summary
 
-PhishGuard AI (also referenced as **Phishtra** in the public pages showcase) is an offline-first, privacy-preserving anti-phishing protection system for consumers. It is designed to inspect and identify malicious, spoofed, or suspicious URLs locally on the user's device. 
+Phishtra (also referenced as **Phishtra** in the public pages showcase) is an offline-first, privacy-preserving anti-phishing protection system for consumers. It is designed to inspect and identify malicious, spoofed, or suspicious URLs locally on the user's device. 
 
-Unlike traditional security solutions, PhishGuard AI enforces a **strict local privacy boundary**: it does not perform real-time cloud URL scoring, remote threat intelligence API lookups, or user activity tracking. All lexical analysis, rule matching, brand impersonation checks, and machine learning inference run on-device. The only remote network dependency is a signed update channel for downloading verified rule packs, classification policies, classical ML models, and localization templates, alongside a separate cloud licensing backend.
+Unlike traditional security solutions, Phishtra enforces a **strict local privacy boundary**: it does not perform real-time cloud URL scoring, remote threat intelligence API lookups, or user activity tracking. All lexical analysis, rule matching, brand impersonation checks, and machine learning inference run on-device. The only remote network dependency is a signed update channel for downloading verified rule packs, classification policies, classical ML models, and localization templates, alongside a separate cloud licensing backend.
 
 The system is architected around a **Shared Rust Detection Core** compiled to WebAssembly for browser extensions and linked through JNI/FFI for mobile and desktop applications.
 
@@ -138,7 +138,7 @@ phishtra/
 - **QR Code Scanner:** Decodes QR targets locally using CameraX and ML Kit Barcode Scanning (offline model).
 - **Share Target Scanner:** Receives and extracts URLs shared from other apps.
 - **Notification Scanner:** Monitors incoming SMS/chats via `NotificationListenerService` and issues warning notifications for high-risk targets.
-- **PhishGuardVpnService:** A local loopback VPN implementation.
+- **PhishtraVpnService:** A local loopback VPN implementation.
   - **AuthoritativeForwarder:** Decodes, filters, and forwards TCP/DNS packets.
   - **DnsProxy & DohEndpointBlocker:** Intercepts port 53 traffic, filters domain lookups against rule packs, and blocks DNS-over-HTTPS fallback queries.
   - **TcpStreamReassembler & TlsSniParser:** Reassembles TCP segments to extract SNI server names from TLS client hellos for domain filtering without performing invasive SSL decryption.
