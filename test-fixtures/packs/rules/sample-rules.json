@@ -2,8 +2,8 @@
   "pack_id": "sample-rules",
   "version": "1.0.0",
   "schema_version": "1.0.0",
-  "description": "Sample rule pack for PhishGuard detection engine",
-  "author": "PhishGuard Engineering",
+  "description": "Sample rule pack for Phishtra detection engine",
+  "author": "Phishtra Engineering",
   "rules": [
     {
       "id": "block-evil-phishing",
