@@ -14,10 +14,10 @@ class Settings(BaseSettings):
 
     # Database
     database_url: str = (
-        "postgresql+asyncpg://postgres:postgres@localhost:5432/phishguard_licensing"
+        "postgresql+asyncpg://postgres:postgres@localhost:5432/phishtra_licensing"
     )
     database_url_sync: str = (
-        "postgresql+psycopg2://postgres:postgres@localhost:5432/phishguard_licensing"
+        "postgresql+psycopg2://postgres:postgres@localhost:5432/phishtra_licensing"
     )
 
     # Server

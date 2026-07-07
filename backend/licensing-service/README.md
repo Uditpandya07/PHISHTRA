@@ -281,8 +281,8 @@ All configuration is via environment variables with the `PG_LICENSING_` prefix.
 
 | Variable | Default | Description |
 |---|---|---|
-| `PG_LICENSING_DATABASE_URL` | `postgresql+asyncpg://postgres:postgres@localhost:5432/phishguard_licensing` | Async DB connection |
-| `PG_LICENSING_DATABASE_URL_SYNC` | `postgresql+psycopg2://postgres:postgres@localhost:5432/phishguard_licensing` | Sync DB connection |
+| `PG_LICENSING_DATABASE_URL` | `postgresql+asyncpg://postgres:postgres@localhost:5432/phishtra_licensing` | Async DB connection |
+| `PG_LICENSING_DATABASE_URL_SYNC` | `postgresql+psycopg2://postgres:postgres@localhost:5432/phishtra_licensing` | Sync DB connection |
 | `PG_LICENSING_HOST` | `0.0.0.0` | Server bind address |
 | `PG_LICENSING_PORT` | `8080` | Server port |
 | `PG_LICENSING_LOG_LEVEL` | `info` | Logging level |
