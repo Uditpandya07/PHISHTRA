@@ -1068,7 +1068,7 @@ chrome.runtime.onMessage.addListener(
     _sender: chrome.runtime.MessageSender,
     sendResponse?: (response: unknown) => void,
   ) => {
-    if (message.type === '__phishguard_open_popup__') {
+    if (message.type === '__phishtra_open_popup__') {
       // Open the extension popup programmatically (Chrome 116+)
       try {
         chrome.action.openPopup();
@@ -1081,7 +1081,7 @@ chrome.runtime.onMessage.addListener(
 
     // ── Popup: Get threats for current tab ──────────────────────────────
     // browser_content_read.md §5.7: Add Popup "Threats on This Page" Section
-    if (message.type === '__phishguard_get_tab_threats__') {
+    if (message.type === '__phishtra_get_tab_threats__') {
       const tabId = message.tabId;
       if (!tabId) {
         if (sendResponse) {
@@ -1135,12 +1135,12 @@ chrome.runtime.onMessage.addListener(
     }
 
     // ── S13: Synchronous messages (answer immediately from sender) ────
-    // `__phishguard_get_tab_id__` can be answered synchronously from
+    // `__phishtra_get_tab_id__` can be answered synchronously from
     // the `sender` object — no async needed. If we put it in respondAsync,
     // and the channel closes during background init (3s timeout), Chrome
     // throws "listener indicated async response by returning true...".
-    if (type === '__phishguard_get_tab_id__') {
-      sendResponse({ type: '__phishguard_get_tab_id_result__', tabId: sender.tab?.id ?? 0 });
+    if (type === '__phishtra_get_tab_id__') {
+      sendResponse({ type: '__phishtra_get_tab_id_result__', tabId: sender.tab?.id ?? 0 });
       return false;
     }
 
@@ -1148,7 +1148,7 @@ chrome.runtime.onMessage.addListener(
     // These message types are handled by the `chrome.runtime.onMessage.addListener`
     // registered above (Popup Open Handler). We return false here to prevent
     // the main listener from responding with "Unhandled message" error.
-    if (type === '__phishguard_open_popup__' || type === '__phishguard_get_tab_threats__') {
+    if (type === '__phishtra_open_popup__' || type === '__phishtra_get_tab_threats__') {
       return false;
     }
 
