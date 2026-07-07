@@ -37,8 +37,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@phishguard/browser-shared': resolve(__dirname, '../../packages/browser-shared/src'),
-      '@phishguard/ui-shared': resolve(__dirname, '../../packages/ui-shared/src'),
+      '@phishtra/browser-shared': resolve(__dirname, '../../packages/browser-shared/src'),
+      '@phishtra/ui-shared': resolve(__dirname, '../../packages/ui-shared/src'),
       'wasm-glue': resolve(__dirname, 'wasm/pg_core.mock.js'),
     },
   },

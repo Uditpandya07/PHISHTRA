@@ -382,7 +382,7 @@ describe('ScannerService', () => {
 
       // Verify storage was called to remove history data
       expect(chrome.storage.local.remove).toHaveBeenCalledWith(
-        expect.stringContaining('phishguard_scan_history'),
+        expect.stringContaining('phishtra_scan_history'),
       );
     });
   });

@@ -34,8 +34,8 @@
     "baseUrl": ".",
 
     "paths": {
-      "@phishguard/browser-shared": ["../../packages/browser-shared/src"],
-      "@phishguard/ui-shared": ["../../packages/ui-shared/src"]
+      "@phishtra/browser-shared": ["../../packages/browser-shared/src"],
+      "@phishtra/ui-shared": ["../../packages/ui-shared/src"]
     }
   },
   "include": [

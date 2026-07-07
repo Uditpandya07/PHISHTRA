@@ -100,14 +100,14 @@ async function generateHmacSignature(timestamp: number, hmacKeyB64: string): Pro
 
 async function setupHmacSignedTrial(daysAgo: number): Promise<void> {
   const timestamp = Date.now() - daysAgo * 24 * 60 * 60 * 1000;
-  storageStore.set('phishguard_trial_start', timestamp);
-  storageStore.set('phishguard_trial_started', true);
+  storageStore.set('phishtra_trial_start', timestamp);
+  storageStore.set('phishtra_trial_started', true);
   const hmacKeyBytes = new Uint8Array(32);
   crypto.getRandomValues(hmacKeyBytes);
   const hmacKeyB64 = btoa(String.fromCharCode(...hmacKeyBytes));
-  storageStore.set('phishguard_trial_hmac_key', hmacKeyB64);
+  storageStore.set('phishtra_trial_hmac_key', hmacKeyB64);
   const sigHex = await generateHmacSignature(timestamp, hmacKeyB64);
-  storageStore.set('phishguard_trial_start_sig', sigHex);
+  storageStore.set('phishtra_trial_start_sig', sigHex);
 }
 
 // ── Shared beforeEach ────────────────────────────────────────────────────────
@@ -285,7 +285,7 @@ describe('5.1: Pre-Testing Checklist', () => {
     });
 
     it('should use the correct API path for license validation', async () => {
-      storageStore.set('phishguard_license_key', 'test-key');
+      storageStore.set('phishtra_license_key', 'test-key');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -436,29 +436,29 @@ describe('5.1: Pre-Testing Checklist', () => {
       expect(result.state).toBe(LicenseState.TrialActive);
       expect(result.days_remaining).toBe(30);
 
-      const fp = storageStore.get('phishguard_device_fingerprint');
+      const fp = storageStore.get('phishtra_device_fingerprint');
       expect(fp).toBeDefined();
       expect(typeof fp).toBe('string');
     });
 
     it('should generate a new device fingerprint on clean install', async () => {
-      expect(storageStore.get('phishguard_device_fingerprint')).toBeUndefined();
+      expect(storageStore.get('phishtra_device_fingerprint')).toBeUndefined();
 
       const fp = await licenseClient.getOrCreateDeviceFingerprint();
 
       expect(fp).toBeDefined();
       expect(typeof fp).toBe('string');
       expect(fp.length).toBeGreaterThan(0);
-      expect(storageStore.get('phishguard_device_fingerprint')).toBe(fp);
+      expect(storageStore.get('phishtra_device_fingerprint')).toBe(fp);
     });
 
     it('should generate a new HMAC key on clean install', async () => {
-      expect(storageStore.get('phishguard_trial_hmac_key')).toBeUndefined();
+      expect(storageStore.get('phishtra_trial_hmac_key')).toBeUndefined();
 
       mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
       await licenseClient.checkTrialState();
 
-      const hmacKey = storageStore.get('phishguard_trial_hmac_key');
+      const hmacKey = storageStore.get('phishtra_trial_hmac_key');
       expect(hmacKey).toBeDefined();
       expect(typeof hmacKey).toBe('string');
       expect((hmacKey as string).length).toBeGreaterThan(0);
@@ -517,7 +517,7 @@ describe('5.2: Test Scenarios', () => {
       expect(result.state).toBe(LicenseState.TrialActive);
       expect(result.days_remaining).toBe(30);
       expect(result.message).toContain('30 day(s) remaining');
-      expect(storageStore.get('phishguard_trial_token')).toBeDefined();
+      expect(storageStore.get('phishtra_trial_token')).toBeDefined();
     });
 
     it('S1.2: Open the popup — should show scanner with "Trial Active" badge', async () => {
@@ -577,7 +577,7 @@ describe('5.2: Test Scenarios', () => {
 
   describe('Scenario 2: Trial Expiry', () => {
     it('S2.1: Server returns trial_expired — should show "Trial Expired"', async () => {
-      storageStore.set('phishguard_trial_token', 'eyJhbGciOiJIUzI1NiJ9.expired-trial-token');
+      storageStore.set('phishtra_trial_token', 'eyJhbGciOiJIUzI1NiJ9.expired-trial-token');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -597,7 +597,7 @@ describe('5.2: Test Scenarios', () => {
     });
 
     it('S2.2: Open the popup with expired trial — should show scanner locked', async () => {
-      storageStore.set('phishguard_trial_token', 'eyJhbGciOiJIUzI1NiJ9.expired-trial-token');
+      storageStore.set('phishtra_trial_token', 'eyJhbGciOiJIUzI1NiJ9.expired-trial-token');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -616,7 +616,7 @@ describe('5.2: Test Scenarios', () => {
     });
 
     it('S2.3: Click "Activate" on expired trial — should show activation screen', async () => {
-      storageStore.set('phishguard_trial_token', 'eyJhbGciOiJIUzI1NiJ9.expired-trial-token');
+      storageStore.set('phishtra_trial_token', 'eyJhbGciOiJIUzI1NiJ9.expired-trial-token');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -673,11 +673,11 @@ describe('5.2: Test Scenarios', () => {
       expect(result.success).toBe(true);
       expect(result.state).toBe(LicenseState.Licensed);
       expect(result.days_remaining).toBe(30);
-      expect(storageStore.get('phishguard_license_key')).toBe('valid-license-key-12345');
+      expect(storageStore.get('phishtra_license_key')).toBe('valid-license-key-12345');
     });
 
     it('S3.2: Open popup after activation — should show "Licensed" badge', async () => {
-      storageStore.set('phishguard_license_key', 'valid-license-key-12345');
+      storageStore.set('phishtra_license_key', 'valid-license-key-12345');
       const cachedResult: LicenseValidationResult = {
         state: LicenseState.Licensed,
         days_remaining: 30,
@@ -685,8 +685,8 @@ describe('5.2: Test Scenarios', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       const scanAllowed = await licenseClient.checkScanAllowed();
 
@@ -696,7 +696,7 @@ describe('5.2: Test Scenarios', () => {
     });
 
     it('S3.3: Scanner should be fully functional after activation', async () => {
-      storageStore.set('phishguard_license_key', 'valid-license-key-12345');
+      storageStore.set('phishtra_license_key', 'valid-license-key-12345');
       const cachedResult: LicenseValidationResult = {
         state: LicenseState.Licensed,
         days_remaining: 30,
@@ -704,8 +704,8 @@ describe('5.2: Test Scenarios', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       const scanAllowed = await licenseClient.checkScanAllowed();
 
@@ -729,9 +729,9 @@ describe('5.2: Test Scenarios', () => {
 
       await licenseClient.activateLicense('stored-license-key');
 
-      expect(storageStore.get('phishguard_license_key')).toBe('stored-license-key');
-      expect(storageStore.get('phishguard_license_cached_result')).toBeDefined();
-      expect(storageStore.get('phishguard_license_cache_timestamp')).toBeDefined();
+      expect(storageStore.get('phishtra_license_key')).toBe('stored-license-key');
+      expect(storageStore.get('phishtra_license_cached_result')).toBeDefined();
+      expect(storageStore.get('phishtra_license_cache_timestamp')).toBeDefined();
     });
   });
 
@@ -786,7 +786,7 @@ describe('5.2: Test Scenarios', () => {
     });
 
     it('S4.4: Validation of invalid key should return Invalid state', async () => {
-      storageStore.set('phishguard_license_key', 'invalid-key');
+      storageStore.set('phishtra_license_key', 'invalid-key');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -910,7 +910,7 @@ describe('5.2: Test Scenarios', () => {
 
       await licenseClient.activateLicense('original-key');
 
-      expect(storageStore.get('phishguard_license_key')).toBe('original-key');
+      expect(storageStore.get('phishtra_license_key')).toBe('original-key');
     });
 
     it('S6.2: Regenerate by email — should return and store new key', async () => {
@@ -928,7 +928,7 @@ describe('5.2: Test Scenarios', () => {
 
       expect(result.success).toBe(true);
       expect(result.new_license_key).toBe('regenerated-key-12345');
-      expect(storageStore.get('phishguard_license_key')).toBe('regenerated-key-12345');
+      expect(storageStore.get('phishtra_license_key')).toBe('regenerated-key-12345');
     });
 
     it('S6.3: Regenerate by old license key — should return new key', async () => {
@@ -949,7 +949,7 @@ describe('5.2: Test Scenarios', () => {
     });
 
     it('S6.4: Old key should no longer work after regeneration', async () => {
-      storageStore.set('phishguard_license_key', 'old-key-123');
+      storageStore.set('phishtra_license_key', 'old-key-123');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -987,13 +987,13 @@ describe('5.2: Test Scenarios', () => {
     });
 
     it('S6.6: Regeneration clears the cache', async () => {
-      storageStore.set('phishguard_license_cached_result', {
+      storageStore.set('phishtra_license_cached_result', {
         state: LicenseState.Licensed,
         days_remaining: 30,
         product_tier: 'browser',
         message: 'License is active.',
       });
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       mockFetch.mockResolvedValue({
         ok: true,
@@ -1007,8 +1007,8 @@ describe('5.2: Test Scenarios', () => {
 
       await licenseClient.regenerateLicense('test@example.com');
 
-      expect(storageStore.get('phishguard_license_cached_result')).toBeUndefined();
-      expect(storageStore.get('phishguard_license_cache_timestamp')).toBeUndefined();
+      expect(storageStore.get('phishtra_license_cached_result')).toBeUndefined();
+      expect(storageStore.get('phishtra_license_cache_timestamp')).toBeUndefined();
     });
   });
 
@@ -1035,7 +1035,7 @@ describe('5.2: Test Scenarios', () => {
     });
 
     it('S7.2: Disconnect from internet — should fall back to cached license state', async () => {
-      storageStore.set('phishguard_license_key', 'online-key');
+      storageStore.set('phishtra_license_key', 'online-key');
       // Use fresh cache so it's returned directly without server call
       const cachedResult: LicenseValidationResult = {
         state: LicenseState.Licensed,
@@ -1044,8 +1044,8 @@ describe('5.2: Test Scenarios', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
 
@@ -1058,7 +1058,7 @@ describe('5.2: Test Scenarios', () => {
     });
 
     it('S7.3: Open popup while offline — should show cached state with "Offline mode" message', async () => {
-      storageStore.set('phishguard_license_key', 'online-key');
+      storageStore.set('phishtra_license_key', 'online-key');
       // Use expired cache so the server is called, then falls back with "Offline mode"
       // Note: getCachedLicenseResult() clears expired cache, so we need to set it back
       // after the cache check but before the server call. We simulate this by using
@@ -1070,8 +1070,8 @@ describe('5.2: Test Scenarios', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
 
@@ -1086,7 +1086,7 @@ describe('5.2: Test Scenarios', () => {
 
 
     it('S7.4: Scanner should still work offline (WASM is local)', async () => {
-      storageStore.set('phishguard_license_key', 'online-key');
+      storageStore.set('phishtra_license_key', 'online-key');
       const cachedResult: LicenseValidationResult = {
         state: LicenseState.Licensed,
         days_remaining: 25,
@@ -1094,8 +1094,8 @@ describe('5.2: Test Scenarios', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
 
@@ -1105,7 +1105,7 @@ describe('5.2: Test Scenarios', () => {
     });
 
     it('S7.5: Offline trial fallback with HMAC-signed timestamp', async () => {
-      storageStore.set('phishguard_trial_token', 'eyJhbGciOiJIUzI1NiJ9.online-trial-token');
+      storageStore.set('phishtra_trial_token', 'eyJhbGciOiJIUzI1NiJ9.online-trial-token');
       mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
 
       const result = await licenseClient.checkTrialState();
@@ -1144,12 +1144,12 @@ describe('5.2: Test Scenarios', () => {
 
       await licenseClient.activateLicense('cache-test-key');
 
-      expect(storageStore.get('phishguard_license_cached_result')).toBeDefined();
-      expect(storageStore.get('phishguard_license_cache_timestamp')).toBeDefined();
+      expect(storageStore.get('phishtra_license_cached_result')).toBeDefined();
+      expect(storageStore.get('phishtra_license_cache_timestamp')).toBeDefined();
     });
 
     it('S8.2: Wait 1 hour (or clear cache manually) — should re-validate with server', async () => {
-      storageStore.set('phishguard_license_key', 'cache-test-key');
+      storageStore.set('phishtra_license_key', 'cache-test-key');
       const cachedResult: LicenseValidationResult = {
         state: LicenseState.Licensed,
         days_remaining: 30,
@@ -1157,8 +1157,8 @@ describe('5.2: Test Scenarios', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now() - 61 * 60 * 1000);
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now() - 61 * 60 * 1000);
 
       mockFetch.mockResolvedValue({
         ok: true,
@@ -1180,7 +1180,7 @@ describe('5.2: Test Scenarios', () => {
     });
 
     it('S8.3: Cache hit — should not call server', async () => {
-      storageStore.set('phishguard_license_key', 'cache-test-key');
+      storageStore.set('phishtra_license_key', 'cache-test-key');
       const cachedResult: LicenseValidationResult = {
         state: LicenseState.Licensed,
         days_remaining: 30,
@@ -1188,8 +1188,8 @@ describe('5.2: Test Scenarios', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       const result = await licenseClient.validateLicense();
 
@@ -1199,7 +1199,7 @@ describe('5.2: Test Scenarios', () => {
     });
 
     it('S8.4: Clear cache manually — should re-validate on next check', async () => {
-      storageStore.set('phishguard_license_key', 'cache-test-key');
+      storageStore.set('phishtra_license_key', 'cache-test-key');
       const cachedResult: LicenseValidationResult = {
         state: LicenseState.Licensed,
         days_remaining: 30,
@@ -1207,17 +1207,17 @@ describe('5.2: Test Scenarios', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       await licenseClient.clearLicenseCache();
 
-      expect(storageStore.get('phishguard_license_cached_result')).toBeUndefined();
-      expect(storageStore.get('phishguard_license_cache_timestamp')).toBeUndefined();
+      expect(storageStore.get('phishtra_license_cached_result')).toBeUndefined();
+      expect(storageStore.get('phishtra_license_cache_timestamp')).toBeUndefined();
     });
 
     it('S8.5: After cache expiry, should still show "Licensed" if server confirms', async () => {
-      storageStore.set('phishguard_license_key', 'cache-test-key');
+      storageStore.set('phishtra_license_key', 'cache-test-key');
       const cachedResult: LicenseValidationResult = {
         state: LicenseState.Licensed,
         days_remaining: 30,
@@ -1225,8 +1225,8 @@ describe('5.2: Test Scenarios', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now() - 61 * 60 * 1000);
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now() - 61 * 60 * 1000);
 
       mockFetch.mockResolvedValue({
         ok: true,
@@ -1266,16 +1266,16 @@ describe('5.2: Test Scenarios', () => {
 
       await licenseClient.activateLicense('reinstall-test-key');
 
-      expect(storageStore.get('phishguard_license_key')).toBe('reinstall-test-key');
-      expect(storageStore.get('phishguard_device_fingerprint')).toBeDefined();
+      expect(storageStore.get('phishtra_license_key')).toBe('reinstall-test-key');
+      expect(storageStore.get('phishtra_device_fingerprint')).toBeDefined();
     });
 
     it('S9.2: Uninstall the extension — all storage is cleared', async () => {
-      storageStore.set('phishguard_license_key', 'reinstall-test-key');
-      storageStore.set('phishguard_device_fingerprint', 'test-fingerprint');
-      storageStore.set('phishguard_trial_token', 'test-trial-token');
-      storageStore.set('phishguard_license_cached_result', { state: LicenseState.Licensed });
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_key', 'reinstall-test-key');
+      storageStore.set('phishtra_device_fingerprint', 'test-fingerprint');
+      storageStore.set('phishtra_trial_token', 'test-trial-token');
+      storageStore.set('phishtra_license_cached_result', { state: LicenseState.Licensed });
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       storageStore.clear();
 
@@ -1319,7 +1319,7 @@ describe('5.2: Test Scenarios', () => {
 
       expect(result.success).toBe(true);
       expect(result.state).toBe(LicenseState.Licensed);
-      expect(storageStore.get('phishguard_license_key')).toBe('reinstall-test-key');
+      expect(storageStore.get('phishtra_license_key')).toBe('reinstall-test-key');
     });
 
     it('S9.5: New device fingerprint is generated after reinstall', async () => {
@@ -1330,7 +1330,7 @@ describe('5.2: Test Scenarios', () => {
 
       expect(newFingerprint).toBeDefined();
       expect(newFingerprint).not.toBe(oldFingerprint);
-      expect(storageStore.get('phishguard_device_fingerprint')).toBe(newFingerprint);
+      expect(storageStore.get('phishtra_device_fingerprint')).toBe(newFingerprint);
     });
   });
 });
@@ -1361,7 +1361,7 @@ describe('5.3: Edge Cases', () => {
 
   describe('EC1: What happens when the licensing service is down?', () => {
     it('EC1.1: Service returns 500 — should fall back to cache or trial', async () => {
-      storageStore.set('phishguard_license_key', 'test-key');
+      storageStore.set('phishtra_license_key', 'test-key');
       // Use fresh cache so it's returned directly without server call
       const cachedResult: LicenseValidationResult = {
         state: LicenseState.Licensed,
@@ -1370,8 +1370,8 @@ describe('5.3: Edge Cases', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       mockFetch.mockResolvedValue({
         ok: false,
@@ -1387,7 +1387,7 @@ describe('5.3: Edge Cases', () => {
     });
 
     it('EC1.2: Service is unreachable (network error) — should fall back to cache', async () => {
-      storageStore.set('phishguard_license_key', 'test-key');
+      storageStore.set('phishtra_license_key', 'test-key');
       // Use fresh cache so it's returned directly without server call
       const cachedResult: LicenseValidationResult = {
         state: LicenseState.Licensed,
@@ -1396,8 +1396,8 @@ describe('5.3: Edge Cases', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
 
@@ -1444,7 +1444,7 @@ describe('5.3: Edge Cases', () => {
 
   describe('EC2: What happens when the license expires mid-session?', () => {
     it('EC2.1: License expires — next validation should catch it', async () => {
-      storageStore.set('phishguard_license_key', 'expired-key');
+      storageStore.set('phishtra_license_key', 'expired-key');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -1464,7 +1464,7 @@ describe('5.3: Edge Cases', () => {
     });
 
     it('EC2.2: Expired license — scanner should be locked', async () => {
-      storageStore.set('phishguard_license_key', 'expired-key');
+      storageStore.set('phishtra_license_key', 'expired-key');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -1484,7 +1484,7 @@ describe('5.3: Edge Cases', () => {
     });
 
     it('EC2.3: Expired license shows user-friendly message', async () => {
-      storageStore.set('phishguard_license_key', 'expired-key');
+      storageStore.set('phishtra_license_key', 'expired-key');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -1504,7 +1504,7 @@ describe('5.3: Edge Cases', () => {
     });
 
     it('EC2.4: Expired license with cached stale data — should still detect expiry', async () => {
-      storageStore.set('phishguard_license_key', 'expired-key');
+      storageStore.set('phishtra_license_key', 'expired-key');
       const staleCache: LicenseValidationResult = {
         state: LicenseState.Licensed,
         days_remaining: 30,
@@ -1512,8 +1512,8 @@ describe('5.3: Edge Cases', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', staleCache);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now() - 61 * 60 * 1000);
+      storageStore.set('phishtra_license_cached_result', staleCache);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now() - 61 * 60 * 1000);
 
       mockFetch.mockResolvedValue({
         ok: true,
@@ -1538,7 +1538,7 @@ describe('5.3: Edge Cases', () => {
 
   describe('EC3: What happens with multiple tabs?', () => {
     it('EC3.1: Each tab checks license independently — should get same result', async () => {
-      storageStore.set('phishguard_license_key', 'test-key');
+      storageStore.set('phishtra_license_key', 'test-key');
       const cachedResult: LicenseValidationResult = {
         state: LicenseState.Licensed,
         days_remaining: 30,
@@ -1546,8 +1546,8 @@ describe('5.3: Edge Cases', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       // Simulate two tabs checking simultaneously
       const [result1, result2] = await Promise.all([
@@ -1562,7 +1562,7 @@ describe('5.3: Edge Cases', () => {
     });
 
     it('EC3.2: Multiple tabs with expired trial — all should show locked', async () => {
-      storageStore.set('phishguard_trial_token', 'eyJhbGciOiJIUzI1NiJ9.expired-trial-token');
+      storageStore.set('phishtra_trial_token', 'eyJhbGciOiJIUzI1NiJ9.expired-trial-token');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -1587,7 +1587,7 @@ describe('5.3: Edge Cases', () => {
 
     it('EC3.3: Multiple tabs with different license states — each independent', async () => {
       // Tab 1: Licensed
-      storageStore.set('phishguard_license_key', 'test-key');
+      storageStore.set('phishtra_license_key', 'test-key');
       const cachedResult: LicenseValidationResult = {
         state: LicenseState.Licensed,
         days_remaining: 30,
@@ -1595,17 +1595,17 @@ describe('5.3: Edge Cases', () => {
         message: 'License is active.',
         valid: true,
       };
-      storageStore.set('phishguard_license_cached_result', cachedResult);
-      storageStore.set('phishguard_license_cache_timestamp', Date.now());
+      storageStore.set('phishtra_license_cached_result', cachedResult);
+      storageStore.set('phishtra_license_cache_timestamp', Date.now());
 
       const result1 = await licenseClient.checkScanAllowed();
       expect(result1.canScan).toBe(true);
       expect(result1.state).toBe(LicenseState.Licensed);
 
       // Tab 2: Trial active (simulate by clearing key and cache, setting up trial)
-      storageStore.delete('phishguard_license_key');
-      storageStore.delete('phishguard_license_cached_result');
-      storageStore.delete('phishguard_license_cache_timestamp');
+      storageStore.delete('phishtra_license_key');
+      storageStore.delete('phishtra_license_cached_result');
+      storageStore.delete('phishtra_license_cache_timestamp');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -1629,7 +1629,7 @@ describe('5.3: Edge Cases', () => {
     it('EC4.1: Cache is lost on restart — should re-validate on next popup open', async () => {
       // Simulate browser restart: storage is cleared (in-memory only)
       // But license key persists in chrome.storage.local
-      storageStore.set('phishguard_license_key', 'persistent-key');
+      storageStore.set('phishtra_license_key', 'persistent-key');
 
       mockFetch.mockResolvedValue({
         ok: true,
@@ -1651,7 +1651,7 @@ describe('5.3: Edge Cases', () => {
     });
 
     it('EC4.2: Trial token persists across browser restart', async () => {
-      storageStore.set('phishguard_trial_token', 'eyJhbGciOiJIUzI1NiJ9.persistent-trial-token');
+      storageStore.set('phishtra_trial_token', 'eyJhbGciOiJIUzI1NiJ9.persistent-trial-token');
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -1671,7 +1671,7 @@ describe('5.3: Edge Cases', () => {
 
     it('EC4.3: Device fingerprint persists across browser restart', async () => {
       const fp = 'persistent-fingerprint-uuid';
-      storageStore.set('phishguard_device_fingerprint', fp);
+      storageStore.set('phishtra_device_fingerprint', fp);
 
       const retrievedFp = await licenseClient.getOrCreateDeviceFingerprint();
 
@@ -1682,14 +1682,14 @@ describe('5.3: Edge Cases', () => {
       const hmacKeyBytes = new Uint8Array(32);
       crypto.getRandomValues(hmacKeyBytes);
       const hmacKeyB64 = btoa(String.fromCharCode(...hmacKeyBytes));
-      storageStore.set('phishguard_trial_hmac_key', hmacKeyB64);
+      storageStore.set('phishtra_trial_hmac_key', hmacKeyB64);
 
       // Set up a valid HMAC-signed trial
       const fiveDaysAgo = Date.now() - 5 * 24 * 60 * 60 * 1000;
-      storageStore.set('phishguard_trial_start', fiveDaysAgo);
-      storageStore.set('phishguard_trial_started', true);
+      storageStore.set('phishtra_trial_start', fiveDaysAgo);
+      storageStore.set('phishtra_trial_started', true);
       const sigHex = await generateHmacSignature(fiveDaysAgo, hmacKeyB64);
-      storageStore.set('phishguard_trial_start_sig', sigHex);
+      storageStore.set('phishtra_trial_start_sig', sigHex);
 
       mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
 

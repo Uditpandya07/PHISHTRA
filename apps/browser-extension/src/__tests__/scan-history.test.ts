@@ -129,7 +129,7 @@ describe('scan-history', () => {
       const entry = createTestEntry({ id: 'test-id-1' });
       const chromeGet = chrome.storage.local.get as ReturnType<typeof vi.fn>;
       chromeGet.mockResolvedValueOnce({
-        phishguard_scan_history: [entry],
+        phishtra_scan_history: [entry],
       });
 
       await loadHistory();
@@ -144,7 +144,7 @@ describe('scan-history', () => {
       const malformedEntry = { not: 'a valid entry' };
       const chromeGet = chrome.storage.local.get as ReturnType<typeof vi.fn>;
       chromeGet.mockResolvedValueOnce({
-        phishguard_scan_history: [validEntry, malformedEntry],
+        phishtra_scan_history: [validEntry, malformedEntry],
       });
 
       await loadHistory();
@@ -165,7 +165,7 @@ describe('scan-history', () => {
       });
       const chromeGet = chrome.storage.local.get as ReturnType<typeof vi.fn>;
       chromeGet.mockResolvedValueOnce({
-        phishguard_scan_history: [older, newer],
+        phishtra_scan_history: [older, newer],
       });
 
       await loadHistory();
@@ -195,7 +195,7 @@ describe('scan-history', () => {
 
       expect(chrome.storage.local.set).toHaveBeenCalledWith(
         expect.objectContaining({
-          phishguard_scan_history: expect.arrayContaining([
+          phishtra_scan_history: expect.arrayContaining([
             expect.objectContaining({ id: entry.id }),
           ]),
         }),
@@ -278,7 +278,7 @@ describe('scan-history', () => {
       await clearHistory();
 
       expect(chrome.storage.local.remove).toHaveBeenCalledWith(
-        'phishguard_scan_history',
+        'phishtra_scan_history',
       );
     });
 

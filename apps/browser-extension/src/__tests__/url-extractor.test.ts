@@ -160,7 +160,7 @@ describe('UrlExtractor', () => {
     const callback = vi.fn();
     const extractor = new UrlExtractor(mockDomScanner, callback);
 
-    mockStorageData['phishguard_scanner_config'] = {
+    mockStorageData['phishtra_scanner_config'] = {
       scanEnabled: true,
       autoScanLinks: true,
     };
@@ -179,7 +179,7 @@ describe('UrlExtractor', () => {
     const callback = vi.fn();
     const extractor = new UrlExtractor(mockDomScanner, callback);
 
-    mockStorageData['phishguard_scanner_config'] = {
+    mockStorageData['phishtra_scanner_config'] = {
       scanEnabled: false,
       autoScanLinks: false,
     };
@@ -203,7 +203,7 @@ describe('UrlExtractor', () => {
     const callback = vi.fn();
     setPageUrl('about:blank');
 
-    mockStorageData['phishguard_scanner_config'] = {
+    mockStorageData['phishtra_scanner_config'] = {
       scanEnabled: true,
       autoScanLinks: true,
     };
@@ -218,7 +218,7 @@ describe('UrlExtractor', () => {
     const callback = vi.fn();
     setPageUrl('file:///C:/Users/test/page.html');
 
-    mockStorageData['phishguard_scanner_config'] = {
+    mockStorageData['phishtra_scanner_config'] = {
       scanEnabled: true,
       autoScanLinks: true,
     };
@@ -240,7 +240,7 @@ describe('UrlExtractor', () => {
       <a href="javascript:void(0)">JS</a>
     `);
 
-    mockStorageData['phishguard_scanner_config'] = {
+    mockStorageData['phishtra_scanner_config'] = {
       scanEnabled: true,
       autoScanLinks: true,
     };
@@ -290,7 +290,7 @@ describe('UrlExtractor', () => {
       <a href="https://example.com/link">Duplicate</a>
     `);
 
-    mockStorageData['phishguard_scanner_config'] = {
+    mockStorageData['phishtra_scanner_config'] = {
       scanEnabled: true,
       autoScanLinks: true,
     };
@@ -336,7 +336,7 @@ describe('UrlExtractor', () => {
       <a href="data:text/plain,test">Data</a>
     `);
 
-    mockStorageData['phishguard_scanner_config'] = {
+    mockStorageData['phishtra_scanner_config'] = {
       scanEnabled: true,
       autoScanLinks: true,
     };
@@ -371,7 +371,7 @@ describe('UrlExtractor', () => {
       <a href=".">Dot</a>
     `);
 
-    mockStorageData['phishguard_scanner_config'] = {
+    mockStorageData['phishtra_scanner_config'] = {
       scanEnabled: true,
       autoScanLinks: true,
     };
@@ -406,7 +406,7 @@ describe('UrlExtractor', () => {
       <a href="https://example.com/link3"></a>
     `);
 
-    mockStorageData['phishguard_scanner_config'] = {
+    mockStorageData['phishtra_scanner_config'] = {
       scanEnabled: true,
       autoScanLinks: true,
     };
@@ -443,7 +443,7 @@ describe('UrlExtractor', () => {
     const callback = vi.fn();
     setupDom('<a href="https://example.com/link">Link</a>');
 
-    mockStorageData['phishguard_scanner_config'] = {
+    mockStorageData['phishtra_scanner_config'] = {
       scanEnabled: true,
       autoScanLinks: false,
     };
@@ -467,7 +467,7 @@ describe('UrlExtractor', () => {
   describe('location change (SPA navigation)', () => {
     it('should extract URL with sourceElement on popstate event', async () => {
       const callback = vi.fn();
-      mockStorageData['phishguard_scanner_config'] = {
+      mockStorageData['phishtra_scanner_config'] = {
         scanEnabled: true,
         autoScanLinks: true,
       };
@@ -497,7 +497,7 @@ describe('UrlExtractor', () => {
 
     it('should extract URL with sourceElement on hashchange event', async () => {
       const callback = vi.fn();
-      mockStorageData['phishguard_scanner_config'] = {
+      mockStorageData['phishtra_scanner_config'] = {
         scanEnabled: true,
         autoScanLinks: true,
       };
@@ -528,7 +528,7 @@ describe('UrlExtractor', () => {
 
     it('should skip location change for about:blank URLs', async () => {
       const callback = vi.fn();
-      mockStorageData['phishguard_scanner_config'] = {
+      mockStorageData['phishtra_scanner_config'] = {
         scanEnabled: true,
         autoScanLinks: true,
       };
@@ -549,7 +549,7 @@ describe('UrlExtractor', () => {
 
     it('should skip location change for non-http(s) URLs', async () => {
       const callback = vi.fn();
-      mockStorageData['phishguard_scanner_config'] = {
+      mockStorageData['phishtra_scanner_config'] = {
         scanEnabled: true,
         autoScanLinks: true,
       };
@@ -570,7 +570,7 @@ describe('UrlExtractor', () => {
 
     it('should handle pushState SPA navigation with sourceElement', async () => {
       const callback = vi.fn();
-      mockStorageData['phishguard_scanner_config'] = {
+      mockStorageData['phishtra_scanner_config'] = {
         scanEnabled: true,
         autoScanLinks: true,
       };
@@ -596,7 +596,7 @@ describe('UrlExtractor', () => {
 
     it('should handle replaceState SPA navigation with sourceElement', async () => {
       const callback = vi.fn();
-      mockStorageData['phishguard_scanner_config'] = {
+      mockStorageData['phishtra_scanner_config'] = {
         scanEnabled: true,
         autoScanLinks: true,
       };
@@ -622,7 +622,7 @@ describe('UrlExtractor', () => {
 
     it('should handle document.body being null gracefully (nullish coalescing)', async () => {
       const callback = vi.fn();
-      mockStorageData['phishguard_scanner_config'] = {
+      mockStorageData['phishtra_scanner_config'] = {
         scanEnabled: true,
         autoScanLinks: true,
       };
