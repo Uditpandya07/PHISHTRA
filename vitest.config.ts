@@ -1,5 +1,5 @@
 /**
- * Root vitest configuration for PhishGuard AI.
+ * Root vitest configuration for Phishtra.
  *
  * Vitest is installed at the root /node_modules/ so this config
  * bridges the gap between the root-runner and the per-app config.
@@ -39,8 +39,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@phishguard/browser-shared': resolve(__dirname, 'packages/browser-shared/src'),
-      '@phishguard/ui-shared': resolve(__dirname, 'packages/ui-shared/src'),
+      '@phishtra/browser-shared': resolve(__dirname, 'packages/browser-shared/src'),
+      '@phishtra/ui-shared': resolve(__dirname, 'packages/ui-shared/src'),
       // wasm-glue points to the wasm-bindgen glue module.
       // During vitest runs, we use pg_core.mock.js which exports the same
       // API surface but without WebAssembly dependencies. This allows

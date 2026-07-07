@@ -1,5 +1,5 @@
 /**
- * Root vitest E2E configuration for PhishGuard AI.
+ * Root vitest E2E configuration for Phishtra.
  *
  * This config is used for cross-browser E2E tests (Sprint 5, Tasks 5.1-5.3)
  * and the full regression test suite (Sprint 5, Task 5.4).
@@ -69,8 +69,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@phishguard/browser-shared': resolve(__dirname, 'packages/browser-shared/src'),
-      '@phishguard/ui-shared': resolve(__dirname, 'packages/ui-shared/src'),
+      '@phishtra/browser-shared': resolve(__dirname, 'packages/browser-shared/src'),
+      '@phishtra/ui-shared': resolve(__dirname, 'packages/ui-shared/src'),
       'wasm-glue': resolve(__dirname, 'apps/browser-extension/wasm/pg_core.mock.js'),
     },
   },
