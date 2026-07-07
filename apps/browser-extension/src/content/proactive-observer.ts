@@ -81,7 +81,7 @@ export type ProactiveUrlCallback = (urls: ProactiveUrlInfo[]) => void;
 // ── Constants ──────────────────────────────────────────────────────────────
 
 /** Storage key for the scanner configuration. */
-const SCANNER_CONFIG_KEY = 'phishguard_scanner_config';
+const SCANNER_CONFIG_KEY = 'phishtra_scanner_config';
 
 /**
  * Default configuration used when chrome.storage is unavailable or the

@@ -362,7 +362,7 @@ export class ProactiveAlert {
 
       // Open extension popup to show details
       try {
-        chrome.runtime.sendMessage({ type: '__phishguard_open_popup__' });
+        chrome.runtime.sendMessage({ type: '__phishtra_open_popup__' });
       } catch {
         // Extension context may be invalid
       }

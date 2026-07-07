@@ -487,7 +487,7 @@ export function getCurrentTabId(): Promise<number> {
     // Strategy 1: Send a lightweight ping to get the tab ID
     // The background service worker can identify the sender's tab
     chrome.runtime.sendMessage(
-      { type: '__phishguard_get_tab_id__' },
+      { type: '__phishtra_get_tab_id__' },
       (response: unknown) => {
         if (chrome.runtime.lastError) {
           // Channel closed or context invalidated — fall through to strategy 2

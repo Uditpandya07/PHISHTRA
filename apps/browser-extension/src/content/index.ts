@@ -579,7 +579,7 @@ function isGlobalTrustedDomain(): boolean {
  * If detection fails, the diagnostics show exactly which stage is broken.
  *
  * Logged to console after Phase 1 and Phase 2 complete.
- * Can be inspected in Chrome DevTools console via `__PHISHGUARD_DIAG`.
+ * Can be inspected in Chrome DevTools console via `__PHISHTRA_DIAG`.
  */
 const DIAG = {
   phase1: false,
@@ -595,7 +595,7 @@ const DIAG = {
 
 // Expose diagnostics globally for debugging
 try {
-  (window as unknown as Record<string, unknown>).__PHISHGUARD_DIAG = DIAG;
+  (window as unknown as Record<string, unknown>).__PHISHTRA_DIAG = DIAG;
 } catch {
   // Non-browser environment — ignore
 }
@@ -662,14 +662,14 @@ let toastNotification: ToastNotification | null = null;
 let scanConfig = { enableNotifications: false };
 
 try {
-  chrome.storage.local.get('phishguard_scanner_config', (res) => {
-    if (res && res.phishguard_scanner_config) {
-      scanConfig = res.phishguard_scanner_config;
+  chrome.storage.local.get('phishtra_scanner_config', (res) => {
+    if (res && res.phishtra_scanner_config) {
+      scanConfig = res.phishtra_scanner_config;
     }
   });
   chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === 'local' && changes.phishguard_scanner_config) {
-      scanConfig = changes.phishguard_scanner_config.newValue;
+    if (areaName === 'local' && changes.phishtra_scanner_config) {
+      scanConfig = changes.phishtra_scanner_config.newValue;
     }
   });
 } catch (err) {

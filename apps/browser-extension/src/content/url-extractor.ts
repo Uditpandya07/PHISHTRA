@@ -147,7 +147,7 @@ interface ExtractionConfig {
 }
 
 /** Storage key for scanner config (must match scanner-config.ts). */
-const SCANNER_CONFIG_KEY = 'phishguard_scanner_config';
+const SCANNER_CONFIG_KEY = 'phishtra_scanner_config';
 
 /** Default config used when storage read fails. */
 const DEFAULT_EXTRACTION_CONFIG: ExtractionConfig = {
