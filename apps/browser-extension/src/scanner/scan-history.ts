@@ -33,7 +33,7 @@
 export const MAX_HISTORY_ENTRIES = 500;
 
 /** Storage key under which the history array is persisted. */
-const HISTORY_STORAGE_KEY = 'phishguard_scan_history';
+const HISTORY_STORAGE_KEY = 'phishtra_scan_history';
 
 /** Current max entries threshold (mutable, updated from config). */
 let _maxEntries = MAX_HISTORY_ENTRIES;

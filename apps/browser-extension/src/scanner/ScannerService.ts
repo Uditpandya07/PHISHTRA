@@ -55,6 +55,7 @@ import { initWasm, scanUrl, batchScanUrl, isWasmReady, getDegradationMessage, lo
 
 import type { ScanOutcome, BatchScanResult, BatchScanEntry } from '../wasm/wasm-types';
 import { WasmErrorType, RiskLevel } from '../wasm/wasm-types';
+import { scanUrlNative } from '../background/native-bridge';
 import type { ScannerConfig } from './scanner-config';
 import {
   DEFAULT_SCANNER_CONFIG,
@@ -326,7 +327,16 @@ export class ScannerService {
 
     // ── Perform the scan ────────────────────────────────────────────────
     const startTime = performance.now();
-    const outcome = await scanUrl(url, context);
+    let outcome: ScanOutcome;
+    
+    // Attempt native scan first
+    const nativeResult = await scanUrlNative(url, context);
+    if (nativeResult) {
+      outcome = nativeResult;
+    } else {
+      // Fallback to WASM
+      outcome = await scanUrl(url, context);
+    }
     const scanDurationMs = Math.round(performance.now() - startTime);
 
     // ── Update dedup cache ───────────────────────────────────────────────

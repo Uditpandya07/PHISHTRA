@@ -20,7 +20,7 @@
  * # Storage Format
  *
  * The override log is stored as a JSON array under a single storage key:
- *   phishguard_override_log
+ *   phishtra_override_log
  *
  * Entries are ordered newest-first.
  */
@@ -29,7 +29,7 @@ import { readFromStorage, writeToStorage, removeFromStorage } from './index';
 // ── Constants ──────────────────────────────────────────────────────────────
 
 /** Storage key for the override log array. */
-export const OVERRIDE_LOG_STORAGE_KEY = 'phishguard_override_log';
+export const OVERRIDE_LOG_STORAGE_KEY = 'phishtra_override_log';
 
 /**
  * Maximum number of override log entries retained in storage.

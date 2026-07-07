@@ -130,7 +130,7 @@ export const DEFAULT_SCANNER_CONFIG: ScannerConfig = {
 // ── Storage Keys ───────────────────────────────────────────────────────────
 
 /** Key under which the scanner config is persisted in chrome.storage.local. */
-export const SCANNER_CONFIG_STORAGE_KEY = 'phishguard_scanner_config';
+export const SCANNER_CONFIG_STORAGE_KEY = 'phishtra_scanner_config';
 
 /** Key under which the last config update timestamp is stored. */
-export const SCANNER_CONFIG_UPDATED_KEY = 'phishguard_scanner_config_updated';
+export const SCANNER_CONFIG_UPDATED_KEY = 'phishtra_scanner_config_updated';

@@ -9,11 +9,12 @@
  * All data is stored exclusively in chrome.storage.local — never transmitted.
  */
 import { readFromStorage, writeToStorage } from './index';
+import { syncRulesNative } from '../background/native-bridge';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
 /** Storage key for the user rules array. */
-export const USER_RULES_STORAGE_KEY = 'phishguard_user_rules';
+export const USER_RULES_STORAGE_KEY = 'phishtra_user_rules';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -67,6 +68,12 @@ export function initUserRulesSync(): void {
 
 // ── Public API ─────────────────────────────────────────────────────────────
 
+async function pushSync(): Promise<void> {
+  if (!_rulesCache) return;
+  const payload = _rulesCache.map(r => ({ pattern: r.domain, action: r.action }));
+  await syncRulesNative(payload).catch(() => {});
+}
+
 /**
  * Load user rules from chrome.storage.local into the in-memory cache.
  */
@@ -91,14 +98,6 @@ export async function getUserRules(): Promise<UserRule[]> {
 
 /**
  * Add or update a user rule for a domain.
- * Blocklist entries have higher precedence, but the implementation plan specifies
- * "allow action adds domain to user allowlist; block action adds to user blocklist;
- * blocklist entries have higher precedence than allowlist".
- * We can ensure precedence at evaluation time, and keep both, or we can just 
- * overwrite. Let's allow one rule per domain, but if they want both? Usually one overrides the other.
- * The prompt says "blocklist entries have higher precedence than allowlist", implying
- * both could exist (e.g., example.com is allowed, but sub.example.com is blocked).
- * Let's just store exact domain matches and overwrite if it's the exact same domain.
  * 
  * @param domain - The domain to apply the rule to.
  * @param action - 'allow' or 'block'.
@@ -108,9 +107,6 @@ export async function addUserRule(domain: string, action: 'allow' | 'block'): Pr
     await loadUserRules();
   }
 
-  // Remove existing rule for the exact same domain and action type?
-  // Actually, if we add 'allow', we should remove 'block' for that domain? No, let's just 
-  // allow multiple entries or overwrite exact domain.
   // Overwrite exact domain to keep it clean.
   _rulesCache = _rulesCache?.filter((r) => r.domain !== domain) ?? [];
 
@@ -121,6 +117,7 @@ export async function addUserRule(domain: string, action: 'allow' | 'block'): Pr
   });
 
   await writeToStorage(USER_RULES_STORAGE_KEY, _rulesCache);
+  await pushSync();
 }
 
 /**
@@ -135,6 +132,7 @@ export async function removeUserRule(domain: string): Promise<void> {
 
   _rulesCache = _rulesCache?.filter((r) => r.domain !== domain) ?? [];
   await writeToStorage(USER_RULES_STORAGE_KEY, _rulesCache);
+  await pushSync();
 }
 
 /**
@@ -143,6 +141,7 @@ export async function removeUserRule(domain: string): Promise<void> {
 export async function clearUserRules(): Promise<void> {
   _rulesCache = [];
   await writeToStorage(USER_RULES_STORAGE_KEY, _rulesCache);
+  await pushSync();
 }
 
 /**

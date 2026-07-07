@@ -80,7 +80,7 @@ export async function writeScannerConfig(config: ScannerConfig): Promise<void> {
 // ── Scan History Storage Key ───────────────────────────────────────────────
 
 /** Storage key for scan history (re-exported for convenience). */
-export const HISTORY_STORAGE_KEY = 'phishguard_scan_history';
+export const HISTORY_STORAGE_KEY = 'phishtra_scan_history';
 
 // ── User Rules ─────────────────────────────────────────────────────────────
 
