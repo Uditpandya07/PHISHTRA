@@ -134,25 +134,25 @@ initialize() called
 ### Phase 1 Timing (lines 801, 1009-1010)
 
 ```typescript
-performance.mark('phishguard-phase1-start');  // Line 801
+performance.mark('phishtra-phase1-start');  // Line 801
 // ... Phase 1 initialization ...
-performance.mark('phishguard-phase1-end');    // Line 1009
-performance.measure('Phase 1', 'phishguard-phase1-start', 'phishguard-phase1-end');  // Line 1010
+performance.mark('phishtra-phase1-end');    // Line 1009
+performance.measure('Phase 1', 'phishtra-phase1-start', 'phishtra-phase1-end');  // Line 1010
 ```
 
 ### Phase 2 Timing (lines 1042, 1172-1183)
 
 ```typescript
-performance.mark('phishguard-phase2-start');  // Line 1042
+performance.mark('phishtra-phase2-start');  // Line 1042
 // ... Phase 2 initialization ...
-performance.mark('phishguard-phase2-end');    // Line 1172
-performance.measure('Phase 2', 'phishguard-phase2-start', 'phishguard-phase2-end');
-performance.measure('Total Init', 'phishguard-phase1-start', 'phishguard-phase2-end');  // Line 1174
+performance.mark('phishtra-phase2-end');    // Line 1172
+performance.measure('Phase 2', 'phishtra-phase2-start', 'phishtra-phase2-end');
+performance.measure('Total Init', 'phishtra-phase1-start', 'phishtra-phase2-end');  // Line 1174
 
 // Warning if total initialization exceeds 50ms (lines 1177-1183)
 const totalMeasure = performance.getEntriesByName('Total Init')[0];
 if (totalMeasure && totalMeasure.duration > 50) {
-    console.warn('[PhishGuard] Initialization exceeded 50ms:', totalMeasure.duration.toFixed(2) + 'ms');
+    console.warn('[Phishtra] Initialization exceeded 50ms:', totalMeasure.duration.toFixed(2) + 'ms');
 }
 ```
 
@@ -187,7 +187,7 @@ The cleanup handler (lines 1547-1622) reverses the initialization order:
 | 4.3.1 | Verify Phase 1 initializes critical systems first | ✅ Done | Phase 1 (lines 793-1018) initializes LinkShield, ProactiveAlert, message listener, debounced collector synchronously. Phase 1 completes before Phase 2 starts. |
 | 4.3.2 | Verify Phase 2 runs immediately (not deferred) | ✅ Done | Lines 1487-1507: "Phase 2 MUST initialize immediately after Phase 1, NOT deferred via requestIdleCallback." `_initPhase2()` is called synchronously after `_initPhase1()`. |
 | 4.3.3 | Verify Phase 3 initializes social adaptors last | ✅ Done | Phase 3 (lines 1208-1290) initializes SocialAdaptorManager. On social platforms, starts immediately after Phase 2 (lines 1518-1520). On non-social pages, deferred to idle time with 3s timeout (lines 1522-1526). |
-| 4.3.4 | Document initialization timing with `performance.mark()` | ✅ Done | `performance.mark('phishguard-phase1-start')` at line 801, `performance.mark('phishguard-phase1-end')` at line 1009, `performance.mark('phishguard-phase2-start')` at line 1042, `performance.mark('phishguard-phase2-end')` at line 1172. Warning logged if total > 50ms (lines 1177-1183). |
+| 4.3.4 | Document initialization timing with `performance.mark()` | ✅ Done | `performance.mark('phishtra-phase1-start')` at line 801, `performance.mark('phishtra-phase1-end')` at line 1009, `performance.mark('phishtra-phase2-start')` at line 1042, `performance.mark('phishtra-phase2-end')` at line 1172. Warning logged if total > 50ms (lines 1177-1183). |
 
 ---
 

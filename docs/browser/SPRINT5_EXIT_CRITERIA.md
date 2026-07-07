@@ -26,8 +26,8 @@
 | Subtask | Description | Owner | Status |
 |---------|-------------|-------|--------|
 | 5.1.1 | Create integration test that simulates full pipeline | Agent-Alpha | ✅ Implemented |
-| 5.1.2 | Verify `urlsDiscovered > 0` via `__PHISHGUARD_DIAG` | Agent-Alpha | ✅ Implemented |
-| 5.1.3 | Verify `badgesInjected > 0` via `__PHISHGUARD_DIAG` | Agent-Beta | ✅ Implemented |
+| 5.1.2 | Verify `urlsDiscovered > 0` via `__PHISHTRA_DIAG` | Agent-Alpha | ✅ Implemented |
+| 5.1.3 | Verify `badgesInjected > 0` via `__PHISHTRA_DIAG` | Agent-Beta | ✅ Implemented |
 | 5.1.4 | Verify badge appears instantly (grey, "Scanning...") | Agent-Beta | ✅ Implemented |
 | 5.1.5 | Verify badge updates to correct colour when scan results arrive | Agent-Beta | ✅ Implemented |
 | 5.1.6 | Verify Safe/Low results remove the badge | Agent-Beta | ✅ Implemented |
@@ -36,7 +36,7 @@
 
 **Test coverage includes:**
 - Full pipeline simulation (URL discovery → badge injection → scan → result application)
-- `__PHISHGUARD_DIAG` diagnostic counter verification
+- `__PHISHTRA_DIAG` diagnostic counter verification
 - Badge appearance timing (< 32ms)
 - Badge colour updates (Medium → yellow, High → red, Critical → dark red)
 - Pending badge preservation
@@ -110,8 +110,8 @@ Release → [CI: release-extension.yml]
 
 | # | Criterion | Verification Method | CI Implementation | Status |
 |---|-----------|-------------------|-------------------|--------|
-| 1 | `urlsDiscovered > 0` on test page | `__PHISHGUARD_DIAG` in console | Verified via integration tests in `release-gate-validation` job | ✅ Implemented |
-| 2 | `badgesInjected > 0` on test page | `__PHISHGUARD_DIAG` in console | Verified via integration tests in `release-gate-validation` job | ✅ Implemented |
+| 1 | `urlsDiscovered > 0` on test page | `__PHISHTRA_DIAG` in console | Verified via integration tests in `release-gate-validation` job | ✅ Implemented |
+| 2 | `badgesInjected > 0` on test page | `__PHISHTRA_DIAG` in console | Verified via integration tests in `release-gate-validation` job | ✅ Implemented |
 | 3 | Badge appears instantly (grey) when link discovered | Visual inspection + timing measurement | Verified via integration tests with timing assertions | ✅ Implemented |
 | 4 | Badge updates to correct colour on scan result | Test all 5 risk levels | Verified via integration tests (Safe/Low/Medium/High/Critical) | ✅ Implemented |
 | 5 | Safe/Low results remove the badge | Badge must disappear within 2 frames | Verified via integration tests with removal timing | ✅ Implemented |

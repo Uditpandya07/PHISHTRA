@@ -41,7 +41,7 @@ These benchmarks align with the "Fast + Visible + Accurate" principle from `Exte
 |------|---------|
 | `performance.now()` | High-resolution timing for initialization and badge injection |
 | Chrome DevTools Performance tab | Layout recalculations and forced reflow detection |
-| `__PHISHGUARD_DIAG` console object | Diagnostic counters for pipeline health |
+| `__PHISHTRA_DIAG` console object | Diagnostic counters for pipeline health |
 | Chrome DevTools Console | Manual verification of diagnostic output |
 
 ### Test Pages
@@ -58,7 +58,7 @@ These benchmarks align with the "Fast + Visible + Accurate" principle from `Exte
 1. Open Chrome DevTools on the test page
 2. Clear browser cache and reload
 3. Record `performance.mark()` timestamps from console
-4. Capture `__PHISHGUARD_DIAG` output
+4. Capture `__PHISHTRA_DIAG` output
 5. Record Layout Shifts from Performance tab
 6. Repeat 5 times and take the median
 
@@ -190,7 +190,7 @@ These benchmarks align with the "Fast + Visible + Accurate" principle from `Exte
    - Open Chrome DevTools → Performance tab
    - Record a page load on `https://news.ycombinator.com`
    - Check Layout Shifts and Forced Reflows
-   - Verify `__PHISHGUARD_DIAG` shows `badgesInjected > 0`
+   - Verify `__PHISHTRA_DIAG` shows `badgesInjected > 0`
 
 ### Known Performance Characteristics
 
@@ -250,7 +250,7 @@ npx vitest run apps/browser-extension/src/
 1. **Check initialization time:**
    ```javascript
    // In Chrome DevTools console on any page:
-   console.log(__PHISHGUARD_DIAG);
+   console.log(__PHISHTRA_DIAG);
    // Expected: phase1: true, phase2: true, badgesInjected > 0
    ```
 

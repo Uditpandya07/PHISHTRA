@@ -20,7 +20,7 @@
 **Implementation:** The guard `if (this._streamComplete && chunkIndex > 0) { return; }` is placed before the "Detect new stream" block. This ensures:
 - ChunkIndex 0 always resets the accumulator for a new stream
 - Chunks with index > 0 after stream completion are silently ignored
-- A warning is logged for debugging: `'[PhishGuard] Received chunk after stream completion — ignoring'`
+- A warning is logged for debugging: `'[Phishtra] Received chunk after stream completion — ignoring'`
 
 ### ✅ Task 3.2 — Ensure Callback Fires Even on Empty Results
 
