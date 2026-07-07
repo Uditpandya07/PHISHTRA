@@ -15,7 +15,6 @@
 ///
 /// Privacy invariant: only license metadata (state, key fingerprint, trial start)
 /// is persisted on disk — never scanned URLs, browsing history, or user content.
-
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
@@ -250,11 +249,13 @@ impl LicenseManager {
             state: LicenseState::TrialActive,
             days_remaining: remaining,
             product_tier: None,
-            message: format!("You have {} day(s) remaining in your free trial.", remaining),
+            message: format!(
+                "You have {} day(s) remaining in your free trial.",
+                remaining
+            ),
         }
     }
 }
-
 
 // ── Tauri Commands ──────────────────────────────────────────────────────────
 
@@ -294,7 +295,11 @@ async fn validate_license_internal(
             // No key stored — trial state
             return Ok(mgr.check_trial_state());
         }
-        (key.unwrap(), mgr.device_fingerprint.clone(), mgr.licensing_service_url.clone())
+        (
+            key.unwrap(),
+            mgr.device_fingerprint.clone(),
+            mgr.licensing_service_url.clone(),
+        )
     };
 
     // Slow path: contact licensing service
@@ -314,10 +319,24 @@ async fn validate_license_internal(
             if resp.status().is_success() {
                 let json: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
                 let result = LicenseValidationResult {
-                    state: parse_state(json.get("state").and_then(|v| v.as_str()).unwrap_or("invalid")),
-                    days_remaining: json.get("days_remaining").and_then(|v| v.as_i64()).unwrap_or(0) as i32,
-                    product_tier: json.get("product_tier").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                    message: json.get("message").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                    state: parse_state(
+                        json.get("state")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("invalid"),
+                    ),
+                    days_remaining: json
+                        .get("days_remaining")
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(0) as i32,
+                    product_tier: json
+                        .get("product_tier")
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.to_string()),
+                    message: json
+                        .get("message")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string(),
                 };
                 // Update cache
                 let mut mgr = state.lock().map_err(|e| e.to_string())?;
@@ -363,7 +382,10 @@ pub async fn activate_license_cmd(
 ) -> Result<ActivationResult, String> {
     let (fp, url) = {
         let mgr = state.lock().map_err(|e| e.to_string())?;
-        (mgr.device_fingerprint.clone(), mgr.licensing_service_url.clone())
+        (
+            mgr.device_fingerprint.clone(),
+            mgr.licensing_service_url.clone(),
+        )
     };
 
     let client = reqwest::Client::new();
@@ -381,12 +403,34 @@ pub async fn activate_license_cmd(
     if response.status().is_success() {
         let json: serde_json::Value = response.json().await.map_err(|e| e.to_string())?;
         let result = ActivationResult {
-            success: json.get("success").and_then(|v| v.as_bool()).unwrap_or(false),
-            license_key: json.get("license_key").and_then(|v| v.as_str()).unwrap_or(&license_key).to_string(),
-            product_tier: json.get("product_tier").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            state: parse_state(json.get("state").and_then(|v| v.as_str()).unwrap_or("invalid")),
-            days_remaining: json.get("days_remaining").and_then(|v| v.as_i64()).unwrap_or(0) as i32,
-            message: json.get("message").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            success: json
+                .get("success")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
+            license_key: json
+                .get("license_key")
+                .and_then(|v| v.as_str())
+                .unwrap_or(&license_key)
+                .to_string(),
+            product_tier: json
+                .get("product_tier")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            state: parse_state(
+                json.get("state")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("invalid"),
+            ),
+            days_remaining: json
+                .get("days_remaining")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0) as i32,
+            message: json
+                .get("message")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
         };
 
         if result.success {
@@ -415,11 +459,14 @@ pub async fn activate_license_cmd(
             product_tier: String::new(),
             state: LicenseState::Invalid,
             days_remaining: 0,
-            message: if error_text.is_empty() { "Activation failed".to_string() } else { error_text },
+            message: if error_text.is_empty() {
+                "Activation failed".to_string()
+            } else {
+                error_text
+            },
         })
     }
 }
-
 
 /// T7: Regenerate a lost license key.
 #[tauri::command]
@@ -449,9 +496,19 @@ pub async fn regenerate_license_cmd(
     if response.status().is_success() {
         let json: serde_json::Value = response.json().await.map_err(|e| e.to_string())?;
         let result = RegenerateResult {
-            success: json.get("success").and_then(|v| v.as_bool()).unwrap_or(false),
-            new_license_key: json.get("new_license_key").and_then(|v| v.as_str()).map(|s| s.to_string()),
-            message: json.get("message").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            success: json
+                .get("success")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
+            new_license_key: json
+                .get("new_license_key")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string()),
+            message: json
+                .get("message")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
         };
 
         if result.success {
@@ -465,13 +522,16 @@ pub async fn regenerate_license_cmd(
         }
 
         Ok(result)
-
     } else {
         let error_text = response.text().await.unwrap_or_default();
         Ok(RegenerateResult {
             success: false,
             new_license_key: None,
-            message: if error_text.is_empty() { "Regeneration failed".to_string() } else { error_text },
+            message: if error_text.is_empty() {
+                "Regeneration failed".to_string()
+            } else {
+                error_text
+            },
         })
     }
 }
@@ -486,9 +546,7 @@ pub async fn get_license_state(
 
 /// T8: Remove the stored license key and clear cache.
 #[tauri::command]
-pub async fn remove_license(
-    state: State<'_, Mutex<LicenseManager>>,
-) -> Result<(), String> {
+pub async fn remove_license(state: State<'_, Mutex<LicenseManager>>) -> Result<(), String> {
     let mut mgr = state.lock().map_err(|e| e.to_string())?;
     mgr.stored_license_key = None;
     mgr.cached_result = None;
@@ -496,7 +554,6 @@ pub async fn remove_license(
     mgr.save_persisted();
     Ok(())
 }
-
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 

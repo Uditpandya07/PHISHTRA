@@ -3,15 +3,12 @@
 
 mod license;
 
+use license::LicenseManager;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use license::LicenseManager;
+use sysinfo::Networks;
 
 /// Determine the platform-appropriate storage directory for license state.
-///
-/// On Windows: %APPDATA%\Phishtra
-/// On Linux/macOS: ~/.local/share/Phishtra
-/// Fallback: current working directory
 fn get_storage_dir() -> PathBuf {
     #[cfg(target_os = "windows")]
     {
@@ -22,7 +19,6 @@ fn get_storage_dir() -> PathBuf {
 
     #[cfg(not(target_os = "windows"))]
     {
-        // Prefer XDG_DATA_HOME, fall back to ~/.local/share
         if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
             return PathBuf::from(xdg).join("Phishtra");
         }
@@ -31,40 +27,241 @@ fn get_storage_dir() -> PathBuf {
         }
     }
 
-    // Fallback: current directory
     std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
 }
 
-/// Registers all Tauri commands and starts the application.
-///
-/// S6_75-T5: 30-day trial enforcement gate (persistent across restarts)
-/// S6_75-T6: Activation flow
-/// S6_75-T7: Regeneration flow
-/// S6_75-T8: License state UI indicators
+struct TelemetryState {
+    sys: Mutex<sysinfo::System>,
+    networks: Mutex<Networks>,
+    prev_rx: Mutex<u64>,
+    prev_tx: Mutex<u64>,
+    active_threats: Mutex<u32>,
+    background_scans: Mutex<u32>,
+    files_scanned: Mutex<u32>,
+}
+
+#[tauri::command]
+fn get_system_metrics(state: tauri::State<TelemetryState>) -> serde_json::Value {
+    let mut sys = state.sys.lock().unwrap();
+    let mut networks = state.networks.lock().unwrap();
+    let mut prev_rx = state.prev_rx.lock().unwrap();
+    let mut prev_tx = state.prev_tx.lock().unwrap();
+    let active_threats = *state.active_threats.lock().unwrap();
+    let background_scans = *state.background_scans.lock().unwrap();
+    let files_scanned = *state.files_scanned.lock().unwrap();
+
+    sys.refresh_cpu_usage();
+    sys.refresh_memory();
+    networks.refresh_list();
+    networks.refresh();
+
+    let cpu_load = sys.global_cpu_info().cpu_usage();
+    let memory_used = sys.used_memory();
+    let total_memory = sys.total_memory();
+
+    let mut disk_used = 0;
+    let mut total_disk = 0;
+    let disks = sysinfo::Disks::new_with_refreshed_list();
+    for disk in &disks {
+        total_disk += disk.total_space();
+        disk_used += disk.total_space() - disk.available_space();
+    }
+
+    let mut current_rx = 0;
+    let mut current_tx = 0;
+    for (_, network) in networks.iter() {
+        current_rx += network.total_received();
+        current_tx += network.total_transmitted();
+    }
+
+    let network_rx = (current_rx.saturating_sub(*prev_rx)) / 1500;
+    let network_tx = (current_tx.saturating_sub(*prev_tx)) / 1500;
+    *prev_rx = current_rx;
+    *prev_tx = current_tx;
+
+    serde_json::json!({
+        "cpu_load": cpu_load,
+        "memory_used": memory_used,
+        "total_memory": total_memory,
+        "disk_used": disk_used,
+        "total_disk": total_disk,
+        "network_rx": network_rx,
+        "network_tx": network_tx,
+        "active_threats": active_threats,
+        "background_scans": background_scans,
+        "files_scanned": files_scanned,
+    })
+}
+
+#[derive(serde::Serialize)]
+struct ScanResult {
+    file_path: String,
+    hash: String,
+    size: u64,
+    entropy: f64,
+    suspicious: bool,
+    reasons: Vec<String>,
+}
+
+#[tauri::command]
+fn scan_file_cmd(
+    path: String,
+    app: tauri::AppHandle,
+    state: tauri::State<TelemetryState>,
+) -> Result<ScanResult, String> {
+    use std::fs::File;
+    use std::io::Read;
+    
+    let mut file = File::open(&path).map_err(|e| e.to_string())?;
+    let mut buffer = Vec::new();
+    file.read_to_end(&mut buffer).map_err(|e| e.to_string())?;
+    
+    let size = buffer.len() as u64;
+    let hash = blake3::hash(&buffer).to_string();
+    
+    let mut counts = [0usize; 256];
+    for &byte in &buffer {
+        counts[byte as usize] += 1;
+    }
+    
+    let mut entropy = 0.0;
+    let len = buffer.len() as f64;
+    if len > 0.0 {
+        for &count in &counts {
+            if count > 0 {
+                let p = (count as f64) / len;
+                entropy -= p * p.log2();
+            }
+        }
+    }
+    
+    let mut suspicious = false;
+    let mut reasons = Vec::new();
+    
+    let ext = std::path::Path::new(&path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+        
+    let is_compressed = ext == "zip" || ext == "pdf" || ext == "png" || ext == "jpg" || ext == "gz" || ext == "mp4";
+    
+    if entropy > 7.5 && !is_compressed {
+        suspicious = true;
+        reasons.push(format!("High entropy ({:.2}) detected, indicating possible packing or encryption commonly used by malware payloads.", entropy));
+    } else {
+        if let Ok(text) = std::str::from_utf8(&buffer) {
+            let lower_text = text.to_lowercase();
+            let phishing_keywords = [
+                "login", "verify your account", "update your password",
+                "bank", "paypal", "secure server", "account suspended",
+                "click here to verify", "urgent action required", "credential"
+            ];
+            
+            let has_links = lower_text.contains("http://") || lower_text.contains("https://");
+            
+            let mut threat_score = 0;
+            for keyword in &phishing_keywords {
+                if lower_text.contains(keyword) {
+                    threat_score += 1;
+                }
+            }
+            
+            if has_links && threat_score >= 2 {
+                suspicious = true;
+                reasons.push("Multiple phishing keywords found in combination with web links. This resembles a credential harvesting page.".to_string());
+            }
+        }
+    }
+    
+    
+    {
+        let mut files_scanned = state.files_scanned.lock().unwrap();
+        *files_scanned += 1;
+    }
+    
+    if suspicious {
+        {
+            let mut active_threats = state.active_threats.lock().unwrap();
+            *active_threats += 1;
+        }
+        
+        use tauri::Emitter;
+        let file_name = std::path::Path::new(&path)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("Unknown File")
+            .to_string();
+            
+        let _ = app.emit("threat-detected", serde_json::json!({
+            "target": file_name,
+            "reasons": reasons,
+        }));
+    }
+
+    Ok(ScanResult {
+        file_path: path,
+        hash,
+        size,
+        entropy,
+        suspicious,
+        reasons,
+    })
+}
+
 fn main() {
-    // CRITICAL FIX: Pass a persistent storage directory so the trial counter
-    // and license key survive app restarts. Previously, `new()` used `now()`
-    // as the trial start, resetting the 30-day clock on every restart.
     let storage_dir = get_storage_dir();
     let license_manager = Mutex::new(LicenseManager::new(storage_dir));
+    
+    let telemetry_state = TelemetryState {
+        sys: Mutex::new(sysinfo::System::new_all()),
+        networks: Mutex::new(Networks::new_with_refreshed_list()),
+        prev_rx: Mutex::new(0),
+        prev_tx: Mutex::new(0),
+        active_threats: Mutex::new(0),
+        background_scans: Mutex::new(0),
+        files_scanned: Mutex::new(0),
+    };
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .manage(license_manager)
+        .manage(telemetry_state)
+        .setup(|app| {
+            let app_handle = app.handle().clone();
+            std::thread::spawn(move || {
+                let mut clipboard = arboard::Clipboard::new().unwrap();
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    if let Ok(text) = clipboard.get_text() {
+                        if text.contains("http://") || text.contains("https://") {
+                            use tauri::Manager;
+                            let state = app_handle.state::<TelemetryState>();
+                            {
+                                let mut bg_scans = state.background_scans.lock().unwrap();
+                                *bg_scans += 1;
+                            }
+                            
+                            use tauri::Emitter;
+                            let _ = app_handle.emit("clipboard-url-detected", serde_json::json!({ "url": text }));
+                        }
+                    }
+                }
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
-            // T5: Enforcement gate
+            get_system_metrics,
+            scan_file_cmd,
             license::check_scan_allowed,
             license::validate_license_cmd,
-            // T6: Activation
             license::activate_license_cmd,
-            // T7: Regeneration
             license::regenerate_license_cmd,
-            // T8: License state indicators
             license::get_license_state,
             license::remove_license,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Phishtra Desktop");
 }
-
-
