@@ -1,4 +1,4 @@
-# PhishGuard AI Business Requirements Document
+# Phishtra Business Requirements Document
 
 **Version:** 1.0  
 **Date:** April 26, 2026  
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-PhishGuard AI is a standalone, privacy-first anti-phishing product for individual users. It helps users identify and avoid malicious or spoofed URLs before they open them, submit credentials, download malware, or make payments on fraudulent websites.
+Phishtra is a standalone, privacy-first anti-phishing product for individual users. It helps users identify and avoid malicious or spoofed URLs before they open them, submit credentials, download malware, or make payments on fraudulent websites.
 
 The product will be available as:
 
@@ -47,7 +47,7 @@ Existing antivirus and browser protections reduce some risk, but gaps remain:
 
 ## 3. Product Vision
 
-PhishGuard AI should become a trusted local safety layer for everyday users. It should sit quietly on the user's device, inspect risky links locally, and intervene only when a link appears suspicious or dangerous.
+Phishtra should become a trusted local safety layer for everyday users. It should sit quietly on the user's device, inspect risky links locally, and intervene only when a link appears suspicious or dangerous.
 
 The product experience should feel like:
 
@@ -148,7 +148,7 @@ Existing protections include:
 - OS-level SMS filtering and app-store protections.
 - Bank and payment-app fraud warnings.
 
-PhishGuard AI should not try to replace all security tools. It should occupy a focused niche:
+Phishtra should not try to replace all security tools. It should occupy a focused niche:
 
 - Local, privacy-first link inspection.
 - Explainable warnings.
@@ -222,21 +222,21 @@ PhishGuard AI should not try to replace all security tools. It should occupy a f
 ### 8.2 Android Notification Link
 
 1. User receives a notification containing a URL.
-2. If notification access is enabled, PhishGuard extracts visible URL text locally.
+2. If notification access is enabled, Phishtra extracts visible URL text locally.
 3. Product scans the link locally.
 4. If risky, user receives a warning notification.
 5. If the user later opens the link, Android local VPN/DNS protection may block the destination domain where possible.
 
 ### 8.3 QR Code Scan
 
-1. User opens PhishGuard QR scanner.
+1. User opens Phishtra QR scanner.
 2. Product extracts the URL from the QR code.
 3. Product scans URL locally before opening.
 4. User sees safe, warning, or block decision.
 
-### 8.4 Share to PhishGuard
+### 8.4 Share to Phishtra
 
-1. User shares a suspicious link from another app to PhishGuard.
+1. User shares a suspicious link from another app to Phishtra.
 2. Product scans locally.
 3. User sees result, reasons, and recommended action.
 
@@ -702,6 +702,6 @@ The BRD is satisfied for V1 when:
 
 ## 19. Conclusion
 
-PhishGuard AI has a clear standalone product opportunity if it stays focused: local link inspection, explainable warnings, browser-first execution, Android companion coverage, and honest platform-specific scope.
+Phishtra has a clear standalone product opportunity if it stays focused: local link inspection, explainable warnings, browser-first execution, Android companion coverage, and honest platform-specific scope.
 
 The revised BRD intentionally removes cloud backend assumptions from the earlier roadmap. The product should not be built as an API-driven security service. It should be built as a local protection layer with signed updates, strong privacy guarantees, and enough user clarity that even non-technical users can make safer decisions before clicking.

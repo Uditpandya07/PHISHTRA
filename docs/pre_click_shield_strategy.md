@@ -1,7 +1,7 @@
-# PhishGuard Strategy: Pre-Click & Multi-Platform Shield
+# Phishtra Strategy: Pre-Click & Multi-Platform Shield
 
 ## 1. Executive Summary
-The current PhishGuard implementation is **Reactive**, triggering interception only after a user initiates a navigation. To eliminate race conditions and provide "real-time" protection, PhishGuard must shift to a **Proactive** model that scans URLs as they are delivered to the device (messages, notifications, and DOM rendering) before a user interaction occurs.
+The current Phishtra implementation is **Reactive**, triggering interception only after a user initiates a navigation. To eliminate race conditions and provide "real-time" protection, Phishtra must shift to a **Proactive** model that scans URLs as they are delivered to the device (messages, notifications, and DOM rendering) before a user interaction occurs.
 
 ---
 

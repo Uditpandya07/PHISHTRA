@@ -1,5 +1,5 @@
 # Mid-Term Performance Analysis & Resolution Plan
-## PhishGuard Browser Extension — 1 May 2026
+## Phishtra Browser Extension — 1 May 2026
 
 ---
 

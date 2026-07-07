@@ -1,7 +1,7 @@
 # Browser Content Read — Proactive URL Scanning Analysis
 
 > **Date:** 2026-04-30  
-> **Context:** Analysis of PhishGuard AI's ability to scan browser page content (messages, notifications, emails) for phishing URLs *before* the user clicks on them, rather than only intercepting at navigation time.
+> **Context:** Analysis of Phishtra's ability to scan browser page content (messages, notifications, emails) for phishing URLs *before* the user clicks on them, rather than only intercepting at navigation time.
 
 ---
 
@@ -9,7 +9,7 @@
 
 **Yes, the solution CAN do this — but with important caveats.**
 
-PhishGuard AI already has a sophisticated **proactive content scanning architecture** (S11-T1, S11-T3, S11-T4) that extracts URLs from page content as it renders, scans them via the WASM detection engine, and visualises risk via Link Shield badges. However, there are **gaps** in how URLs are discovered from certain content types (notifications, certain dynamic containers) and how alerts are surfaced to the user.
+Phishtra already has a sophisticated **proactive content scanning architecture** (S11-T1, S11-T3, S11-T4) that extracts URLs from page content as it renders, scans them via the WASM detection engine, and visualises risk via Link Shield badges. However, there are **gaps** in how URLs are discovered from certain content types (notifications, certain dynamic containers) and how alerts are surfaced to the user.
 
 This document analyses the current architecture, identifies what works, what's missing, and what changes are needed to achieve full "read browser content before click" protection.
 
@@ -21,7 +21,7 @@ This document analyses the current architecture, identifies what works, what's m
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                    PhishGuard Detection Layers                    │
+│                    Phishtra Detection Layers                    │
 ├─────────────────────────────────────────────────────────────────┤
 │                                                                   │
 │  Layer 1: Navigation Interception (REACTIVE)                      │
@@ -311,7 +311,7 @@ function updateTabThreatBadge(tabId: number, results: LinkShieldResultsMessage['
     chrome.action.setBadgeBackgroundColor({ tabId, color: [180, 35, 24, 255] }); // Red
     chrome.action.setTitle({ 
       tabId, 
-      title: `PhishGuard: ${total} phishing URL${total > 1 ? 's' : ''} detected on this page` 
+      title: `Phishtra: ${total} phishing URL${total > 1 ? 's' : ''} detected on this page` 
     });
   }
 }
@@ -502,7 +502,7 @@ export class ProactiveAlert {
     if (this.alertContainer) return;
     
     const host = document.createElement('div');
-    host.id = 'phishguard-proactive-alert-host';
+    host.id = 'phishtra-proactive-alert-host';
     document.body.prepend(host);
     
     this.shadowRoot = host.attachShadow({ mode: 'closed' });
@@ -605,7 +605,7 @@ export class ProactiveAlert {
         return;
       }
       // Open extension popup to show details
-      chrome.runtime.sendMessage({ type: '__phishguard_open_popup__' });
+      chrome.runtime.sendMessage({ type: '__phishtra_open_popup__' });
       this.dismiss();
     };
   }
@@ -635,7 +635,7 @@ export class ProactiveAlert {
   
   destroy(): void {
     this.dismiss();
-    const host = document.getElementById('phishguard-proactive-alert-host');
+    const host = document.getElementById('phishtra-proactive-alert-host');
     if (host) host.remove();
   }
 }
@@ -649,7 +649,7 @@ export class ProactiveAlert {
 ```typescript
 // Handle request to open popup from content script
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.type === '__phishguard_open_popup__') {
+  if (message.type === '__phishtra_open_popup__') {
     // Open the extension popup programmatically (Chrome 116+)
     if (sender.tab?.id) {
       chrome.action.openPopup();
@@ -691,7 +691,7 @@ The popup should show a summary of all proactively-detected threats on the curre
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
-│                    Enhanced PhishGuard Detection Flow                    │
+│                    Enhanced Phishtra Detection Flow                    │
 ├─────────────────────────────────────────────────────────────────────────┤
 │                                                                          │
 │  Browser Page Content                                                    │

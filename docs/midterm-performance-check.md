@@ -1,5 +1,5 @@
 # Mid-Term Performance Check — Task Tracker & Resolution Plan
-## PhishGuard Browser Extension — 1 May 2026
+## Phishtra Browser Extension — 1 May 2026
 
 > **Source Document:** `docs/mid-term-analysis-01052026.md`
 > **Status:** 🟡 In Progress — 0 of 12 priorities completed across 4 sprints

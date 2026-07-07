@@ -20,7 +20,7 @@
 
 ## 1. Executive Summary
 
-The PhishGuard project has a **comprehensive licensing architecture** spanning:
+The Phishtra project has a **comprehensive licensing architecture** spanning:
 
 - **`crates/pg-license/`** — Rust shared licensing client contract (types, validation, activation, regeneration, device fingerprinting, caching)
 - **`backend/licensing-service/`** — FastAPI-based REST licensing service (generate, validate, activate, regenerate, revoke, unbind, list)
@@ -203,7 +203,7 @@ The PhishGuard project has a **comprehensive licensing architecture** spanning:
 **Subtasks:**
 
 - **L1.2.1** — Replace hardcoded service URL
-  - Change `LICENSING_SERVICE_URL` from `https://license.phishguard.dev` to the deployed server URL
+  - Change `LICENSING_SERVICE_URL` from `https://license.phishtra.dev` to the deployed server URL
   - Consider making this configurable via build-time env variable for flexibility
 
 - **L1.2.2** — Rebuild the extension
@@ -345,7 +345,7 @@ The PhishGuard project has a **comprehensive licensing architecture** spanning:
   ```typescript
   export const LICENSE_STORAGE_KEYS = {
     // ... existing keys ...
-    TRIAL_TOKEN: 'phishguard_trial_token',
+    TRIAL_TOKEN: 'phishtra_trial_token',
   };
   ```
 
@@ -380,7 +380,7 @@ The PhishGuard project has a **comprehensive licensing architecture** spanning:
 **Subtasks:**
 
 - **L2.4.1** — Generate a random HMAC signing key on first extension install
-  - Store in `chrome.storage.local` as `phishguard_trial_hmac_key`
+  - Store in `chrome.storage.local` as `phishtra_trial_hmac_key`
   - This key is lost on uninstall (acceptable — reinstall resets trial)
 
 - **L2.4.2** — HMAC-sign the trial start timestamp before storing
@@ -389,8 +389,8 @@ The PhishGuard project has a **comprehensive licensing architecture** spanning:
     const hmacKey = await getOrCreateHmacKey();
     const signature = await hmacSign(String(timestamp), hmacKey);
     await chrome.storage.local.set({
-      'phishguard_trial_start': timestamp,
-      'phishguard_trial_start_sig': signature,
+      'phishtra_trial_start': timestamp,
+      'phishtra_trial_start_sig': signature,
     });
   }
   ```
@@ -399,11 +399,11 @@ The PhishGuard project has a **comprehensive licensing architecture** spanning:
   ```typescript
   async function getVerifiedTrialStart(): Promise<number | null> {
     const data = await chrome.storage.local.get([
-      'phishguard_trial_start',
-      'phishguard_trial_start_sig',
+      'phishtra_trial_start',
+      'phishtra_trial_start_sig',
     ]);
-    const timestamp = data['phishguard_trial_start'];
-    const signature = data['phishguard_trial_start_sig'];
+    const timestamp = data['phishtra_trial_start'];
+    const signature = data['phishtra_trial_start_sig'];
     if (!timestamp || !signature) return null;
     
     const hmacKey = await getOrCreateHmacKey();
@@ -706,7 +706,7 @@ The PhishGuard project has a **comprehensive licensing architecture** spanning:
 4. Scan a URL → should work
 
 #### Scenario 2: Trial Expiry
-1. Manually set `phishguard_trial_start` in `chrome.storage.local` to 31 days ago
+1. Manually set `phishtra_trial_start` in `chrome.storage.local` to 31 days ago
 2. Open the popup → should show "Trial Expired" with scanner locked
 3. Click "Activate" → should show activation screen
 4. Click "Buy License" → should open pricing page

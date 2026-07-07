@@ -1,6 +1,6 @@
 # Licensing API Changelog
 
-**Project:** PhishGuard AI Licensing Service  
+**Project:** Phishtra Licensing Service  
 **Base URL:** `/api/v1/licenses`  
 **Specification:** `backend/licensing-service/api-spec.yaml`
 

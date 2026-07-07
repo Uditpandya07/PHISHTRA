@@ -1,4 +1,4 @@
-# PhishGuard AI Technical Architecture Document
+# Phishtra Technical Architecture Document
 
 **Version:** 1.0  
 **Date:** April 26, 2026  
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-PhishGuard AI is an offline-first anti-phishing product for individual users. It protects users from deceptive URLs embedded in email, SMS, browser pages, notifications, QR codes, copied links, and chat notifications where the operating system exposes them with user permission. The product will ship as:
+Phishtra is an offline-first anti-phishing product for individual users. It protects users from deceptive URLs embedded in email, SMS, browser pages, notifications, QR codes, copied links, and chat notifications where the operating system exposes them with user permission. The product will ship as:
 
 - Browser extensions for Chrome, Edge, Firefox, and Safari.
 - Mobile apps for Android and iOS.
@@ -341,7 +341,7 @@ Core responsibilities:
 - Provide local VPN/DNS domain blocking for outbound connections.
 - Scan clipboard when user explicitly opens the app or enables opt-in clipboard protection.
 - Scan QR codes using on-device camera/vision APIs.
-- Provide share-sheet "Scan with PhishGuard" action.
+- Provide share-sheet "Scan with Phishtra" action.
 - Maintain local warning history and settings.
 
 Architecture:
@@ -372,7 +372,7 @@ Technology:
 Core responsibilities:
 
 - Scan links pasted into the app.
-- Scan links shared to PhishGuard from other apps.
+- Scan links shared to Phishtra from other apps.
 - Protect Safari browsing through Safari extension/content rules.
 - Filter SMS/MMS from unknown senders using on-device rules where possible.
 - Provide local QR scanner.
@@ -637,7 +637,7 @@ Privacy UX:
 Recommended monorepo:
 
 ```text
-phishguard/
+phishtra/
   apps/
     browser-extension/
     android/

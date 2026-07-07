@@ -367,7 +367,7 @@ The three documents are **substantially aligned** on the core principles: offlin
 
 ## Conclusion
 
-The BRD, TAD, and Implementation Plan form a **well-structured, consistent foundation** for building PhishGuard AI. The core design decisions — offline-first, Rust shared core, browser MVP priority, signed updates, explainable warnings — are correctly aligned across all three documents.
+The BRD, TAD, and Implementation Plan form a **well-structured, consistent foundation** for building Phishtra. The core design decisions — offline-first, Rust shared core, browser MVP priority, signed updates, explainable warnings — are correctly aligned across all three documents.
 
 The most critical improvements are:
 

@@ -1,4 +1,4 @@
-# PhishGuard AI Implementation Plan
+# Phishtra Implementation Plan
 
 **Version:** 1.0  
 **Date:** April 26, 2026  
@@ -9,7 +9,7 @@
 
 ## 1. Purpose
 
-PhishGuard AI is an offline-first anti-phishing product for individual users. It protects users from deceptive URLs embedded in email, SMS, browser pages, notifications, QR codes, copied links, and chat notifications where the operating system exposes them with user permission. The product will ship as:
+Phishtra is an offline-first anti-phishing product for individual users. It protects users from deceptive URLs embedded in email, SMS, browser pages, notifications, QR codes, copied links, and chat notifications where the operating system exposes them with user permission. The product will ship as:
 
 - Browser extensions for Chrome, Edge, Firefox, and Safari.
 - Mobile apps for Android and iOS.
@@ -19,7 +19,7 @@ The core product promise is local protection without sending user URLs, messages
 
 The recommended architecture uses a shared Rust detection core compiled to WebAssembly for browser extensions and linked through native FFI for mobile and desktop. Platform-specific shells handle interception, user interface, settings, storage, and operating-system permissions.
 
-This document converts the BRD and TAD into an executable implementation plan. It defines the development order, sprint structure, tasks, subtasks, deliverables, test expectations, and release gates for building PhishGuard AI as a standalone, offline-first anti-phishing product.
+This document converts the BRD and TAD into an executable implementation plan. It defines the development order, sprint structure, tasks, subtasks, deliverables, test expectations, and release gates for building Phishtra as a standalone, offline-first anti-phishing product.
 
 The plan intentionally builds from the inside out:
 
@@ -150,7 +150,7 @@ Required checks:
 Target repository structure:
 
 ```text
-phishguard/
+phishtra/
   apps/
     browser-extension/
     android/

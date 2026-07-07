@@ -1,6 +1,6 @@
 # Rule Authoring Guide
 
-This document provides guidelines for authoring safe and effective rule packs for PhishGuard AI.
+This document provides guidelines for authoring safe and effective rule packs for Phishtra.
 
 ## Table of Contents
 

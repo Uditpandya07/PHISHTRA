@@ -1,6 +1,6 @@
-# Roadmap: PhishGuard Proactive Web Extension
+# Roadmap: Phishtra Proactive Web Extension
 
-This document outlines the specific sprints and tasks required to transition the PhishGuard Browser Extension from a reactive navigation interceptor to a proactive, real-time shielding model.
+This document outlines the specific sprints and tasks required to transition the Phishtra Browser Extension from a reactive navigation interceptor to a proactive, real-time shielding model.
 
 ---
 
@@ -30,10 +30,10 @@ Transform the extension to detect and visually flag phishing threats **as they a
     *   **Task:** Inject mini "Shield" icons (Green/Red/Yellow) next to discovered links. Use Shadow DOM to prevent the website's CSS from breaking our badges.
 *   **SB-T2: Proactive Tooltips**
     *   **Agent:** `browser-extension` (Content Script)
-    *   **Task:** Show a "PhishGuard Analysis" tooltip when the user hovers over a flagged link, explaining the matched signals (e.g., "LeetSpeak Detected").
+    *   **Task:** Show a "Phishtra Analysis" tooltip when the user hovers over a flagged link, explaining the matched signals (e.g., "LeetSpeak Detected").
 *   **SB-T3: Click-Prevention Layer**
     *   **Agent:** `browser-extension` (Content Script)
-    *   **Task:** Automatically disable clicks on `CRITICAL` risk links, forcing the user to click "Confirm" in a PhishGuard modal to proceed.
+    *   **Task:** Automatically disable clicks on `CRITICAL` risk links, forcing the user to click "Confirm" in a Phishtra modal to proceed.
 
 ### **Sprint C: Specialized App Adaptors (The "Social" Layer)**
 *Focus: Deep integration with high-risk communication platforms.*
@@ -71,5 +71,5 @@ Transform the extension to detect and visually flag phishing threats **as they a
 
 ## 4. Quality Gates & Metrics
 *   **Latency:** Batch scan of 20 links must complete in under **150ms**.
-*   **UI Stability:** Zero layout shifts on the host website when PhishGuard badges are injected.
+*   **UI Stability:** Zero layout shifts on the host website when Phishtra badges are injected.
 *   **Accuracy:** Proactive "Link Shield" must maintain a <0.1% False Positive rate on major brand domains.

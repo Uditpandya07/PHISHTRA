@@ -2,7 +2,7 @@
 
 ## Product Promise
 
-PhishGuard AI scans links locally. Production builds must not upload scanned URLs, message contents, notification text, clipboard contents, QR contents, browsing history, or scan history.
+Phishtra scans links locally. Production builds must not upload scanned URLs, message contents, notification text, clipboard contents, QR contents, browsing history, or scan history.
 
 ## Allowed Network Behavior
 

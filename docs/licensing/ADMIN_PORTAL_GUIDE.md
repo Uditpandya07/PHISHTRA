@@ -1,4 +1,4 @@
-# PhishGuard Licensing Admin Portal Guide
+# Phishtra Licensing Admin Portal Guide
 
 **Version:** 1.0  
 **Last Updated:** April 27, 2026  
@@ -8,7 +8,7 @@
 
 ## 1. Overview
 
-The PhishGuard Licensing Admin Portal is a web-based single-page application for managing license keys. It enables administrators to view, search, revoke, and unbind licenses from devices without needing direct database access or API calls.
+The Phishtra Licensing Admin Portal is a web-based single-page application for managing license keys. It enables administrators to view, search, revoke, and unbind licenses from devices without needing direct database access or API calls.
 
 **RULE-A1:** The portal requires authentication. All requests require a valid admin API key. There are no publicly accessible admin endpoints.
 

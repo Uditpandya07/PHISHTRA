@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This policy keeps PhishGuard AI compatible with open-source publication, user privacy, and offline-first operation.
+This policy keeps Phishtra compatible with open-source publication, user privacy, and offline-first operation.
 
 ## Dependency Rules
 

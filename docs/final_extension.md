@@ -443,7 +443,7 @@ sharedSeenUrls = new SeenUrlSet();
 
 **Problem:** When detection fails, there were no clear diagnostic messages to identify which part of the pipeline is broken.
 
-**Fix Applied:** Added structured diagnostic logging at each stage of the pipeline, exposed globally as `__PHISHGUARD_DIAG`.
+**Fix Applied:** Added structured diagnostic logging at each stage of the pipeline, exposed globally as `__PHISHTRA_DIAG`.
 
 ```typescript
 const DIAG = {
@@ -457,13 +457,13 @@ const DIAG = {
     urlsSentForScan: 0,
     resultsReceived: 0,
 };
-(window as any).__PHISHGUARD_DIAG = DIAG;
+(window as any).__PHISHTRA_DIAG = DIAG;
 ```
 
 **Validation:**
 - ✅ Console shows clear pipeline progress on page load
 - ✅ Failed stages are immediately identifiable
-- ✅ Diagnostic output accessible via `__PHISHGUARD_DIAG` in DevTools
+- ✅ Diagnostic output accessible via `__PHISHTRA_DIAG` in DevTools
 
 ---
 
