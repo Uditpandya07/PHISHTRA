@@ -88,7 +88,7 @@ This document defines 7 end-to-end test scenarios covering all proactive feature
 6. Verify browser shows "This site can't be reached" or similar error
 7. Verify the page does NOT load
 8. Verify VPN block event is logged in threat history
-9. Open PhishGuard threat dashboard
+9. Open Phishtra threat dashboard
 10. Verify the blocked domain appears in the threat timeline with source "VPN" and action "Blocked"
 
 **Expected Result:** Phishing URL is blocked before the page loads, and the block event is recorded in the threat dashboard.
@@ -121,17 +121,17 @@ This document defines 7 end-to-end test scenarios covering all proactive feature
 
 ---
 
-## Scenario 5: Share URL from Browser to PhishGuard
+## Scenario 5: Share URL from Browser to Phishtra
 
-**Description:** User shares a phishing URL from a browser to PhishGuard via the Android share sheet. The share target scanner detects the URL and shows a bottom sheet result.
+**Description:** User shares a phishing URL from a browser to Phishtra via the Android share sheet. The share target scanner detects the URL and shows a bottom sheet result.
 
 **Preconditions:**
-- PhishGuard is installed and registered as a share target
+- Phishtra is installed and registered as a share target
 
 **Steps:**
 1. Open Chrome browser and navigate to any page
 2. Tap the share button in Chrome
-3. Select PhishGuard from the share sheet
+3. Select Phishtra from the share sheet
 4. Verify ShareTargetActivity opens
 5. Verify URL is extracted from the shared text
 6. Verify URL is scanned via ScannerService
@@ -155,7 +155,7 @@ This document defines 7 end-to-end test scenarios covering all proactive feature
 - QR scanner is accessible
 
 **Steps:**
-1. Open PhishGuard QR scanner
+1. Open Phishtra QR scanner
 2. Point camera at a QR code containing a phishing URL
 3. Verify QR code is decoded locally (no network request)
 4. Verify URL is extracted and scanned

@@ -27,7 +27,7 @@ Google Play requires that apps using `AccessibilityService`:
 3. Not use AccessibilityService for ad blocking, automation, or data collection without user consent
 4. Provide a privacy policy that explains how accessibility data is used
 
-### 2.2 PhishGuard Compliance
+### 2.2 Phishtra Compliance
 
 | Requirement | Status | Evidence |
 |---|---|---|
@@ -42,7 +42,7 @@ Google Play requires that apps using `AccessibilityService`:
 
 ### 2.3 Justification for AccessibilityService
 
-PhishGuard uses AccessibilityService to:
+Phishtra uses AccessibilityService to:
 - Extract URLs from screen content in real-time (similar to how screen readers extract text)
 - Display threat badges next to unsafe URLs (visual indicator for users)
 - Protect users from phishing attacks that arrive via messaging apps, social media, and other apps
@@ -61,7 +61,7 @@ Google Play requires that apps using `BIND_NOTIFICATION_LISTENER_SERVICE`:
 3. Not collect or store notification content without user consent
 4. Provide a privacy policy that explains how notification data is used
 
-### 3.2 PhishGuard Compliance
+### 3.2 Phishtra Compliance
 
 | Requirement | Status | Evidence |
 |---|---|---|
@@ -75,7 +75,7 @@ Google Play requires that apps using `BIND_NOTIFICATION_LISTENER_SERVICE`:
 
 ### 3.3 Justification for Notification Listener
 
-PhishGuard uses Notification Listener Service to:
+Phishtra uses Notification Listener Service to:
 - Extract URLs from incoming notifications from messaging apps (WhatsApp, Signal, Telegram)
 - Scan URLs for phishing threats before the user opens them
 - Post warning notifications for detected phishing URLs
@@ -95,7 +95,7 @@ Google Play requires that apps using `VpnService`:
 4. Provide a privacy policy that explains how VPN data is handled
 5. Not intercept or modify user traffic for purposes other than the stated functionality
 
-### 4.2 PhishGuard Compliance
+### 4.2 Phishtra Compliance
 
 | Requirement | Status | Evidence |
 |---|---|---|
@@ -107,11 +107,11 @@ Google Play requires that apps using `VpnService`:
 | User consent required | ✅ Compliant | Explicit VPN permission onboarding (S17-T3) |
 | Privacy policy covers VPN data | ✅ Compliant | Privacy policy explains DNS-only inspection, no logging |
 | Split-tunneling available | ✅ Compliant | Browser-only mode available (S17-T5) |
-| Persistent notification when active | ✅ Compliant | "PhishGuard VPN Active" notification shown (S17-T7) |
+| Persistent notification when active | ✅ Compliant | "Phishtra VPN Active" notification shown (S17-T7) |
 
 ### 4.3 Justification for VPN Service
 
-PhishGuard uses VPN Service to:
+Phishtra uses VPN Service to:
 - Intercept DNS queries from browser apps
 - Check requested domains against a local blocklist of known phishing domains
 - Return NXDOMAIN for blocked domains, preventing the page from loading
@@ -135,20 +135,20 @@ Google Play requires that apps using `SYSTEM_ALERT_WINDOW`:
 3. Not interfere with user input on underlying apps
 4. Provide clear indication that the overlay belongs to the app
 
-### 5.2 PhishGuard Compliance
+### 5.2 Phishtra Compliance
 
 | Requirement | Status | Evidence |
 |---|---|---|
 | Used for stated purpose | ✅ Compliant | Used for threat badge display next to unsafe URLs |
-| Not used for deception | ✅ Compliant | Badges clearly identified as PhishGuard shields |
+| Not used for deception | ✅ Compliant | Badges clearly identified as Phishtra shields |
 | Does not interfere with input | ✅ Compliant | Pass-through touch for non-badge areas (S15-T3) |
-| Clear app identification | ✅ Compliant | Badges show PhishGuard shield icon |
+| Clear app identification | ✅ Compliant | Badges show Phishtra shield icon |
 | User consent required | ✅ Compliant | Explicit overlay permission onboarding (S15-T5) |
 | Not used for ads | ✅ Compliant | Only used for security threat indicators |
 
 ### 5.3 Justification for System Alert Window
 
-PhishGuard uses System Alert Window to:
+Phishtra uses System Alert Window to:
 - Display color-coded threat badges next to detected URLs on screen
 - Show compact threat summary popup when badge is tapped
 - Provide visual indication of phishing threats in real-time
@@ -166,7 +166,7 @@ Google Play requires that apps accessing clipboard content:
 2. Not collect or store clipboard content without user consent
 3. Provide a privacy policy that explains clipboard data handling
 
-### 6.2 PhishGuard Compliance
+### 6.2 Phishtra Compliance
 
 | Requirement | Status | Evidence |
 |---|---|---|
@@ -178,7 +178,7 @@ Google Play requires that apps accessing clipboard content:
 
 ### 6.3 Justification for Clipboard Monitoring
 
-PhishGuard uses Clipboard Monitoring to:
+Phishtra uses Clipboard Monitoring to:
 - Detect when a user copies a URL to the clipboard
 - Scan the URL for phishing threats
 - Show a warning notification if the URL is dangerous
@@ -196,14 +196,14 @@ Google Play's Deceptive Behavior policy prohibits:
 2. Apps that make false claims about security or privacy
 3. Apps that impersonate other apps or organizations
 
-### 7.2 PhishGuard Compliance
+### 7.2 Phishtra Compliance
 
 | Requirement | Status | Evidence |
 |---|---|---|
 | Accurate functionality description | ✅ Compliant | All features accurately described in store listing |
 | No false security claims | ✅ Compliant | Claims are specific and verifiable (offline scanning, local processing) |
-| No impersonation | ✅ Compliant | App uses own branding (PhishGuard) |
-| No misleading UI | ✅ Compliant | All warnings and badges clearly identified as PhishGuard |
+| No impersonation | ✅ Compliant | App uses own branding (Phishtra) |
+| No misleading UI | ✅ Compliant | All warnings and badges clearly identified as Phishtra |
 | Honest privacy claims | ✅ Compliant | Privacy policy accurately reflects offline-only behavior |
 
 ---
@@ -217,7 +217,7 @@ Google Play requires that apps:
 2. Not change behavior after installation without user consent
 3. Not hide or misrepresent features
 
-### 8.2 PhishGuard Compliance
+### 8.2 Phishtra Compliance
 
 | Requirement | Status | Evidence |
 |---|---|---|

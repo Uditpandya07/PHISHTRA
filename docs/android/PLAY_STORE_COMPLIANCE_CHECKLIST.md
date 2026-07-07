@@ -12,7 +12,7 @@
 
 ### 1.1 Purpose of Overlays
 
-PhishGuard uses overlays exclusively for security purposes:
+Phishtra uses overlays exclusively for security purposes:
 
 | Overlay Type | Purpose | Justification |
 |---|---|---|
@@ -157,7 +157,7 @@ The Play Store listing must include:
 | Service | FGS Type | Declaration Value |
 |---|---|---|
 | `ThreatBadgeOverlayService` | `specialUse` | `on_device_phishing_threat_badge_overlay` |
-| `PhishGuardVpnService` | `specialUse` | `on_device_phishing_url_blocking_vpn` |
+| `PhishtraVpnService` | `specialUse` | `on_device_phishing_url_blocking_vpn` |
 
 ### 7.2 PROPERTY_SPECIAL_USE_FGS_SUBTYPE
 

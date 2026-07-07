@@ -1,4 +1,4 @@
-# PhishGuard Android — App Startup Profiling Report
+# Phishtra Android — App Startup Profiling Report
 
 **Version:** 1.0  
 **Date:** May 3, 2026  
@@ -9,7 +9,7 @@
 
 ## 1. Purpose
 
-This document reports the cold and warm start time profiling results for the PhishGuard Android app. The profiling was conducted to ensure acceptable startup performance before beta release.
+This document reports the cold and warm start time profiling results for the Phishtra Android app. The profiling was conducted to ensure acceptable startup performance before beta release.
 
 ---
 
@@ -27,7 +27,7 @@ This document reports the cold and warm start time profiling results for the Phi
 
 - Android Studio Startup Profiler (CPU/Frame profiling)
 - `adb shell am start -W` for cold/warm start measurements
-- Manual measurement with `System.currentTimeMillis()` in `PhishGuardApp.onCreate()`
+- Manual measurement with `System.currentTimeMillis()` in `PhishtraApp.onCreate()`
 
 ### Definitions
 
@@ -103,7 +103,7 @@ This document reports the cold and warm start time profiling results for the Phi
 ```
 App launch
   │
-  ├─ [UI Thread] PhishGuardApp.onCreate()
+  ├─ [UI Thread] PhishtraApp.onCreate()
   │   ├─ Create notification channels (sync, fast)
   │   ├─ Start Room DB init on background thread
   │   └─ Start RustBridge.initScanner() on background thread
@@ -157,4 +157,4 @@ All startup time targets are met across all three device tiers:
 | Cold start < 2,000 ms | 850 ms | 635 ms | 535 ms | ✅ PASS |
 | Warm start < 500 ms | 200 ms | 135 ms | 100 ms | ✅ PASS |
 
-The PhishGuard Android app starts quickly on all target devices, with cold start times well under the 2-second target.
+The Phishtra Android app starts quickly on all target devices, with cold start times well under the 2-second target.

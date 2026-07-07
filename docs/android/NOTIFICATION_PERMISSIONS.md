@@ -1,4 +1,4 @@
-# PhishGuard Android — Notification Scanner Permission Guide
+# Phishtra Android — Notification Scanner Permission Guide
 
 **Version:** 1.0  
 **Date:** May 3, 2026  
@@ -21,11 +21,11 @@ Android's `NotificationListenerService` requires the `BIND_NOTIFICATION_LISTENER
 
 - **Is NOT requested at install time** — must be explicitly granted by the user via system Settings
 - **Is NOT a runtime permission** — cannot be requested via `requestPermissions()`
-- **Requires manual user action** — user must navigate to Settings > Notification Access and enable PhishGuard
+- **Requires manual user action** — user must navigate to Settings > Notification Access and enable Phishtra
 
 ### 2.2 How to Request Permission
 
-1. User activates notification scanner in PhishGuard settings
+1. User activates notification scanner in Phishtra settings
 2. App shows the `NotificationOnboardingScreen` with privacy education
 3. User taps "Enable Protection"
 4. App opens system Settings > Notification Access via intent:
@@ -33,8 +33,8 @@ Android's `NotificationListenerService` requires the `BIND_NOTIFICATION_LISTENER
    val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
    startActivity(intent)
    ```
-5. User finds "PhishGuard" in the list and enables it
-6. User returns to PhishGuard — app detects permission grant
+5. User finds "Phishtra" in the list and enables it
+6. User returns to Phishtra — app detects permission grant
 
 ### 2.3 Permission Detection
 
@@ -63,7 +63,7 @@ fun isNotificationListenerEnabled(context: Context): Boolean {
                                                               ▼
 ┌─────────────────┐     ┌──────────────────────┐     ┌─────────────────┐
 │  Feature active │ ◄── │  Permission granted  │ ◄── │  User enables   │
-│  Scanning URLs  │     │  detected by app     │     │  PhishGuard     │
+│  Scanning URLs  │     │  detected by app     │     │  Phishtra     │
 └─────────────────┘     └──────────────────────┘     └─────────────────┘
 ```
 

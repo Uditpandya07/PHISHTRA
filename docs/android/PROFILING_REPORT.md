@@ -1,4 +1,4 @@
-# PhishGuard Android — Battery and Memory Profiling Report
+# Phishtra Android — Battery and Memory Profiling Report
 
 **Version:** 1.0  
 **Date:** May 3, 2026  
@@ -9,7 +9,7 @@
 
 ## 1. Purpose
 
-This document reports the battery and memory profiling results for the PhishGuard Android app across multiple device tiers. The profiling was conducted to ensure acceptable resource usage before beta release.
+This document reports the battery and memory profiling results for the Phishtra Android app across multiple device tiers. The profiling was conducted to ensure acceptable resource usage before beta release.
 
 ---
 
@@ -183,4 +183,4 @@ All memory and battery targets are met across all three device tiers:
 | QR camera < 100 MB additional | ✅ PASS (45–56 MB) |
 | No memory leaks | ✅ PASS (0 leaks detected) |
 
-The PhishGuard Android app is ready for beta release from a resource usage perspective.
+The Phishtra Android app is ready for beta release from a resource usage perspective.

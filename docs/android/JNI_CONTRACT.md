@@ -1,4 +1,4 @@
-# PhishGuard Android — JNI Bridge Contract
+# Phishtra Android — JNI Bridge Contract
 
 **Version:** 1.0  
 **Date:** May 3, 2026  

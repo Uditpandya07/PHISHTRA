@@ -9,7 +9,7 @@
 
 ## 1. Design Principle: Overlays Are UX Only
 
-The PhishGuard Android app uses a **defense-in-depth** architecture where:
+The Phishtra Android app uses a **defense-in-depth** architecture where:
 
 | Layer | Mechanism | Enforcement Level |
 |-------|-----------|-------------------|
@@ -54,7 +54,7 @@ Overlay launch attempt
 **Purpose:** Full-screen warning when a phishing URL is detected and blocked.
 
 **Triggered by:**
-- VPN service (`PhishGuardVpnService.showBlockedUrlOverlay()`)
+- VPN service (`PhishtraVpnService.showBlockedUrlOverlay()`)
 - Notification tap interceptor (`NotificationTapInterceptor`)
 
 **Configuration:**
@@ -65,7 +65,7 @@ Overlay launch attempt
 
 **Window type:**
 - Android 11+ (API 30+): `TYPE_APPLICATION_OVERLAY` (when `SYSTEM_ALERT_WINDOW` granted)
-- Fallback: Dialog theme (`Theme.PhishGuard.BlockedOverlay`)
+- Fallback: Dialog theme (`Theme.Phishtra.BlockedOverlay`)
 
 ### 2.2 ThreatBadgeOverlayService
 
@@ -124,7 +124,7 @@ The following foreground service types are declared in `AndroidManifest.xml`:
 | Service | FGS Type | Declaration |
 |---------|----------|-------------|
 | `ThreatBadgeOverlayService` | `specialUse` | `on_device_phishing_threat_badge_overlay` |
-| `PhishGuardVpnService` | `specialUse` | `on_device_phishing_url_blocking_vpn` |
+| `PhishtraVpnService` | `specialUse` | `on_device_phishing_url_blocking_vpn` |
 
 ### 4.2 Overlay Usage Justification
 
@@ -171,5 +171,5 @@ The Play Store listing must include:
 | `ThreatBadgeOverlayService.kt` | Real-time threat badge overlay |
 | `BadgePositionManager.kt` | Badge position tracking & lifecycle |
 | `CanvasBadgeRenderer.kt` | Badge rendering via Canvas API |
-| `PhishGuardVpnService.kt` | VPN service with overlay integration |
+| `PhishtraVpnService.kt` | VPN service with overlay integration |
 | `AndroidManifest.xml` | Permission & activity declarations |

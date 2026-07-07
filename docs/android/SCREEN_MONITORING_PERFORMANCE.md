@@ -34,7 +34,7 @@ Only process `TYPE_WINDOW_CONTENT_CHANGED` events from relevant apps (messaging,
 **Implementation:**
 - Maintain a list of relevant app package names (configurable via per-app monitoring settings)
 - Check event source package against the relevant app list before processing
-- Filter out events from PhishGuard's own package (infinite loop prevention)
+- Filter out events from Phishtra's own package (infinite loop prevention)
 - Filter out events from sensitive apps (banking, password managers)
 
 **Performance Impact:**
@@ -177,7 +177,7 @@ Pause scanning when screen is off to save battery.
 ### 3.1 File Structure
 
 ```
-apps/android/app/src/main/java/com/phishguard/scanner/
+apps/android/app/src/main/java/com/phishtra/scanner/
 ├── AdaptiveScanScheduler.kt          # Adaptive scan frequency manager
 ├── NodeTreeDiffer.kt                 # Node tree diffing for efficient processing
 ├── TextChangeDetector.kt             # Text change detection

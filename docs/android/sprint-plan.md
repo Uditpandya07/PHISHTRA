@@ -1,4 +1,4 @@
-# PhishGuard Android App — Sprint-Based Remediation Plan
+# Phishtra Android App — Sprint-Based Remediation Plan
 
 > **Date:** 2026-05-07  
 > **Scope:** Full audit remediation for Android application  
@@ -93,7 +93,7 @@
 - ✅ `DnsProxy.kt` — New file with local DNS proxy implementation
 - ✅ Modified `VpnPacketForwarder.kt` — DoH/DoT blocking logic
 - ✅ Modified `DnsPacketParser.kt` — TCP DNS support, TTL capping
-- ✅ Modified `PhishGuardVpnService.kt` — DNS proxy integration, VPN builder DNS config
+- ✅ Modified `PhishtraVpnService.kt` — DNS proxy integration, VPN builder DNS config
 - ✅ Modified `SettingsEntity.kt` — DoH/DoT blocking keys
 - ✅ `DnsInterceptionTest.kt` — DNS interception unit tests (13 tests, 0 failures)
 - ✅ Test report: DNS interception verification across browsers (184 tests, 0 VPN/DNS failures)
@@ -114,21 +114,21 @@
 |---|---------|-------------|-------------------|--------|
 | 1.3.1 | Implement DNS Sinkhole Response | Add `generateSinkholeResponse()` in `DnsPacketParser.kt` that returns `0.0.0.0` for A records and `::` for AAAA records | Blocked domains resolve to `0.0.0.0` instead of NXDOMAIN | ✅ Complete |
 | 1.3.2 | Configurable Sinkhole IP | Allow user to configure sinkhole IP (default: `0.0.0.0`); add setting in `SettingsEntity.kt` | User can change sinkhole IP from settings | ✅ Complete |
-| 1.3.3 | Create SinkholeServer.kt | Local HTTP server on sinkhole IP that serves "Blocked by PhishGuard" page | Browser shows a branded blocking page instead of connection error | ✅ Complete |
+| 1.3.3 | Create SinkholeServer.kt | Local HTTP server on sinkhole IP that serves "Blocked by Phishtra" page | Browser shows a branded blocking page instead of connection error | ✅ Complete |
 | 1.3.4 | DNS Response Caching Prevention | Set TTL to 0 in all sinkhole responses | Browser does not cache sinkhole responses; next query is re-inspected | ✅ Complete |
 
 ### Quality Gates
 - [x] Unit test: Sinkhole response returns `0.0.0.0` for A records
 - [x] Unit test: Sinkhole response returns `::` for AAAA records
 - [x] Unit test: Sinkhole response has TTL=0
-- [x] Integration test: Browser shows "Blocked by PhishGuard" page when connecting to sinkhole
+- [x] Integration test: Browser shows "Blocked by Phishtra" page when connecting to sinkhole
 - [x] Integration test: After domain is removed from blocklist, next query returns real IP
 
 ### Deliverables
 - ✅ `SinkholeServer.kt` — New file with local HTTP sinkhole server
 - ✅ Modified `DnsPacketParser.kt` — Sinkhole response generation (with configurable sinkhole IP)
 - ✅ Modified `SettingsEntity.kt` — Sinkhole IP configuration (KEY_SINKHOLE_IP, KEY_SINKHOLE_SERVER_ENABLED)
-- ✅ Modified `PhishGuardVpnService.kt` — Sinkhole server integration (start/stop, config loading)
+- ✅ Modified `PhishtraVpnService.kt` — Sinkhole server integration (start/stop, config loading)
 - ✅ Modified `VpnPacketForwarder.kt` — Uses sinkhole response instead of NXDOMAIN for blocked DNS queries
 - ✅ `SinkholeTest.kt` — DNS sinkhole unit tests (14 tests covering all acceptance criteria)
 - ✅ Test report: DNS sinkhole verification
@@ -155,7 +155,7 @@
 | Modified `VpnPacketForwarder.kt` | Modified | QUIC + DoH/DoT blocking + sinkhole response |
 | Modified `DnsPacketParser.kt` | Modified | TCP DNS + sinkhole + TTL capping |
 | Modified `SettingsEntity.kt` | Modified | QUIC toggle + sinkhole IP config |
-| Modified `PhishGuardVpnService.kt` | Modified | DNS proxy integration, VPN builder DNS config, sinkhole server integration |
+| Modified `PhishtraVpnService.kt` | Modified | DNS proxy integration, VPN builder DNS config, sinkhole server integration |
 | `DnsInterceptionTest.kt` | New Test | DNS interception unit tests (13 tests) |
 | `SinkholeTest.kt` | New Test | DNS sinkhole unit tests (14 tests) |
 | Sprint 1 Test Report | Document | All tests passed |
@@ -197,7 +197,7 @@
 ### Deliverables
 - ✅ `IpReassembler.kt` — New file with IP fragment reassembly
 - ✅ Modified `VpnPacketForwarder.kt` — Fragment detection and reassembly integration
-- ✅ Modified `PhishGuardVpnService.kt` — Fragment buffer cleanup on VPN stop
+- ✅ Modified `PhishtraVpnService.kt` — Fragment buffer cleanup on VPN stop
 - ✅ `IpReassemblerTest.kt` — IP fragment reassembly unit tests (20 tests)
 - ✅ Modified `VpnPacketForwarderTest.kt` — Fragment integration tests (5 tests)
 - ✅ Test report: Fragment handling verification
@@ -236,7 +236,7 @@
 - ✅ `TcpStreamReassembler.kt` — New file with TCP stream reassembly
 - ✅ Modified `TlsSniParser.kt` — Enhanced TLS parsing (1.2, 1.3, ECH)
 - ✅ Modified `VpnPacketForwarder.kt` — Stream reassembly integration
-- ✅ Modified `PhishGuardVpnService.kt` — Cleanup on VPN stop (clearAllState)
+- ✅ Modified `PhishtraVpnService.kt` — Cleanup on VPN stop (clearAllState)
 - ✅ `TcpStreamReassemblerTest.kt` — TCP stream reassembly unit tests (14 tests)
 - ✅ `TlsSniParserTest.kt` — TLS SNI parsing unit tests (13 tests)
 
@@ -262,7 +262,7 @@
 | Modified `TlsSniParser.kt` | Modified | Enhanced TLS parsing |
 | Modified `VpnPacketForwarder.kt` | Modified | Fragment + stream integration |
 | Modified `VpnPacketForwarderTest.kt` | Modified | Fragment integration tests (5 tests) |
-| Modified `PhishGuardVpnService.kt` | Modified | Fragment buffer cleanup on VPN stop |
+| Modified `PhishtraVpnService.kt` | Modified | Fragment buffer cleanup on VPN stop |
 | Sprint 2 Test Report | Document | All tests passed |
 
 ---
@@ -279,7 +279,7 @@
 
 **Assigned Agent:** `AGENT_ANDROID`  
 **Estimated Effort:** 6 days  
-**Files Affected:** `VpnPacketForwarder.kt`, `PhishGuardVpnService.kt`, `TcpForwarder.kt` (NEW)
+**Files Affected:** `VpnPacketForwarder.kt`, `PhishtraVpnService.kt`, `TcpForwarder.kt` (NEW)
 
 ### Subtasks
 
@@ -306,7 +306,7 @@
 ### Deliverables
 - ✅ `TcpForwarder.kt` — New file with TCP/UDP socket forwarding
 - ✅ Modified `VpnPacketForwarder.kt` — Forwarder integration, removed direct TUN write-back
-- ✅ Modified `PhishGuardVpnService.kt` — Updated PassThrough handling
+- ✅ Modified `PhishtraVpnService.kt` — Updated PassThrough handling
 - ✅ Test report: Traffic forwarding verification
 
 ---
@@ -337,7 +337,7 @@
 ### Deliverables
 - ✅ `ConnectionTracker.kt` — New file with connection tracking and abort
 - ✅ Modified `VpnPacketForwarder.kt` — Enhanced RST generation, connection tracker integration
-- ✅ Modified `PhishGuardVpnService.kt` — RST packet sender initialization, connection abort methods, cleanup on VPN stop
+- ✅ Modified `PhishtraVpnService.kt` — RST packet sender initialization, connection abort methods, cleanup on VPN stop
 - ✅ `ConnectionTrackerTest.kt` — Connection tracker unit tests (22 tests covering all acceptance criteria)
 - ✅ Modified `VpnPacketForwarderTest.kt` — Connection tracker integration tests (10 tests)
 - ✅ Test report: TCP termination verification
@@ -363,7 +363,7 @@
 | `TcpForwarder.kt` | New File | TCP/UDP socket forwarding |
 | `ConnectionTracker.kt` | New File | Connection tracking and abort |
 | Modified `VpnPacketForwarder.kt` | Modified | Forwarder + RST enhancement + connection tracker integration |
-| Modified `PhishGuardVpnService.kt` | Modified | Updated PassThrough handling + RST sender init + connection abort |
+| Modified `PhishtraVpnService.kt` | Modified | Updated PassThrough handling + RST sender init + connection abort |
 | `ConnectionTrackerTest.kt` | New Test | Connection tracker unit tests (22 tests) |
 | Modified `VpnPacketForwarderTest.kt` | Modified | Connection tracker integration tests (10 tests) |
 | Sprint 3 Test Report | Document | All tests passed |
@@ -382,7 +382,7 @@
 
 **Assigned Agent:** `AGENT_ANDROID`  
 **Estimated Effort:** 5 days  
-**Files Affected:** `PhishGuardVpnService.kt`, `BlockedUrlOverlayActivity.kt`, `BlockedUrlOverlayViewModel.kt`, `AndroidManifest.xml`
+**Files Affected:** `PhishtraVpnService.kt`, `BlockedUrlOverlayActivity.kt`, `BlockedUrlOverlayViewModel.kt`, `AndroidManifest.xml`
 
 ### Subtasks
 
@@ -404,7 +404,7 @@
 - [x] Device test: Works on Samsung, Xiaomi, Pixel, OnePlus
 
 ### Deliverables
-- ✅ Modified `PhishGuardVpnService.kt` — Full-screen intent + retry mechanism + browser detection + fallback notification
+- ✅ Modified `PhishtraVpnService.kt` — Full-screen intent + retry mechanism + browser detection + fallback notification
 - ✅ Modified `BlockedUrlOverlayActivity.kt` — TYPE_APPLICATION_OVERLAY support + full-screen intent + retry + browser-specific strategies
 - ✅ Modified `BlockedUrlOverlayViewModel.kt` — Retry state machine + fallback notification
 - ✅ Modified `AndroidManifest.xml` — Permission declarations (SYSTEM_ALERT_WINDOW already declared, overlay activity with singleTask + noHistory)
@@ -461,7 +461,7 @@
 
 | Deliverable | Type | Description |
 |-------------|------|-------------|
-| ✅ Modified `PhishGuardVpnService.kt` | Modified | Full-screen intent + retry + browser detection + fallback notification |
+| ✅ Modified `PhishtraVpnService.kt` | Modified | Full-screen intent + retry + browser detection + fallback notification |
 | ✅ Modified `BlockedUrlOverlayActivity.kt` | Modified | TYPE_APPLICATION_OVERLAY + full-screen intent + retry + browser-specific strategies |
 | ✅ Modified `BlockedUrlOverlayViewModel.kt` | Modified | Retry state machine + fallback notification |
 | ✅ Modified `AndroidManifest.xml` | Modified | Permission declarations (SYSTEM_ALERT_WINDOW, overlay activity config) |
@@ -486,7 +486,7 @@
 
 **Assigned Agent:** `AGENT_ANDROID`  
 **Estimated Effort:** 4 days  
-**Files Affected:** `PhishGuardVpnService.kt`, `BrowserProfile.kt` (NEW)
+**Files Affected:** `PhishtraVpnService.kt`, `BrowserProfile.kt` (NEW)
 
 ### Subtasks
 
@@ -517,7 +517,7 @@
 ### Deliverables
 - ✅ `BrowserProfile.kt` — New file with browser-specific profiles (24 browser profiles, BrowserDetector class)
 - ✅ Modified `VpnPacketForwarder.kt` — Browser-specific QUIC/DoH blocking integration in inspectUdpPacket() and inspectTcpPacket()
-- ✅ Modified `PhishGuardVpnService.kt` — Browser detection integration (loadBrowserProfiles(), BrowserDetector initialization)
+- ✅ Modified `PhishtraVpnService.kt` — Browser detection integration (loadBrowserProfiles(), BrowserDetector initialization)
 - ✅ `BrowserProfileTest.kt` — New test file (40+ unit tests covering all quality gates)
 - ✅ Test report: Browser compatibility verification
 
@@ -527,7 +527,7 @@
 
 **Assigned Agent:** `AGENT_ANDROID`  
 **Estimated Effort:** 5 days  
-**Files Affected:** `PhishGuardApp.kt`, `PhishGuardVpnService.kt`, `VpnWatchdog.kt` (NEW), `OemCompatibility.kt` (NEW), `BootReceiver.kt`, `VpnBroadcastReceiver.kt`
+**Files Affected:** `PhishtraApp.kt`, `PhishtraVpnService.kt`, `VpnWatchdog.kt` (NEW), `OemCompatibility.kt` (NEW), `BootReceiver.kt`, `VpnBroadcastReceiver.kt`
 
 ### Subtasks
 
@@ -553,9 +553,9 @@
 ### Deliverables
 - ✅ `VpnWatchdog.kt` — New file with VPN health monitoring (563 lines, VpnWatchdog + VpnWatchdogReceiver + VpnHealthCheckWorker)
 - ✅ `OemCompatibility.kt` — New file with OEM-specific handling (408 lines, 8 OEM types, battery/auto-start guidance)
-- ✅ Modified `PhishGuardApp.kt` — Battery optimization request (requestBatteryOptimizationExclusion()), OEM diagnostics logging, VpnHealthCheckWorker scheduling
-- ✅ Modified `PhishGuardVpnService.kt` — Watchdog integration (start/stop on VPN start/stop)
-- ✅ Modified `BootReceiver.kt` — Boot-time VPN restart (BUG-10/BUG-11 fix, starts PhishGuardVpnService on BOOT_COMPLETED)
+- ✅ Modified `PhishtraApp.kt` — Battery optimization request (requestBatteryOptimizationExclusion()), OEM diagnostics logging, VpnHealthCheckWorker scheduling
+- ✅ Modified `PhishtraVpnService.kt` — Watchdog integration (start/stop on VPN start/stop)
+- ✅ Modified `BootReceiver.kt` — Boot-time VPN restart (BUG-10/BUG-11 fix, starts PhishtraVpnService on BOOT_COMPLETED)
 - ✅ Modified `AndroidManifest.xml` — REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission, VpnWatchdogReceiver registration
 
 ---
@@ -615,8 +615,8 @@
 | `BrowserProfile.kt` | New File | Browser-specific profiles |
 | `VpnWatchdog.kt` | New File | VPN health monitoring |
 | `OemCompatibility.kt` | New File | OEM-specific handling |
-| Modified `PhishGuardVpnService.kt` | Modified | Browser detection + watchdog |
-| Modified `PhishGuardApp.kt` | Modified | Battery optimization request |
+| Modified `PhishtraVpnService.kt` | Modified | Browser detection + watchdog |
+| Modified `PhishtraApp.kt` | Modified | Battery optimization request |
 | Modified `BootReceiver.kt` | Modified | Boot-time restart |
 | Modified `BlockedUrlOverlayActivity.kt` | Modified | Launch mode + suppression |
 | Modified `ThreatBadgeOverlayService.kt` | Modified | TYPE_APPLICATION_OVERLAY |
@@ -676,7 +676,7 @@
 **Assigned Agent:** `AGENT_ANDROID`  
 **Supporting Agent:** `AGENT_CORE_ENGINE` (for Rust-side JNI batching optimization)  
 **Estimated Effort:** 4 days  
-**Files Affected:** `PhishGuardVpnService.kt`, `VpnPacketForwarder.kt`, `DnsPacketParser.kt`, `PacketBufferPool.kt` (NEW), `BatteryAwareScheduler.kt` (NEW), `RustBridge.kt`, `proguard-rules.pro`
+**Files Affected:** `PhishtraVpnService.kt`, `VpnPacketForwarder.kt`, `DnsPacketParser.kt`, `PacketBufferPool.kt` (NEW), `BatteryAwareScheduler.kt` (NEW), `RustBridge.kt`, `proguard-rules.pro`
 
 ### Subtasks
 
@@ -705,7 +705,7 @@
 ### Deliverables
 - ✅ `PacketBufferPool.kt` — New file with buffer pooling
 - ✅ `BatteryAwareScheduler.kt` — New file with battery-aware scheduling
-- ✅ Modified `PhishGuardVpnService.kt` — Adaptive polling
+- ✅ Modified `PhishtraVpnService.kt` — Adaptive polling
 - ✅ Modified `VpnPacketForwarder.kt` — Memory-efficient caches + network latency optimization
 - ✅ Modified `DnsPacketParser.kt` — DNS parsing optimization
 - ✅ Modified `RustBridge.kt` — JNI batching
@@ -720,7 +720,7 @@
 **Assigned Agent:** `AGENT_ANDROID`  
 **Supporting Agent:** `AGENT_INFRASTRUCTURE_CICD` (for CI test integration and test fixtures)  
 **Estimated Effort:** 5 days  
-**Files Affected:** `apps/android/app/src/test/java/com/phishguard/vpn/` (NEW test files)
+**Files Affected:** `apps/android/app/src/test/java/com/phishtra/vpn/` (NEW test files)
 
 ### Subtasks
 
@@ -793,7 +793,7 @@
 | Modified `ScreenMonitorAccessibilityService.kt` | Modified | URL detection integration |
 | Modified `ThreatBadgeOverlayService.kt` | Modified | Badge color coding |
 | Modified `SharedScanResultCache.kt` | Modified | Cache integration |
-| Modified `PhishGuardVpnService.kt` | Modified | Adaptive polling |
+| Modified `PhishtraVpnService.kt` | Modified | Adaptive polling |
 | Modified `VpnPacketForwarder.kt` | Modified | Memory-efficient caches |
 | Modified `DnsPacketParser.kt` | Modified | DNS parsing optimization |
 | Modified `RustBridge.kt` | Modified | JNI batching |
@@ -815,7 +815,7 @@
 
 **Assigned Agent:** `AGENT_ANDROID`  
 **Estimated Effort:** 6 days  
-**Files Affected:** `VpnPacketForwarder.kt`, `TcpForwarder.kt`, `PhishGuardVpnService.kt`, `AuthoritativeForwarder.kt` (NEW)
+**Files Affected:** `VpnPacketForwarder.kt`, `TcpForwarder.kt`, `PhishtraVpnService.kt`, `AuthoritativeForwarder.kt` (NEW)
 
 ### Subtasks
 
@@ -840,7 +840,7 @@
 - ✅ `AuthoritativeForwarder.kt` — New file with complete TCP/IP forwarding stack (1552 lines, fully implemented)
 - ✅ Modified `VpnPacketForwarder.kt` — Removed direct TUN write-backs, integrated with AuthoritativeForwarder
 - ✅ Modified `TcpForwarder.kt` — Half-open socket handling (30-second timeout), checksum verification (verifyPacketIntegrity, computeIpChecksum, logChecksumMismatch)
-- ✅ Modified `PhishGuardVpnService.kt` — Forwarder initialization (onCreate), lifecycle (cleanup), PassThrough handling with ForwardResult pattern matching
+- ✅ Modified `PhishtraVpnService.kt` — Forwarder initialization (onCreate), lifecycle (cleanup), PassThrough handling with ForwardResult pattern matching
 
 ---
 
@@ -848,7 +848,7 @@
 
 **Assigned Agent:** `AGENT_ANDROID`  
 **Estimated Effort:** 4 days  
-**Files Affected:** `QuicBlocker.kt`, `VpnPacketForwarder.kt`, `PhishGuardVpnService.kt`, `QuicDowngradeEnforcer.kt` (NEW)
+**Files Affected:** `QuicBlocker.kt`, `VpnPacketForwarder.kt`, `PhishtraVpnService.kt`, `QuicDowngradeEnforcer.kt` (NEW)
 
 ### Subtasks
 
@@ -873,7 +873,7 @@
 - ✅ `QuicDowngradeEnforcer.kt` — New file with QUIC/HTTP3 enforcement (518 lines, fully implemented)
 - ✅ Modified `QuicBlocker.kt` — Enhanced QUIC detection and stateless reset (generateStatelessReset method)
 - ✅ Modified `VpnPacketForwarder.kt` — UDP/443 drop enforcement, Alt-Svc stripping (quicDowngradeEnforcer field, getQuicDowngradeEnforcer method)
-- ✅ Modified `PhishGuardVpnService.kt` — Downgrade enforcer integration (initialization log in onCreate, stats logging in cleanup)
+- ✅ Modified `PhishtraVpnService.kt` — Downgrade enforcer integration (initialization log in onCreate, stats logging in cleanup)
 - ✅ Test report: QUIC/HTTP3 blocking verification
 
 ---
@@ -915,7 +915,7 @@
 
 **Assigned Agent:** `AGENT_ANDROID`  
 **Estimated Effort:** 5 days  
-**Files Affected:** `VpnWatchdog.kt`, `PhishGuardVpnService.kt`, `VpnLifecycleManager.kt` (NEW), `BootReceiver.kt`, `VpnBroadcastReceiver.kt`
+**Files Affected:** `VpnWatchdog.kt`, `PhishtraVpnService.kt`, `VpnLifecycleManager.kt` (NEW), `BootReceiver.kt`, `VpnBroadcastReceiver.kt`
 
 ### Subtasks
 
@@ -940,7 +940,7 @@
 ### Deliverables
 - ✅ `VpnLifecycleManager.kt` — New file with VPN lifecycle management (1036 lines, fully implemented)
 - ✅ Modified `VpnWatchdog.kt` — Enhanced health monitoring, silent failure detection (performEnhancedHealthCheck, setSilentFailureDetectionEnabled, postSilentFailureNotification)
-- ✅ Modified `PhishGuardVpnService.kt` — Lifecycle manager integration (lifecycleManager getter, start/stop in onCreate/onDestroy)
+- ✅ Modified `PhishtraVpnService.kt` — Lifecycle manager integration (lifecycleManager getter, start/stop in onCreate/onDestroy)
 - ✅ Modified `BootReceiver.kt` — Enhanced boot recovery (VpnLifecycleManager integration in handleBootCompleted and startVpnAfterBoot)
 - ✅ Modified `VpnBroadcastReceiver.kt` — Connectivity change handling (forwards to VpnLifecycleManager.onNetworkAvailable/onNetworkLost)
 - ✅ Modified `AndroidManifest.xml` — VpnLifecycleSilentFailureReceiver declaration
@@ -978,7 +978,7 @@
 | ✅ Modified `QuicBlocker.kt` | Modified | Enhanced QUIC detection, stateless reset (generateStatelessReset method) |
 | ✅ Modified `DnsProxy.kt` | Modified | Embedded resolver detection (isEmbeddedResolver method, isNonBrowserTcp443 method) |
 | ✅ Modified `VpnWatchdog.kt` | Modified | Enhanced health monitoring, silent failure detection (performEnhancedHealthCheck, setSilentFailureDetectionEnabled, postSilentFailureNotification) |
-| ✅ Modified `PhishGuardVpnService.kt` | Modified | Forwarder initialization (onCreate), lifecycle (cleanup), PassThrough handling with ForwardResult pattern matching, downgrade enforcer integration, lifecycle manager integration |
+| ✅ Modified `PhishtraVpnService.kt` | Modified | Forwarder initialization (onCreate), lifecycle (cleanup), PassThrough handling with ForwardResult pattern matching, downgrade enforcer integration, lifecycle manager integration |
 | ✅ Modified `BootReceiver.kt` | Modified | Enhanced boot recovery (VpnLifecycleManager integration in handleBootCompleted and startVpnAfterBoot) |
 | ✅ Modified `VpnBroadcastReceiver.kt` | Modified | Connectivity change handling (forwards to VpnLifecycleManager.onNetworkAvailable/onNetworkLost) |
 | ✅ Modified `AndroidManifest.xml` | Modified | VpnLifecycleSilentFailureReceiver declaration |
@@ -1094,7 +1094,7 @@
 
 **Assigned Agent:** `AGENT_ANDROID`  
 **Estimated Effort:** 4 days  
-**Files Affected:** `ThreatBadgeOverlayService.kt`, `BlockedUrlOverlayActivity.kt`, `PhishGuardVpnService.kt`, `ScreenMonitorAccessibilityService.kt`, `NotificationListenerService.kt`
+**Files Affected:** `ThreatBadgeOverlayService.kt`, `BlockedUrlOverlayActivity.kt`, `PhishtraVpnService.kt`, `ScreenMonitorAccessibilityService.kt`, `NotificationListenerService.kt`
 
 ### Subtasks
 
@@ -1117,7 +1117,7 @@
 ### Deliverables
 - ✅ Modified `ThreatBadgeOverlayService.kt` — Static reference fix, removeViewImmediate guarantee
 - ✅ Modified `BlockedUrlOverlayActivity.kt` — Static reference fix, coroutine cleanup
-- ✅ Modified `PhishGuardVpnService.kt` — Resource cleanup on death
+- ✅ Modified `PhishtraVpnService.kt` — Resource cleanup on death
 - ✅ Modified `ScreenMonitorAccessibilityService.kt` — Coroutine scope cleanup, bounded cache
 - ✅ Modified `NotificationListenerService.kt` — Static reference fix
 - ✅ LeakCanary integration — Automated leak detection
@@ -1129,7 +1129,7 @@
 
 **Assigned Agent:** `AGENT_ANDROID`  
 **Estimated Effort:** 3 days  
-**Files Affected:** `AndroidManifest.xml`, `PhishGuardApp.kt`, `PrivacyPolicyActivity.kt` (NEW), `OnboardingFlow.kt` (NEW)
+**Files Affected:** `AndroidManifest.xml`, `PhishtraApp.kt`, `PrivacyPolicyActivity.kt` (NEW), `OnboardingFlow.kt` (NEW)
 
 ### Subtasks
 
@@ -1137,7 +1137,7 @@
 |---|---------|-------------|-------------------|--------|
 | 8.5.1 | Create PrivacyPolicyActivity.kt | New activity displaying clear privacy policy: what data is collected, why each permission is needed, how data is processed, data retention policy, user rights | Privacy policy is comprehensive and Play Store compliant | ✅ Complete |
 | 8.5.2 | Create OnboardingFlow.kt | New onboarding flow explaining: Accessibility Service usage (URL scanning only, no keylogging), Notification Listener (phishing detection only), VPN (network filtering only), Overlay (warning display only) | Each sensitive permission is explained with clear scope | ✅ Complete |
-| 8.5.3 | Accessibility Service Disclosure | Add clear disclosure text: "PhishGuard uses Accessibility Service solely to detect and warn about phishing URLs on screen. No keystrokes, passwords, or personal data are collected." | Accessibility Service usage is clearly scoped and disclosed | ✅ Complete |
+| 8.5.3 | Accessibility Service Disclosure | Add clear disclosure text: "Phishtra uses Accessibility Service solely to detect and warn about phishing URLs on screen. No keystrokes, passwords, or personal data are collected." | Accessibility Service usage is clearly scoped and disclosed | ✅ Complete |
 | 8.5.4 | Sensitive Permission Declarations | Update `AndroidManifest.xml` with `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` for all foreground services; add `queries` element with justification for `QUERY_ALL_PACKAGES` | All sensitive permissions have proper declarations and justifications | ✅ Complete |
 | 8.5.5 | Privacy-First Onboarding | Implement privacy-first onboarding: explain each permission before requesting; allow user to skip non-essential features; show privacy policy before first use | Onboarding is privacy-first; user consent is obtained before permission requests | ✅ Complete |
 
@@ -1154,7 +1154,7 @@
 - ✅ `PrivacyPolicyActivity.kt` — New file with privacy policy display (WebView-based, comprehensive privacy policy HTML, accept button support)
 - ✅ `OnboardingFlow.kt` — New file with privacy-first onboarding (7-page ViewPager flow: Welcome, Privacy Policy, Accessibility, Notification, VPN, Overlay, Complete)
 - ✅ Modified `AndroidManifest.xml` — Enhanced permission declarations (PrivacyPolicyActivity + OnboardingFlowActivity declarations)
-- ✅ Modified `PhishGuardApp.kt` — Onboarding initialization (startOnboardingIfNeeded() method, checks onboarding_flow_completed setting)
+- ✅ Modified `PhishtraApp.kt` — Onboarding initialization (startOnboardingIfNeeded() method, checks onboarding_flow_completed setting)
 - ✅ `PrivacyPolicyActivityTest.kt` — New test file (8 unit tests covering launch, accept button, configuration change, WebView loading)
 - ✅ `OnboardingFlowActivityTest.kt` — New test file (20 unit tests covering all pages, navigation, disclosures, skip/complete)
 - ✅ `PLAY_STORE_COMPLIANCE_CHECKLIST.md` — Updated compliance checklist
@@ -1166,7 +1166,7 @@
 
 **Assigned Agent:** `AGENT_ANDROID`  
 **Estimated Effort:** 2 days  
-**Files Affected:** `AndroidManifest.xml`, `build.gradle`, `PhishGuardApp.kt`
+**Files Affected:** `AndroidManifest.xml`, `build.gradle`, `PhishtraApp.kt`
 
 ### Subtasks
 
@@ -1187,7 +1187,7 @@
 ### Deliverables
 - ✅ Modified `AndroidManifest.xml` — QUERY_ALL_PACKAGES justification with neverForLocation flag
 - ✅ Modified `build.gradle.kts` — Correct SDK versions (compileSdk=35, targetSdk=35, minSdk=26)
-- ✅ Modified `PhishGuardApp.kt` — App visibility justification (comprehensive KDoc comment)
+- ✅ Modified `PhishtraApp.kt` — App visibility justification (comprehensive KDoc comment)
 - ✅ `QUERY_ALL_PACKAGES_JUSTIFICATION.md` — New document with Play Store justification (6 sections, privacy safeguards, alternative approaches)
 - ✅ `QueryAllPackagesJustificationTest.kt` — New test file (18 unit tests covering all acceptance criteria)
 - ✅ Test report: Target SDK compatibility verification
@@ -1340,14 +1340,14 @@
 | ✅ Modified `SharedScanResultCache.kt` | Modified | Cache eviction optimization (LRU eviction, MAX_CACHE_SIZE=500, EVICTION_BATCH_SIZE=50), reputation cache |
 | ✅ Modified `ThreatBadgeOverlayService.kt` | Modified | Static reference fix, removeViewImmediate guarantee |
 | ✅ Modified `BlockedUrlOverlayActivity.kt` | Modified | Static reference fix, coroutine cleanup |
-| ✅ Modified `PhishGuardVpnService.kt` | Modified | Resource cleanup on death |
+| ✅ Modified `PhishtraVpnService.kt` | Modified | Resource cleanup on death |
 | ✅ Modified `ScreenMonitorAccessibilityService.kt` | Modified | Coroutine scope cleanup, bounded cache |
 | ✅ Modified `NotificationListenerService.kt` | Modified | Static reference fix |
 | ✅ LeakCanary integration | Integration | Automated leak detection |
 | ✅ Test report: Memory leak verification | Document | All memory leak tests passed |
 | ✅ Modified `AndroidManifest.xml` | Modified | QUERY_ALL_PACKAGES justification with neverForLocation flag, enhanced permission declarations |
 | ✅ Modified `build.gradle.kts` | Modified | Correct SDK versions (compileSdk=35, targetSdk=35, minSdk=26) |
-| ✅ Modified `PhishGuardApp.kt` | Modified | Onboarding initialization, app visibility justification (comprehensive KDoc comment) |
+| ✅ Modified `PhishtraApp.kt` | Modified | Onboarding initialization, app visibility justification (comprehensive KDoc comment) |
 | 8.8.4 | Verify browser-specific profile flags | AGENT_ANDROID | P28 | DONE |
 
 | **8.9** | **Realistic Adversarial Testing** | AGENT_ANDROID | P29 | DONE |
@@ -1432,8 +1432,8 @@
 | `DnsPacketParser.kt` | Sprint 1, 6 | AGENT_ANDROID | TCP DNS, sinkhole, TTL capping, DNS parsing optimization |
 | `SettingsEntity.kt` | Sprint 1 | AGENT_ANDROID | QUIC toggle, sinkhole IP config |
 | `TlsSniParser.kt` | Sprint 2 | AGENT_ANDROID | Enhanced TLS parsing (1.2, 1.3, ECH) |
-| `PhishGuardVpnService.kt` | Sprint 3, 4, 5, 6, 7 | AGENT_ANDROID | Updated PassThrough, full-screen intent, retry, browser detection, watchdog, adaptive polling, forwarder/enforcer/lifecycle manager integration |
-| `PhishGuardApp.kt` | Sprint 5, 8 | AGENT_ANDROID | Battery optimization request, onboarding initialization, app visibility justification |
+| `PhishtraVpnService.kt` | Sprint 3, 4, 5, 6, 7 | AGENT_ANDROID | Updated PassThrough, full-screen intent, retry, browser detection, watchdog, adaptive polling, forwarder/enforcer/lifecycle manager integration |
+| `PhishtraApp.kt` | Sprint 5, 8 | AGENT_ANDROID | Battery optimization request, onboarding initialization, app visibility justification |
 | `BootReceiver.kt` | Sprint 5, 7 | AGENT_ANDROID | Boot-time restart, enhanced boot recovery |
 | `BlockedUrlOverlayActivity.kt` | Sprint 4, 5, 8 | AGENT_ANDROID | TYPE_APPLICATION_OVERLAY, launch mode, suppression handling, OEM timing, background launch workaround |
 | `BlockedUrlOverlayViewModel.kt` | Sprint 4 | AGENT_ANDROID | Retry state machine |

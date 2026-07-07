@@ -1,4 +1,4 @@
-# PhishGuard VPN — Performance Optimization Report
+# Phishtra VPN — Performance Optimization Report
 
 **Version:** 1.0  
 **Date:** May 4, 2026  
@@ -8,7 +8,7 @@
 
 ## 1. Overview
 
-This document describes the performance optimization decisions made for the PhishGuard local VPN service. The VPN service intercepts DNS queries and TLS handshakes to detect and block unsafe URLs before they load in any browser.
+This document describes the performance optimization decisions made for the Phishtra local VPN service. The VPN service intercepts DNS queries and TLS handshakes to detect and block unsafe URLs before they load in any browser.
 
 ### Performance Targets
 
@@ -86,7 +86,7 @@ When battery level drops below 20%, the VPN reduces packet inspection frequency.
 When the device enters doze mode, VPN packet inspection is paused.
 
 **Implementation:**
-- `PhishGuardVpnService` listens for `ACTION_DEVICE_IDLE_MODE_CHANGED`
+- `PhishtraVpnService` listens for `ACTION_DEVICE_IDLE_MODE_CHANGED`
 - In doze mode: pause packet inspection, keep VPN interface active
 - On exit from doze: resume packet inspection
 
@@ -134,7 +134,7 @@ When the device enters doze mode, VPN packet inspection is paused.
 
 | Class | Purpose |
 |---|---|
-| `PhishGuardVpnService` | Main VPN service extending `VpnService` |
+| `PhishtraVpnService` | Main VPN service extending `VpnService` |
 | `DnsPacketParser` | DNS query parsing and response generation |
 | `TlsSniParser` | SNI extraction from TLS ClientHello |
 | `VpnPacketForwarder` | Packet reading, inspection, and forwarding |

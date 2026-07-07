@@ -128,7 +128,7 @@ Reduce orchestration ambiguity while preserving current fail-closed behavior.
 1. Map every packet decision side path in:
    - `VpnPacketForwarder`
    - `AuthoritativeForwarder`
-   - `PhishGuardVpnService`
+   - `PhishtraVpnService`
    - `TcpForwarder`
 2. Collapse decisions toward one authoritative sequence:
    - packet

@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-This document evaluates the feasibility of adding optional local VPN or DNS-based blocking to the PhishGuard Android MVP. The goal is to determine whether proactive URL blocking at the network level is viable for the MVP scope, or whether it should be deferred to a post-MVP release.
+This document evaluates the feasibility of adding optional local VPN or DNS-based blocking to the Phishtra Android MVP. The goal is to determine whether proactive URL blocking at the network level is viable for the MVP scope, or whether it should be deferred to a post-MVP release.
 
 **Recommendation: DEFER to post-MVP (Sprint 15+).**
 
@@ -163,7 +163,7 @@ When an app calls `VpnService.prepare()`, Android shows a system dialog:
 ┌─────────────────────────────────────┐
 │  Connection request                 │
 │                                     │
-│  PhishGuard wants to set up a       │
+│  Phishtra wants to set up a       │
 │  VPN connection. This will allow    │
 │  it to monitor your network         │
 │  traffic.                           │
@@ -218,7 +218,7 @@ The VPN permission dialog introduces significant user friction. With an estimate
 | **Connectivity loss** | High | If VPN crashes, user loses internet. Must implement watchdog. |
 | **Battery drain** | Medium | Always-on VPN drains battery. Must optimize. |
 | **App compatibility** | Medium | Some apps may not work with VPN (banking apps, streaming). |
-| **Support burden** | High | "PhishGuard broke my internet" support tickets. |
+| **Support burden** | High | "Phishtra broke my internet" support tickets. |
 | **Enterprise policy** | High | Work profiles may block VPN entirely. |
 
 ### 7.3 Privacy Considerations
@@ -276,7 +276,7 @@ The VPN permission dialog introduces significant user friction. With an estimate
 
 4. **Maintenance burden is significant.** VPN implementation requires handling Android version-specific behavior, manufacturer quirks, network changes, and connectivity loss scenarios. This would consume engineering resources better spent on core scanning accuracy and UI polish.
 
-5. **Competitive differentiation is not urgent.** While competitors use VPN-based blocking, PhishGuard's unique value proposition is the notification listener + local scanning combination. This is a differentiator, not a gap.
+5. **Competitive differentiation is not urgent.** While competitors use VPN-based blocking, Phishtra's unique value proposition is the notification listener + local scanning combination. This is a differentiator, not a gap.
 
 6. **Post-MVP is the right timing.** After the MVP is stable, a dedicated Sprint 15+ can focus on VPN implementation with proper testing, battery optimization, and user education.
 
@@ -300,20 +300,20 @@ A lightweight prototype was evaluated to assess implementation complexity:
 ### 10.1 VpnService Skeleton
 
 ```kotlin
-class PhishGuardVpnService : VpnService() {
+class PhishtraVpnService : VpnService() {
     private var tunInterface: ParcelFileDescriptor? = null
     private var isRunning = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Start VPN
         val builder = Builder()
-        builder.setSession("PhishGuard Protection")
+        builder.setSession("Phishtra Protection")
         builder.setMtu(1500)
         builder.addAddress("10.0.0.2", 32)
         builder.addRoute("0.0.0.0", 0) // Route all traffic
         builder.addDnsServer("10.0.0.1") // Local DNS proxy
 
-        // Split tunnel: exclude PhishGuard itself
+        // Split tunnel: exclude Phishtra itself
         builder.addDisallowedApplication(packageName)
 
         tunInterface = builder.establish()

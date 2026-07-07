@@ -99,14 +99,14 @@ This report documents the comprehensive privacy audit of all proactive features.
 | DNS queries not logged or stored | `DnsPacketParser` processes in memory, no persistence of DNS queries | ✅ |
 | Browsing data not inspected beyond domain names | Only DNS (UDP 53) and TLS SNI (TCP 443) inspected; no HTTP body, no cookies | ✅ |
 | Block events logged without raw URLs | `UrlBlockingEngine` logs domain only (not full URL path) | ✅ |
-| Persistent notification shows when VPN active | `VpnStatusManager` shows "PhishGuard VPN Active" notification | ✅ |
+| Persistent notification shows when VPN active | `VpnStatusManager` shows "Phishtra VPN Active" notification | ✅ |
 
 ### Permissions
 
 | Requirement | Verification | Status |
 |---|---|---|
 | VPN permission requires explicit user grant | `VpnService.prepare()` called from onboarding screen | ✅ |
-| Permission revocation stops VPN gracefully | `PhishGuardVpnService` handles `onRevoke()` gracefully | ✅ |
+| Permission revocation stops VPN gracefully | `PhishtraVpnService` handles `onRevoke()` gracefully | ✅ |
 
 ### Google Play Policy Compliance
 

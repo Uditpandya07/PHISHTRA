@@ -1,4 +1,4 @@
-# PhishGuard Android — Architecture Overview
+# Phishtra Android — Architecture Overview
 
 **Version:** 1.0  
 **Date:** May 3, 2026  
@@ -9,7 +9,7 @@
 
 ## 1. Overview
 
-PhishGuard Android is a Kotlin/Compose app that provides offline phishing URL detection. It uses a Rust native detection core via JNI, Room database for local storage, and Android platform services for proactive URL scanning.
+Phishtra Android is a Kotlin/Compose app that provides offline phishing URL detection. It uses a Rust native detection core via JNI, Room database for local storage, and Android platform services for proactive URL scanning.
 
 ### Key Design Principles
 

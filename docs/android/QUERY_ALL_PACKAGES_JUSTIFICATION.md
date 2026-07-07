@@ -1,15 +1,15 @@
 # QUERY_ALL_PACKAGES Permission Justification
 
 > **Date:** 2026-05-07
-> **App:** PhishGuard — On-Device Phishing URL Detection & Blocking
-> **Package:** `com.phishguard`
+> **App:** Phishtra — On-Device Phishing URL Detection & Blocking
+> **Package:** `com.phishtra`
 > **Agent:** AGENT_ANDROID — Sprint 8, Task 8.6 (P25, P26)
 
 ---
 
 ## 1. Overview
 
-PhishGuard requests the `QUERY_ALL_PACKAGES` permission to perform essential on-device security functions. This document provides the detailed justification required for Google Play Store compliance.
+Phishtra requests the `QUERY_ALL_PACKAGES` permission to perform essential on-device security functions. This document provides the detailed justification required for Google Play Store compliance.
 
 **Permission Declaration:**
 ```xml
@@ -21,7 +21,7 @@ PhishGuard requests the `QUERY_ALL_PACKAGES` permission to perform essential on-
 
 ## 2. Core Security Justification
 
-PhishGuard requires broad package visibility for the following essential security functions that **cannot be achieved without `QUERY_ALL_PACKAGES`**:
+Phishtra requires broad package visibility for the following essential security functions that **cannot be achieved without `QUERY_ALL_PACKAGES`**:
 
 ### 2.1 Browser Detection & Protection (P8)
 
@@ -154,7 +154,7 @@ PhishGuard requires broad package visibility for the following essential securit
 | `ScreenMonitorAccessibilityService.kt` | Foreground app detection for accessibility |
 | `PreClickShield.kt` | App-specific pre-click blocking |
 | `AndroidManifest.xml` | Permission declaration with justification |
-| `PhishGuardApp.kt` | Application class with visibility justification |
+| `PhishtraApp.kt` | Application class with visibility justification |
 | `OnboardingFlow.kt` | User-facing permission explanation |
 | `PrivacyPolicyActivity.kt` | Privacy policy display |
 

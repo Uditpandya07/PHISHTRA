@@ -1,4 +1,4 @@
-# PhishGuard Android — Play Store Submission Guide
+# Phishtra Android — Play Store Submission Guide
 
 **Version:** 1.0  
 **Date:** May 3, 2026  
@@ -13,8 +13,8 @@
 
 ```bash
 # Generate an upload key for Play App Signing
-keytool -genkey -v -keystore phishguard-upload-keystore.jks \
-  -alias phishguard-upload \
+keytool -genkey -v -keystore phishtra-upload-keystore.jks \
+  -alias phishtra-upload \
   -keyalg RSA -keysize 2048 -validity 10000 \
   -storetype JKS
 ```
@@ -27,10 +27,10 @@ The release signing configuration is defined in `apps/android/app/build.gradle.k
 android {
     signingConfigs {
         create("release") {
-            storeFile = file(System.getenv("PHISHGUARD_KEYSTORE_PATH") ?: "phishguard-upload-keystore.jks")
-            storePassword = System.getenv("PHISHGUARD_KEYSTORE_PASSWORD") ?: ""
-            keyAlias = System.getenv("PHISHGUARD_KEY_ALIAS") ?: "phishguard-upload"
-            keyPassword = System.getenv("PHISHGUARD_KEY_PASSWORD") ?: ""
+            storeFile = file(System.getenv("PHISHTRA_KEYSTORE_PATH") ?: "phishtra-upload-keystore.jks")
+            storePassword = System.getenv("PHISHTRA_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("PHISHTRA_KEY_ALIAS") ?: "phishtra-upload"
+            keyPassword = System.getenv("PHISHTRA_KEY_PASSWORD") ?: ""
         }
     }
 
@@ -54,19 +54,19 @@ The keystore and signing credentials are stored as GitHub Actions secrets:
 
 | Secret Name | Description |
 |---|---|
-| `PHISHGUARD_KEYSTORE_PATH` | Path to the upload keystore file |
-| `PHISHGUARD_KEYSTORE_PASSWORD` | Keystore password |
-| `PHISHGUARD_KEY_ALIAS` | Key alias |
-| `PHISHGUARD_KEY_PASSWORD` | Key password |
+| `PHISHTRA_KEYSTORE_PATH` | Path to the upload keystore file |
+| `PHISHTRA_KEYSTORE_PASSWORD` | Keystore password |
+| `PHISHTRA_KEY_ALIAS` | Key alias |
+| `PHISHTRA_KEY_PASSWORD` | Key password |
 
 The keystore file is stored as a base64-encoded GitHub secret and decoded during CI builds:
 
 ```yaml
 - name: Decode keystore
   env:
-    KEYSTORE_BASE64: ${{ secrets.PHISHGUARD_KEYSTORE_BASE64 }}
+    KEYSTORE_BASE64: ${{ secrets.PHISHTRA_KEYSTORE_BASE64 }}
   run: |
-    echo "$KEYSTORE_BASE64" | base64 -d > phishguard-upload-keystore.jks
+    echo "$KEYSTORE_BASE64" | base64 -d > phishtra-upload-keystore.jks
 ```
 
 ### 1.4 Verify Release Build
@@ -79,7 +79,7 @@ The keystore file is stored as a base64-encoded GitHub secret and decoded during
 # (For APK builds)
 ./gradlew assembleRelease
 zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-release-aligned.apk
-apksigner sign --ks phishguard-upload-keystore.jks --out app-release-signed.apk app-release-aligned.apk
+apksigner sign --ks phishtra-upload-keystore.jks --out app-release-signed.apk app-release-aligned.apk
 apksigner verify app-release-signed.apk
 ```
 
@@ -134,13 +134,13 @@ The app's behavior matches all store listing claims:
 ### 3.1 Privacy Policy Draft
 
 ```
-# PhishGuard Privacy Policy
+# Phishtra Privacy Policy
 
 **Last updated:** May 3, 2026
 
 ## Data Collection
 
-PhishGuard does not collect, store, or transmit any personal data.
+Phishtra does not collect, store, or transmit any personal data.
 The app operates entirely offline for all scanning functionality.
 
 ## What We Don't Collect
@@ -184,7 +184,7 @@ You can:
 
 ## Third-Party Services
 
-PhishGuard does not integrate any third-party analytics, advertising,
+Phishtra does not integrate any third-party analytics, advertising,
 or crash-reporting services. The app has no telemetry dependencies.
 
 ## Changes to This Policy
@@ -195,7 +195,7 @@ Changes will be posted on this page with an updated revision date.
 ## Contact
 
 For privacy-related questions, contact:
-privacy@phishguard.dev
+privacy@phishtra.dev
 ```
 
 ---
@@ -205,14 +205,14 @@ privacy@phishguard.dev
 ### 4.1 App Description
 
 ```
-Title: PhishGuard - Offline Phishing URL Scanner
+Title: Phishtra - Offline Phishing URL Scanner
 
 Short Description (80 chars):
 100% offline phishing URL scanner. No data collection. Privacy first.
 
 Full Description:
 
-PhishGuard is a privacy-first, 100% offline phishing URL scanner
+Phishtra is a privacy-first, 100% offline phishing URL scanner
 that protects you from malicious links without collecting your data.
 
 🔒 100% Offline
@@ -251,7 +251,7 @@ You can revoke any permission at any time.
 
 The feature graphic should be created with:
 - Background: Dark blue gradient (#1A1C2E to #1565C0)
-- Logo: PhishGuard shield icon (white)
+- Logo: Phishtra shield icon (white)
 - Tagline: "100% Offline Phishing Protection"
 - No screenshots or text-heavy elements
 
