@@ -81,7 +81,7 @@ final class LicenseService {
 
     static let shared = LicenseService()
 
-    private let baseURL = "https://license.phishguard.dev"
+    private let baseURL = "https://license.phishtra.dev"
     private let cacheTTL: TimeInterval = 60 * 60 // 1 hour
     private let trialDurationDays = 30
     private let defaults = UserDefaults.standard
@@ -91,7 +91,7 @@ final class LicenseService {
     // MARK: - Device Fingerprint
 
     private func getOrCreateDeviceFingerprint() -> String {
-        let key = "phishguard_device_fingerprint"
+        let key = "phishtra_device_fingerprint"
         if let fp = defaults.string(forKey: key) { return fp }
         let fp = UUID().uuidString
         defaults.set(fp, forKey: key)
@@ -101,11 +101,11 @@ final class LicenseService {
     // MARK: - Cache
 
     private func cachedResult() -> LicenseValidationResult? {
-        guard let data = defaults.data(forKey: "phishguard_cached_result"),
+        guard let data = defaults.data(forKey: "phishtra_cached_result"),
               let result = try? JSONDecoder().decode(LicenseValidationResult.self, from: data) else {
             return nil
         }
-        let timestamp = defaults.double(forKey: "phishguard_cache_timestamp")
+        let timestamp = defaults.double(forKey: "phishtra_cache_timestamp")
         guard Date().timeIntervalSince1970 - timestamp < cacheTTL else {
             clearCache()
             return nil
@@ -115,34 +115,34 @@ final class LicenseService {
 
     private func setCachedResult(_ result: LicenseValidationResult) {
         if let data = try? JSONEncoder().encode(result) {
-            defaults.set(data, forKey: "phishguard_cached_result")
-            defaults.set(Date().timeIntervalSince1970, forKey: "phishguard_cache_timestamp")
+            defaults.set(data, forKey: "phishtra_cached_result")
+            defaults.set(Date().timeIntervalSince1970, forKey: "phishtra_cache_timestamp")
         }
     }
 
     func clearCache() {
-        defaults.removeObject(forKey: "phishguard_cached_result")
-        defaults.removeObject(forKey: "phishguard_cache_timestamp")
+        defaults.removeObject(forKey: "phishtra_cached_result")
+        defaults.removeObject(forKey: "phishtra_cache_timestamp")
     }
 
     // MARK: - Stored License Key
 
     private var storedLicenseKey: String? {
-        get { defaults.string(forKey: "phishguard_license_key") }
-        set { defaults.set(newValue, forKey: "phishguard_license_key") }
+        get { defaults.string(forKey: "phishtra_license_key") }
+        set { defaults.set(newValue, forKey: "phishtra_license_key") }
     }
 
     func removeStoredLicenseKey() {
-        defaults.removeObject(forKey: "phishguard_license_key")
+        defaults.removeObject(forKey: "phishtra_license_key")
     }
 
     // MARK: - Trial State
 
     private func checkTrialState() -> LicenseValidationResult {
-        var trialStart = defaults.double(forKey: "phishguard_trial_start_timestamp")
+        var trialStart = defaults.double(forKey: "phishtra_trial_start_timestamp")
         if trialStart == 0 {
             trialStart = Date().timeIntervalSince1970
-            defaults.set(trialStart, forKey: "phishguard_trial_start_timestamp")
+            defaults.set(trialStart, forKey: "phishtra_trial_start_timestamp")
         }
 
         let elapsedDays = (Date().timeIntervalSince1970 - trialStart) / (24 * 60 * 60)
