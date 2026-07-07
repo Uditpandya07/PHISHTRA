@@ -63,7 +63,7 @@ const REQUEST_TIMEOUT_SECS: u64 = 10;
 /// };
 ///
 /// let result = regenerate_license(
-///     "https://license.phishguard.dev",
+///     "https://license.phishtra.dev",
 ///     payload,
 /// ).await?;
 /// ```
@@ -172,7 +172,7 @@ pub async fn regenerate_license(
 /// };
 ///
 /// let result = regenerate_and_activate_license(
-///     "https://license.phishguard.dev",
+///     "https://license.phishtra.dev",
 ///     payload,
 ///     "my-device-hash",
 ///     Some("Work Laptop".to_string()),

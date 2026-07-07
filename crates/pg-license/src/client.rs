@@ -24,7 +24,7 @@
 //! }
 //!
 //! let client = LicenseClient::new(
-//!     "https://license.phishguard.dev",
+//!     "https://license.phishtra.dev",
 //!     MyDeviceProvider,
 //! );
 //!
@@ -89,7 +89,7 @@ impl<D: DeviceFingerprintProvider> LicenseClient<D> {
     /// # Arguments
     ///
     /// * `base_url` — The base URL of the licensing service (e.g.,
-    ///   `https://license.phishguard.dev`).
+    ///   `https://license.phishtra.dev`).
     /// * `device_provider` — A device fingerprint provider.
     pub fn new(base_url: &str, device_provider: D) -> Self {
         Self {

@@ -39,7 +39,7 @@ const REQUEST_TIMEOUT_SECS: u64 = 10;
 ///
 /// # Arguments
 ///
-/// * `base_url` - The base URL of the licensing service (e.g., `https://license.phishguard.dev`).
+/// * `base_url` - The base URL of the licensing service (e.g., `https://license.phishtra.dev`).
 /// * `license_key` - The UUID-format license key to validate.
 /// * `device_fingerprint` - The device fingerprint (hashed, privacy-preserving ID).
 ///
@@ -55,7 +55,7 @@ const REQUEST_TIMEOUT_SECS: u64 = 10;
 /// use pg_license::validation::validate_license;
 ///
 /// let result = validate_license(
-///     "https://license.phishguard.dev",
+///     "https://license.phishtra.dev",
 ///     "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
 ///     "my-device-fingerprint",
 /// ).await?;

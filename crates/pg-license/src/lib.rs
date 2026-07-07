@@ -75,7 +75,7 @@
 //! }
 //!
 //! let mut client = LicenseClient::new(
-//!     "https://license.phishguard.dev",
+//!     "https://license.phishtra.dev",
 //!     MyDeviceProvider,
 //! );
 //!

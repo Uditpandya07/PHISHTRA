@@ -57,7 +57,7 @@ const REQUEST_TIMEOUT_SECS: u64 = 15;
 /// };
 ///
 /// let result = activate_license(
-///     "https://license.phishguard.dev",
+///     "https://license.phishtra.dev",
 ///     payload,
 /// ).await?;
 /// ```

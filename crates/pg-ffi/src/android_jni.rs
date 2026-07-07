@@ -9,9 +9,9 @@
 //! JNI function names follow the pattern:
 //! `Java_<package>_<Class>_<method>`
 //!
-//! For `com.phishguard.scanner.RustBridge`:
-//! - `nInitScanner()` → `Java_com_phishguard_scanner_RustBridge_nInitScanner`
-//! - `nScanUrl()`    → `Java_com_phishguard_scanner_RustBridge_nScanUrl`
+//! For `com.phishtra.scanner.RustBridge`:
+//! - `nInitScanner()` → `Java_com_phishtra_scanner_RustBridge_nInitScanner`
+//! - `nScanUrl()`    → `Java_com_phishtra_scanner_RustBridge_nScanUrl`
 //! - etc.
 
 use jni::objects::{JByteArray, JClass, JString};
@@ -26,7 +26,7 @@ use crate::ffi;
 
 /// Initialise the scanner. Returns 0 on success, -1 on failure.
 #[no_mangle]
-pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nInitScanner(
+pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nInitScanner(
     _env: JNIEnv,
     _class: JClass,
 ) -> jint {
@@ -37,7 +37,7 @@ pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nInitScanner(
 /// Returns a pointer (as jlong) to a null-terminated UTF-8 JSON string.
 /// The caller must free this pointer via `nFreeString`.
 #[no_mangle]
-pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nScanUrl(
+pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nScanUrl(
     mut env: JNIEnv,
     _class: JClass,
     url: JString,
@@ -61,7 +61,7 @@ pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nScanUrl(
 /// Returns a pointer (as jlong) to a null-terminated UTF-8 JSON string.
 /// The caller must free this pointer via `nFreeString`.
 #[no_mangle]
-pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nScanBatch(
+pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nScanBatch(
     mut env: JNIEnv,
     _class: JClass,
     batch_json: JString,
@@ -84,7 +84,7 @@ pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nScanBatch(
 /// Returns a pointer (as jlong) to a null-terminated UTF-8 string.
 /// The caller must free this pointer via `nFreeString`.
 #[no_mangle]
-pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nVersion(
+pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nVersion(
     _env: JNIEnv,
     _class: JClass,
 ) -> jlong {
@@ -94,7 +94,7 @@ pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nVersion(
 
 /// Free a string previously allocated by the Rust side.
 #[no_mangle]
-pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nFreeString(
+pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nFreeString(
     _env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -106,7 +106,7 @@ pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nFreeString(
 
 /// Get the length of a null-terminated string at the given pointer.
 #[no_mangle]
-pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nGetStringLength(
+pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nGetStringLength(
     _env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -125,7 +125,7 @@ pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nGetStringLength(
 
 /// Read bytes from a native pointer into a Kotlin byte array.
 #[no_mangle]
-pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nReadString(
+pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nReadString(
     mut env: JNIEnv,
     _class: JClass,
     ptr: jlong,
