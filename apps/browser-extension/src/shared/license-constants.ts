@@ -146,19 +146,19 @@ export interface TrialValidateResponse {
 // ── Storage keys ───────────────────────────────────────────────────────────
 
 export const LICENSE_STORAGE_KEYS = {
-  LICENSE_KEY: 'phishguard_license_key',
-  CACHED_STATE: 'phishguard_license_cached_state',
-  CACHED_RESULT: 'phishguard_license_cached_result',
-  CACHE_TIMESTAMP: 'phishguard_license_cache_timestamp',
-  DEVICE_FINGERPRINT: 'phishguard_device_fingerprint',
+  LICENSE_KEY: 'phishtra_license_key',
+  CACHED_STATE: 'phishtra_license_cached_state',
+  CACHED_RESULT: 'phishtra_license_cached_result',
+  CACHE_TIMESTAMP: 'phishtra_license_cache_timestamp',
+  DEVICE_FINGERPRINT: 'phishtra_device_fingerprint',
   /** L2.3.1: Signed JWT token returned by the server-side trial start endpoint. */
-  TRIAL_TOKEN: 'phishguard_trial_token',
+  TRIAL_TOKEN: 'phishtra_trial_token',
   /** L2.3.1: Local trial start timestamp (fallback when server is unreachable). */
-  TRIAL_START: 'phishguard_trial_start',
+  TRIAL_START: 'phishtra_trial_start',
   /** L2.3.1: HMAC signature of the local trial start timestamp (tamper-resistant). */
-  TRIAL_START_SIG: 'phishguard_trial_start_sig',
+  TRIAL_START_SIG: 'phishtra_trial_start_sig',
   /** L2.3.1: HMAC signing key used to protect the local trial timestamp. */
-  TRIAL_HMAC_KEY: 'phishguard_trial_hmac_key',
+  TRIAL_HMAC_KEY: 'phishtra_trial_hmac_key',
   /**
    * L2.4.4: Flag indicating that a trial was ever started on this device.
    *
@@ -167,7 +167,7 @@ export const LICENSE_STORAGE_KEYS = {
    * When this flag is true but getVerifiedTrialStart() returns null, the trial
    * is treated as expired (L2.4.4).
    */
-  TRIAL_STARTED: 'phishguard_trial_started',
+  TRIAL_STARTED: 'phishtra_trial_started',
 } as const;
 
 

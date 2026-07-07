@@ -55,7 +55,7 @@ const WASM_BINARY_PATH = 'wasm/pg_core_bg.wasm';
 const WASM_INIT_TIMEOUT_MS = 15_000;
 
 /** Storage key for persisting the WASM module state version. */
-const WASM_VERSION_STORAGE_KEY = 'phishguard_wasm_version';
+const WASM_VERSION_STORAGE_KEY = 'phishtra_wasm_version';
 
 // ── Module State ────────────────────────────────────────────────────────────
 

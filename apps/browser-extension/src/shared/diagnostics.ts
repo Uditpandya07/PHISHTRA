@@ -17,7 +17,7 @@ export interface CrashReport {
 }
 
 const MAX_CRASH_REPORTS = 10;
-const STORAGE_KEY = 'phishguard_diagnostics_crashes';
+const STORAGE_KEY = 'phishtra_diagnostics_crashes';
 
 /**
  * Removes URLs from strings to prevent accidental PII leakage in crash reports.

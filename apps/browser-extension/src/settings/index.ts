@@ -37,13 +37,13 @@ interface ThreatDetail {
  */
 async function checkAndRenderThreatsDetail(): Promise<void> {
   try {
-    const data = await chrome.storage.local.get('__phishguard_threats_detail__');
-    const threats: ThreatDetail[] | undefined = data.__phishguard_threats_detail__;
+    const data = await chrome.storage.local.get('__phishtra_threats_detail__');
+    const threats: ThreatDetail[] | undefined = data.__phishtra_threats_detail__;
 
     if (!threats || threats.length === 0) return;
 
     // Clear the stored data so it doesn't show again on next visit
-    await chrome.storage.local.remove('__phishguard_threats_detail__');
+    await chrome.storage.local.remove('__phishtra_threats_detail__');
 
     renderThreatsDetailSection(appEl, threats);
   } catch {

@@ -284,7 +284,7 @@ async function queryThreatsForCurrentTab(container: HTMLElement): Promise<void> 
     // Send a message to the background to get threat info for this tab
     // The background tracks threat counts in tabThreatCounts map
     chrome.runtime.sendMessage(
-      { type: '__phishguard_get_tab_threats__', tabId: currentTab.id },
+      { type: '__phishtra_get_tab_threats__', tabId: currentTab.id },
       (response: { threatCount: number; threats: Array<{ url: string; riskLevel: string; normalizedHost: string }> } | undefined) => {
         if (chrome.runtime.lastError || !response) {
           renderNoThreats(container);
@@ -365,7 +365,7 @@ function renderThreatsSummary(
       // Store the full threats data in chrome.storage.local so the
       // settings page can display them
       chrome.storage.local.set(
-        { __phishguard_threats_detail__: threats },
+        { __phishtra_threats_detail__: threats },
         () => {
           // Open the settings page with a query param to show threats detail
           chrome.runtime.openOptionsPage();
