@@ -1,12 +1,12 @@
 [package]
-name = "phishguard-desktop"
+name = "phishtra-desktop"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 
 [[bin]]
-name = "phishguard-desktop"
+name = "phishtra-desktop"
 path = "src/main.rs"
 
 [build-dependencies]
@@ -25,6 +25,11 @@ sysinfo = "0.30"
 tauri-plugin-dialog = "2"
 tauri-plugin-clipboard-manager = "2"
 arboard = "3.6.1"
+regex = "1.10.4"
+pg-core = { path = "../../../crates/pg-core" }
+pg-policy = { path = "../../../crates/pg-policy" }
+pg-model = { path = "../../../crates/pg-model" }
+pg-rules = { path = "../../../crates/pg-rules" }
 
 [features]
 default = ["custom-protocol"]
