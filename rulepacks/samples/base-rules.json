@@ -77,7 +77,7 @@
       "severity": "high",
       "description": "Detect Google brand impersonation: non-official domain using Google keywords",
       "brand_name": "Google",
-      "keywords": ["google", "g00gle", "googie", "go0gle"],
+      "keywords": ["google", "g00gle", "googie", "go0gle", "gooogle"],
       "official_domains": ["google.com", "googleapis.com", "google-analytics.com", "googletagmanager.com"]
     },
     {
