@@ -3334,12 +3334,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "phishguard-desktop"
+name = "phishtra-desktop"
 version = "0.1.0"
 dependencies = [
  "arboard",
  "blake3",
  "hostname",
+ "pg-core",
+ "pg-model",
+ "pg-policy",
+ "pg-rules",
+ "regex",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
