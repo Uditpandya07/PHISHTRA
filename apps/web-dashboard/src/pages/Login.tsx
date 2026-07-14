@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, Lock, Mail, UserPlus, ArrowRight } from 'lucide-react';
+import { Shield, UserPlus, ArrowRight } from 'lucide-react';
 import { api } from '../api';
+import { motion } from 'framer-motion';
 
 export default function Login() {
   const [isRegistering, setIsRegistering] = useState(false);
@@ -76,98 +77,114 @@ export default function Login() {
   };
 
   return (
-    <div style={{ display: 'flex', flex: 1, background: 'var(--bg-base)', alignItems: 'center', justifyContent: 'center', padding: '60px 20px' }}>
-      <div className="card-glass" style={{ width: '100%', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: 24, padding: '40px', position: 'relative', overflow: 'hidden' }}>
-        
-        {/* Decorative background element */}
-        <div style={{ position: 'absolute', top: -50, right: -50, width: 150, height: 150, background: 'var(--primary)', filter: 'blur(80px)', opacity: 0.25, zIndex: 0 }} />
+    <div style={{ display: 'flex', flex: 1, background: 'var(--bg-base)', alignItems: 'center', justifyContent: 'center', padding: '60px 20px', position: 'relative' }}>
+      
+      {/* Decorative grid lines */}
+      <div style={{
+        position: 'absolute',
+        inset: 0,
+        backgroundImage: 'radial-gradient(circle at center, transparent 30%, var(--bg-base) 80%), linear-gradient(rgba(255,255,255,0.01) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.01) 1px, transparent 1px)',
+        backgroundSize: '100% 100%, 20px 20px, 20px 20px',
+        opacity: 0.8
+      }} />
+
+      <motion.div 
+        initial={{ y: 20, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.4 }}
+        className="card-tactical" 
+        style={{ width: '100%', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: 24, padding: '40px', position: 'relative', overflow: 'hidden', background: 'rgba(10, 10, 12, 0.85)', backdropFilter: 'blur(12px)' }}
+      >
+        {/* Glowing badge decor */}
+        <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '2px', background: 'linear-gradient(90deg, transparent, var(--primary), transparent)' }} />
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, zIndex: 1 }}>
-          <div style={{ background: 'var(--primary-glow)', padding: '16px', borderRadius: '20px', color: 'var(--primary)', display: 'flex', boxShadow: '0 0 20px rgba(138, 43, 226, 0.2)' }}>
-            {isRegistering ? <UserPlus size={40} /> : <img src="/logo.png" alt="Phishtra Logo" style={{ width: 40, height: 40, objectFit: 'contain' }} />}
+          <div style={{ border: '1px solid var(--primary)', padding: '12px', color: 'var(--primary)', display: 'flex', background: 'var(--primary-glow)' }} className="pulse-glow">
+            {isRegistering ? <UserPlus size={28} /> : <Shield size={28} />}
           </div>
           <div style={{ textAlign: 'center' }}>
-            <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '28px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px 0' }}>
-              {isRegistering ? 'Create Account' : 'Welcome Back'}
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px 0', letterSpacing: '1px' }}>
+              {isRegistering ? 'INITIALIZE_ACCOUNT' : 'SECURE_AUTH_GATE'}
             </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '15px', margin: 0 }}>
-              {isRegistering ? 'Join Phishtra and secure your devices.' : 'Sign in to access your dashboard and portal.'}
+            <p style={{ color: 'var(--text-secondary)', fontSize: '12px', margin: 0, fontFamily: 'var(--font-mono)' }}>
+              {isRegistering ? 'REGISTER CORE IDENTITY PARAMETERS' : 'AWAITING KEY DECRYPT SIGNATURE'}
             </p>
           </div>
         </div>
 
         {error && (
-          <div style={{ background: 'var(--error-glow)', border: '1px solid var(--error)', padding: '12px', borderRadius: '12px', color: 'var(--error)', fontSize: '14px', textAlign: 'center', zIndex: 1 }}>
-            {error}
-          </div>
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            style={{ background: 'var(--error-glow)', border: '1px solid var(--error)', padding: '12px', color: 'var(--error)', fontSize: '11px', fontFamily: 'var(--font-mono)', textAlign: 'center', zIndex: 1 }}
+          >
+            [AUTH_FAULT] {error.toUpperCase()}
+          </motion.div>
         )}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16, zIndex: 1 }}>
           {isRegistering && (
             <div style={{ position: 'relative' }}>
-              <UserPlus size={18} style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
               <input 
                 type="text" 
-                placeholder="Full Name" 
+                placeholder="ID (Name)" 
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="input-minimalist"
-                style={{ paddingLeft: '44px', width: '100%', height: '48px', borderRadius: '12px' }}
+                style={{ width: '100%' }}
                 required={isRegistering}
               />
             </div>
           )}
 
           <div style={{ position: 'relative' }}>
-            <Mail size={18} style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input 
-              type="email" 
-              placeholder="Email Address" 
+              type="text" 
+              placeholder="SECURE_ADDRESS (Email)" 
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="input-minimalist"
-              style={{ paddingLeft: '44px', width: '100%', height: '48px', borderRadius: '12px' }}
+              style={{ width: '100%' }}
               required
             />
           </div>
 
           <div style={{ position: 'relative' }}>
-            <Lock size={18} style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input 
               type="password" 
-              placeholder="Password" 
+              placeholder="SECRET_PASSCODE" 
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="input-minimalist"
-              style={{ paddingLeft: '44px', width: '100%', height: '48px', borderRadius: '12px' }}
+              style={{ width: '100%' }}
               required
             />
           </div>
 
           <button 
             type="submit" 
-            className="btn-gradient" 
-            style={{ width: '100%', justifyContent: 'center', marginTop: '8px', padding: '14px', borderRadius: '12px', fontSize: '16px', fontWeight: 600 }}
+            className="btn-cyber" 
+            style={{ width: '100%', justifyContent: 'center', marginTop: '8px', padding: '12px', fontSize: '13px' }}
             disabled={isLoading}
           >
-            {isLoading ? (isRegistering ? 'Creating...' : 'Authenticating...') : (isRegistering ? 'Create Account' : 'Sign In')}
-            {!isLoading && <ArrowRight size={18} style={{ marginLeft: 8 }} />}
+            {isLoading ? (isRegistering ? 'CREATING...' : 'AUTHENTICATING...') : (isRegistering ? 'CREATE_ACCOUNT' : 'SIGN_IN')}
+            {!isLoading && <ArrowRight size={14} style={{ marginLeft: 8 }} />}
           </button>
         </form>
 
         <div style={{ textAlign: 'center', zIndex: 1, marginTop: '8px' }}>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '14px', margin: 0 }}>
-            {isRegistering ? 'Already have an account?' : "Don't have an account?"}
+          <p style={{ color: 'var(--text-secondary)', fontSize: '12px', margin: 0, fontFamily: 'var(--font-mono)' }}>
+            {isRegistering ? 'EXISTING IDENTITY?' : "NO IDENTITY PROTOCOL?"}
             <button 
               type="button"
               onClick={() => { setIsRegistering(!isRegistering); setError(null); }}
-              style={{ background: 'none', border: 'none', color: 'var(--primary)', fontWeight: 600, cursor: 'pointer', marginLeft: '6px', fontSize: '14px', padding: 0 }}
+              style={{ background: 'none', border: 'none', color: 'var(--primary)', fontWeight: 700, cursor: 'pointer', marginLeft: '6px', fontSize: '12px', textDecoration: 'underline' }}
             >
-              {isRegistering ? 'Sign In' : 'Sign Up'}
+              {isRegistering ? 'SIGN_IN' : 'REGISTER'}
             </button>
           </p>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }
