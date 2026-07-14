@@ -1,5 +1,10 @@
-import { useLocation } from 'react-router-dom';
-import { Book, Code, ShieldAlert, FileText, Users, Briefcase, FileSignature, Shield, Cookie, Download, Smartphone } from 'lucide-react';
+import { useLocation, Link } from 'react-router-dom';
+import { 
+  Book, Code, ShieldAlert, FileText, Users, Briefcase, FileSignature, 
+  Shield, Cookie, Download, Smartphone
+} from 'lucide-react';
+import BentoCard from '../components/BentoCard';
+import { motion } from 'framer-motion';
 
 export default function InfoPage() {
   const location = useLocation();
@@ -9,51 +14,47 @@ export default function InfoPage() {
       case '/docs':
         return {
           title: 'Documentation',
-          icon: <Book size={48} color="var(--primary)" />,
+          subtitle: 'KNOWLEDGE_BASE.INTEGRATION_GUIDES',
+          icon: <Book size={24} color="var(--primary)" />,
           description: 'Comprehensive guides to integrate and deploy Phishtra across your organization.',
           content: (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              <section>
-                <h3 style={{ margin: '0 0 12px', color: 'var(--text-primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '8px' }}>1. Getting Started</h3>
-                <p>Welcome to Phishtra. This guide covers the installation, configuration, and deployment of our on-device phishing defense system across your enterprise environment. Phishtra requires no cloud connectivity for its core scanning engine, ensuring total privacy.</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 24, fontSize: '13px', lineHeight: '1.6', fontFamily: 'var(--font-mono)' }}>
+              <section style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '16px' }}>
+                <h4 style={{ margin: '0 0 8px', color: 'var(--primary)', fontWeight: 700 }}>01. GETTING STARTED</h4>
+                <p style={{ margin: 0, color: 'var(--text-secondary)' }}>Welcome to Phishtra. This guide covers the installation, configuration, and deployment of our on-device phishing defense system across your enterprise environment. Phishtra requires no cloud connectivity for its core scanning engine, ensuring total privacy.</p>
               </section>
 
-              <section>
-                <h3 style={{ margin: '0 0 12px', color: 'var(--text-primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '8px' }}>2. Installation Guides</h3>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <section style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '16px' }}>
+                <h4 style={{ margin: '0 0 8px', color: 'var(--primary)', fontWeight: 700 }}>02. INSTALLATION GUIDES</h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <div>
-                    <h4 style={{ margin: '0 0 4px', color: 'var(--text-primary)' }}>Browser Extension (Chrome, Firefox, Edge)</h4>
-                    <p style={{ margin: 0 }}>Install the extension directly from the respective web stores or deploy it enterprise-wide via Group Policy (GPO). The extension requires the <code>activeTab</code> and <code>storage</code> permissions to function locally.</p>
+                    <h5 style={{ margin: '0 0 4px', color: 'var(--text-primary)', fontSize: '12px' }}>Browser Extension (Chrome, Firefox, Edge)</h5>
+                    <p style={{ margin: 0, color: 'var(--text-secondary)' }}>Install the extension directly from the respective web stores or deploy it enterprise-wide via Group Policy (GPO). The extension requires the <code>activeTab</code> and <code>storage</code> permissions to function locally.</p>
                   </div>
                   <div>
-                    <h4 style={{ margin: '0 0 4px', color: 'var(--text-primary)' }}>Mobile Applications (iOS & Android)</h4>
-                    <p style={{ margin: 0 }}>Available via MDM (Mobile Device Management) distribution. Phishtra Mobile utilizes a local VPN profile to intercept and analyze DNS requests and SMS links locally on the device.</p>
+                    <h5 style={{ margin: '0 0 4px', color: 'var(--text-primary)', fontSize: '12px' }}>Mobile Applications (iOS & Android)</h5>
+                    <p style={{ margin: 0, color: 'var(--text-secondary)' }}>Available via MDM (Mobile Device Management) distribution. Phishtra Mobile utilizes a local VPN profile to intercept and analyze DNS requests and SMS links locally on the device.</p>
                   </div>
                 </div>
               </section>
 
-              <section>
-                <h3 style={{ margin: '0 0 12px', color: 'var(--text-primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '8px' }}>3. License Management</h3>
-                <p>To activate Phishtra endpoints, you must generate License Keys via the Admin Console. Each key can be configured with an expiration date and a maximum device limit. When a device activates, its unique hardware hash is bound to the license.</p>
-                <ul style={{ marginTop: '8px' }}>
-                  <li><strong>Standard Keys:</strong> Tied to a single device hash.</li>
-                  <li><strong>Volume Keys:</strong> Multi-seat licenses for enterprise deployments (requires an active API connection for seat verification).</li>
-                </ul>
+              <section style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '16px' }}>
+                <h4 style={{ margin: '0 0 8px', color: 'var(--primary)', fontWeight: 700 }}>03. LICENSE MANAGEMENT</h4>
+                <p style={{ margin: '0 0 10px', color: 'var(--text-secondary)' }}>To activate Phishtra endpoints, you must generate License Keys via the Admin Console. Each key can be configured with an expiration date and a maximum device limit. When a device activates, its unique hardware hash is bound to the license.</p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--bg-base)', padding: '12px', border: '1px solid var(--border-color)' }}>
+                  <div><strong style={{ color: 'var(--primary)' }}>Standard Keys:</strong> Tied to a single device hash.</div>
+                  <div><strong style={{ color: 'var(--primary)' }}>Volume Keys:</strong> Multi-seat licenses for enterprise deployments (requires an active API connection for seat verification).</div>
+                </div>
               </section>
 
               <section>
-                <h3 style={{ margin: '0 0 12px', color: 'var(--text-primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '8px' }}>4. Advanced Configuration</h3>
-                <p>System Administrators can configure custom whitelist and blacklist rules via the User Portal. Phishtra's ML heuristic engine can also be tuned:</p>
-                <ul style={{ marginTop: '8px' }}>
+                <h4 style={{ margin: '0 0 8px', color: 'var(--primary)', fontWeight: 700 }}>04. HEURISTIC TUNING</h4>
+                <p style={{ margin: '0 0 10px', color: 'var(--text-secondary)' }}>System Administrators can configure custom whitelist and blacklist rules via the User Portal. Phishtra's ML heuristic engine can also be tuned:</p>
+                <ul style={{ paddingLeft: '16px', margin: 0, color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <li><strong>Strict Mode:</strong> Maximum protection. May block some legitimate newly registered domains.</li>
                   <li><strong>Balanced Mode:</strong> The default. Optimal mix of safety and usability based on our ONNX models.</li>
                   <li><strong>Permissive Mode:</strong> Only blocks domains explicitly listed on known threat intelligence feeds.</li>
                 </ul>
-              </section>
-
-              <section>
-                <h3 style={{ margin: '0 0 12px', color: 'var(--text-primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '8px' }}>5. Troubleshooting</h3>
-                <p>If you encounter false positives, please ensure your local threat database is synced. You can manually force a sync by clicking "Update Definitions" in the extension popup. For license binding errors, check the Diagnostics Hub in the Admin Console.</p>
               </section>
             </div>
           ),
@@ -61,159 +62,288 @@ export default function InfoPage() {
       case '/api-reference':
         return {
           title: 'API Reference',
-          icon: <Code size={48} color="var(--primary)" />,
+          subtitle: 'KNOWLEDGE_BASE.REST_INTEGRATIONS',
+          icon: <Code size={24} color="var(--primary)" />,
           description: 'Build custom security workflows with the Phishtra REST API.',
-          content: 'The API allows enterprise admins to programmatically generate licenses, revoke hardware bindings, and fetch threat analytics. API Keys are required.',
+          content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20, fontSize: '13px', fontFamily: 'var(--font-mono)' }}>
+              <p style={{ color: 'var(--text-secondary)', lineHeight: '1.6' }}>
+                The API allows enterprise admins to programmatically generate licenses, revoke hardware bindings, and fetch threat analytics. API Keys are required to authenticate request signatures.
+              </p>
+              
+              <div style={{ background: '#050507', border: '1px solid var(--border-color)', padding: 16 }}>
+                <div style={{ color: 'var(--primary)', fontSize: '11px', marginBottom: 8 }}>GET /api/v1/licenses</div>
+                <code style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                  curl -H "X-API-Key: your_key_here" http://localhost:8081/licenses
+                </code>
+              </div>
+            </div>
+          ),
         };
       case '/blog':
         return {
           title: 'Security Blog',
-          icon: <FileText size={48} color="var(--primary)" />,
+          subtitle: 'NEWS.THREAT_INTEL',
+          icon: <FileText size={24} color="var(--primary)" />,
           description: 'Insights from our cybersecurity researchers and threat analysts.',
-          content: 'No recent posts. We are busy analyzing the latest zero-day phishing frameworks. Stay tuned for our upcoming deep-dive into AI-generated phishing sites.',
+          content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px', fontFamily: 'var(--font-mono)' }}>
+              <div style={{ border: '1px dashed var(--border-color)', padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                NO RECENT POSTS. WE ARE BUSY ANALYZING THE LATEST ZERO-DAY PHISHING FRAMEWORKS. STAY TUNED FOR OUR UPCOMING DEEP-DIVE INTO AI-GENERATED PHISHING SITES.
+              </div>
+            </div>
+          ),
         };
       case '/threat-reports':
         return {
           title: 'Threat Reports',
-          icon: <ShieldAlert size={48} color="var(--primary)" />,
+          subtitle: 'NEWS.LANDSCAPE_ANALYSIS',
+          icon: <ShieldAlert size={24} color="var(--primary)" />,
           description: 'Quarterly analysis of the global phishing landscape.',
-          content: 'Download our latest Q2 Threat Landscape Report to understand how deceptive domain tactics evolved over the last 90 days.',
+          content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
+              <p>Download our latest Q2 Threat Landscape Report to understand how deceptive domain tactics evolved over the last 90 days.</p>
+              <button className="btn-cyber" style={{ alignSelf: 'flex-start', fontSize: '12px' }}>
+                DOWNLOAD_REPORT.PDF
+              </button>
+            </div>
+          ),
         };
       case '/about':
         return {
           title: 'About Us',
-          icon: <Users size={48} color="var(--primary)" />,
+          subtitle: 'COMPANY.MISSION_STATEMENT',
+          icon: <Users size={24} color="var(--primary)" />,
           description: 'We are on a mission to end phishing without sacrificing privacy.',
-          content: 'Phishtra was founded by a team of security engineers who believed that sending private browsing data to the cloud for analysis was a flawed paradigm. We brought the defense to the device.',
+          content: (
+            <p style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
+              Phishtra was founded by a team of security engineers who believed that sending private browsing data to the cloud for analysis was a flawed paradigm. We brought the defense directly to the device.
+            </p>
+          ),
         };
       case '/careers':
         return {
           title: 'Careers',
-          icon: <Briefcase size={48} color="var(--primary)" />,
+          subtitle: 'COMPANY.JOB_OPENINGS',
+          icon: <Briefcase size={24} color="var(--primary)" />,
           description: 'Join the fight against cybercrime.',
-          content: 'We are always looking for talented Rust engineers, ML researchers, and frontend developers. Send your resume to careers@phishtra.com.',
+          content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
+              <p>We are always looking for talented Rust engineers, ML researchers, and frontend developers.</p>
+              <div style={{ background: 'var(--bg-sidebar)', padding: '16px', border: '1px solid var(--border-color)' }}>
+                Send your resume or cryptographic signature to: <span style={{ color: 'var(--primary)' }}>careers@phishtra.com</span>
+              </div>
+            </div>
+          ),
         };
       case '/privacy':
         return {
           title: 'Privacy Policy',
-          icon: <Shield size={48} color="var(--primary)" />,
+          subtitle: 'LEGAL.PRIVACY_COMPLIANCE',
+          icon: <Shield size={24} color="var(--primary)" />,
           description: 'Effective Date: ' + new Date().toLocaleDateString(),
           content: (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
               <p>At Phishtra Inc. ("we," "our," or "us"), we respect your privacy and are committed to protecting it through our compliance with this policy. This Privacy Policy describes the types of information we may collect from you or that you may provide when you visit the website Phishtra.com or use our products.</p>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>1. Information We Collect</h3>
+              <h4 style={{ margin: '16px 0 4px', color: 'var(--text-primary)' }}>1. INFORMATION WE COLLECT</h4>
               <p>We do not collect any browsing history, URLs, web page contents, passwords, or personal communication data. Our on-device architecture ensures all heuristic analysis remains on your hardware.</p>
               <p>We only collect:</p>
-              <ul>
+              <ul style={{ paddingLeft: '16px', margin: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <li><strong>Account Information:</strong> Name, email address, and payment details when you purchase a subscription.</li>
                 <li><strong>Telemetry Data:</strong> Anonymous device hash (SHA-256), operating system version, and Phishtra application version for licensing and updates.</li>
                 <li><strong>Threat Metrics:</strong> Aggregated, non-identifiable statistics on blocked threat categories (e.g., "100 phishing attempts blocked").</li>
               </ul>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>2. How We Use Your Information</h3>
-              <p>We use the information we collect to present our Website and its contents to you, to provide you with notices about your account/subscription, and to carry out our obligations and enforce our rights arising from any contracts entered into between you and us, including for billing and collection.</p>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>3. Disclosure of Your Information</h3>
-              <p>We do not sell, trade, or rent Users' personal identification information to others. We may share generic aggregated demographic information not linked to any personal identification information regarding visitors and users with our business partners, trusted affiliates, and advertisers.</p>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>4. Data Security</h3>
-              <p>We have implemented measures designed to secure your personal information from accidental loss and from unauthorized access, use, alteration, and disclosure. All information you provide to us is stored on our secure servers behind firewalls.</p>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>5. Contact Information</h3>
-              <p>To ask questions or comment about this privacy policy and our privacy practices, contact us at: legal@phishtra.com.</p>
             </div>
           ),
         };
       case '/terms':
         return {
           title: 'Terms of Service',
-          icon: <FileSignature size={48} color="var(--primary)" />,
+          subtitle: 'LEGAL.USER_AGREEMENT',
+          icon: <FileSignature size={24} color="var(--primary)" />,
           description: 'Last Updated: ' + new Date().toLocaleDateString(),
           content: (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
               <p>These Terms of Service ("Terms") govern your use of the Phishtra Inc. website, products, and services (collectively, the "Services"). By accessing or using our Services, you agree to be bound by these Terms.</p>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>1. License and Access</h3>
-              <p>Subject to your compliance with these Terms and your payment of any applicable fees, Phishtra Inc. grants you a limited, non-exclusive, non-transferable, non-sublicensable license to access and make personal and commercial use of the Services.</p>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>2. Restrictions</h3>
-              <p>You may not:</p>
-              <ul>
-                <li>Reverse engineer, decompile, disassemble, or circumvent any security measures within the Phishtra software or ONNX ML models.</li>
-                <li>Distribute, sell, or rent our proprietary heuristic rulepacks to third parties.</li>
-                <li>Use the Services for any illegal or unauthorized purpose, including to develop a competing cybersecurity product.</li>
-              </ul>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>3. Disclaimer of Warranties</h3>
-              <p>THE SERVICES ARE PROVIDED "AS IS" AND "AS AVAILABLE." WE DISCLAIM ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. WE DO NOT WARRANT THAT THE SERVICES WILL BE UNINTERRUPTED, ERROR-FREE, OR 100% SUCCESSFUL IN PREVENTING ALL CYBER THREATS.</p>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>4. Limitation of Liability</h3>
-              <p>IN NO EVENT SHALL Phishtra AI INC. BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES, INCLUDING WITHOUT LIMITATION, LOSS OF PROFITS, DATA, USE, GOODWILL, OR OTHER INTANGIBLE LOSSES, RESULTING FROM YOUR ACCESS TO OR USE OF OR INABILITY TO ACCESS OR USE THE SERVICES.</p>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>5. Governing Law</h3>
-              <p>These Terms shall be governed and construed in accordance with the laws of Delaware, United States, without regard to its conflict of law provisions.</p>
+              <h4 style={{ margin: '16px 0 4px', color: 'var(--text-primary)' }}>1. LICENSE AND ACCESS</h4>
+              <p>Subject to your compliance with these Terms and your payment of any applicable fees, Phishtra Inc. grants you a limited, non-exclusive, non-transferable, non-assignable license to access and make personal use of the Services.</p>
+              <h4 style={{ margin: '16px 0 4px', color: 'var(--text-primary)' }}>2. RESTRICTIONS</h4>
+              <p>You may not: reverse engineer, decompile, disassemble, or circumvent any security measures within the Phishtra software or ONNX ML models.</p>
             </div>
           ),
         };
       case '/cookies':
         return {
           title: 'Cookie Policy',
-          icon: <Cookie size={48} color="var(--primary)" />,
+          subtitle: 'LEGAL.COOKIE_DEEPLINK',
+          icon: <Cookie size={24} color="var(--primary)" />,
           description: 'Effective Date: ' + new Date().toLocaleDateString(),
           content: (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
               <p>This Cookie Policy explains how Phishtra Inc. uses cookies and similar technologies to recognize you when you visit our website. It explains what these technologies are and why we use them, as well as your rights to control our use of them.</p>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>1. What are cookies?</h3>
+              <h4 style={{ margin: '16px 0 4px', color: 'var(--text-primary)' }}>1. WHAT ARE COOKIES?</h4>
               <p>Cookies are small data files that are placed on your computer or mobile device when you visit a website. Cookies are widely used by website owners in order to make their websites work, or to work more efficiently, as well as to provide reporting information.</p>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>2. Essential Cookies</h3>
+              <h4 style={{ margin: '16px 0 4px', color: 'var(--text-primary)' }}>2. ESSENTIAL COOKIES</h4>
               <p>We only use Strictly Necessary/Essential Cookies. These cookies are strictly necessary to provide you with services available through our Website and to use some of its features, such as access to secure areas (the User Portal and Admin Console).</p>
-              <p>Specifically, we use cookies/local storage for:</p>
-              <ul>
-                <li><strong>Authentication:</strong> Storing JWT tokens (`token`) to verify your identity.</li>
-                <li><strong>Session State:</strong> Remembering if you are logged in (`isLoggedIn`, `userEmail`).</li>
-                <li><strong>UI Preferences:</strong> Storing your dark/light mode toggle (`theme`).</li>
-              </ul>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>3. Non-Essential Cookies</h3>
-              <p>As a privacy-focused company, we <strong>do not</strong> use Analytics, Advertising, or Tracking cookies. We do not use Facebook Pixels, Google Analytics trackers, or cross-site tracking beacons.</p>
-              <h3 style={{ margin: '16px 0 8px', color: 'var(--text-primary)' }}>4. How can I control cookies?</h3>
-              <p>You have the right to decide whether to accept or reject cookies. You can exercise your cookie rights by setting your preferences in your web browser. However, if you choose to reject cookies, you may not be able to log in to our secure portals.</p>
             </div>
           ),
         };
       case '/extension':
         return {
           title: 'Browser Extension',
-          icon: <Download size={48} color="var(--primary)" />,
+          subtitle: 'DOWNLOADS.MV3_CLIENT',
+          icon: <Download size={24} color="var(--primary)" />,
           description: 'Phishtra for Chrome, Firefox, and Edge.',
-          content: 'Install the lightweight extension to get real-time, on-device protection against deceptive domains. No cloud processing required.',
+          content: (
+            <p style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
+              Install the lightweight extension to get real-time, on-device protection against deceptive domains. No cloud processing required.
+            </p>
+          ),
         };
       case '/mobile':
         return {
           title: 'Mobile App',
-          icon: <Smartphone size={48} color="var(--primary)" />,
+          subtitle: 'DOWNLOADS.ANDROID_VPN',
+          icon: <Smartphone size={24} color="var(--primary)" />,
           description: 'Phishtra for iOS and Android.',
-          content: 'Protect your mobile device from SMS phishing (Smishing) and rogue application links with our background sync engine.',
+          content: (
+            <p style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
+              Protect your mobile device from SMS phishing (Smishing) and rogue application links with our background sync engine.
+            </p>
+          ),
         };
       default:
         return {
           title: 'Page Not Found',
-          icon: <ShieldAlert size={48} color="var(--error)" />,
+          subtitle: 'SYS.ALERTS.NOT_FOUND',
+          icon: <ShieldAlert size={24} color="var(--error)" />,
           description: 'The page you are looking for does not exist.',
-          content: 'Please navigate back to the home page.',
+          content: (
+            <p style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
+              Please navigate back to the home page.
+            </p>
+          ),
         };
     }
   };
 
-  const { title, icon, description, content } = getPageContent();
+  const { title, subtitle, icon, description, content } = getPageContent();
+
+  const renderSidebar = () => (
+    <div style={{ width: '250px', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
+      <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginBottom: 8, paddingLeft: 12 }}>RESOURCES</div>
+      {[
+        { path: '/docs', label: 'Documentation' },
+        { path: '/api-reference', label: 'API Reference' },
+        { path: '/blog', label: 'Security Blog' },
+        { path: '/threat-reports', label: 'Threat Reports' }
+      ].map(item => (
+        <Link 
+          key={item.path}
+          to={item.path}
+          style={{
+            display: 'block',
+            padding: '10px 16px',
+            fontSize: '11px',
+            fontFamily: 'var(--font-heading)',
+            textTransform: 'uppercase',
+            color: location.pathname === item.path ? 'var(--primary)' : 'var(--text-secondary)',
+            background: location.pathname === item.path ? 'rgba(0, 255, 255, 0.05)' : 'transparent',
+            border: location.pathname === item.path ? '1px solid var(--primary)' : '1px solid transparent',
+            fontWeight: 700,
+            textDecoration: 'none',
+            letterSpacing: '0.5px'
+          }}
+        >
+          {item.label}
+        </Link>
+      ))}
+
+      <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginTop: 24, marginBottom: 8, paddingLeft: 12 }}>COMPANY</div>
+      {[
+        { path: '/about', label: 'About Us' },
+        { path: '/careers', label: 'Careers' }
+      ].map(item => (
+        <Link 
+          key={item.path}
+          to={item.path}
+          style={{
+            display: 'block',
+            padding: '10px 16px',
+            fontSize: '11px',
+            fontFamily: 'var(--font-heading)',
+            textTransform: 'uppercase',
+            color: location.pathname === item.path ? 'var(--primary)' : 'var(--text-secondary)',
+            background: location.pathname === item.path ? 'rgba(0, 255, 255, 0.05)' : 'transparent',
+            border: location.pathname === item.path ? '1px solid var(--primary)' : '1px solid transparent',
+            fontWeight: 700,
+            textDecoration: 'none',
+            letterSpacing: '0.5px'
+          }}
+        >
+          {item.label}
+        </Link>
+      ))}
+
+      <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginTop: 24, marginBottom: 8, paddingLeft: 12 }}>LEGAL</div>
+      {[
+        { path: '/privacy', label: 'Privacy Policy' },
+        { path: '/terms', label: 'Terms of Service' },
+        { path: '/cookies', label: 'Cookie Policy' }
+      ].map(item => (
+        <Link 
+          key={item.path}
+          to={item.path}
+          style={{
+            display: 'block',
+            padding: '10px 16px',
+            fontSize: '11px',
+            fontFamily: 'var(--font-heading)',
+            textTransform: 'uppercase',
+            color: location.pathname === item.path ? 'var(--primary)' : 'var(--text-secondary)',
+            background: location.pathname === item.path ? 'rgba(0, 255, 255, 0.05)' : 'transparent',
+            border: location.pathname === item.path ? '1px solid var(--primary)' : '1px solid transparent',
+            fontWeight: 700,
+            textDecoration: 'none',
+            letterSpacing: '0.5px'
+          }}
+        >
+          {item.label}
+        </Link>
+      ))}
+    </div>
+  );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '100px 32px', flex: 1, background: 'var(--bg-base)' }}>
-      <div className="card-glass" style={{ width: '100%', maxWidth: '800px', padding: '60px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24 }}>
-        <div style={{ background: 'var(--primary-glow)', padding: '24px', borderRadius: '50%' }}>
-          {icon}
-        </div>
-        <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '42px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-          {title}
-        </h1>
-        <p style={{ fontSize: '18px', color: 'var(--text-secondary)', maxWidth: '600px', margin: 0, lineHeight: '1.6' }}>
-          {description}
-        </p>
-        <hr style={{ width: '100%', border: 'none', borderTop: '1px solid var(--border-color)', margin: '20px 0' }} />
-        <div style={{ color: 'var(--text-secondary)', fontSize: '16px', lineHeight: '1.8', textAlign: 'left', width: '100%' }}>
-          {content}
-        </div>
-      </div>
+    <div style={{ display: 'flex', gap: 32, padding: '40px 32px', maxWidth: '1200px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="info-page-container">
+      {renderSidebar()}
+      
+      <motion.div
+        key={location.pathname}
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+        style={{ flex: 1, display: 'flex' }}
+      >
+        <BentoCard title={title.toUpperCase()} subtitle={subtitle} style={{ flex: 1 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <div style={{ border: '1px solid var(--primary)', padding: '8px', display: 'flex', background: 'var(--primary-glow)' }}>
+                {icon}
+              </div>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '13px', fontFamily: 'var(--font-mono)', margin: 0, lineHeight: 1.5 }}>
+                {description}
+              </p>
+            </div>
+            
+            <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)', margin: '10px 0' }} />
+            
+            <div>
+              {content}
+            </div>
+          </div>
+        </BentoCard>
+      </motion.div>
     </div>
   );
 }
