@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Sun, Moon, LogOut } from 'lucide-react';
+import { Sun, Moon, LogOut, Menu, X } from 'lucide-react';
 import Chatbot from '../components/Chatbot';
 
 export default function PublicLayout() {
@@ -11,6 +11,7 @@ export default function PublicLayout() {
 
   const [isLoggedIn, setIsLoggedIn] = useState(localStorage.getItem('isLoggedIn') === 'true');
   const [userEmail, setUserEmail] = useState(localStorage.getItem('userEmail') || '');
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     const handleAuthChange = () => {
@@ -57,19 +58,20 @@ export default function PublicLayout() {
         backdropFilter: 'blur(12px)',
         WebkitBackdropFilter: 'blur(12px)',
         borderBottom: '1px solid var(--border-color)',
-        padding: '16px 32px',
+        padding: '16px 24px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between'
-        }}>
+      }}>
         <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: 'var(--text-primary)' }}>
-          <img src="/phishtra-icon-only.png" alt="" width={32} height={32} style={{ objectFit: 'contain' }} />
-          <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '22px', letterSpacing: '-0.5px' }}>
+          <img src="/phishtra-android-icon.png" alt="Phishtra Icon" width={32} height={32} style={{ objectFit: 'contain' }} />
+          <span style={{ fontFamily: 'var(--font-logo)', fontWeight: 800, fontSize: '24px', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
             Phish<span style={{ color: 'var(--primary)' }}>tra</span>
           </span>
         </Link>
 
-        <nav style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+        {/* Desktop Nav */}
+        <nav className="desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
           <Link to="/" style={{ 
             textDecoration: 'none', 
             color: location.pathname === '/' ? 'var(--primary)' : 'var(--text-secondary)',
@@ -145,7 +147,116 @@ export default function PublicLayout() {
             {darkMode ? <Sun size={18} /> : <Moon size={18} />}
           </button>
         </nav>
+
+        {/* Mobile Control Indicators */}
+        <div className="mobile-nav-controls" style={{ display: 'none', alignItems: 'center', gap: 12 }}>
+          <button 
+            onClick={() => setDarkMode(!darkMode)}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: 'var(--text-primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 8,
+              borderRadius: '50%',
+              backgroundColor: 'var(--border-color)',
+              transition: 'var(--transition-smooth)'
+            }}
+            aria-label="Toggle theme"
+          >
+            {darkMode ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+
+          <button
+            onClick={() => setMenuOpen(!menuOpen)}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: 'var(--text-primary)',
+              display: 'flex',
+              alignItems: 'center',
+              padding: 8
+            }}
+            aria-label="Toggle navigation menu"
+          >
+            {menuOpen ? <X size={24} /> : <Menu size={24} />}
+          </button>
+        </div>
       </header>
+
+      {/* Mobile Nav Overlay Dropdown */}
+      {menuOpen && (
+        <nav className="mobile-nav-overlay" style={{
+          position: 'fixed',
+          top: '68px',
+          left: 0,
+          width: '100%',
+          background: 'var(--bg-surface)',
+          borderBottom: '1px solid var(--border-color)',
+          zIndex: 99,
+          display: 'flex',
+          flexDirection: 'column',
+          padding: '20px 24px',
+          gap: 16,
+          boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
+        }}>
+          <Link to="/" onClick={() => setMenuOpen(false)} style={{ 
+            textDecoration: 'none', 
+            color: location.pathname === '/' ? 'var(--primary)' : 'var(--text-secondary)',
+            fontWeight: 600,
+            fontSize: '16px'
+          }}>
+            Home
+          </Link>
+          <a href="/#features" onClick={() => setMenuOpen(false)} style={{ 
+            textDecoration: 'none', 
+            color: 'var(--text-secondary)',
+            fontWeight: 600,
+            fontSize: '16px'
+          }}>
+            Features
+          </a>
+          <a href="/#pricing" onClick={() => setMenuOpen(false)} style={{ 
+            textDecoration: 'none', 
+            color: 'var(--text-secondary)',
+            fontWeight: 600,
+            fontSize: '16px'
+          }}>
+            Pricing
+          </a>
+          
+          {isLoggedIn && (
+            <Link to="/portal" onClick={() => setMenuOpen(false)} style={{ 
+              textDecoration: 'none', 
+              color: location.pathname === '/portal' ? 'var(--primary)' : 'var(--text-secondary)',
+              fontWeight: 600,
+              fontSize: '16px'
+            }}>
+              User Portal
+            </Link>
+          )}
+
+          {isAdmin && (
+            <Link to="/admin" onClick={() => setMenuOpen(false)} className="btn-secondary" style={{ padding: '10px 16px', fontSize: '14px', borderRadius: '8px', textAlign: 'center', width: '100%' }}>
+              Admin Console
+            </Link>
+          )}
+
+          {isLoggedIn ? (
+            <button onClick={() => { handleLogout(); setMenuOpen(false); }} className="btn-secondary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '10px 16px', fontSize: '14px', borderRadius: '8px', color: 'var(--error)', borderColor: 'rgba(255,50,50,0.2)', cursor: 'pointer', width: '100%' }}>
+              <LogOut size={16} /> Sign Out
+            </button>
+          ) : (
+            <Link to="/login" onClick={() => setMenuOpen(false)} className="btn-gradient" style={{ padding: '10px 16px', fontSize: '14px', borderRadius: '8px', textAlign: 'center', width: '100%' }}>
+              Sign In
+            </Link>
+          )}
+        </nav>
+      )}
 
       {/* Main Content Area */}
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
@@ -163,8 +274,8 @@ export default function PublicLayout() {
           {/* Brand Section */}
           <div style={{ flex: '1 1 250px', display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-primary)' }}>
-              <img src="/phishtra-icon-only.png" alt="" width={28} height={28} style={{ objectFit: 'contain' }} />
-              <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '20px', letterSpacing: '-0.5px' }}>
+              <img src="/phishtra-android-icon.png" alt="Phishtra Icon" width={28} height={28} style={{ objectFit: 'contain' }} />
+              <span style={{ fontFamily: 'var(--font-logo)', fontWeight: 800, fontSize: '20px', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
                 Phish<span style={{ color: 'var(--primary)' }}>tra</span>
               </span>
             </div>
