@@ -191,6 +191,6 @@ export const CACHE_TTL_MS = 60 * 60 * 1000;
 export const LICENSING_SERVICE_URL: string =
   (typeof LICENSING_SERVICE_URL_BUILD !== 'undefined'
     ? LICENSING_SERVICE_URL_BUILD
-    : '');
+    : 'http://localhost:8081');
 
 
