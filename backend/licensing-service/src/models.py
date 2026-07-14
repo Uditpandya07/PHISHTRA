@@ -73,6 +73,10 @@ class License(Base):
         String(256), nullable=True
     )
     device_name: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    username: Mapped[str | None] = mapped_column(
+        String(128), nullable=True, index=True,
+        comment="Owner of the license"
+    )
     activation_date: Mapped[datetime | None] = mapped_column(
         DateTime(), nullable=True
     )
