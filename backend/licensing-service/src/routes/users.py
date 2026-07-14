@@ -63,3 +63,31 @@ async def delete_user_rule(username: str, rule_id: int, session: AsyncSession = 
         await session.delete(rule)
         await session.commit()
     return {"status": "ok"}
+
+@router.get("/{username}/profile")
+async def get_user_profile(username: str, session: AsyncSession = Depends(get_session)):
+    user = await session.execute(select(User).where(User.username == username))
+    user = user.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    return {
+        "username": user.username,
+        "email": user.username, # Default email to username for now
+        "created_at": user.created_at.isoformat()
+    }
+
+@router.get("/{username}/licenses")
+async def get_user_licenses(username: str, session: AsyncSession = Depends(get_session)):
+    from src.models import License
+    result = await session.execute(select(License).where(License.username == username))
+    licenses = result.scalars().all()
+    
+    return [{
+        "license_key": l.license_key,
+        "product_tier": l.product_tier,
+        "status": l.status,
+        "device_name": l.device_name,
+        "days_remaining": l.days_remaining(),
+        "created_at": l.created_at.isoformat()
+    } for l in licenses]
