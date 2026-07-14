@@ -151,7 +151,7 @@ impl LicenseManager {
             cache_timestamp: 0,
             stored_license_key,
             trial_start_timestamp,
-            licensing_service_url: "https://license.phishguard.dev".to_string(),
+            licensing_service_url: "http://localhost:8081".to_string(),
             storage_path,
         };
 
