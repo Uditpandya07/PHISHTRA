@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, Lock, User } from 'lucide-react';
+import { Lock, User, ArrowRight, Shield } from 'lucide-react';
 import { api } from '../api';
+import { motion } from 'framer-motion';
 
 export default function AdminLogin() {
   const [username, setUsername] = useState('');
@@ -19,6 +20,9 @@ export default function AdminLogin() {
       const response = await api.login(username, password);
       if (response.access_token) {
         localStorage.setItem('token', response.access_token);
+        localStorage.setItem('isLoggedIn', 'true');
+        localStorage.setItem('userEmail', 'admin@phishtra.com');
+        window.dispatchEvent(new Event('auth-change'));
         navigate('/admin');
       } else {
         setError('Login failed: No token received.');
@@ -31,29 +35,54 @@ export default function AdminLogin() {
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-base)', alignItems: 'center', justifyContent: 'center' }}>
-      <div className="card-glass" style={{ width: '100%', maxWidth: '400px', display: 'flex', flexDirection: 'column', gap: 24, padding: '32px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-          <div style={{ background: 'var(--primary-glow)', padding: '16px', borderRadius: '50%', color: 'var(--primary)', display: 'flex' }}>
-            <img src="/logo.png" alt="Phishtra Logo" style={{ width: 48, height: 48, objectFit: 'contain' }} />
+    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-base)', alignItems: 'center', justifyContent: 'center', padding: '60px 20px', position: 'relative' }}>
+      
+      {/* Decorative grid lines */}
+      <div style={{
+        position: 'absolute',
+        inset: 0,
+        backgroundImage: 'radial-gradient(circle at center, transparent 30%, var(--bg-base) 80%), linear-gradient(rgba(255,255,255,0.01) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.01) 1px, transparent 1px)',
+        backgroundSize: '100% 100%, 20px 20px, 20px 20px',
+        opacity: 0.8
+      }} />
+
+      <motion.div 
+        initial={{ y: 20, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.4 }}
+        className="card-tactical" 
+        style={{ width: '100%', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: 24, padding: '40px', position: 'relative', overflow: 'hidden', background: 'rgba(10, 10, 12, 0.85)', backdropFilter: 'blur(12px)' }}
+      >
+        {/* Glowing badge decor */}
+        <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '2px', background: 'linear-gradient(90deg, transparent, var(--secondary), transparent)' }} />
+
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, zIndex: 1 }}>
+          <div style={{ border: '1px solid var(--secondary)', padding: '12px', color: 'var(--secondary)', display: 'flex', background: 'rgba(255, 0, 128, 0.05)' }} className="pulse-glow">
+            <Shield size={28} />
           </div>
-          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-            Admin Portal
-          </h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '14px', textAlign: 'center' }}>
-            Enter your credentials to access the Phishtra command center.
-          </p>
+          <div style={{ textAlign: 'center' }}>
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px 0', letterSpacing: '1px' }}>
+              ADMIN_SIGN_IN
+            </h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '12px', margin: 0, fontFamily: 'var(--font-mono)' }}>
+              COMMAND_CENTER_AUTH_GATE
+            </p>
+          </div>
         </div>
 
         {error && (
-          <div style={{ background: 'var(--error-glow)', border: '1px solid var(--error)', padding: '12px', borderRadius: '8px', color: 'var(--error)', fontSize: '14px', textAlign: 'center' }}>
-            {error}
-          </div>
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            style={{ background: 'var(--error-glow)', border: '1px solid var(--error)', padding: '12px', color: 'var(--error)', fontSize: '11px', fontFamily: 'var(--font-mono)', textAlign: 'center', zIndex: 1 }}
+          >
+            [AUTH_FAULT] {error.toUpperCase()}
+          </motion.div>
         )}
 
-        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 16, zIndex: 1 }}>
           <div style={{ position: 'relative' }}>
-            <User size={18} style={{ position: 'absolute', left: 14, top: 14, color: 'var(--text-muted)' }} />
+            <User size={16} style={{ position: 'absolute', left: 14, top: 14, color: 'var(--text-muted)' }} />
             <input 
               type="text" 
               placeholder="Username" 
@@ -66,7 +95,7 @@ export default function AdminLogin() {
           </div>
 
           <div style={{ position: 'relative' }}>
-            <Lock size={18} style={{ position: 'absolute', left: 14, top: 14, color: 'var(--text-muted)' }} />
+            <Lock size={16} style={{ position: 'absolute', left: 14, top: 14, color: 'var(--text-muted)' }} />
             <input 
               type="password" 
               placeholder="Password" 
@@ -80,14 +109,15 @@ export default function AdminLogin() {
 
           <button 
             type="submit" 
-            className="btn-gradient" 
-            style={{ width: '100%', justifyContent: 'center', marginTop: '8px', padding: '12px' }}
+            className="btn-cyber" 
+            style={{ width: '100%', justifyContent: 'center', marginTop: '8px', padding: '12px', fontSize: '13px', borderColor: 'var(--secondary)', color: 'var(--secondary)' }}
             disabled={isLoading}
           >
-            {isLoading ? 'Authenticating...' : 'Sign In'}
+            {isLoading ? 'AUTHENTICATING...' : 'ACCESS_COMMAND_CENTER'}
+            {!isLoading && <ArrowRight size={14} style={{ marginLeft: 8 }} />}
           </button>
         </form>
-      </div>
+      </motion.div>
     </div>
   );
 }
