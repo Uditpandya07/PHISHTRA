@@ -120,6 +120,12 @@ export const api = {
       body: JSON.stringify(data),
     });
   },
+  getUserProfile: async (username: string) => {
+    return request<{ username: string; email: string; created_at: string }>(`/api/v1/users/${username}/profile`);
+  },
+  getUserLicenses: async (username: string) => {
+    return request<any[]>(`/api/v1/users/${username}/licenses`);
+  },
 
   // Audit Logs
   getAuditLogs: async () => {
