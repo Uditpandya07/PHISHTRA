@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
-  Shield, LayoutDashboard, Key, ActivitySquare, LogOut, Menu, X, User, Sun, Moon, Globe
+  LayoutDashboard, Key, ActivitySquare, LogOut, Menu, X, User, Sun, Moon, Globe
 } from 'lucide-react';
 
 export default function DashboardLayout() {
@@ -44,17 +44,19 @@ export default function DashboardLayout() {
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-base)' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-base)', position: 'relative' }}>
+      <div className="cyber-grid-bg" />
       {/* Sidebar */}
       <aside style={{
         width: sidebarOpen ? '260px' : '72px',
-        background: 'var(--bg-sidebar)',
+        background: 'rgba(9, 9, 11, 0.9)',
         borderRight: '1px solid var(--border-color)',
         display: 'flex',
         flexDirection: 'column',
         transition: 'var(--transition-smooth)',
         position: 'relative',
-        zIndex: 50
+        zIndex: 50,
+        backdropFilter: 'blur(4px)'
       }}>
         {/* Sidebar Header */}
         <div style={{
@@ -67,13 +69,16 @@ export default function DashboardLayout() {
         }}>
           {sidebarOpen ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <img src="/logo-wordmark.png" alt="PHISHTRA Logo" style={{ height: 24, objectFit: 'contain' }} />
-              <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '14px', color: 'var(--primary)', whiteSpace: 'nowrap', alignSelf: 'flex-end' }}>
+              <img src="/phishtra-android-icon.png" alt="Phishtra Icon" width={24} height={24} style={{ objectFit: 'contain' }} />
+              <span style={{ fontFamily: 'var(--font-logo)', fontWeight: 800, fontSize: '18px', letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--text-primary)' }}>
+                Phish<span style={{ color: 'var(--primary)' }}>tra</span>
+              </span>
+              <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '9px', color: 'var(--primary)', whiteSpace: 'nowrap', alignSelf: 'flex-end', marginLeft: 4 }}>
                 ADMIN
               </span>
             </div>
           ) : (
-            <img src="/logo.png" alt="PHISHTRA Logo" style={{ width: 32, height: 32, flexShrink: 0, objectFit: 'contain' }} />
+            <img src="/phishtra-android-icon.png" alt="PHISHTRA Logo" style={{ width: 32, height: 32, flexShrink: 0, objectFit: 'contain' }} />
           )}
         </div>
 
@@ -92,17 +97,18 @@ export default function DashboardLayout() {
                   alignItems: 'center',
                   gap: 12,
                   padding: '12px 16px',
-                  borderRadius: '10px',
+                  borderRadius: '0px',
+                  borderLeft: isActive ? '3px solid var(--primary)' : '3px solid transparent',
                   textDecoration: 'none',
-                  color: isActive ? '#fff' : 'var(--text-secondary)',
-                  background: isActive ? 'linear-gradient(135deg, var(--primary), var(--secondary))' : 'transparent',
+                  color: isActive ? 'var(--primary)' : 'var(--text-secondary)',
+                  background: isActive ? 'rgba(0, 255, 255, 0.05)' : 'transparent',
                   transition: 'var(--transition-smooth)',
                   overflow: 'hidden',
                   whiteSpace: 'nowrap'
                 }}
               >
-                <Icon size={20} style={{ flexShrink: 0 }} />
-                {sidebarOpen && <span style={{ fontSize: '15px', fontWeight: 500 }}>{item.name}</span>}
+                <Icon size={18} style={{ flexShrink: 0 }} />
+                {sidebarOpen && <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', fontWeight: 600, textTransform: 'uppercase' }}>{item.name}</span>}
               </Link>
             );
           })}
@@ -117,15 +123,14 @@ export default function DashboardLayout() {
             right: '-16px',
             width: '32px',
             height: '32px',
-            borderRadius: '50%',
-            background: 'var(--primary)',
-            color: '#fff',
-            border: 'none',
+            borderRadius: '0px',
+            background: 'var(--bg-base)',
+            color: 'var(--primary)',
+            border: '1px solid var(--border-color)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
-            boxShadow: '0 4px 12px rgba(103, 58, 183, 0.3)',
             zIndex: 100
           }}
           aria-label="Toggle Sidebar"
@@ -139,7 +144,7 @@ export default function DashboardLayout() {
         {/* Top Header */}
         <header style={{
           height: '70px',
-          background: 'var(--glass-bg)',
+          background: 'rgba(10, 10, 12, 0.8)',
           backdropFilter: 'blur(8px)',
           borderBottom: '1px solid var(--border-color)',
           display: 'flex',
@@ -148,7 +153,7 @@ export default function DashboardLayout() {
           padding: '0 24px',
           zIndex: 40
         }}>
-          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)', textTransform: 'capitalize' }}>
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '20px', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '2px' }}>
             {location.pathname.split('/').pop() || 'Overview'}
           </h2>
 
@@ -180,20 +185,20 @@ export default function DashboardLayout() {
               onClick={() => setProfileOpen(!profileOpen)}
               id="profile-dropdown-btn"
               style={{
-                background: 'var(--glass-bg)',
+                background: 'rgba(0,0,0,0.5)',
                 border: '1px solid var(--border-color)',
                 padding: '6px 12px',
-                borderRadius: '30px',
+                borderRadius: '0px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
                 cursor: 'pointer',
-                color: 'var(--text-primary)',
+                color: 'var(--primary)',
                 transition: 'var(--transition-smooth)'
               }}
             >
               <User size={16} />
-              <span style={{ fontSize: '14px', fontWeight: 500 }}>Administrator</span>
+              <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', fontWeight: 600, textTransform: 'uppercase' }}>Administrator</span>
             </button>
 
             {profileOpen && (
@@ -202,11 +207,9 @@ export default function DashboardLayout() {
                 right: 0,
                 top: '45px',
                 width: '180px',
-                background: 'var(--glass-bg)',
-                backdropFilter: 'blur(16px)',
+                background: 'rgba(9, 9, 11, 0.95)',
                 border: '1px solid var(--border-color)',
-                borderRadius: '12px',
-                boxShadow: 'var(--glass-shadow)',
+                borderRadius: '0px',
                 padding: '8px',
                 display: 'flex',
                 flexDirection: 'column',
