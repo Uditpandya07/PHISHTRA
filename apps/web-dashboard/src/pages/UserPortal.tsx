@@ -4,6 +4,8 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { motion, AnimatePresence } from 'framer-motion';
+import BentoCard from '../components/BentoCard';
 
 interface ActiveLicense {
   license_key: string;
@@ -16,19 +18,6 @@ interface ActiveLicense {
   regeneration_limit: number;
 }
 
-const MOCK_USER_LICENSES: Record<string, ActiveLicense> = {
-  '3b2d1c9e-5f8a-4d7c-8e9b-0a1b2c3d4e5f': {
-    license_key: '3b2d1c9e-5f8a-4d7c-8e9b-0a1b2c3d4e5f',
-    product_tier: 'browser',
-    status: 'active',
-    device_name: 'Chrome Ext - Work PC',
-    expiry_date: '2026-07-15T10:30:00Z',
-    days_remaining: 37,
-    regeneration_count: 0,
-    regeneration_limit: 3
-  }
-};
-
 export default function UserPortal() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'profile' | 'licenses' | 'settings' | 'billing'>('profile');
@@ -37,12 +26,18 @@ export default function UserPortal() {
   const [phone, setPhone] = useState(localStorage.getItem('phone') || '');
   const [timezone, setTimezone] = useState(localStorage.getItem('timezone') || 'UTC (Coordinated Universal Time)');
   const [isSaving, setIsSaving] = useState(false);
+
+  const handlePhoneChange = (val: string) => {
+    const digitsOnly = val.replace(/\D/g, '');
+    if (digitsOnly.length <= 10) {
+      setPhone(digitsOnly);
+    }
+  };
   
   // License State
-  const [keyInput, setKeyInput] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [license, setLicense] = useState<ActiveLicense | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [licenses, setLicenses] = useState<ActiveLicense[]>([]);
+  const [copied, setCopied] = useState<string | null>(null);
+  
   // Settings State
   const [notifications, setNotifications] = useState(true);
   const [twoFactor, setTwoFactor] = useState(false);
@@ -50,36 +45,57 @@ export default function UserPortal() {
   const [newRuleDomain, setNewRuleDomain] = useState('');
   const [newRuleAction, setNewRuleAction] = useState<'allow' | 'block'>('allow');
 
-  useEffect(() => {
-    const email = localStorage.getItem('userEmail');
-    if (!localStorage.getItem('isLoggedIn')) {
-      navigate('/login');
-    }
-    if (email) setUserEmail(email);
-  }, [navigate]);
+  const getUsername = (email: string) => {
+    return email.split('@')[0];
+  };
 
-  useEffect(() => {
-    if (userEmail && userEmail !== 'user@example.com') {
-      loadCustomRules();
-    }
-  }, [userEmail]);
-
-  const loadCustomRules = async () => {
+  const loadProfileData = async (email: string) => {
     try {
-      const rules = await api.getUserRules(userEmail);
+      const profile = await api.getUserProfile(getUsername(email));
+      setUserEmail(profile.email);
+    } catch (e) {
+      console.warn('Failed to load profile', e);
+    }
+  };
+
+  const loadLicenses = async (email: string) => {
+    try {
+      const userLicenses = await api.getUserLicenses(getUsername(email));
+      setLicenses(userLicenses);
+    } catch (e) {
+      console.warn('Failed to load licenses', e);
+    }
+  };
+
+  const loadCustomRules = async (email: string) => {
+    try {
+      const rules = await api.getUserRules(getUsername(email));
       setCustomRules(rules || []);
     } catch (e) {
       console.warn('Failed to load rules', e);
     }
   };
 
+  useEffect(() => {
+    const email = localStorage.getItem('userEmail');
+    if (!localStorage.getItem('isLoggedIn')) {
+      navigate('/login');
+    }
+    if (email) {
+      setUserEmail(email);
+      loadProfileData(email);
+      loadLicenses(email);
+      loadCustomRules(email);
+    }
+  }, [navigate]);
+
   const handleAddRule = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newRuleDomain) return;
     try {
-      await api.addUserRule(userEmail, { domain: newRuleDomain, action: newRuleAction });
+      await api.addUserRule(getUsername(userEmail), { domain: newRuleDomain, action: newRuleAction });
       setNewRuleDomain('');
-      loadCustomRules();
+      loadCustomRules(userEmail);
     } catch (e) {
       console.error('Failed to add rule', e);
     }
@@ -87,14 +103,18 @@ export default function UserPortal() {
 
   const handleDeleteRule = async (ruleId: number) => {
     try {
-      await api.deleteUserRule(userEmail, ruleId);
-      loadCustomRules();
+      await api.deleteUserRule(getUsername(userEmail), ruleId);
+      loadCustomRules(userEmail);
     } catch (e) {
       console.error('Failed to delete rule', e);
     }
   };
 
   const handleSaveProfile = () => {
+    if (phone && phone.length !== 10) {
+      alert('Error: Phone number must be exactly 10 digits.');
+      return;
+    }
     setIsSaving(true);
     setTimeout(() => {
       localStorage.setItem('fullName', fullName);
@@ -113,315 +133,337 @@ export default function UserPortal() {
     navigate('/login');
   };
 
-  const handleVerifyLicense = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    const found = MOCK_USER_LICENSES[keyInput.trim()];
-    if (found) {
-      setLicense(found);
-    } else {
-      setError('Invalid or inactive license key. Please check and try again.');
-    }
-  };
-
-  const handleCopy = () => {
-    if (!license) return;
-    navigator.clipboard.writeText(license.license_key);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = (key: string) => {
+    navigator.clipboard.writeText(key);
+    copied ? setCopied(null) : setCopied(key);
+    setTimeout(() => setCopied(null), 2000);
   };
 
   const renderSidebar = () => (
-    <div style={{ width: '250px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <button 
-        onClick={() => setActiveTab('profile')}
-        style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', background: activeTab === 'profile' ? 'var(--bg-sidebar)' : 'transparent', border: 'none', borderRadius: '8px', color: activeTab === 'profile' ? 'var(--primary)' : 'var(--text-secondary)', cursor: 'pointer', textAlign: 'left', fontWeight: 600, transition: 'all 0.2s' }}>
-        <User size={18} /> My Profile
-      </button>
-      <button 
-        onClick={() => setActiveTab('licenses')}
-        style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', background: activeTab === 'licenses' ? 'var(--bg-sidebar)' : 'transparent', border: 'none', borderRadius: '8px', color: activeTab === 'licenses' ? 'var(--primary)' : 'var(--text-secondary)', cursor: 'pointer', textAlign: 'left', fontWeight: 600, transition: 'all 0.2s' }}>
-        <Key size={18} /> Product Licenses
-      </button>
-      <button 
-        onClick={() => setActiveTab('settings')}
-        style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', background: activeTab === 'settings' ? 'var(--bg-sidebar)' : 'transparent', border: 'none', borderRadius: '8px', color: activeTab === 'settings' ? 'var(--primary)' : 'var(--text-secondary)', cursor: 'pointer', textAlign: 'left', fontWeight: 600, transition: 'all 0.2s' }}>
-        <SettingsIcon size={18} /> Account Settings
-      </button>
-      <button 
-        onClick={() => setActiveTab('billing')}
-        style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', background: activeTab === 'billing' ? 'var(--bg-sidebar)' : 'transparent', border: 'none', borderRadius: '8px', color: activeTab === 'billing' ? 'var(--primary)' : 'var(--text-secondary)', cursor: 'pointer', textAlign: 'left', fontWeight: 600, transition: 'all 0.2s' }}>
-        <CreditCard size={18} /> Billing & Plans
-      </button>
-
+    <div style={{ width: '250px', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
+      {[
+        { id: 'profile', label: 'My Profile', icon: User },
+        { id: 'licenses', label: 'Product Licenses', icon: Key },
+        { id: 'settings', label: 'Account Settings', icon: SettingsIcon },
+        { id: 'billing', label: 'Billing & Plans', icon: CreditCard }
+      ].map(tab => {
+        const Icon = tab.icon;
+        const active = activeTab === tab.id;
+        return (
+          <button 
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id as any)}
+            style={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: 12, 
+              padding: '12px 16px', 
+              background: active ? 'rgba(0, 255, 255, 0.05)' : 'transparent', 
+              border: active ? '1px solid var(--primary)' : '1px solid transparent', 
+              borderRadius: '0px', 
+              color: active ? 'var(--primary)' : 'var(--text-secondary)', 
+              cursor: 'pointer', 
+              textAlign: 'left', 
+              fontWeight: 700, 
+              fontFamily: 'var(--font-heading)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.5px',
+              transition: 'all 0.15s' 
+            }}
+          >
+            <Icon size={16} /> {tab.label}
+          </button>
+        );
+      })}
       
       <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)', margin: '16px 0' }} />
       
       <button 
         onClick={handleLogout}
-        style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', background: 'transparent', border: 'none', borderRadius: '8px', color: 'var(--error)', cursor: 'pointer', textAlign: 'left', fontWeight: 600 }}>
-        <LogOut size={18} /> Sign Out
+        style={{ 
+          display: 'flex', 
+          alignItems: 'center', 
+          gap: 12, 
+          padding: '12px 16px', 
+          background: 'rgba(255, 0, 0, 0.05)', 
+          border: '1px solid var(--error)', 
+          borderRadius: '0px', 
+          color: 'var(--error)', 
+          cursor: 'pointer', 
+          textAlign: 'left', 
+          fontWeight: 700, 
+          fontFamily: 'var(--font-heading)',
+          textTransform: 'uppercase',
+          letterSpacing: '0.5px'
+        }}
+      >
+        <LogOut size={16} /> Sign Out
       </button>
     </div>
   );
 
   const renderProfile = () => (
-    <div className="card-glass" style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 24, flex: 1 }}>
-      <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 800 }}>Profile Overview</h2>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-        <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'var(--primary-glow)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)' }}>
-          <User size={40} />
+    <BentoCard title="Profile Overview" subtitle="USER.PROFILE.DETAILS" style={{ flex: 1 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+          <div style={{ width: 64, height: 64, border: '1px solid var(--primary)', display: 'flex', alignItems: 'center', justifyItems: 'center', color: 'var(--primary)', justifyContent: 'center', background: 'var(--primary-glow)' }}>
+            <User size={32} />
+          </div>
+          <div>
+            <h3 style={{ fontSize: '18px', margin: '0 0 4px 0', fontFamily: 'var(--font-heading)', color: 'var(--text-primary)' }}>{getUsername(userEmail).toUpperCase()}</h3>
+            <p style={{ color: 'var(--text-secondary)', margin: 0, fontFamily: 'var(--font-mono)', fontSize: '13px' }}>{userEmail}</p>
+            <span className="badge-glowing success" style={{ marginTop: 8 }}>STANDARD_ACCOUNT</span>
+          </div>
         </div>
-        <div>
-          <h3 style={{ fontSize: '20px', margin: '0 0 4px 0' }}>{userEmail.split('@')[0]}</h3>
-          <p style={{ color: 'var(--text-secondary)', margin: 0 }}>{userEmail}</p>
-          <span style={{ display: 'inline-block', marginTop: 8, padding: '4px 10px', background: 'rgba(56, 189, 248, 0.1)', color: 'var(--primary)', borderRadius: '20px', fontSize: '12px', fontWeight: 600 }}>Standard Member</span>
+        
+        <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)' }} />
+        
+        <div className="grid-container grid-cols-2" style={{ gap: 20 }}>
+          <div>
+            <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }}>Full Name</label>
+            <input type="text" className="input-minimalist" value={fullName} onChange={(e) => setFullName(e.target.value)} style={{ marginTop: 6 }} />
+          </div>
+          <div>
+            <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }}>Email Address</label>
+            <input type="email" className="input-minimalist" defaultValue={userEmail} disabled style={{ marginTop: 6, opacity: 0.5 }} />
+          </div>
+          <div>
+            <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }}>Phone Number</label>
+            <input type="text" className="input-minimalist" placeholder="10-digit number" value={phone} onChange={(e) => handlePhoneChange(e.target.value)} style={{ marginTop: 6 }} />
+            {phone && phone.length !== 10 && (
+              <span style={{ display: 'block', fontSize: '9px', color: 'var(--error)', marginTop: 4, fontFamily: 'var(--font-mono)' }}>
+                MUST BE EXACTLY 10 DIGITS
+              </span>
+            )}
+          </div>
+          <div>
+            <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }}>Timezone</label>
+            <select className="input-minimalist" value={timezone} onChange={(e) => setTimezone(e.target.value)} style={{ marginTop: 6 }}>
+              <option>UTC (Coordinated Universal Time)</option>
+              <option>PST (Pacific Standard Time)</option>
+              <option>EST (Eastern Standard Time)</option>
+            </select>
+          </div>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
+          <button className="btn-cyber" onClick={handleSaveProfile} disabled={isSaving}>
+            {isSaving ? 'SAVING...' : 'SAVE_PROFILE'}
+          </button>
         </div>
       </div>
-      <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)' }} />
-      <div className="grid-container grid-cols-2" style={{ gap: 20 }}>
-        <div>
-          <label style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Full Name</label>
-          <input type="text" className="input-minimalist" value={fullName} onChange={(e) => setFullName(e.target.value)} style={{ marginTop: 6 }} />
-        </div>
-        <div>
-          <label style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Email Address</label>
-          <input type="email" className="input-minimalist" defaultValue={userEmail} disabled style={{ marginTop: 6, opacity: 0.7 }} />
-        </div>
-        <div>
-          <label style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Phone Number</label>
-          <input type="text" className="input-minimalist" placeholder="+1 (555) 000-0000" value={phone} onChange={(e) => setPhone(e.target.value)} style={{ marginTop: 6 }} />
-        </div>
-        <div>
-          <label style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Timezone</label>
-          <select className="input-minimalist" value={timezone} onChange={(e) => setTimezone(e.target.value)} style={{ marginTop: 6 }}>
-            <option>UTC (Coordinated Universal Time)</option>
-            <option>PST (Pacific Standard Time)</option>
-            <option>EST (Eastern Standard Time)</option>
-          </select>
-        </div>
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-        <button className="btn-gradient" onClick={handleSaveProfile} disabled={isSaving}>
-          {isSaving ? 'Saving...' : 'Save Changes'}
-        </button>
-      </div>
-    </div>
+    </BentoCard>
   );
 
   const renderLicenses = () => (
-    <div className="card-glass" style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 24, flex: 1 }}>
-      <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 800 }}>License Management</h2>
-      
-      {!license ? (
-        <div style={{ background: 'var(--bg-sidebar)', padding: 24, borderRadius: 12 }}>
-          <h3 style={{ fontSize: '16px', marginBottom: 12 }}>Link an Existing License</h3>
-          <form onSubmit={handleVerifyLicense} style={{ display: 'flex', gap: 12 }}>
-            <div style={{ position: 'relative', flex: 1 }}>
-              <input 
-                type="text" 
-                placeholder="Enter license key (UUID)"
-                value={keyInput}
-                onChange={(e) => setKeyInput(e.target.value)}
-                className="input-minimalist"
-                style={{ paddingLeft: '40px' }}
-              />
-              <Key size={18} style={{ position: 'absolute', left: 14, top: 14, color: 'var(--text-muted)' }} />
-            </div>
-            <button type="submit" className="btn-gradient">Verify</button>
-          </form>
-          {error && <p style={{ color: 'var(--error)', fontSize: '13px', marginTop: 8 }}>{error}</p>}
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div style={{ background: 'var(--bg-sidebar)', padding: 24, borderRadius: 12, border: '1px solid var(--success)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--success)', fontWeight: 600 }}>
-                <ShieldCheck size={20} /> Active Protection
-              </div>
-              <button onClick={() => setLicense(null)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>Close View</button>
-            </div>
-            
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16 }}>
-              <code style={{ fontSize: '14px', background: 'var(--bg-base)', padding: '10px', borderRadius: '8px', flex: 1 }}>{license.license_key}</code>
-              <button onClick={handleCopy} className="btn-secondary" style={{ padding: '10px' }}>
-                {copied ? <Check size={16} color="var(--success)" /> : <Copy size={16} />}
-              </button>
-            </div>
-
-            <div className="grid-container grid-cols-3" style={{ gap: 16 }}>
-              <div style={{ background: 'var(--bg-base)', padding: 12, borderRadius: 8 }}>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: 4 }}>PRODUCT TIER</div>
-                <div style={{ fontWeight: 600, textTransform: 'capitalize' }}>{license.product_tier}</div>
-              </div>
-              <div style={{ background: 'var(--bg-base)', padding: 12, borderRadius: 8 }}>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: 4 }}>DAYS REMAINING</div>
-                <div style={{ fontWeight: 600 }}>{license.days_remaining} Days</div>
-              </div>
-              <div style={{ background: 'var(--bg-base)', padding: 12, borderRadius: 8 }}>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: 4 }}>DEVICE</div>
-                <div style={{ fontWeight: 600, fontSize: '13px' }}>{license.device_name || 'Unbound'}</div>
-              </div>
-            </div>
+    <BentoCard title="License Management" subtitle="USER.LICENSES.ACTIVE" style={{ flex: 1 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        {licenses.length === 0 ? (
+          <div style={{ background: 'var(--bg-sidebar)', padding: 24, border: '1px dashed var(--border-color)', textAlign: 'center' }}>
+            <h3 style={{ fontSize: '14px', marginBottom: 12, fontFamily: 'var(--font-mono)' }}>NO_LICENSES_DEPLOYED</h3>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>You do not have any active licenses. Secure a license block from the terminal requisition center.</p>
+            <button onClick={() => loadLicenses(userEmail)} className="btn-cyber" style={{ marginTop: 12 }}>RELOAD_STATE</button>
           </div>
-        </div>
-      )}
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {licenses.map(lic => (
+              <div key={lic.license_key} style={{ background: 'var(--bg-sidebar)', padding: 20, border: '1px solid var(--success)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--success)', fontWeight: 800, fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
+                    <ShieldCheck size={16} /> ACTIVE_PROTECTION
+                  </div>
+                  <span className={`badge-glowing ${lic.status === 'active' ? 'success' : 'error'}`} style={{ fontSize: '9px', padding: '2px 6px' }}>{lic.status.toUpperCase()}</span>
+                </div>
+                
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                  <code style={{ fontSize: '12px', background: 'var(--bg-base)', padding: '10px', border: '1px solid var(--border-color)', flex: 1, color: 'var(--primary)' }}>{lic.license_key}</code>
+                  <button onClick={() => handleCopy(lic.license_key)} className="btn-cyber" style={{ padding: '10px' }}>
+                    {copied === lic.license_key ? <Check size={14} /> : <Copy size={14} />}
+                  </button>
+                </div>
 
-      <div style={{ marginTop: 'auto', background: 'rgba(56, 189, 248, 0.05)', padding: 20, borderRadius: 12, display: 'flex', alignItems: 'center', gap: 16 }}>
-        <Shield size={32} color="var(--primary)" />
-        <div>
-          <h4 style={{ margin: '0 0 4px', fontSize: '15px' }}>Need more licenses?</h4>
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>Upgrade your account to manage multiple device bindings and enterprise keys.</p>
+                <div className="grid-container grid-cols-3" style={{ gap: 12 }}>
+                  <div style={{ background: 'var(--bg-base)', padding: 10, border: '1px solid var(--border-color)' }}>
+                    <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginBottom: 4, fontFamily: 'var(--font-mono)' }}>PRODUCT TIER</div>
+                    <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '12px', fontFamily: 'var(--font-mono)' }}>{lic.product_tier}</div>
+                  </div>
+                  <div style={{ background: 'var(--bg-base)', padding: 10, border: '1px solid var(--border-color)' }}>
+                    <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginBottom: 4, fontFamily: 'var(--font-mono)' }}>DAYS REMAINING</div>
+                    <div style={{ fontWeight: 700, fontSize: '12px', fontFamily: 'var(--font-mono)' }}>{lic.days_remaining} D</div>
+                  </div>
+                  <div style={{ background: 'var(--bg-base)', padding: 10, border: '1px solid var(--border-color)' }}>
+                    <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginBottom: 4, fontFamily: 'var(--font-mono)' }}>DEVICE</div>
+                    <div style={{ fontWeight: 700, fontSize: '12px', fontFamily: 'var(--font-mono)' }}>{lic.device_name ? lic.device_name.toUpperCase() : 'UNBOUND'}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div style={{ background: 'rgba(0, 255, 255, 0.02)', border: '1px solid var(--primary)', padding: 20, display: 'flex', alignItems: 'center', gap: 16 }}>
+          <Shield size={24} color="var(--primary)" />
+          <div style={{ flex: 1 }}>
+            <h4 style={{ margin: '0 0 4px', fontSize: '13px', fontFamily: 'var(--font-heading)' }}>NEED MORE PROTECTION NODES?</h4>
+            <p style={{ margin: 0, fontSize: '11px', color: 'var(--text-secondary)' }}>Upgrade your account to support enterprise multi-agent deployments.</p>
+          </div>
+          <button className="btn-cyber" style={{ fontSize: '11px', padding: '6px 12px' }} onClick={() => setActiveTab('billing')}>VIEW PLANS</button>
         </div>
-        <button className="btn-secondary" style={{ marginLeft: 'auto' }}>View Pricing</button>
       </div>
-    </div>
+    </BentoCard>
   );
 
   const renderSettings = () => (
-    <div className="card-glass" style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 24, flex: 1 }}>
-      <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 800 }}>Account Settings</h2>
-      
+    <BentoCard title="Account Settings" subtitle="USER.ACCOUNT.CONFIG" style={{ flex: 1 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         {/* Security Section */}
         <div>
-          <h3 style={{ fontSize: '16px', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-            <Lock size={18} /> Security
+          <h3 style={{ fontSize: '14px', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+            <Lock size={16} /> SECURITY_PROTOCOL
           </h3>
-          <div style={{ background: 'var(--bg-sidebar)', padding: 20, borderRadius: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ background: 'var(--bg-sidebar)', padding: 20, border: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <h4 style={{ margin: '0 0 4px' }}>Two-Factor Authentication (2FA)</h4>
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>Add an extra layer of security to your account using an authenticator app.</p>
+              <h4 style={{ margin: '0 0 4px', fontSize: '13px', fontFamily: 'var(--font-heading)' }}>TWO-FACTOR AUTHENTICATION (2FA)</h4>
+              <p style={{ margin: 0, fontSize: '11px', color: 'var(--text-secondary)' }}>Secure console logins utilizing app-scoped dynamic authenticator tokens.</p>
             </div>
             <button 
               onClick={() => setTwoFactor(!twoFactor)}
-              style={{ background: twoFactor ? 'var(--success)' : 'var(--bg-base)', border: '1px solid var(--border-color)', color: twoFactor ? '#000' : 'var(--text-primary)', padding: '8px 16px', borderRadius: 20, fontWeight: 600, cursor: 'pointer' }}
+              className="btn-cyber"
+              style={{ padding: '6px 16px', fontSize: '11px' }}
             >
-              {twoFactor ? 'Enabled' : 'Enable 2FA'}
+              {twoFactor ? 'ENABLED' : 'ENABLE 2FA'}
             </button>
           </div>
           
-          <div style={{ background: 'var(--bg-sidebar)', padding: 20, borderRadius: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
+          <div style={{ background: 'var(--bg-sidebar)', padding: 20, border: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
             <div>
-              <h4 style={{ margin: '0 0 4px' }}>Password</h4>
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>Last changed 3 months ago.</p>
+              <h4 style={{ margin: '0 0 4px', fontSize: '13px', fontFamily: 'var(--font-heading)' }}>CRYPTOGRAPHIC PASSWORD</h4>
+              <p style={{ margin: 0, fontSize: '11px', color: 'var(--text-secondary)' }}>Rotate security passcodes linked with your local signature.</p>
             </div>
-            <button className="btn-secondary">Update Password</button>
+            <button className="btn-secondary" style={{ fontSize: '11px' }}>UPDATE PASSWORD</button>
           </div>
         </div>
 
         {/* Notifications Section */}
         <div>
-          <h3 style={{ fontSize: '16px', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-            <Bell size={18} /> Notifications
+          <h3 style={{ fontSize: '14px', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+            <Bell size={16} /> ALERT_TELEMETRY
           </h3>
-          <div style={{ background: 'var(--bg-sidebar)', padding: 20, borderRadius: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ background: 'var(--bg-sidebar)', padding: 20, border: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <h4 style={{ margin: '0 0 4px' }}>Email Alerts</h4>
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>Receive notifications about suspicious device logins and license expirations.</p>
+              <h4 style={{ margin: '0 0 4px', fontSize: '13px', fontFamily: 'var(--font-heading)' }}>EMAIL THREAT DISPATCH</h4>
+              <p style={{ margin: 0, fontSize: '11px', color: 'var(--text-secondary)' }}>Receive critical threat intercepts and license expiration warnings.</p>
             </div>
             <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
-              <input type="checkbox" checked={notifications} onChange={() => setNotifications(!notifications)} style={{ width: 18, height: 18, cursor: 'pointer' }} />
+              <input type="checkbox" checked={notifications} onChange={() => setNotifications(!notifications)} style={{ width: 16, height: 16, cursor: 'pointer' }} />
             </label>
           </div>
         </div>
 
         {/* Custom Rules Section */}
         <div>
-          <h3 style={{ fontSize: '16px', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-            <Globe size={18} /> Custom Domain Rules
+          <h3 style={{ fontSize: '14px', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+            <Globe size={16} /> LOCAL DNS POLICY RULES
           </h3>
-          <div style={{ background: 'var(--bg-sidebar)', padding: 20, borderRadius: 12 }}>
-            <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: 'var(--text-secondary)' }}>Define your own whitelist (trusted domains) and blacklist (blocked domains). These rules will instantly sync to your extension.</p>
+          <div style={{ background: 'var(--bg-sidebar)', padding: 20, border: '1px solid var(--border-color)' }}>
+            <p style={{ margin: '0 0 16px 0', fontSize: '11px', color: 'var(--text-secondary)' }}>Define dynamic custom whitelist or blacklist domains. Rules are instantly compiled and pushed to active endpoint agents.</p>
             
             <form onSubmit={handleAddRule} style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
               <select 
                 value={newRuleAction} 
                 onChange={e => setNewRuleAction(e.target.value as 'allow' | 'block')}
                 className="input-minimalist"
-                style={{ width: 120 }}
+                style={{ width: 120, fontSize: '12px' }}
               >
-                <option value="allow">Allow List</option>
-                <option value="block">Block List</option>
+                <option value="allow">ALLOW_RULE</option>
+                <option value="block">BLOCK_RULE</option>
               </select>
               <input 
                 type="text" 
-                placeholder="e.g., mybank.com" 
+                placeholder="e.g., bank-auth-portal.com" 
                 value={newRuleDomain}
                 onChange={e => setNewRuleDomain(e.target.value)}
                 className="input-minimalist"
-                style={{ flex: 1 }}
+                style={{ flex: 1, fontSize: '12px' }}
                 required
               />
-              <button type="submit" className="btn-gradient">Add Rule</button>
+              <button type="submit" className="btn-cyber" style={{ fontSize: '11px' }}>ADD_RULE</button>
             </form>
 
             {customRules.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {customRules.map(rule => (
-                  <div key={rule.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-base)', padding: '10px 16px', borderRadius: 8 }}>
+                  <div key={rule.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-base)', padding: '8px 12px', border: '1px solid var(--border-color)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <span className={`badge-glowing ${rule.action === 'allow' ? 'success' : 'error'}`} style={{ padding: '2px 8px', fontSize: '10px' }}>
+                      <span className={`badge-glowing ${rule.action === 'allow' ? 'success' : 'error'}`} style={{ padding: '2px 6px', fontSize: '9px' }}>
                         {rule.action.toUpperCase()}
                       </span>
-                      <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)' }}>{rule.domain}</span>
+                      <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>{rule.domain}</span>
                     </div>
-                    <button onClick={() => handleDeleteRule(rule.id)} style={{ background: 'none', border: 'none', color: 'var(--error)', cursor: 'pointer', fontSize: '13px' }}>Remove</button>
+                    <button onClick={() => handleDeleteRule(rule.id)} style={{ background: 'none', border: 'none', color: 'var(--error)', cursor: 'pointer', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>REMOVE</button>
                   </div>
                 ))}
               </div>
             ) : (
-              <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: '13px', background: 'var(--bg-base)', borderRadius: 8 }}>
-                No custom domain rules defined yet.
+              <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: '11px', background: 'var(--bg-base)', border: '1px dashed var(--border-color)', fontFamily: 'var(--font-mono)' }}>
+                NO_CUSTOM_DNS_POLICIES_SET
               </div>
             )}
           </div>
         </div>
       </div>
-    </div>
+    </BentoCard>
   );
 
   const renderBilling = () => (
-    <div className="card-glass" style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 24, flex: 1 }}>
-      <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 800 }}>Billing & Plans</h2>
-      
-      <div style={{ background: 'var(--primary-glow)', border: '1px solid var(--primary)', padding: 24, borderRadius: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <BentoCard title="Billing & Plans" subtitle="USER.BILLING.STATUS" style={{ flex: 1 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <div style={{ background: 'rgba(0, 255, 255, 0.02)', border: '1px solid var(--primary)', padding: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <span style={{ color: 'var(--primary)', fontWeight: 700, fontSize: '11px', fontFamily: 'var(--font-mono)' }}>CURRENT ACTIVE PLAN</span>
+            <h3 style={{ fontSize: '20px', margin: '4px 0 8px', fontFamily: 'var(--font-heading)' }}>FREE COHORT</h3>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>EVALUATING PHISHTRA WITH 1 ACTIVE DEV TRIAL NODE.</p>
+          </div>
+          <button className="btn-cyber" style={{ fontSize: '11px' }}>UPGRADE PLAN</button>
+        </div>
+
         <div>
-          <span style={{ color: 'var(--primary)', fontWeight: 700, fontSize: '14px', textTransform: 'uppercase', letterSpacing: 1 }}>Current Plan</span>
-          <h3 style={{ fontSize: '24px', margin: '4px 0 8px' }}>Free Tier</h3>
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14px' }}>You are currently evaluating Phishtra with 1 trial license.</p>
+          <h3 style={{ fontSize: '14px', marginBottom: 12, fontFamily: 'var(--font-heading)' }}>PAYMENT CHANNELS</h3>
+          <div style={{ background: 'var(--bg-sidebar)', padding: 24, border: '1px dashed var(--border-color)', textAlign: 'center' }}>
+            <CreditCard size={28} color="var(--text-muted)" style={{ marginBottom: 12 }} />
+            <p style={{ color: 'var(--text-secondary)', fontSize: '11px', margin: '0 0 16px 0', fontFamily: 'var(--font-mono)' }}>NO BILLING CARDS ASSOCIATED.</p>
+            <button className="btn-secondary" style={{ fontSize: '11px' }}>LINK CREDIT CARD</button>
+          </div>
         </div>
-        <button className="btn-gradient">Upgrade Plan</button>
-      </div>
 
-      <div>
-        <h3 style={{ fontSize: '16px', marginBottom: 16 }}>Payment Methods</h3>
-        <div style={{ background: 'var(--bg-sidebar)', padding: 24, borderRadius: 12, textAlign: 'center' }}>
-          <CreditCard size={32} color="var(--text-muted)" style={{ marginBottom: 12 }} />
-          <p style={{ color: 'var(--text-secondary)', fontSize: '14px', margin: '0 0 16px 0' }}>No payment methods linked to this account.</p>
-          <button className="btn-secondary">Add Payment Method</button>
+        <div>
+          <h3 style={{ fontSize: '14px', marginBottom: 12, fontFamily: 'var(--font-heading)' }}>TRANSACTION HISTORY</h3>
+          <div style={{ background: 'var(--bg-sidebar)', border: '1px solid var(--border-color)', padding: '24px', display: 'flex', justifyContent: 'center', alignItems: 'center', height: 100 }}>
+            <p style={{ color: 'var(--text-muted)', fontSize: '11px', margin: 0, fontFamily: 'var(--font-mono)' }}>NO RECORDS FOUND.</p>
+          </div>
         </div>
       </div>
-
-      <div>
-        <h3 style={{ fontSize: '16px', marginBottom: 16 }}>Billing History</h3>
-        <div style={{ background: 'var(--bg-sidebar)', padding: '24px', borderRadius: 12, display: 'flex', justifyContent: 'center', alignItems: 'center', height: 100 }}>
-          <p style={{ color: 'var(--text-muted)', fontSize: '14px', margin: 0 }}>No past invoices found.</p>
-        </div>
-      </div>
-    </div>
+    </BentoCard>
   );
-
-
 
   return (
     <div style={{ display: 'flex', gap: 32, padding: '40px 32px', maxWidth: '1200px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="user-account-manager">
       {renderSidebar()}
       
-      {activeTab === 'profile' && renderProfile()}
-      {activeTab === 'licenses' && renderLicenses()}
-      {activeTab === 'settings' && renderSettings()}
-      {activeTab === 'billing' && renderBilling()}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.15 }}
+          style={{ flex: 1, display: 'flex' }}
+        >
+          {activeTab === 'profile' && renderProfile()}
+          {activeTab === 'licenses' && renderLicenses()}
+          {activeTab === 'settings' && renderSettings()}
+          {activeTab === 'billing' && renderBilling()}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }
