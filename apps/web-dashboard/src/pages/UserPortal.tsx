@@ -6,6 +6,8 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { motion, AnimatePresence } from 'framer-motion';
 import BentoCard from '../components/BentoCard';
+import StaggerContainer from '../components/animations/StaggerContainer';
+import FadeIn from '../components/animations/FadeIn';
 
 interface ActiveLicense {
   license_key: string;
@@ -446,10 +448,13 @@ export default function UserPortal() {
   );
 
   return (
-    <div style={{ display: 'flex', gap: 32, padding: '40px 32px', maxWidth: '1200px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="user-account-manager">
-      {renderSidebar()}
+    <StaggerContainer style={{ display: 'flex', gap: 32, padding: '40px 32px', maxWidth: '1200px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="user-account-manager">
+      <FadeIn style={{ width: '250px', flexShrink: 0 }}>
+        {renderSidebar()}
+      </FadeIn>
       
-      <AnimatePresence mode="wait">
+      <FadeIn style={{ flex: 1, display: 'flex' }}>
+        <AnimatePresence mode="wait">
         <motion.div
           key={activeTab}
           initial={{ opacity: 0, y: 10 }}
@@ -464,6 +469,7 @@ export default function UserPortal() {
           {activeTab === 'billing' && renderBilling()}
         </motion.div>
       </AnimatePresence>
-    </div>
+      </FadeIn>
+    </StaggerContainer>
   );
 }
