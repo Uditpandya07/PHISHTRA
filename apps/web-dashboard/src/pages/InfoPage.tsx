@@ -5,6 +5,8 @@ import {
 } from 'lucide-react';
 import BentoCard from '../components/BentoCard';
 import { motion } from 'framer-motion';
+import StaggerContainer from '../components/animations/StaggerContainer';
+import FadeIn from '../components/animations/FadeIn';
 
 export default function InfoPage() {
   const location = useLocation();
@@ -315,9 +317,12 @@ export default function InfoPage() {
   );
 
   return (
-    <div style={{ display: 'flex', gap: 32, padding: '40px 32px', maxWidth: '1200px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="info-page-container">
-      {renderSidebar()}
+    <StaggerContainer style={{ display: 'flex', gap: 32, padding: '40px 32px', maxWidth: '1200px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="info-page-container">
+      <FadeIn style={{ width: '250px', flexShrink: 0 }}>
+        {renderSidebar()}
+      </FadeIn>
       
+      <FadeIn style={{ flex: 1, display: 'flex' }}>
       <motion.div
         key={location.pathname}
         initial={{ opacity: 0, y: 10 }}
@@ -344,6 +349,7 @@ export default function InfoPage() {
           </div>
         </BentoCard>
       </motion.div>
-    </div>
+      </FadeIn>
+    </StaggerContainer>
   );
 }
