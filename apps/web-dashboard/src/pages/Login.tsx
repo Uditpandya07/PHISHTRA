@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Shield, UserPlus, ArrowRight } from 'lucide-react';
 import { api } from '../api';
 import { motion } from 'framer-motion';
+import StaggerContainer from '../components/animations/StaggerContainer';
+import FadeIn from '../components/animations/FadeIn';
 
 export default function Login() {
   const [isRegistering, setIsRegistering] = useState(false);
@@ -98,8 +100,9 @@ export default function Login() {
         {/* Glowing badge decor */}
         <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '2px', background: 'linear-gradient(90deg, transparent, var(--primary), transparent)' }} />
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, zIndex: 1 }}>
-          <div style={{ border: '1px solid var(--primary)', padding: '12px', color: 'var(--primary)', display: 'flex', background: 'var(--primary-glow)' }} className="pulse-glow">
+        <StaggerContainer style={{ display: 'flex', flexDirection: 'column', gap: 24, zIndex: 1 }}>
+          <FadeIn style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+            <div style={{ border: '1px solid var(--primary)', padding: '12px', color: 'var(--primary)', display: 'flex', background: 'var(--primary-glow)' }} className="pulse-glow">
             {isRegistering ? <UserPlus size={28} /> : <Shield size={28} />}
           </div>
           <div style={{ textAlign: 'center' }}>
@@ -110,7 +113,7 @@ export default function Login() {
               {isRegistering ? 'REGISTER CORE IDENTITY PARAMETERS' : 'AWAITING KEY DECRYPT SIGNATURE'}
             </p>
           </div>
-        </div>
+          </FadeIn>
 
         {error && (
           <motion.div 
@@ -122,7 +125,8 @@ export default function Login() {
           </motion.div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16, zIndex: 1 }}>
+        <FadeIn>
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {isRegistering && (
             <div style={{ position: 'relative' }}>
               <input 
@@ -170,9 +174,10 @@ export default function Login() {
             {isLoading ? (isRegistering ? 'CREATING...' : 'AUTHENTICATING...') : (isRegistering ? 'CREATE_ACCOUNT' : 'SIGN_IN')}
             {!isLoading && <ArrowRight size={14} style={{ marginLeft: 8 }} />}
           </button>
-        </form>
+          </form>
+        </FadeIn>
 
-        <div style={{ textAlign: 'center', zIndex: 1, marginTop: '8px' }}>
+        <FadeIn style={{ textAlign: 'center', marginTop: '8px' }}>
           <p style={{ color: 'var(--text-secondary)', fontSize: '12px', margin: 0, fontFamily: 'var(--font-mono)' }}>
             {isRegistering ? 'EXISTING IDENTITY?' : "NO IDENTITY PROTOCOL?"}
             <button 
@@ -183,7 +188,8 @@ export default function Login() {
               {isRegistering ? 'SIGN_IN' : 'REGISTER'}
             </button>
           </p>
-        </div>
+        </FadeIn>
+        </StaggerContainer>
       </motion.div>
     </div>
   );
