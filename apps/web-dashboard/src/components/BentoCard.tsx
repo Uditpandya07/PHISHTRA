@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { motion } from 'framer-motion';
+import { usePointerGlow } from '../hooks/usePointerGlow';
 
 interface BentoCardProps {
   title?: string;
@@ -9,6 +11,15 @@ interface BentoCardProps {
   style?: React.CSSProperties;
   children: React.ReactNode;
 }
+
+const cardVariants = {
+  hidden: { opacity: 0, y: 15 },
+  visible: { 
+    opacity: 1, 
+    y: 0,
+    transition: { type: "spring", stiffness: 400, damping: 30 }
+  }
+};
 
 export default function BentoCard({
   title,
@@ -30,16 +41,20 @@ export default function BentoCard({
     }
   };
 
+  const cardRef = useRef<HTMLDivElement>(null);
+  usePointerGlow(cardRef);
+
   return (
-    <div 
-      className={`card-tactical glitch-hover ${className}`} 
+    <motion.div 
+      ref={cardRef as any}
+      variants={cardVariants}
+      className={`liquid-glass spotlight-card ${className}`} 
       style={{
         display: 'flex',
         flexDirection: 'column',
         gap: 16,
-        background: 'var(--bg-surface)',
-        backdropFilter: 'blur(10px)',
-        border: '1px solid var(--border-color)',
+        padding: '24px',
+        borderRadius: '16px',
         ...style
       }}
     >
@@ -97,6 +112,6 @@ export default function BentoCard({
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
         {children}
       </div>
-    </div>
+    </motion.div>
   );
 }
