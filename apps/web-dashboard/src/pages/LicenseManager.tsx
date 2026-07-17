@@ -5,7 +5,9 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { motion, AnimatePresence } from 'framer-motion';
-import BentoCard from '../components/BentoCard';
+import StaggerContainer from '../components/animations/StaggerContainer';
+import FadeIn from '../components/animations/FadeIn';
+import ScrambleText from '../components/animations/ScrambleText';
 
 interface MockLicense {
   license_key: string;
@@ -30,13 +32,11 @@ export default function LicenseManager() {
   const [tierFilter, setTierFilter] = useState<'all' | 'browser' | 'android' | 'desktop'>('all');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   
-  // Sort state
   const [sortField, setSortField] = useState<keyof MockLicense>('created_at');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
 
-  // Wizard modal state
   const [wizardOpen, setWizardOpen] = useState(false);
-  const [wizardStep, setWizardStep] = useState<1 | 2>(1); // 1: Parameters, 2: Execution/Result
+  const [wizardStep, setWizardStep] = useState<1 | 2>(1);
   const [wizardTier, setWizardTier] = useState<'browser' | 'android' | 'desktop'>('browser');
   const [wizardNotes, setWizardNotes] = useState('');
   const [wizardDuration, setWizardDuration] = useState('30');
@@ -72,15 +72,6 @@ export default function LicenseManager() {
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const handleSort = (field: keyof MockLicense) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection('desc');
-    }
-  };
-
   const handleRevoke = async (key: string) => {
     if (confirm('Are you sure you want to revoke this license? The user will instantly lose access.')) {
       try {
@@ -88,7 +79,6 @@ export default function LicenseManager() {
         await api.createAuditLog({ action: "REVOKE_LICENSE", details: `Revoked license: ${key}` }).catch(() => {});
         loadLicenses();
       } catch (err) {
-        console.warn('Backend revoke failed, updating client-side state.', err);
         setLicenses(licenses.map(lic => 
           lic.license_key === key ? { ...lic, status: 'revoked' as const } : lic
         ));
@@ -103,7 +93,6 @@ export default function LicenseManager() {
         await api.createAuditLog({ action: "UNBIND_DEVICE", details: `Unbound device from license: ${key}` }).catch(() => {});
         loadLicenses();
       } catch (err) {
-        console.warn('Backend unbind failed, updating client-side state.', err);
         setLicenses(licenses.map(lic => 
           lic.license_key === key ? { 
             ...lic, 
@@ -128,19 +117,19 @@ export default function LicenseManager() {
       setWizardStep(2);
       loadLicenses();
     } catch (err) {
-      console.error('Backend generate failed.', err);
       alert('Failed to generate license via API.');
     }
   };
 
   const closeWizard = () => {
     setWizardOpen(false);
-    setWizardStep(1);
-    setGeneratedKeyPreview(null);
-    setWizardNotes('');
+    setTimeout(() => {
+      setWizardStep(1);
+      setGeneratedKeyPreview(null);
+      setWizardNotes('');
+    }, 500);
   };
 
-  // Filter & Sort computation
   const filteredLicenses = useMemo(() => {
     return licenses.filter(lic => {
       const matchesSearch = 
@@ -155,10 +144,8 @@ export default function LicenseManager() {
     }).sort((a, b) => {
       const valA = a[sortField];
       const valB = b[sortField];
-
       if (valA === null || valA === undefined) return 1;
       if (valB === null || valB === undefined) return -1;
-
       if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
       if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
       return 0;
@@ -166,382 +153,345 @@ export default function LicenseManager() {
   }, [licenses, search, statusFilter, tierFilter, sortField, sortDirection]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }} id="license-manager-view">
-      {/* Top Controls Grid */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, flex: 1, maxWidth: '800px' }}>
-          <div style={{ position: 'relative', minWidth: '260px', flex: 1 }}>
+    <StaggerContainer style={{ display: 'flex', flexDirection: 'column', gap: 40, position: 'relative' }} id="license-manager-view">
+      
+      {/* Editorial Header */}
+      <FadeIn>
+        <h1 style={{ 
+          fontSize: '80px', 
+          fontWeight: 900, 
+          fontFamily: 'var(--font-heading)', 
+          lineHeight: 0.9, 
+          letterSpacing: '-0.03em',
+          margin: 0,
+          color: 'var(--text-primary)',
+          textTransform: 'uppercase'
+        }}>
+          Identity<br/><span style={{ color: 'var(--primary)' }}>Matrix</span>
+        </h1>
+        <p style={{ marginTop: '16px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '2px', fontSize: '13px' }}>
+          Node Access Protocol & Provisioning
+        </p>
+      </FadeIn>
+
+      {/* Top Controls (Floating Glass) */}
+      <FadeIn style={{ 
+        display: 'flex', flexWrap: 'wrap', gap: 16, justifyContent: 'space-between', alignItems: 'center',
+        background: 'rgba(255,255,255,0.02)', padding: '16px 24px', borderRadius: '24px',
+        backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.05)'
+      }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, flex: 1, maxWidth: '800px' }}>
+          <div style={{ position: 'relative', minWidth: '300px' }}>
             <input 
               type="text" 
-              placeholder="Search by license key, device or notes..." 
+              placeholder="Query by key, device hash, or notes..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="input-minimalist"
-              style={{ paddingLeft: '40px' }}
-              id="search-license-input"
+              style={{
+                width: '100%',
+                background: 'rgba(0,0,0,0.4)',
+                border: '1px solid rgba(255,255,255,0.1)',
+                color: 'var(--text-primary)',
+                padding: '12px 16px 12px 48px',
+                borderRadius: '12px',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '13px'
+              }}
             />
-            <Search size={16} style={{ position: 'absolute', left: 14, top: 14, color: 'var(--text-muted)' }} />
+            <Search size={18} style={{ position: 'absolute', left: 16, top: 12, color: 'var(--text-muted)' }} />
           </div>
 
           <select 
             value={statusFilter} 
             onChange={(e: any) => setStatusFilter(e.target.value)}
-            className="input-minimalist"
-            style={{ width: '150px' }}
-            id="filter-status-select"
+            style={{
+              background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.1)',
+              color: 'var(--text-primary)', padding: '12px 16px', borderRadius: '12px',
+              fontFamily: 'var(--font-mono)', fontSize: '13px', textTransform: 'uppercase'
+            }}
           >
-            <option value="all">All Statuses</option>
-            <option value="active">Active</option>
+            <option value="all">Any Status</option>
+            <option value="active">Active Nodes</option>
             <option value="expired">Expired</option>
             <option value="revoked">Revoked</option>
           </select>
-
-          <select 
-            value={tierFilter} 
-            onChange={(e: any) => setTierFilter(e.target.value)}
-            className="input-minimalist"
-            style={{ width: '150px' }}
-            id="filter-tier-select"
-          >
-            <option value="all">All Tiers</option>
-            <option value="browser">Browser Extension</option>
-            <option value="android">Android App</option>
-            <option value="desktop">Desktop Client</option>
-          </select>
         </div>
 
-        <button className="btn-cyber" onClick={() => setWizardOpen(true)} id="generate-wizard-btn">
-          <Plus size={16} /> Generate Key
+        <button 
+          onClick={() => setWizardOpen(true)} 
+          style={{
+            background: 'var(--primary)', color: '#000', border: 'none', padding: '12px 24px',
+            borderRadius: '12px', display: 'flex', alignItems: 'center', gap: 8,
+            fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '13px', cursor: 'pointer',
+            textTransform: 'uppercase', letterSpacing: '1px'
+          }}
+        >
+          <Plus size={16} /> Init Sequence
         </button>
-      </div>
+      </FadeIn>
 
-      {/* Main Table Grid */}
-      <BentoCard title="License Ledger" subtitle="SYS.METRIC.LICENSE_RECORDS" style={{ padding: 0 }}>
-        <div style={{ overflowX: 'auto', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.3)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '1000px', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-color)', background: 'rgba(0, 255, 255, 0.05)', color: 'var(--primary)' }}>
-                <th style={{ padding: '14px 18px', cursor: 'pointer' }} onClick={() => handleSort('license_key')}>
-                  License Key <ArrowUpDown size={12} style={{ marginLeft: 6, display: 'inline' }} />
-                </th>
-                <th style={{ padding: '14px 18px', cursor: 'pointer' }} onClick={() => handleSort('product_tier')}>
-                  Tier <ArrowUpDown size={12} style={{ marginLeft: 6, display: 'inline' }} />
-                </th>
-                <th style={{ padding: '14px 18px', cursor: 'pointer' }} onClick={() => handleSort('status')}>
-                  Status <ArrowUpDown size={12} style={{ marginLeft: 6, display: 'inline' }} />
-                </th>
-                <th style={{ padding: '14px 18px', cursor: 'pointer' }} onClick={() => handleSort('device_name')}>
-                  Device Binding <ArrowUpDown size={12} style={{ marginLeft: 6, display: 'inline' }} />
-                </th>
-                <th style={{ padding: '14px 18px', cursor: 'pointer' }} onClick={() => handleSort('expiry_date')}>
-                  Expires <ArrowUpDown size={12} style={{ marginLeft: 6, display: 'inline' }} />
-                </th>
-                <th style={{ padding: '14px 18px', cursor: 'pointer' }} onClick={() => handleSort('regeneration_count')}>
-                  Regen <ArrowUpDown size={12} style={{ marginLeft: 6, display: 'inline' }} />
-                </th>
-                <th style={{ padding: '14px 18px', textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredLicenses.length === 0 ? (
-                <tr>
-                  <td colSpan={7} style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                    No licenses matches selected criteria.
-                  </td>
-                </tr>
-              ) : (
-                filteredLicenses.map((lic) => (
-                  <tr key={lic.license_key} style={{ borderBottom: '1px solid var(--border-color)', transition: 'background 0.2s' }} className="table-row-hover">
-                    <td style={{ padding: '14px 18px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <Key size={12} style={{ color: 'var(--primary)' }} />
-                        <span title={lic.license_key}>{lic.license_key.substring(0, 18)}...</span>
-                        <button 
-                          onClick={() => handleCopyKey(lic.license_key)} 
-                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'inline-flex' }}
-                          title="Copy Key"
-                          id={`copy-btn-${lic.license_key.substring(0, 8)}`}
-                        >
-                          {copiedKey === lic.license_key ? <Check size={12} style={{ color: 'var(--success)' }} /> : <Copy size={12} />}
-                        </button>
-                      </div>
-                    </td>
-                    <td style={{ padding: '14px 18px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, textTransform: 'capitalize' }}>
-                        {lic.product_tier === 'browser' && <Globe size={13} style={{ color: 'var(--primary)' }} />}
-                        {lic.product_tier === 'android' && <Smartphone size={13} style={{ color: 'var(--success)' }} />}
-                        {lic.product_tier === 'desktop' && <Monitor size={13} style={{ color: 'var(--secondary)' }} />}
-                        {lic.product_tier}
-                      </div>
-                    </td>
-                    <td style={{ padding: '14px 18px' }}>
-                      <span className={`badge-glowing ${lic.status === 'active' ? 'success' : lic.status === 'expired' ? 'warning' : 'error'}`} style={{ fontSize: '9px', padding: '2px 6px' }}>
-                        {lic.status}
+      {/* The Node Access Matrix List */}
+      <FadeIn>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {filteredLicenses.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '80px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+              NO ACTIVE RECORDS FOUND
+            </div>
+          ) : (
+            filteredLicenses.map((lic) => (
+              <div 
+                key={lic.license_key} 
+                style={{ 
+                  background: 'rgba(10,10,12,0.6)', 
+                  border: '1px solid rgba(255,255,255,0.05)', 
+                  borderRadius: '16px',
+                  padding: '24px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '32px',
+                  position: 'relative',
+                  overflow: 'hidden'
+                }}
+              >
+                {/* Node Status Indicator */}
+                <div style={{ 
+                  position: 'absolute', left: 0, top: 0, bottom: 0, width: '4px',
+                  background: lic.status === 'active' ? 'var(--success)' : lic.status === 'expired' ? 'var(--warning)' : 'var(--error)' 
+                }} />
+
+                {/* Key Section */}
+                <div style={{ flex: 2, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <Key size={16} style={{ color: 'var(--primary)' }} />
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {lic.license_key}
+                    </span>
+                    <button 
+                      onClick={() => handleCopyKey(lic.license_key)} 
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 4 }}
+                    >
+                      {copiedKey === lic.license_key ? <Check size={14} style={{ color: 'var(--success)' }} /> : <Copy size={14} />}
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', gap: 12, fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                    <span style={{ textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      {lic.product_tier === 'browser' && <Globe size={12} color="var(--primary)" />}
+                      {lic.product_tier === 'android' && <Smartphone size={12} color="var(--success)" />}
+                      {lic.product_tier === 'desktop' && <Monitor size={12} color="var(--secondary)" />}
+                      {lic.product_tier}
+                    </span>
+                    <span>•</span>
+                    <span style={{ color: lic.status === 'active' ? 'var(--success)' : 'var(--error)' }}>
+                      {lic.status.toUpperCase()}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Device Binding */}
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>NODE BINDING</span>
+                  {lic.device_name ? (
+                    <>
+                      <span style={{ fontWeight: 700, fontSize: '14px', fontFamily: 'var(--font-heading)' }}>{lic.device_name.toUpperCase()}</span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                        {lic.device_fingerprint_hash?.substring(0, 16)}...
                       </span>
-                    </td>
-                    <td style={{ padding: '14px 18px' }}>
-                      {lic.device_name ? (
-                        <div style={{ display: 'flex', flexDirection: 'column' }}>
-                          <span style={{ fontWeight: 700 }}>{lic.device_name.toUpperCase()}</span>
-                          <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>
-                            {lic.device_fingerprint_hash?.substring(0, 16)}...
-                          </span>
-                        </div>
-                      ) : (
-                        <span style={{ color: 'var(--text-muted)', fontSize: '11px' }}>Unbound</span>
-                      )}
-                    </td>
-                    <td style={{ padding: '14px 18px' }}>
-                      {lic.expiry_date ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <Calendar size={12} style={{ color: 'var(--text-muted)' }} />
-                          <span>{new Date(lic.expiry_date).toLocaleDateString()}</span>
-                        </div>
-                      ) : (
-                        <span style={{ color: 'var(--text-muted)' }}>Never</span>
-                      )}
-                    </td>
-                    <td style={{ padding: '14px 18px' }}>
-                      <span>{lic.regeneration_count} / {lic.regeneration_limit}</span>
-                    </td>
-                    <td style={{ padding: '14px 18px', textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: 8 }}>
-                        {lic.device_name && (
-                          <button 
-                            className="btn-secondary" 
-                            onClick={() => handleUnbind(lic.license_key)} 
-                            style={{ padding: '4px 8px', fontSize: '10px', fontFamily: 'var(--font-mono)' }}
-                            title="Reset Device Binding (Admin Override)"
-                            id={`unbind-btn-${lic.license_key.substring(0, 8)}`}
-                          >
-                            <RefreshCw size={12} /> Unbind
-                          </button>
-                        )}
-                        {lic.status !== 'revoked' && (
-                          <button 
-                            onClick={() => handleRevoke(lic.license_key)} 
-                            style={{ 
-                              background: 'rgba(255, 0, 0, 0.05)', 
-                              border: '1px solid var(--error)', 
-                              padding: '4px 8px',
-                              cursor: 'pointer',
-                              color: 'var(--error)',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              fontFamily: 'var(--font-mono)',
-                              fontSize: '10px',
-                              gap: 4
-                            }}
-                            title="Revoke License"
-                            id={`revoke-btn-${lic.license_key.substring(0, 8)}`}
-                          >
-                            <ShieldAlert size={12} /> Revoke
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </BentoCard>
+                    </>
+                  ) : (
+                    <span style={{ color: 'var(--text-muted)', fontSize: '14px', fontFamily: 'var(--font-mono)' }}>UNBOUND</span>
+                  )}
+                </div>
 
-      {/* Trials List */}
-      <BentoCard title="Active Free Trials" subtitle="SYS.METRIC.TRIAL_COHORTS" style={{ padding: 0 }}>
-        <div style={{ overflowX: 'auto', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.3)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '800px', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-color)', background: 'rgba(0, 255, 255, 0.05)', color: 'var(--primary)' }}>
-                <th style={{ padding: '14px 18px' }}>Device Hash</th>
-                <th style={{ padding: '14px 18px' }}>Status</th>
-                <th style={{ padding: '14px 18px' }}>Days Remaining</th>
-                <th style={{ padding: '14px 18px' }}>Started</th>
-                <th style={{ padding: '14px 18px' }}>Expires</th>
-              </tr>
-            </thead>
-            <tbody>
-              {trials.length === 0 ? (
-                <tr>
-                  <td colSpan={5} style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                    No active free trials found.
-                  </td>
-                </tr>
-              ) : (
-                trials.map((trial) => (
-                  <tr key={trial.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                    <td style={{ padding: '14px 18px' }}>
-                      {trial.device_fingerprint_hash.substring(0, 24)}...
-                    </td>
-                    <td style={{ padding: '14px 18px' }}>
-                      <span className={`badge-glowing ${trial.is_expired ? 'error' : 'success'}`} style={{ fontSize: '9px', padding: '2px 6px' }}>
-                        {trial.is_expired ? 'EXPIRED' : 'ACTIVE'}
-                      </span>
-                    </td>
-                    <td style={{ padding: '14px 18px', fontWeight: 700 }}>
-                      {trial.days_remaining}
-                    </td>
-                    <td style={{ padding: '14px 18px', color: 'var(--text-secondary)' }}>
-                      {new Date(trial.trial_start_date).toLocaleDateString()}
-                    </td>
-                    <td style={{ padding: '14px 18px', color: 'var(--text-secondary)' }}>
-                      {new Date(trial.trial_end_date).toLocaleDateString()}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </BentoCard>
+                {/* Expiry */}
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>EXPIRY</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '14px', fontFamily: 'var(--font-mono)' }}>
+                    <Calendar size={14} style={{ color: 'var(--text-muted)' }} />
+                    <span>{lic.expiry_date ? new Date(lic.expiry_date).toLocaleDateString() : 'NEVER'}</span>
+                  </div>
+                </div>
 
-      {/* Generation Wizard Modal */}
+                {/* Actions */}
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flex: 1 }}>
+                  {lic.device_name && (
+                    <button 
+                      onClick={() => handleUnbind(lic.license_key)}
+                      style={{ 
+                        background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)',
+                        padding: '8px 12px', borderRadius: '8px', cursor: 'pointer',
+                        color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '11px',
+                        display: 'flex', alignItems: 'center', gap: 6, textTransform: 'uppercase'
+                      }}
+                    >
+                      <RefreshCw size={12} /> Unbind
+                    </button>
+                  )}
+                  {lic.status !== 'revoked' && (
+                    <button 
+                      onClick={() => handleRevoke(lic.license_key)}
+                      style={{ 
+                        background: 'rgba(255,0,0,0.1)', border: '1px solid var(--error)',
+                        padding: '8px 12px', borderRadius: '8px', cursor: 'pointer',
+                        color: 'var(--error)', fontFamily: 'var(--font-mono)', fontSize: '11px',
+                        display: 'flex', alignItems: 'center', gap: 6, textTransform: 'uppercase'
+                      }}
+                    >
+                      <ShieldAlert size={12} /> Revoke
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </FadeIn>
+
+      {/* Decryption Wizard Modal */}
       <AnimatePresence>
         {wizardOpen && (
           <div style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            width: '100vw',
-            height: '100vh',
-            background: 'rgba(0, 0, 0, 0.75)',
-            backdropFilter: 'blur(8px)',
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
+            position: 'fixed', inset: 0,
+            background: 'rgba(0, 0, 0, 0.9)', backdropFilter: 'blur(20px)',
+            display: 'flex', justifyContent: 'center', alignItems: 'center',
             zIndex: 1000
           }}>
             <motion.div 
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="card-tactical" 
-              style={{ width: '100%', maxWidth: '500px', position: 'relative', display: 'flex', flexDirection: 'column', gap: 20, background: 'var(--bg-surface)' }}
+              initial={{ scale: 0.9, opacity: 0, y: 40 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.95, opacity: 0, y: 20 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+              style={{ 
+                width: '100%', maxWidth: '600px', 
+                background: 'var(--bg-surface)', 
+                border: '1px solid rgba(0,255,255,0.2)',
+                borderRadius: '24px', padding: '40px',
+                position: 'relative', display: 'flex', flexDirection: 'column', gap: 32,
+                boxShadow: '0 40px 100px rgba(0,255,255,0.1)'
+              }}
             >
               <button 
                 onClick={closeWizard} 
-                style={{ position: 'absolute', right: 20, top: 20, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-primary)' }}
-                id="wizard-close-btn"
+                style={{ position: 'absolute', right: 24, top: 24, background: 'rgba(255,255,255,0.05)', border: 'none', borderRadius: '50%', padding: '8px', cursor: 'pointer', color: 'var(--text-primary)' }}
               >
-                <X size={20} />
+                <X size={18} />
               </button>
 
-              <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '20px', fontWeight: 800 }}>
-                License Requisition Protocol
-              </h2>
-
-              {/* Progress Steps Header */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8, borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: 12 }}>
-                <span style={{ 
-                  fontFamily: 'var(--font-mono)', 
-                  fontSize: '11px', 
-                  color: wizardStep === 1 ? 'var(--primary)' : 'var(--text-muted)',
-                  fontWeight: 700 
-                }}>
-                  01. CONFIG
-                </span>
-                <ChevronRight size={14} color="var(--text-muted)" />
-                <span style={{ 
-                  fontFamily: 'var(--font-mono)', 
-                  fontSize: '11px', 
-                  color: wizardStep === 2 ? 'var(--primary)' : 'var(--text-muted)',
-                  fontWeight: 700 
-                }}>
-                  02. EXPORT_KEY
-                </span>
+              <div>
+                <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '28px', fontWeight: 800, margin: 0, textTransform: 'uppercase' }}>
+                  Protocol_Init
+                </h2>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--primary)', marginTop: 8, letterSpacing: '2px' }}>
+                  SECURE NODE GENERATION
+                </p>
               </div>
 
               {wizardStep === 1 ? (
-                <form onSubmit={handleGenerateLicense} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: 6 }}>PRODUCT TIER</label>
-                    <select 
-                      value={wizardTier} 
-                      onChange={(e: any) => setWizardTier(e.target.value)} 
-                      className="input-minimalist"
-                      id="wizard-tier-select"
-                    >
-                      <option value="browser">Browser Extension Plan</option>
-                      <option value="android">Mobile Android App</option>
-                      <option value="desktop">Desktop Client Core</option>
-                    </select>
-                  </div>
-
-                  <div className="grid-container grid-cols-2">
+                <form onSubmit={handleGenerateLicense} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: 6 }}>DURATION</label>
+                      <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: 8 }}>PRODUCT TIER</label>
                       <select 
-                        value={wizardDuration} 
-                        onChange={(e) => setWizardDuration(e.target.value)} 
-                        className="input-minimalist"
-                        id="wizard-duration-select"
+                        value={wizardTier} 
+                        onChange={(e: any) => setWizardTier(e.target.value)} 
+                        style={{
+                          width: '100%', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.1)',
+                          color: 'var(--text-primary)', padding: '14px', borderRadius: '12px',
+                          fontFamily: 'var(--font-mono)', fontSize: '13px'
+                        }}
                       >
-                        <option value="30">30 Days (Standard)</option>
-                        <option value="90">90 Days</option>
-                        <option value="365">365 Days (Annual)</option>
+                        <option value="browser">Browser Extension</option>
+                        <option value="android">Android Relay</option>
+                        <option value="desktop">Desktop Core</option>
                       </select>
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: 6 }}>REGEN LIMIT</label>
-                      <input 
-                        type="number" 
-                        value={wizardLimit} 
-                        onChange={(e) => setWizardLimit(parseInt(e.target.value))} 
-                        className="input-minimalist" 
-                        min="1"
-                        id="wizard-regen-limit-input"
-                      />
+                      <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: 8 }}>DURATION (DAYS)</label>
+                      <select 
+                        value={wizardDuration} 
+                        onChange={(e) => setWizardDuration(e.target.value)} 
+                        style={{
+                          width: '100%', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.1)',
+                          color: 'var(--text-primary)', padding: '14px', borderRadius: '12px',
+                          fontFamily: 'var(--font-mono)', fontSize: '13px'
+                        }}
+                      >
+                        <option value="30">30 Standard</option>
+                        <option value="90">90 Extended</option>
+                        <option value="365">365 Annual</option>
+                      </select>
                     </div>
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: 6 }}>ADMINISTRATIVE NOTES</label>
+                    <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: 8 }}>ADMINISTRATIVE METADATA</label>
                     <textarea 
-                      placeholder="Enter customer info, requisition remarks..." 
+                      placeholder="Customer ID, requisition notes..." 
                       value={wizardNotes}
                       onChange={(e) => setWizardNotes(e.target.value)}
-                      className="input-minimalist"
-                      style={{ minHeight: '80px', resize: 'vertical' }}
-                      id="wizard-notes-input"
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.1)',
+                        color: 'var(--text-primary)', padding: '14px', borderRadius: '12px',
+                        fontFamily: 'var(--font-mono)', fontSize: '13px', minHeight: '100px', resize: 'vertical'
+                      }}
                     />
                   </div>
 
-                  <button type="submit" className="btn-cyber" style={{ width: '100%', justifyContent: 'center', marginTop: 10 }} id="wizard-submit-btn">
-                    Execute Key Generation
+                  <button 
+                    type="submit" 
+                    style={{
+                      background: 'var(--primary)', color: '#000', border: 'none', padding: '16px',
+                      borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                      fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '14px', cursor: 'pointer',
+                      textTransform: 'uppercase', letterSpacing: '2px', marginTop: '16px'
+                    }}
+                  >
+                    Execute Generation
                   </button>
                 </form>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 20, textAlign: 'center', padding: '10px 0' }}>
-                  <div style={{
-                    background: 'rgba(0, 255, 255, 0.02)',
-                    border: '1px solid var(--primary)',
-                    padding: '20px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 12
-                  }}>
-                    <span style={{ fontSize: '12px', color: 'var(--primary)', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>KEY_DISPATCHED_TO_RECORD_LEDGER</span>
-                    <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center' }}>
-                      <code style={{ fontSize: '13px', background: 'var(--bg-base)', padding: '10px 14px', border: '1px solid var(--border-color)', wordBreak: 'break-all', color: 'var(--primary)' }} id="generated-key-code">
-                        {generatedKeyPreview}
-                      </code>
-                      <button 
-                        onClick={() => handleCopyKey(generatedKeyPreview!)}
-                        className="btn-cyber"
-                        style={{ padding: '10px 14px' }}
-                        id="copy-generated-key-btn"
-                      >
-                        {copiedKey === generatedKeyPreview ? <Check size={16} /> : <Copy size={16} />}
-                      </button>
-                    </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 32, alignItems: 'center', padding: '20px 0' }}>
+                  <div style={{ textAlign: 'center' }}>
+                    <span style={{ fontSize: '14px', color: 'var(--primary)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '2px' }}>
+                      <ScrambleText triggerOnMount>KEY_DISPATCHED</ScrambleText>
+                    </span>
                   </div>
                   
-                  <p style={{ fontSize: '11px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
-                    Copy this cryptographically generated key and distribute to the client. This activation code allows {wizardDuration}-day offline usage limits.
-                  </p>
+                  <div style={{ 
+                    background: 'rgba(0, 255, 255, 0.05)', 
+                    border: '1px solid rgba(0,255,255,0.3)', 
+                    padding: '24px', 
+                    borderRadius: '16px',
+                    display: 'flex', 
+                    flexDirection: 'column', 
+                    alignItems: 'center', 
+                    gap: 16,
+                    width: '100%'
+                  }}>
+                    <code style={{ fontSize: '24px', fontWeight: 300, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', wordBreak: 'break-all', textAlign: 'center' }}>
+                      <ScrambleText triggerOnMount speed={40}>{generatedKeyPreview || ''}</ScrambleText>
+                    </code>
+                    <button 
+                      onClick={() => handleCopyKey(generatedKeyPreview!)}
+                      style={{
+                        background: 'rgba(255,255,255,0.1)', color: 'var(--text-primary)', border: 'none', padding: '8px 16px',
+                        borderRadius: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                        fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '11px', cursor: 'pointer',
+                        textTransform: 'uppercase', letterSpacing: '1px'
+                      }}
+                    >
+                      {copiedKey === generatedKeyPreview ? <><Check size={14} color="var(--success)" /> Copied</> : <><Copy size={14} /> Copy to Clipboard</>}
+                    </button>
+                  </div>
 
-                  <button className="btn-secondary" onClick={closeWizard} style={{ alignSelf: 'center', fontFamily: 'var(--font-mono)' }} id="wizard-finish-btn">
+                  <button 
+                    onClick={closeWizard} 
+                    style={{
+                      background: 'none', color: 'var(--text-muted)', border: '1px solid rgba(255,255,255,0.1)', padding: '12px 32px',
+                      borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                      fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '13px', cursor: 'pointer',
+                      textTransform: 'uppercase', letterSpacing: '1px'
+                    }}
+                  >
                     Finish Protocol
                   </button>
                 </div>
@@ -550,6 +500,6 @@ export default function LicenseManager() {
           </div>
         )}
       </AnimatePresence>
-    </div>
+    </StaggerContainer>
   );
 }
