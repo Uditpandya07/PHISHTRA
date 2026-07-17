@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Sun, Moon, LogOut, Menu, X } from 'lucide-react';
 import Chatbot from '../components/Chatbot';
+import PhishtraCoreCanvas from '../components/scenes/v3/PhishtraCore';
 
 export default function PublicLayout() {
   const [darkMode, setDarkMode] = useState(() => {
@@ -81,22 +82,24 @@ export default function PublicLayout() {
           }}>
             Home
           </Link>
-          <a href="/#features" style={{ 
+          <Link to="/features" style={{ 
             textDecoration: 'none', 
-            color: 'var(--text-secondary)',
+            color: location.pathname === '/features' ? 'var(--primary)' : 'var(--text-secondary)',
             fontWeight: 500,
-            fontSize: '15px'
+            fontSize: '15px',
+            transition: 'var(--transition-smooth)'
           }}>
             Features
-          </a>
-          <a href="/#pricing" style={{ 
+          </Link>
+          <Link to="/pricing" style={{ 
             textDecoration: 'none', 
-            color: 'var(--text-secondary)',
+            color: location.pathname === '/pricing' ? 'var(--primary)' : 'var(--text-secondary)',
             fontWeight: 500,
-            fontSize: '15px'
+            fontSize: '15px',
+            transition: 'var(--transition-smooth)'
           }}>
             Pricing
-          </a>
+          </Link>
           
           {isLoggedIn && (
             <Link to="/portal" style={{ 
@@ -212,22 +215,22 @@ export default function PublicLayout() {
           }}>
             Home
           </Link>
-          <a href="/#features" onClick={() => setMenuOpen(false)} style={{ 
+          <Link to="/features" onClick={() => setMenuOpen(false)} style={{ 
             textDecoration: 'none', 
-            color: 'var(--text-secondary)',
+            color: location.pathname === '/features' ? 'var(--primary)' : 'var(--text-secondary)',
             fontWeight: 600,
             fontSize: '16px'
           }}>
             Features
-          </a>
-          <a href="/#pricing" onClick={() => setMenuOpen(false)} style={{ 
+          </Link>
+          <Link to="/pricing" onClick={() => setMenuOpen(false)} style={{ 
             textDecoration: 'none', 
-            color: 'var(--text-secondary)',
+            color: location.pathname === '/pricing' ? 'var(--primary)' : 'var(--text-secondary)',
             fontWeight: 600,
             fontSize: '16px'
           }}>
             Pricing
-          </a>
+          </Link>
           
           {isLoggedIn && (
             <Link to="/portal" onClick={() => setMenuOpen(false)} style={{ 
@@ -259,7 +262,10 @@ export default function PublicLayout() {
       )}
 
       {/* Main Content Area */}
-      <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <PhishtraCoreCanvas />
+      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 10 }}>
+        <div className="noise-overlay" />
+        <div className="scan-line-overlay" />
         <Outlet />
       </main>
 
@@ -288,8 +294,8 @@ export default function PublicLayout() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '60px', flex: '2 1 400px', justifyContent: 'flex-end' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <h4 style={{ color: 'var(--text-primary)', fontSize: '15px', fontWeight: 600, margin: '0 0 4px 0' }}>Product</h4>
-              <a href="/#features" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>Features</a>
-              <a href="/#pricing" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>Pricing</a>
+              <Link to="/features" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>Features</Link>
+              <Link to="/pricing" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>Pricing</Link>
               <Link to="/extension" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>Browser Extension</Link>
               <Link to="/mobile" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>Mobile App</Link>
             </div>
