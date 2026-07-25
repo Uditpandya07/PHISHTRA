@@ -1,8 +1,8 @@
 # Desktop App
 
-Desktop implementation is deferred until core APIs and browser integration stabilize.
+Desktop implementation is partially complete with a Tauri backend and a basic React UI shell.
 
-Expected integration points:
+Integration points:
 
 - Shared Rust core directly.
 - Tray/menu service.
