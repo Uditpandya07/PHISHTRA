@@ -1,13 +1,13 @@
 # Browser Extension
 
-Browser MVP shell for Chrome and Edge first, with Firefox and Safari evaluated later.
+Fully optimized Manifest V3 extension for Chrome and Edge.
 
-Expected responsibilities:
-
-- Load the shared WASM detection core.
-- Inspect supported browser navigations and link interactions.
-- Show warning and override flows.
-- Store settings, local history, and user allow/block lists locally.
+Responsibilities:
+- Loads the shared WASM detection core.
+- Inspects supported browser navigations and link interactions.
+- Shows warning and override flows via interstitial blocking pages.
+- Stores settings, local history, and user allow/block lists locally.
+- Implements `DomScanner`, `DomBatcher`, and chunked messaging for peak performance.
 
 This shell intentionally contains no external URL lookup, analytics, or telemetry dependency.
 
