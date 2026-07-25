@@ -6,22 +6,25 @@ The website is designed for recruiters, internship applications, investors, and 
 
 ## Run locally
 
-No backend or build step is required.
-
-Open `index.html` directly in a browser, or serve the folder with any static server:
+The web dashboard is built with React, Vite, and Three.js.
 
 ```powershell
-python -m http.server 8080
+cd apps/web-dashboard
+npm install
+npm run dev
 ```
 
-Then visit `http://localhost:8080`.
+Then visit `http://localhost:5173`.
 
-## Deploy with GitHub Pages
+## Deploy
 
-1. Push `index.html`, `styles.css`, `script.js`, `README.md`, and the `assets/` folder to the public repository.
-2. In GitHub, open **Settings > Pages**.
-3. Set the source to the repository branch and root folder.
-4. Save and wait for GitHub Pages to publish the site.
+The web dashboard can be deployed as a static site after building:
+
+```powershell
+cd apps/web-dashboard
+npm run build
+```
+The static files will be in the `dist` directory.
 
 ## Replace branding and assets
 
