@@ -174,7 +174,7 @@ phishtra/
 | **Android UI** | 🟡 Partial | MainActivity, app screens, settings, stats Compose layouts exist but need styling refinements. |
 | **Desktop Tray App** | 🟡 Partial | Tauri backend and basic React UI setup exists, but is not fully packaged. |
 | **iOS App** | 🔴 Stubbed | Basic Swift classes for Licensing and scan gate views only. |
-| **Web Dashboard** | 🔴 Stubbed | Basic Vite workspace framework only. |
+| **Web Dashboard** | 🟡 Active | Complex Vite/React SPA with 3D elements (Three.js/Fiber) for marketing and dashboard. |
 
 ---
 
