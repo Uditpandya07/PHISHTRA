@@ -42,9 +42,10 @@
 }
 
 .dark {
-  --primary: hsl(180, 100%, 50%);
-  --primary-glow: hsla(180, 100%, 50%, 0.2);
-  --primary-dim: hsl(180, 100%, 20%);
+  --primary: hsl(187, 100%, 50%); /* Electric Cyan #00f0ff */
+  --primary-glow: hsla(187, 100%, 50%, 0.25);
+  --primary-dim: hsl(187, 100%, 15%);
+  --secondary: hsl(270, 95%, 60%); /* Ultraviolet #7928ca */
   --success: hsl(140, 100%, 50%);
   --success-glow: hsla(140, 100%, 50%, 0.2);
   --warning: hsl(40, 100%, 55%);
@@ -52,13 +53,13 @@
   --error: hsl(350, 100%, 55%);
   --error-glow: hsla(350, 100%, 55%, 0.25);
 
-  --bg-base: #050505;
-  --bg-surface: #0a0a0c;
-  --bg-sidebar: #09090b;
-  --border-color: #1f1f23;
-  --text-primary: #f8f8f2;
-  --text-secondary: #a0a0a5;
-  --text-muted: #5e5e65;
+  --bg-base: #02040a; /* Ultra-Dark Obsidian Void */
+  --bg-surface: #070c14;
+  --bg-sidebar: #050810;
+  --border-color: #121c2c;
+  --text-primary: #f0f6fc;
+  --text-secondary: #8b949e;
+  --text-muted: #484f58;
 }
 
 * {
@@ -523,3 +524,38 @@ code, pre {
     transform: rotate(360deg);
   }
 }
+
+/* Stitch Cyber Aesthetics */
+.cyan-glow {
+  box-shadow: 0 0 25px rgba(0, 240, 255, 0.18);
+}
+
+.edge-glow {
+  border: 1px solid #121c2c;
+  transition: all 0.3s ease;
+}
+
+.edge-glow:hover {
+  border-color: #00f0ff;
+  box-shadow: inset 0 0 15px rgba(0, 240, 255, 0.12), 0 0 20px rgba(0, 240, 255, 0.1);
+}
+
+.scan-line {
+  position: absolute;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #00f0ff, transparent);
+  animation: scan 3s linear infinite;
+}
+
+@keyframes scan {
+  0% { top: 0%; }
+  100% { top: 100%; }
+}
+
+.dot-matrix-bg {
+  background-color: #02040a;
+  background-image: radial-gradient(#121c2c 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+
