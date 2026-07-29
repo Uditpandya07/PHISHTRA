@@ -1,312 +1,179 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Globe, Activity, Terminal, ShieldAlert, MapPin } from 'lucide-react';
+import { Globe, Smartphone, Monitor, Server, Download, Check } from 'lucide-react';
 
-interface ThreatEvent {
-  id: string;
-  time: string;
-  location: string;
-  ip: string;
-  vector: string;
-  severity: 'LOW' | 'MEDIUM' | 'CRITICAL';
-  status: string;
-}
-
-const INITIAL_EVENTS: ThreatEvent[] = [
-  { id: 'TX-901', time: '14:02:12', location: 'NYC_DATACENTER', ip: '192.168.1.44', vector: 'BRAND_SPOOF', severity: 'MEDIUM', status: 'BLOCKED' },
-  { id: 'TX-902', time: '14:02:15', location: 'LON_DATACENTER', ip: '10.0.0.12', vector: 'DOM_MUTATION', severity: 'LOW', status: 'BLOCKED' },
-  { id: 'TX-903', time: '14:02:19', location: 'SGP_DATACENTER', ip: '172.16.0.8', vector: 'INJECTED_JS', severity: 'CRITICAL', status: 'BLOCKED' }
-];
-
-const LOCATIONS = ['SGP_DATACENTER', 'SFO_DATACENTER', 'PAR_DATACENTER', 'SYD_DATACENTER', 'FRA_DATACENTER', 'NYC_DATACENTER', 'LON_DATACENTER'];
-const VECTORS = ['URL_ENTROPY', 'CREDENTIAL_TRAP', 'SSL_MISMATCH', 'DOM_INJECTION', 'BEHAVIOR_ANOMALY'];
-const SEVERITIES: ('LOW' | 'MEDIUM' | 'CRITICAL')[] = ['LOW', 'LOW', 'MEDIUM', 'MEDIUM', 'CRITICAL'];
-
-const NODES = [
-  { id: 'NYC', top: '35%', left: '30%', threats: 1842, lat: 0.4 },
-  { id: 'LON', top: '30%', left: '48%', threats: 928, lat: 0.6 },
-  { id: 'SGP', top: '65%', left: '72%', threats: 1124, lat: 0.5 },
-  { id: 'SFO', top: '38%', left: '20%', threats: 2104, lat: 0.2 },
-  { id: 'FRA', top: '32%', left: '52%', threats: 844, lat: 0.7 },
-];
-
-const containerVariants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.15, delayChildren: 0.2 }
+const PLATFORMS = [
+  {
+    id: 'browser',
+    name: 'Browser Extension (MV3)',
+    icon: Globe,
+    tag: 'Chrome, Firefox, Edge, Brave, Safari',
+    desc: 'Lightweight Manifest V3 extension compiled from Rust to WASM. Intercepts malicious links & DOM mutations prior to user input.',
+    features: ['Zero latency DOM injection scanner', '100% on-device local URL scoring', 'Custom rulepack import support']
+  },
+  {
+    id: 'android',
+    name: 'Android Mobile Protection',
+    icon: Smartphone,
+    tag: 'Kotlin + Jetpack Compose + Rust JNI',
+    desc: 'Zero-permissions background shield protecting SMS, WhatsApp, Telegram links, and payment UPI QR codes.',
+    features: ['SMS & chat link scam blocker', 'Zero battery drain idle state', 'Instant explainable push alerts']
+  },
+  {
+    id: 'desktop',
+    name: 'Desktop Tray Sentinel',
+    icon: Monitor,
+    tag: 'Tauri + Rust Native C-FFI + React',
+    desc: 'System-wide network clipboard & socket URL monitor for Windows, macOS, and Linux workstations.',
+    features: ['Clipboard URL auto-sanitizer', 'Zero-telemetry system tray monitor', 'Enterprise offline policy mode']
+  },
+  {
+    id: 'enterprise',
+    name: 'Enterprise Gateway & SOC',
+    icon: Server,
+    tag: 'FastAPI + Postgres / SQLite',
+    desc: 'Centralized licensing portal, device binding management, and custom organizational threat policy distribution.',
+    features: ['Role-based admin access control', 'Encrypted local license binding', 'Offline rule pack staging']
   }
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 30, scale: 0.95 },
-  show: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 200, damping: 20 } }
-};
+];
 
 export default function Viewport6Command() {
-  const [events, setEvents] = useState<ThreatEvent[]>(INITIAL_EVENTS);
-  const [endpointCount, setEndpointCount] = useState(14802);
-  const [activeNode, setActiveNode] = useState<string | null>(null);
-  const [recentThreatNode, setRecentThreatNode] = useState<string | null>(null);
-
-  useEffect(() => {
-    // Ticking metrics
-    const intervalMetrics = setInterval(() => {
-      setEndpointCount(prev => prev + (Math.random() > 0.5 ? Math.floor(Math.random() * 3) : 0));
-    }, 2000);
-
-    // Dynamic Threat Event Generation
-    const intervalEvents = setInterval(() => {
-      const time = new Date().toTimeString().split(' ')[0];
-      const loc = LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)];
-      const vec = VECTORS[Math.floor(Math.random() * VECTORS.length)];
-      const sev = SEVERITIES[Math.floor(Math.random() * SEVERITIES.length)];
-      const ip = `${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}`;
-      
-      const newEvent: ThreatEvent = {
-        id: `TX-${Math.floor(Math.random() * 899) + 100}`,
-        time,
-        location: loc,
-        ip,
-        vector: vec,
-        severity: sev,
-        status: 'BLOCKED'
-      };
-
-      setEvents(prev => [newEvent, ...prev.slice(0, 4)]);
-      
-      // Flash the map node
-      const nodePrefix = loc.split('_')[0];
-      if (NODES.find(n => n.id === nodePrefix)) {
-        setRecentThreatNode(nodePrefix);
-        setTimeout(() => setRecentThreatNode(null), 1500); // Hold the SVG trace a bit longer
-      }
-    }, 3500);
-
-    return () => {
-      clearInterval(intervalMetrics);
-      clearInterval(intervalEvents);
-    };
-  }, []);
-
-  const getSeverityColor = (sev: string) => {
-    switch(sev) {
-      case 'CRITICAL': return 'var(--error)';
-      case 'MEDIUM': return 'var(--warning)';
-      default: return 'var(--primary)';
-    }
-  };
+  const [selectedPlatform, setSelectedPlatform] = useState(0);
+  const active = PLATFORMS[selectedPlatform];
 
   return (
     <div 
+      id="command"
       style={{ 
-        height: '100vh', 
+        minHeight: '100vh', 
         width: '100vw',
         position: 'relative', 
         display: 'flex', 
         flexDirection: 'column',
         alignItems: 'center', 
         justifyContent: 'center', 
+        padding: '80px 24px',
         overflow: 'hidden',
         borderBottom: '1px solid var(--border-color)'
       }}
     >
-      <div style={{ position: 'absolute', top: 40, left: 40 }}>
-        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', margin: 0, textTransform: 'uppercase' }}>
-          Global visibility for your security team.
+      <div style={{ width: '100%', maxWidth: '1100px', marginBottom: '36px', textAlign: 'left' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>
+          <Monitor size={14} /> CROSS-PLATFORM COMMAND MATRIX
+        </div>
+        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 900, color: 'var(--text-primary)', margin: 0, textTransform: 'uppercase', letterSpacing: '-1.5px' }}>
+          One Rust Core. Unified Cross-Platform Defense.
         </h2>
-        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-muted)', margin: 0 }}>
-          Instantly deploy Phishtra across thousands of endpoints and monitor global threats from a centralized command center.
+        <p style={{ fontFamily: 'var(--font-sans)', fontSize: '15px', color: 'var(--text-secondary)', marginTop: '8px', maxWidth: '650px', lineHeight: 1.6 }}>
+          Phishtra protects individual consumers and enterprise organizations across browser, mobile, desktop, and cloud endpoints.
         </p>
       </div>
 
-      <motion.div 
-        variants={containerVariants}
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, margin: "-100px" }}
-        style={{ width: '1200px', display: 'grid', gridTemplateColumns: '340px 1fr 300px', gap: '32px', alignItems: 'stretch', zIndex: 10 }}
-      >
+      {/* Main Grid: Platform Tabs & Inspector Card */}
+      <div style={{ width: '100%', maxWidth: '1100px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px', zIndex: 10 }}>
         
-        {/* Left Column: Live SOC feed */}
-        <motion.div variants={itemVariants} style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '28px', display: 'flex', flexDirection: 'column', gap: '20px', boxShadow: '0 20px 40px rgba(0,0,0,0.1)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-color)', paddingBottom: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
-              <Terminal size={14} /> LIVE_SOC_FEED
-            </div>
-            <div style={{ width: 6, height: 6, background: 'var(--primary)', borderRadius: '50%' }} className="pulse" />
-          </div>
-          
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', flex: 1, overflowY: 'hidden' }}>
-            <AnimatePresence>
-              {events.map((evt, idx) => (
-                <motion.div 
-                  key={evt.id}
-                  layout
-                  initial={{ opacity: 0, x: -20, scale: 0.9 }}
-                  animate={{ opacity: 1, x: 0, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ type: 'spring', stiffness: 300, damping: 24 }}
-                  style={{ 
-                    borderLeft: `2px solid ${getSeverityColor(evt.severity)}`, 
-                    background: idx === 0 ? 'var(--primary-glow)' : 'transparent',
-                    padding: '12px 16px', 
-                    fontFamily: 'var(--font-mono)', 
-                    fontSize: '11px',
-                    borderRadius: '0 6px 6px 0',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px'
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-primary)' }}>
-                    <span style={{ fontWeight: 800, color: getSeverityColor(evt.severity) }}>{evt.id} // {evt.severity}</span>
-                    <span style={{ color: 'var(--text-muted)' }}>{evt.time}</span>
-                  </div>
-                  <div style={{ color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between' }}>
-                    <span>{evt.location}</span>
-                    <span style={{ color: 'var(--text-muted)' }}>{evt.ip}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
-                    <span style={{ color: 'var(--text-primary)', background: 'transparent', border: '1px solid var(--border-color)', padding: '3px 8px', fontSize: '9px', fontWeight: 700, borderRadius: '2px' }}>{evt.vector}</span>
-                    <span style={{ color: 'var(--primary)', fontWeight: 800 }}>{evt.status}</span>
-                  </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-        </motion.div>
-
-        {/* Center Column: Threat Map SVG */}
-        <motion.div variants={itemVariants} style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '32px', display: 'flex', flexDirection: 'column', justifyItems: 'space-between', position: 'relative', boxShadow: '0 20px 40px rgba(0,0,0,0.1)' }}>
-          
-          {/* Map Grid Background */}
-          <div style={{ position: 'absolute', inset: 0, opacity: 0.1, backgroundImage: 'radial-gradient(circle, var(--text-primary) 1px, transparent 1px)', backgroundSize: '24px 24px', pointerEvents: 'none', borderRadius: '12px' }} />
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', zIndex: 5 }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-secondary)' }}>[ GLOBAL_GEOGRAPHIC_NODES ]</span>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--primary)' }}>SYSTEM: OPERATIONAL</span>
-          </div>
-
-          {/* SVG Map Visualization */}
-          <div style={{ position: 'relative', flex: 1, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '24px 0', zIndex: 10 }}>
-            
-            <Globe size={240} color="var(--border-color)" strokeWidth={1} style={{ position: 'absolute' }} />
-            
-            {/* SVG Path Tracing Layer */}
-            <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
-              {NODES.map(node => (
-                <motion.line
-                  key={`line-${node.id}`}
-                  x1="50%"
-                  y1="50%"
-                  x2={node.left}
-                  y2={node.top}
-                  stroke={recentThreatNode === node.id ? 'var(--error)' : 'var(--primary)'}
-                  strokeWidth="2"
-                  initial={{ pathLength: 0, opacity: 0 }}
-                  animate={{ 
-                    pathLength: recentThreatNode === node.id ? 1 : 0, 
-                    opacity: recentThreatNode === node.id ? 0.6 : 0 
-                  }}
-                  transition={{ duration: 0.6, ease: "easeOut" }}
-                />
-              ))}
-            </svg>
-
-            {/* Render Nodes */}
-            {NODES.map(node => (
-              <motion.div 
-                key={node.id}
-                onMouseEnter={() => setActiveNode(node.id)}
-                onMouseLeave={() => setActiveNode(null)}
-                whileHover={{ scale: 1.5, transition: { type: 'spring', stiffness: 500 } }}
-                style={{ position: 'absolute', top: node.top, left: node.left, cursor: 'pointer', zIndex: 20, padding: '10px', margin: '-10px' }}
+        {/* Left: Platform Tabs */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {PLATFORMS.map((platform, idx) => {
+            const Icon = platform.icon;
+            const isSelected = selectedPlatform === idx;
+            return (
+              <motion.div
+                key={platform.id}
+                onClick={() => setSelectedPlatform(idx)}
+                whileHover={{ x: 4 }}
+                style={{
+                  padding: '18px 20px',
+                  borderRadius: '10px',
+                  border: '1px solid',
+                  borderColor: isSelected ? 'var(--primary)' : 'var(--border-color)',
+                  background: isSelected ? 'var(--primary-glow)' : 'var(--bg-surface)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '14px',
+                  transition: 'var(--transition-smooth)'
+                }}
               >
-                <div 
-                  style={{ 
-                    width: 8, 
-                    height: 8, 
-                    background: recentThreatNode === node.id ? 'var(--error)' : 'var(--primary)', 
-                    borderRadius: '50%',
-                    boxShadow: recentThreatNode === node.id ? '0 0 15px var(--error-glow)' : '0 0 8px var(--primary-glow)',
-                    transition: 'all 0.3s ease'
-                  }} 
-                  className={recentThreatNode === node.id ? '' : 'pulse'} 
-                />
+                <Icon size={22} style={{ color: isSelected ? 'var(--primary)' : 'var(--text-muted)' }} />
+                <div>
+                  <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                    {platform.name}
+                  </h4>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-secondary)' }}>{platform.tag}</span>
+                </div>
               </motion.div>
-            ))}
+            );
+          })}
+        </div>
 
+        {/* Right: Selected Platform Card */}
+        <div style={{ 
+          background: 'var(--bg-surface)', 
+          border: '1px solid var(--border-color)', 
+          borderRadius: '16px', 
+          padding: '32px', 
+          display: 'flex', 
+          flexDirection: 'column', 
+          justifyContent: 'space-between',
+          gap: '24px',
+          boxShadow: '0 12px 40px rgba(0,0,0,0.12)'
+        }}>
+          <AnimatePresence mode="wait">
+            <motion.div 
+              key={active.id}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}
+            >
+              <div>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--primary)', fontWeight: 700 }}>[ PLATFORM_SPECIFICATION ]</span>
+                <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '26px', fontWeight: 900, color: 'var(--text-primary)', margin: '6px 0 0' }}>{active.name}</h3>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginTop: '4px' }}>{active.tag}</span>
+              </div>
+
+              <p style={{ fontFamily: 'var(--font-sans)', fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
+                {active.desc}
+              </p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '8px' }}>
+                {active.features.map((feat, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', fontSize: '13px' }}>
+                    <Check size={16} style={{ color: 'var(--success)' }} />
+                    <span>{feat}</span>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          </AnimatePresence>
+
+          <div style={{ display: 'flex', gap: '12px', marginTop: '12px' }}>
+            <motion.a
+              href="#deployment"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              style={{
+                padding: '12px 24px',
+                borderRadius: '8px',
+                background: 'var(--primary)',
+                color: '#000',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '12px',
+                fontWeight: 800,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px'
+              }}
+            >
+              INSTALL_{active.id.toUpperCase()} <Download size={14} />
+            </motion.a>
           </div>
 
-          {/* Dynamic Map tooltip */}
-          <div style={{ height: '70px', background: 'var(--bg-sidebar)', border: '1px solid var(--border-color)', borderRadius: '6px', padding: '12px 16px', zIndex: 5, fontFamily: 'var(--font-mono)', fontSize: '11px', display: 'flex', alignItems: 'center' }}>
-            <AnimatePresence mode="wait">
-              {activeNode ? (
-                <motion.div 
-                  key={activeNode}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-                  style={{ color: 'var(--text-primary)', display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--primary)', fontWeight: 800, fontSize: '12px' }}><MapPin size={10} style={{display: 'inline', marginRight: 4}}/> NODE: {activeNode}_DATACENTER</span>
-                    <span style={{ color: 'var(--text-secondary)' }}>Integrity: <span style={{color: 'var(--text-primary)'}}>100%</span></span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
-                    <span>Latency: <span style={{color: 'var(--text-primary)'}}>{['NYC','SFO'].includes(activeNode) ? '0.2ms' : '0.5ms'}</span></span>
-                    <span>Threats Deflected: <span style={{color: 'var(--text-primary)'}}>2,401</span></span>
-                  </div>
-                </motion.div>
-              ) : (
-                <motion.div 
-                  key="empty"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  style={{ color: 'var(--text-muted)', textAlign: 'center', width: '100%' }}
-                >
-                  HOVER OVER A DATACENTER NODE TO RESOLVE TELEMETRY
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+        </div>
 
-        </motion.div>
-
-        {/* Right Column: Endpoint Statistics */}
-        <motion.div variants={containerVariants} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          
-          <motion.div variants={itemVariants} whileHover={{ scale: 1.02, x: -4, transition: { type: 'spring', stiffness: 400 } }} style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '28px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', boxShadow: '0 20px 40px rgba(0,0,0,0.1)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)', fontSize: '12px', fontFamily: 'var(--font-mono)', marginBottom: '12px' }}>
-              <Activity size={16} /> ACTIVE_ENDPOINTS
-            </div>
-            <div style={{ fontSize: '40px', fontFamily: 'var(--font-heading)', color: 'var(--text-primary)', fontWeight: 900 }}>
-              {endpointCount.toLocaleString()}
-            </div>
-            <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginTop: '8px' }}>
-              +2.4% FROM PREVIOUS HOUR
-            </div>
-          </motion.div>
-
-          <motion.div variants={itemVariants} whileHover={{ scale: 1.02, x: -4, transition: { type: 'spring', stiffness: 400 } }} style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '28px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', boxShadow: '0 20px 40px rgba(0,0,0,0.1)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)', fontSize: '12px', fontFamily: 'var(--font-mono)', marginBottom: '12px' }}>
-              <ShieldAlert size={16} color="var(--primary)" /> INTEL_BREACHES_PREVENTED
-            </div>
-            <div style={{ fontSize: '40px', fontFamily: 'var(--font-heading)', color: 'var(--primary)', fontWeight: 900 }}>
-              492,028
-            </div>
-            <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginTop: '8px' }}>
-              GLOBAL SHIELD NETWORK
-            </div>
-          </motion.div>
-
-        </motion.div>
-
-      </motion.div>
-
+      </div>
     </div>
   );
 }
