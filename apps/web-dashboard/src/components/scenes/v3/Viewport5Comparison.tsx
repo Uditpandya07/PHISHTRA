@@ -1,189 +1,106 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Server, Cpu, Globe, Cloud, EyeOff, HelpCircle } from 'lucide-react';
+import { Cpu, Cloud, Check, X, EyeOff } from 'lucide-react';
+
+const COMPARISON_ITEMS = [
+  { feature: 'URL Privacy & Leakage', phishtra: '0% Leakage (100% On-Device)', cloud: 'Full URL sent to remote servers' },
+  { feature: 'Inspection Latency', phishtra: '< 2.0 milliseconds', cloud: '150 ms – 600 ms network roundtrips' },
+  { feature: 'Offline Protection', phishtra: 'Full Local Protection Active', cloud: 'Zero protection without internet' },
+  { feature: 'Third-Party Telemetry', phishtra: 'Zero Trackers or SDKs', cloud: 'Remote analytics & cloud logging' },
+  { feature: 'Rulepack Integrity', phishtra: 'Ed25519 Cryptographic Signatures', cloud: 'Unverifiable server API responses' }
+];
 
 export default function Viewport5Comparison() {
-  const [mode, setMode] = useState<'cloud' | 'phishtra'>('phishtra');
-  const [raceTrigger, setRaceTrigger] = useState(0);
-
-  useEffect(() => {
-    // Restart animation every time mode changes
-    setRaceTrigger(prev => prev + 1);
-  }, [mode]);
-
   return (
     <div 
       style={{ 
-        height: '100vh', 
+        minHeight: '100vh', 
         width: '100vw',
         position: 'relative', 
         display: 'flex', 
         flexDirection: 'column',
         alignItems: 'center', 
         justifyContent: 'center', 
+        padding: '80px 24px',
         overflow: 'hidden',
         borderBottom: '1px solid var(--border-color)'
       }}
     >
-      <div style={{ position: 'absolute', top: 40, left: 40 }}>
-        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', margin: 0, textTransform: 'uppercase' }}>
-          Faster protection. Zero privacy trade-offs.
+      <div style={{ width: '100%', maxWidth: '1100px', marginBottom: '36px', textAlign: 'left' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>
+          <EyeOff size={14} /> PRIVACY ARCHITECTURE COMPARISON
+        </div>
+        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 900, color: 'var(--text-primary)', margin: 0, textTransform: 'uppercase', letterSpacing: '-1.5px' }}>
+          On-Device Speed vs. Cloud Telemetry.
         </h2>
-        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-secondary)', margin: 0 }}>
-          Traditional cloud security is slow and exposes your data. Phishtra's local engine is 50x faster and completely private.
+        <p style={{ fontFamily: 'var(--font-sans)', fontSize: '15px', color: 'var(--text-secondary)', marginTop: '8px', maxWidth: '650px', lineHeight: 1.6 }}>
+          Traditional security products upload your full browsing history to remote servers for scanning. Phishtra executes all security logic inside local browser memory.
         </p>
       </div>
 
-      {/* Comparison Layout */}
-      <div style={{ width: '1000px', display: 'grid', gridTemplateColumns: '320px 1fr', gap: '60px', alignItems: 'center', zIndex: 10 }}>
+      {/* Main Grid: Comparison Table Card */}
+      <div style={{ width: '100%', maxWidth: '1100px', zIndex: 10 }}>
         
-        {/* Left Column: Interactive Selector */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div style={{ 
+          background: 'var(--bg-surface)', 
+          border: '1px solid var(--border-color)', 
+          borderRadius: '16px', 
+          overflow: 'hidden',
+          boxShadow: '0 12px 40px rgba(0,0,0,0.12)'
+        }}>
           
-          <div 
-            onClick={() => setMode('phishtra')}
-            style={{ 
-              padding: '24px', 
-              background: mode === 'phishtra' ? 'rgba(0, 255, 204, 0.05)' : '#0c0c0e', 
-              border: mode === 'phishtra' ? '2px solid var(--primary)' : '1px solid #222',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '12px',
-              transition: 'all 0.2s'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontFamily: 'var(--font-heading)', color: 'var(--text-primary)', fontWeight: 800 }}>
-              <Cpu size={20} color={mode === 'phishtra' ? 'var(--primary)' : '#666'} />
-              PHISHTRA LOCAL AI
+          {/* Table Header */}
+          <div style={{ 
+            display: 'grid', 
+            gridTemplateColumns: '1.5fr 1fr 1fr', 
+            background: 'var(--bg-base)', 
+            borderBottom: '1px solid var(--border-color)', 
+            padding: '20px 24px',
+            alignItems: 'center'
+          }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>
+              SECURITY ARCHITECTURE METRIC
+            </span>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '16px' }}>
+              <Cpu size={18} /> PHISHTRA (LOCAL AI)
             </div>
-            <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              Executes ONNX neural network inference inside browser memory without sending DOM text to external clouds.
-            </p>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '16px' }}>
+              <Cloud size={18} /> TRADITIONAL CLOUD APIs
+            </div>
           </div>
 
-          <div 
-            onClick={() => setMode('cloud')}
-            style={{ 
-              padding: '24px', 
-              background: mode === 'cloud' ? 'rgba(255, 0, 60, 0.05)' : '#0c0c0e', 
-              border: mode === 'cloud' ? '2px solid var(--error)' : '1px solid #222',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '12px',
-              transition: 'all 0.2s'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontFamily: 'var(--font-heading)', color: 'var(--text-primary)', fontWeight: 800 }}>
-              <Cloud size={20} color={mode === 'cloud' ? 'var(--error)' : '#666'} />
-              TRADITIONAL CLOUD
-            </div>
-            <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              Streams raw DOM data, URL tokens, and certificate metadata to web APIs for processing.
-            </p>
-          </div>
+          {/* Table Rows */}
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {COMPARISON_ITEMS.map((item, idx) => (
+              <div 
+                key={idx}
+                style={{ 
+                  display: 'grid', 
+                  gridTemplateColumns: '1.5fr 1fr 1fr', 
+                  padding: '18px 24px', 
+                  borderBottom: idx < COMPARISON_ITEMS.length - 1 ? '1px solid var(--border-color)' : 'none',
+                  alignItems: 'center',
+                  background: idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.01)'
+                }}
+              >
+                <span style={{ fontFamily: 'var(--font-sans)', fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  {item.feature}
+                </span>
 
-        </div>
-
-        {/* Right Column: Visual Pipeline Canvas */}
-        <div style={{ background: 'transparent', border: '1px solid var(--border-color)', padding: '40px', borderRadius: '12px', minHeight: '380px', display: 'flex', flexDirection: 'column', justifyItems: 'space-between', position: 'relative' }}>
-          
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: '#444', borderBottom: '1px solid #222', paddingBottom: '12px', marginBottom: '24px' }}>
-            [ DATA_FLOW_VISUALIZER ]
-          </div>
-
-          {/* Flow Diagram */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', position: 'relative', height: '140px' }}>
-            
-            {/* Source: Browser */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', zIndex: 10 }}>
-              <div style={{ width: '60px', height: '60px', background: 'transparent', border: '1px solid #333', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', width: '100%', textAlign: 'center' }}>BROWSER</span>
-              </div>
-            </div>
-
-            {/* Path Arrow / Dot */}
-            <div style={{ flex: 1, height: '2px', background: 'transparent', margin: '0 16px', position: 'relative' }}>
-              <AnimatePresence>
-                <motion.div 
-                  key={raceTrigger}
-                  initial={{ left: '0%' }}
-                  animate={{ left: '100%' }}
-                  transition={{ duration: mode === 'phishtra' ? 0.3 : 1.8, repeat: Infinity, ease: 'linear' }}
-                  style={{ position: 'absolute', top: '-4px', width: '10px', height: '10px', background: mode === 'phishtra' ? 'var(--primary)' : 'var(--error)', borderRadius: '50%', boxShadow: `0 0 10px ${mode === 'phishtra' ? 'var(--primary)' : 'var(--error)'}` }}
-                />
-              </AnimatePresence>
-            </div>
-
-            {/* Intermediate Node */}
-            {mode === 'cloud' && (
-              <>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', zIndex: 10 }}>
-                  <div style={{ width: '60px', height: '60px', background: 'transparent', border: '1px solid #333', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Globe size={24} color="#666" />
-                  </div>
-                  <span style={{ fontSize: '9px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>INTERNET</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--success)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700 }}>
+                  <Check size={16} /> {item.phishtra}
                 </div>
 
-                <div style={{ flex: 1, height: '2px', background: 'transparent', margin: '0 16px', position: 'relative' }} />
-              </>
-            )}
-
-            {/* Target: Inference Node */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', zIndex: 10 }}>
-              <div style={{ width: '60px', height: '60px', background: 'transparent', border: `1px solid ${mode === 'phishtra' ? 'var(--primary)' : 'var(--error)'}`, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {mode === 'phishtra' ? <Cpu size={24} color="var(--primary)" /> : <Server size={24} color="var(--error)" />}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--error)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 500 }}>
+                  <X size={16} /> {item.cloud}
+                </div>
               </div>
-              <span style={{ fontSize: '9px', fontFamily: 'var(--font-mono)', color: mode === 'phishtra' ? 'var(--primary)' : 'var(--error)' }}>
-                {mode === 'phishtra' ? 'ONNX_CORE' : 'CLOUD_API'}
-              </span>
-            </div>
-
-          </div>
-
-          {/* Performance Data Metrics */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px', marginTop: '40px', borderTop: '1px solid #222', paddingTop: '24px' }}>
-            
-            <div>
-              <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: '#444' }}>LATENCY_METRIC</div>
-              <div style={{ fontSize: '24px', fontFamily: 'var(--font-heading)', color: 'var(--text-primary)', fontWeight: 800, marginTop: '4px' }}>
-                {mode === 'phishtra' ? '0.5 ms' : '250+ ms'}
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: '#444' }}>NETWORK_REQUIREMENT</div>
-              <div style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', fontWeight: 700, marginTop: '8px' }}>
-                {mode === 'phishtra' ? 'OFFLINE_PERMANENT' : 'WAN_CONNECTION'}
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: '#444' }}>PRIVACY_STATUS</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
-                {mode === 'phishtra' ? (
-                  <>
-                    <EyeOff size={16} color="var(--primary)" />
-                    <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--primary)', fontWeight: 800 }}>ZERO_DATA_EGRESS</span>
-                  </>
-                ) : (
-                  <>
-                    <HelpCircle size={16} color="var(--error)" />
-                    <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--error)', fontWeight: 800 }}>CLOUD_TELEMETRY_RISK</span>
-                  </>
-                )}
-              </div>
-            </div>
-
+            ))}
           </div>
 
         </div>
 
       </div>
-
     </div>
   );
 }
