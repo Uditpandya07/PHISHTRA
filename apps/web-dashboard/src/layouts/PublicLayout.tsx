@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Sun, Moon, LogOut, Menu, X } from 'lucide-react';
+import ParticleField from '../components/animations/ParticleField';
+import CyberCore from '../components/animations/CyberCore';
 import Chatbot from '../components/Chatbot';
 import PhishtraCoreCanvas from '../components/scenes/v3/PhishtraCore';
 
@@ -261,8 +263,12 @@ export default function PublicLayout() {
         </nav>
       )}
 
-      {/* Main Content Area */}
+      {/* Main Content Area & Admin Cyber Core 3D Particle Overlay */}
       <PhishtraCoreCanvas />
+      <CyberCore viewState="overview" />
+      <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
+        <ParticleField />
+      </div>
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 10 }}>
         <div className="noise-overlay" />
         <div className="scan-line-overlay" />
