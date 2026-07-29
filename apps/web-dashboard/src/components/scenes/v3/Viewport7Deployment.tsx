@@ -1,41 +1,28 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Shield, ArrowRight, Lock, Check } from 'lucide-react';
-
-interface DeploymentOption {
-  id: string;
-  name: string;
-  level: string;
-  desc: string;
-  instructions: string;
-}
-
-const OPTIONS: DeploymentOption[] = [
-  { id: 'browser', name: 'BROWSER_EXTENSION', level: 'CLEARANCE_L1', desc: 'Secure DOM monitoring for enterprise users.', instructions: 'Deploys via Google Workspace GPO or Active Directory policy configurations.' },
-  { id: 'android', name: 'ANDROID_SHIELD', level: 'CLEARANCE_L1', desc: 'SMS phishing & browser link validation wrapper.', instructions: 'Distributes via corporate APK sideloading or Mobile Device Management (MDM).' },
-  { id: 'enterprise', name: 'ENTERPRISE_GATEWAY', level: 'CLEARANCE_L2', desc: 'SOC telemetry pipeline & centralized logs management.', instructions: 'Links directly via webhook payload parameters or local syslog servers.' },
-  { id: 'education', name: 'ACADEMIC_COMPLIANCE', level: 'CLEARANCE_L1', desc: 'Low-latency heuristic scanning for campus networks.', instructions: 'Gated network-wide DNS routing protection wrapper.' },
-  { id: 'government', name: 'GOVERNMENT_SHIELD', level: 'CLEARANCE_L3', desc: 'Rigid zero-trust framework mapping FIPS compliance.', instructions: 'Deploys via secure air-gapped hardware token keys.' },
-  { id: 'airgapped', name: 'AIR_GAPPED_WEIGHTS', level: 'CLEARANCE_L4', desc: '100% offline local model inference weights configuration.', instructions: 'Secure USB distribution matching absolute zero network connectivity.' }
-];
+import { Shield, ArrowRight, Zap, Download, Key } from 'lucide-react';
 
 export default function Viewport7Deployment() {
-  const [selectedOption, setSelectedOption] = useState<string>('browser');
-  const [requestState, setRequestState] = useState<'idle' | 'submitting' | 'success'>('idle');
   const [email, setEmail] = useState('');
+  const [generatedKey, setGeneratedKey] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const submitRequest = (e: React.FormEvent) => {
+  const generateTrialKey = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
-    setRequestState('submitting');
+    setSubmitting(true);
+
     setTimeout(() => {
-      setRequestState('success');
-    }, 2000);
+      // Simulate trial license generation matching Licensing Service format
+      const mockKey = `PHISH-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}-30DAY`;
+      setGeneratedKey(mockKey);
+      setSubmitting(false);
+    }, 1200);
   };
 
   return (
     <div 
-      id="clearance"
+      id="deployment"
       style={{ 
         minHeight: '100vh', 
         width: '100vw',
@@ -44,139 +31,162 @@ export default function Viewport7Deployment() {
         flexDirection: 'column',
         alignItems: 'center', 
         justifyContent: 'center', 
-        overflow: 'hidden',
-        padding: '80px 0'
+        padding: '100px 24px',
+        overflow: 'hidden'
       }}
     >
-      <div style={{ position: 'absolute', top: 40, left: 40 }}>
-        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', margin: 0, textTransform: 'uppercase' }}>
-          Ready to secure your workforce?
+      {/* Background Accent Glow */}
+      <div style={{
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: '600px',
+        height: '600px',
+        background: 'radial-gradient(circle, var(--primary-glow) 0%, transparent 70%)',
+        zIndex: 0,
+        pointerEvents: 'none'
+      }} />
+
+      <div style={{ width: '100%', maxWidth: '1000px', textAlign: 'center', marginBottom: '48px', zIndex: 10 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+          <Shield size={14} /> INSTANT ZERO-TRUST DEPLOYMENT
+        </div>
+        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(32px, 5vw, 64px)', fontWeight: 900, color: 'var(--text-primary)', margin: 0, textTransform: 'uppercase', letterSpacing: '-2px', lineHeight: 1 }}>
+          Secure your digital footprint today.
         </h2>
-        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-secondary)', margin: 0 }}>
-          Deploy enterprise-grade phishing protection in minutes. Compatible with all major browsers and MDM solutions.
+        <p style={{ fontFamily: 'var(--font-sans)', fontSize: '16px', color: 'var(--text-secondary)', marginTop: '16px', maxWidth: '600px', margin: '16px auto 0', lineHeight: 1.6 }}>
+          Get immediate 30-day full feature protection. Install the extension or generate a trial license key in seconds.
         </p>
       </div>
 
-      <div style={{ width: '1100px', display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '40px', zIndex: 10, marginTop: 40 }}>
+      {/* Action Cards Grid */}
+      <div style={{ width: '100%', maxWidth: '1000px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '28px', zIndex: 10 }}>
         
-        {/* Left Column: Interactive Grid Options */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-          {OPTIONS.map((opt) => {
-            const isSelected = selectedOption === opt.id;
-            return (
-              <div 
-                key={opt.id}
-                onClick={() => setSelectedOption(opt.id)}
-                style={{ 
-                  padding: '20px', 
-                  background: isSelected ? 'rgba(0, 255, 204, 0.05)' : '#09090b', 
-                  border: isSelected ? '2px solid var(--primary)' : '1px solid #222',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px',
-                  position: 'relative',
-                  transition: 'all 0.2s'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 800, color: 'var(--text-primary)' }}>{opt.name}</span>
-                  <span style={{ fontSize: '9px', fontFamily: 'var(--font-mono)', color: isSelected ? 'var(--primary)' : '#555' }}>{opt.level}</span>
-                </div>
-                <p style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{opt.desc}</p>
-              </div>
-            );
-          })}
+        {/* Card 1: One-Click Extension Launcher */}
+        <div style={{ 
+          background: 'var(--bg-surface)', 
+          border: '1px solid var(--border-color)', 
+          borderRadius: '16px', 
+          padding: '32px', 
+          display: 'flex', 
+          flexDirection: 'column', 
+          justifyContent: 'space-between',
+          gap: '24px',
+          boxShadow: '0 12px 40px rgba(0,0,0,0.1)'
+        }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--primary)', marginBottom: '16px' }}>
+              <Download size={24} />
+              <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                Browser Extension
+              </h3>
+            </div>
+            <p style={{ fontFamily: 'var(--font-sans)', fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
+              Instantly add Phishtra to Chrome, Edge, Brave, or Safari. Runs 100% locally with zero setup required.
+            </p>
+          </div>
+
+          <motion.a
+            href="https://chrome.google.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            style={{
+              padding: '14px 28px',
+              borderRadius: '8px',
+              background: 'linear-gradient(135deg, var(--primary) 0%, hsl(180, 100%, 35%) 100%)',
+              color: '#000',
+              fontFamily: 'var(--font-mono)',
+              fontSize: '13px',
+              fontWeight: 800,
+              textDecoration: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px'
+            }}
+          >
+            ADD_TO_BROWSER <ArrowRight size={16} />
+          </motion.a>
         </div>
 
-        {/* Right Column: Console Details and Request access Form */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          
-          {/* Active Option Info */}
-          <div style={{ background: 'transparent', border: '1px solid var(--border-color)', padding: '24px', borderRadius: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '12px', borderBottom: '1px solid #222', paddingBottom: '12px', marginBottom: '16px' }}>
-              <Shield size={14} color="var(--primary)" /> CONFIG_PARAMETERS
+        {/* Card 2: 30-Day Trial License Generator */}
+        <div style={{ 
+          background: 'var(--bg-surface)', 
+          border: '1px solid var(--border-color)', 
+          borderRadius: '16px', 
+          padding: '32px', 
+          display: 'flex', 
+          flexDirection: 'column', 
+          justifyContent: 'space-between',
+          gap: '24px',
+          boxShadow: '0 12px 40px rgba(0,0,0,0.1)'
+        }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--primary)', marginBottom: '16px' }}>
+              <Key size={24} />
+              <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                30-Day Trial License
+              </h3>
             </div>
-            
-            {(() => {
-              const opt = OPTIONS.find(o => o.id === selectedOption);
-              if (!opt) return null;
-              return (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontFamily: 'var(--font-mono)', fontSize: '12px' }}>
-                  <div><span style={{ color: 'var(--text-secondary)' }}>ID:</span> <span style={{ color: 'var(--text-primary)' }}>{opt.name}</span></div>
-                  <div><span style={{ color: 'var(--text-secondary)' }}>REQUIRED_CLEARANCE:</span> <span style={{ color: 'var(--primary)' }}>{opt.level}</span></div>
-                  <div><span style={{ color: 'var(--text-secondary)' }}>DESTRUCTION_INSTRUCTIONS:</span></div>
-                  <div style={{ color: 'var(--text-primary)', background: 'transparent', padding: '12px', border: '1px solid #111', lineHeight: 1.4 }}>
-                    {opt.instructions}
-                  </div>
-                </div>
-              );
-            })()}
+            <p style={{ fontFamily: 'var(--font-sans)', fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
+              Generate an evaluation key for mobile, desktop, or enterprise gateway environments.
+            </p>
           </div>
 
-          {/* Secure access request */}
-          <div style={{ background: 'transparent', border: '1px solid var(--border-color)', padding: '24px', borderRadius: '8px' }}>
-            
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '12px', borderBottom: '1px solid #222', paddingBottom: '12px', marginBottom: '16px' }}>
-              <Lock size={14} color="var(--error)" /> ACCESS_REQUISITION_PROTOCOL
+          {generatedKey ? (
+            <div style={{ background: 'var(--bg-base)', border: '1px dashed var(--primary)', borderRadius: '8px', padding: '16px', textAlign: 'center' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>YOUR TRIAL KEY</span>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', fontWeight: 800, color: 'var(--primary)', margin: '6px 0' }}>
+                {generatedKey}
+              </div>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--success)' }}>Active for 30 days</span>
             </div>
-
-            {requestState !== 'success' ? (
-              <form onSubmit={submitRequest} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ position: 'relative' }}>
-                  <input 
-                    type="email" 
-                    placeholder="ENTER_CORPORATE_EMAIL" 
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    style={{ width: '100%', height: '44px', background: 'transparent', border: '1px solid var(--border-color)', padding: '0 16px', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '12px' }}
-                  />
-                </div>
-                
-                <button 
-                  type="submit"
-                  disabled={requestState === 'submitting'}
-                  style={{ 
-                    height: '44px', 
-                    background: 'var(--error)', 
-                    color: 'var(--text-primary)', 
-                    border: 'none', 
-                    fontFamily: 'var(--font-mono)', 
-                    fontSize: '12px', 
-                    fontWeight: 800, 
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    boxShadow: '0 0 15px rgba(255,0,60,0.1)'
-                  }}
-                >
-                  {requestState === 'submitting' ? 'AUTHENTICATING...' : (
-                    <>REQUEST_SYSTEM_CLEARANCE <ArrowRight size={14} /></>
-                  )}
-                </button>
-              </form>
-            ) : (
-              <motion.div 
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', padding: '12px 0', fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--primary)' }}
+          ) : (
+            <form onSubmit={generateTrialKey} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <input 
+                type="email" 
+                placeholder="Enter work email..."
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                style={{
+                  height: '42px',
+                  borderRadius: '6px',
+                  background: 'var(--bg-base)',
+                  border: '1px solid var(--border-color)',
+                  padding: '0 14px',
+                  color: 'var(--text-primary)',
+                  fontFamily: 'var(--font-sans)',
+                  fontSize: '13px',
+                  outline: 'none'
+                }}
+              />
+              <button 
+                type="submit"
+                disabled={submitting}
+                style={{
+                  height: '42px',
+                  borderRadius: '6px',
+                  background: 'var(--bg-base)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px'
+                }}
               >
-                <div style={{ width: '48px', height: '48px', borderRadius: '50%', border: '2px solid var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Check size={20} />
-                </div>
-                <div style={{ fontWeight: 800, textTransform: 'uppercase' }}>REQUEST_SUBMITTED_SUCCESSFULLY</div>
-                <div style={{ color: 'var(--text-secondary)', textAlign: 'center', fontSize: '11px' }}>
-                  An authorization token will be delivered to {email} after credential validation completes.
-                </div>
-              </motion.div>
-            )}
-
-          </div>
-
+                {submitting ? 'GENERATING...' : 'GENERATE_KEY'} <Zap size={14} style={{ color: 'var(--primary)' }} />
+              </button>
+            </form>
+          )}
         </div>
 
       </div>
