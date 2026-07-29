@@ -1,249 +1,149 @@
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { Play, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Cpu, Zap, FileCode, CheckCircle2 } from 'lucide-react';
 
-const FEATURES = [
-  'URL_LENGTH',
-  'DOM_ENTROPY',
-  'TLS_HANDSHAKE',
-  'SSL_CERTIFICATE',
-  'HIDDEN_INPUTS',
-  'JAVASCRIPT_INJECTION',
-  'DOM_BEHAVIOR_MUTATION'
+const RUST_CRATES = [
+  { id: 'pg-url', name: 'pg-url', role: 'URL Parsing & Canonicalization', desc: 'eTLD+1 extraction, percent decoding, homograph normalization.', latency: '0.12 ms' },
+  { id: 'pg-features', name: 'pg-features', role: 'Lexical Feature Extraction', desc: 'Entropy calculations, keyword stacking, domain depth analysis.', latency: '0.35 ms' },
+  { id: 'pg-rules', name: 'pg-rules', role: 'Binary Ruleset Matcher', desc: 'Ed25519 verified rulepack matching with complexity guards.', latency: '0.45 ms' },
+  { id: 'pg-model', name: 'pg-model', role: 'Offline GBDT ML Engine', desc: 'Classical gradient boosted tree inference without external APIs.', latency: '0.65 ms' },
+  { id: 'pg-policy', name: 'pg-policy', role: 'Action Precedence Policy', desc: 'Multi-input threshold evaluation and safety decision engine.', latency: '0.10 ms' },
+  { id: 'pg-explain', name: 'pg-explain', role: 'Explainable Warning Generator', desc: 'Generates plain-language user explanations without data upload.', latency: '0.15 ms' }
 ];
 
 export default function Viewport3Engine() {
-  const [status, setStatus] = useState<'idle' | 'running' | 'completed'>('idle');
-  const [score, setScore] = useState(0);
-
-  const startInference = () => {
-    setStatus('running');
-    setScore(0);
-  };
-
-  useEffect(() => {
-    if (status !== 'running') return;
-    
-    // Simulate node traversal over time
-    const timer = setTimeout(() => {
-      // Begin counting up score
-      let current = 0;
-      const interval = setInterval(() => {
-        current += 2.45;
-        if (current >= 99.87) {
-          setScore(99.87);
-          setStatus('completed');
-          clearInterval(interval);
-        } else {
-          setScore(Number(current.toFixed(2)));
-        }
-      }, 30);
-      return () => clearInterval(interval);
-    }, 1500);
-
-    return () => clearTimeout(timer);
-  }, [status]);
-
-  const reset = () => {
-    setStatus('idle');
-    setScore(0);
-  };
+  const [activeCrate, setActiveCrate] = useState(0);
+  const selected = RUST_CRATES[activeCrate];
 
   return (
     <div 
       style={{ 
-        height: '100vh', 
+        minHeight: '100vh', 
         width: '100vw',
         position: 'relative', 
         display: 'flex', 
         flexDirection: 'column',
         alignItems: 'center', 
         justifyContent: 'center', 
+        padding: '80px 24px',
         overflow: 'hidden',
         borderBottom: '1px solid var(--border-color)'
       }}
     >
-      <div style={{ position: 'absolute', top: 40, left: 40 }}>
-        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', margin: 0, textTransform: 'uppercase' }}>
-          Your password never leaves your device.
+      {/* Header */}
+      <div style={{ width: '100%', maxWidth: '1100px', marginBottom: '40px', textAlign: 'left' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>
+          <Cpu size={14} /> RUST CORE & WASM PIPELINE
+        </div>
+        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 900, color: 'var(--text-primary)', margin: 0, textTransform: 'uppercase', letterSpacing: '-1.5px' }}>
+          Modular Rust Architecture. Zero Cloud Leakage.
         </h2>
-        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-secondary)', margin: 0 }}>
-          Phishtra analyzes suspicious websites locally, allowing threats to be detected in milliseconds without sending your browsing data to external servers.
+        <p style={{ fontFamily: 'var(--font-sans)', fontSize: '15px', color: 'var(--text-secondary)', marginTop: '8px', maxWidth: '650px', lineHeight: 1.6 }}>
+          Phishtra compiles down to WebAssembly for browsers and native C-FFI for mobile/desktop. All 6 internal crates run fully sandboxed on-device under 5MB RAM.
         </p>
       </div>
 
-      {status === 'completed' && (
-        <div style={{ position: 'absolute', top: 40, right: 40 }}>
-          <button 
-            onClick={reset}
-            style={{ padding: '8px 16px', background: 'transparent', border: '1px solid #333', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}
-          >
-            <RefreshCw size={12} /> RUN_AGAIN
-          </button>
-        </div>
-      )}
-
-      {/* Laboratory Workspace */}
-      <div style={{ width: '1100px', display: 'grid', gridTemplateColumns: '300px 1fr 280px', gap: '60px', alignItems: 'center', zIndex: 10 }}>
+      {/* Main Grid: Crate Selection & Details */}
+      <div style={{ width: '100%', maxWidth: '1100px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px', zIndex: 10 }}>
         
-        {/* Left: Input features list */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-secondary)', borderBottom: '1px solid #222', paddingBottom: '8px', marginBottom: '8px' }}>
-            [ LOCAL_FEATURE_EXTRACTION ]
-          </div>
-          {FEATURES.map((feat, i) => (
-            <motion.div 
-              key={feat}
-              animate={{
-                borderColor: status === 'running' ? 'var(--primary)' : '#222',
-                color: status === 'running' ? 'var(--primary)' : '#888',
-                background: status === 'running' ? 'rgba(0,255,204,0.02)' : '#0d0d0f'
+        {/* Left List: Crates Navigator */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {RUST_CRATES.map((crate, idx) => (
+            <motion.div
+              key={crate.id}
+              onClick={() => setActiveCrate(idx)}
+              whileHover={{ x: 4 }}
+              style={{
+                padding: '16px 20px',
+                borderRadius: '8px',
+                border: '1px solid',
+                borderColor: activeCrate === idx ? 'var(--primary)' : 'var(--border-color)',
+                background: activeCrate === idx ? 'var(--primary-glow)' : 'var(--bg-surface)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                transition: 'var(--transition-smooth)'
               }}
-              transition={{ delay: i * 0.1 }}
-              style={{ padding: '12px 16px', border: '1px solid var(--border-color)', borderRadius: '4px', fontFamily: 'var(--font-mono)', fontSize: '12px', position: 'relative' }}
             >
-              {feat}
-              
-              {/* Flight Capsule */}
-              {status === 'running' && (
-                <motion.div 
-                  initial={{ left: '0%' }}
-                  animate={{ left: '100%', opacity: [0, 1, 0] }}
-                  transition={{ duration: 1, delay: i * 0.15, ease: 'easeIn' }}
-                  style={{ position: 'absolute', top: '50%', transform: 'translateY(-50%)', width: '12px', height: '6px', background: 'var(--primary)', borderRadius: '3px' }}
-                />
-              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <FileCode size={18} style={{ color: activeCrate === idx ? 'var(--primary)' : 'var(--text-muted)' }} />
+                <div>
+                  <h4 style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                    {crate.name}
+                  </h4>
+                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>{crate.role}</span>
+                </div>
+              </div>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', fontWeight: 800, color: 'var(--primary)', background: 'var(--bg-base)', padding: '4px 8px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
+                {crate.latency}
+              </span>
             </motion.div>
           ))}
         </div>
 
-        {/* Center: Neural Network Nodes */}
-        <div style={{ position: 'relative', height: '400px', display: 'flex', justifyContent: 'space-around', alignItems: 'center', border: '1px solid #111', background: 'rgba(5,5,5,0.8)', padding: '24px', borderRadius: '8px' }}>
-          
-          {/* Layer 1 Nodes */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {[1, 2, 3, 4].map(i => (
-              <motion.div 
-                key={`l1-${i}`}
-                animate={{
-                  borderColor: status === 'running' ? 'var(--primary)' : '#222',
-                  background: status === 'running' ? 'rgba(0,255,204,0.1)' : '#000',
-                  boxShadow: status === 'running' ? '0 0 15px rgba(0,255,204,0.2)' : 'none'
-                }}
-                transition={{ delay: 0.5 + i * 0.05 }}
-                style={{ width: '48px', height: '48px', border: '1px solid var(--border-color)', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontFamily: 'var(--font-mono)', color: '#444' }}
-              >
-                N1_{i}
-              </motion.div>
-            ))}
-          </div>
-
-          {/* Layer 2 Nodes */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
-            {[1, 2, 3].map(i => (
-              <motion.div 
-                key={`l2-${i}`}
-                animate={{
-                  borderColor: status === 'running' ? 'var(--secondary)' : '#222',
-                  background: status === 'running' ? 'rgba(280,100%,55%,0.1)' : '#000',
-                  boxShadow: status === 'running' ? '0 0 15px rgba(280,100%,55%,0.2)' : 'none'
-                }}
-                transition={{ delay: 1.0 + i * 0.05 }}
-                style={{ width: '48px', height: '48px', border: '1px solid var(--border-color)', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontFamily: 'var(--font-mono)', color: '#444' }}
-              >
-                N2_{i}
-              </motion.div>
-            ))}
-          </div>
-
-          {/* Layer 3 Nodes */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '40px' }}>
-            {[1, 2].map(i => (
-              <motion.div 
-                key={`l3-${i}`}
-                animate={{
-                  borderColor: status === 'running' ? 'var(--error)' : '#222',
-                  background: status === 'running' ? 'rgba(255,0,60,0.1)' : '#000',
-                  boxShadow: status === 'running' ? '0 0 15px rgba(255,0,60,0.2)' : 'none'
-                }}
-                transition={{ delay: 1.5 + i * 0.05 }}
-                style={{ width: '48px', height: '48px', border: '1px solid var(--border-color)', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontFamily: 'var(--font-mono)', color: '#444' }}
-              >
-                N3_{i}
-              </motion.div>
-            ))}
-          </div>
-
-        </div>
-
-        {/* Right: Decision Confidence score */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '32px', height: '360px', position: 'relative' }}>
-          
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-secondary)', borderBottom: '1px solid #222', paddingBottom: '8px', width: '100%', textAlign: 'center', marginBottom: '24px' }}>
-            [ MODEL_DECISION ]
-          </div>
-
-          {status === 'idle' && (
-            <button 
-              onClick={startInference}
-              style={{
-                width: '70px', height: '70px',
-                borderRadius: '50%',
-                background: 'var(--primary)',
-                color: '#000',
-                border: 'none',
-                cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                boxShadow: '0 0 25px var(--primary)',
-                transition: 'transform 0.2s'
-              }}
-              className="hover-trigger"
+        {/* Right Pane: Selected Crate Inspector & Performance Spec */}
+        <div style={{ 
+          background: 'var(--bg-surface)', 
+          border: '1px solid var(--border-color)', 
+          borderRadius: '12px', 
+          padding: '28px', 
+          display: 'flex', 
+          flexDirection: 'column', 
+          justifyContent: 'space-between',
+          gap: '20px',
+          boxShadow: '0 10px 30px rgba(0,0,0,0.1)'
+        }}>
+          <AnimatePresence mode="wait">
+            <motion.div 
+              key={selected.id}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
             >
-              <Play size={24} />
-            </button>
-          )}
-
-          {(status === 'running' || status === 'completed') && (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
-              <div style={{ position: 'relative', width: '140px', height: '140px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                
-                {/* SVG Gauge */}
-                <svg width="140" height="140" viewBox="0 0 140 140" style={{ transform: 'rotate(-90deg)', position: 'absolute' }}>
-                  <circle cx="70" cy="70" r="60" fill="none" stroke="#111" strokeWidth="6" />
-                  <motion.circle 
-                    cx="70" cy="70" r="60" 
-                    fill="none" 
-                    stroke="var(--error)" 
-                    strokeWidth="6" 
-                    strokeDasharray="377"
-                    animate={{ strokeDashoffset: 377 - (377 * score) / 100 }}
-                    transition={{ ease: 'easeOut' }}
-                  />
-                </svg>
-
-                <div style={{ display: 'flex', alignItems: 'baseline', zIndex: 5 }}>
-                  <span style={{ fontSize: '32px', fontWeight: 900, fontFamily: 'var(--font-heading)', color: 'var(--error)' }}>
-                    {Math.floor(score)}
-                  </span>
-                  <span style={{ fontSize: '14px', color: 'var(--error)', fontWeight: 800 }}>%</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color)', paddingBottom: '16px' }}>
+                <div>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--primary)', fontWeight: 700 }}>[ MODULE_INSPECTOR ]</span>
+                  <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0 0' }}>{selected.name}</h3>
+                </div>
+                <div style={{ padding: '6px 12px', borderRadius: '20px', background: 'var(--success-glow)', border: '1px solid var(--success)', color: 'var(--success)', fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <CheckCircle2 size={12} /> WASM Verified
                 </div>
               </div>
 
-              <div style={{ textAlign: 'center' }}>
-                <span style={{ display: 'block', fontFamily: 'var(--font-mono)', color: 'var(--error)', fontSize: '14px', fontWeight: 800, letterSpacing: '2px' }}>
-                  {score > 90 ? 'MALICIOUS_THREAT' : 'CALCULATING...'}
-                </span>
-                <span style={{ display: 'block', fontSize: '11px', color: '#555', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
-                  ONNX_LOCAL_DECISION
-                </span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>Description:</span>
+                <p style={{ fontFamily: 'var(--font-sans)', fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
+                  {selected.desc}
+                </p>
               </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px', marginTop: '12px' }}>
+                <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px' }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>EXECUTION TIME</span>
+                  <span style={{ display: 'block', fontFamily: 'var(--font-heading)', fontSize: '18px', fontWeight: 800, color: 'var(--primary)', marginTop: '4px' }}>{selected.latency}</span>
+                </div>
+                <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px' }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>MEMORY FOOTPRINT</span>
+                  <span style={{ display: 'block', fontFamily: 'var(--font-heading)', fontSize: '18px', fontWeight: 800, color: 'var(--primary)', marginTop: '4px' }}>&lt; 850 KB</span>
+                </div>
+              </div>
+            </motion.div>
+          </AnimatePresence>
+
+          {/* Engine Spec Footer */}
+          <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <Zap size={20} style={{ color: 'var(--primary)' }} />
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-secondary)' }}>
+              Total Combined Pipeline Latency: <strong style={{ color: 'var(--primary)' }}>1.82 ms</strong>. Zero background threads spawned.
             </div>
-          )}
+          </div>
 
         </div>
 
       </div>
-
     </div>
   );
 }
+
