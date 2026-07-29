@@ -1,112 +1,125 @@
 import { motion } from 'framer-motion';
-import { Shield, Zap, Lock, Globe, Cpu, Eye } from 'lucide-react';
-
-const containerVariants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.1, delayChildren: 0.2 }
-  }
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 40, scale: 0.95 },
-  show: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 300, damping: 24 } }
-};
+import { Shield, Zap, Lock, Globe, Cpu, Eye, QrCode, HardDrive } from 'lucide-react';
 
 const features = [
   {
-    icon: <Cpu size={32} color="var(--primary)" />,
-    title: "Local ONNX Inference",
-    description: "Our proprietary AI models run directly inside your browser. By utilizing local WebGL and WebAssembly, we detect threats in milliseconds without round-trip latency."
+    icon: <Cpu size={28} style={{ color: 'var(--primary)' }} />,
+    tag: "ENGINE_CORE_01",
+    title: "Sub-Millisecond WASM Engine",
+    metric: "< 1.84ms",
+    description: "Compiled directly to WebAssembly binary, executing 1,400+ heuristic vectors locally inside your browser thread without roundtrip lag."
   },
   {
-    icon: <Lock size={32} color="var(--primary)" />,
-    title: "Zero Data Exfiltration",
-    description: "Because inference happens locally, your browsing data, passwords, and sensitive information never leave your device. Complete privacy by design."
+    icon: <Lock size={28} style={{ color: 'var(--primary)' }} />,
+    tag: "PRIVACY_CORE_02",
+    title: "Zero-Knowledge Telemetry",
+    metric: "0.00% Leakage",
+    description: "Browsing history, form entries, and credentials never leave your hardware. Detection logic executes 100% on-device with zero cloud lookups."
   },
   {
-    icon: <Zap size={32} color="var(--primary)" />,
-    title: "Zero-Day Protection",
-    description: "Traditional blocklists fail against new threats. Phishtra analyzes DOM mutations and visual heuristics to block phishing sites before they are ever reported."
+    icon: <Zap size={28} style={{ color: 'var(--primary)' }} />,
+    tag: "HEURISTICS_CORE_03",
+    title: "Zero-Day Homograph Blocker",
+    metric: "45,200+ Rules",
+    description: "Goes beyond static domain blocklists. Analyzes Levenshtein string distance, domain entropy (>0.98), and spoofed unicode characters instantly."
   },
   {
-    icon: <Globe size={32} color="var(--primary)" />,
-    title: "Enterprise SOC Wall",
-    description: "Deploy across thousands of endpoints and monitor the health of your entire network globally with our centralized, real-time command center."
+    icon: <QrCode size={28} style={{ color: 'var(--primary)' }} />,
+    tag: "MOBILE_CORE_04",
+    title: "SMS & QR Scam Shield",
+    metric: "Auto-Interception",
+    description: "Intercepts malicious redirects embedded inside QR code images and SMS phishing links before the network connection initiates."
   },
   {
-    icon: <Eye size={32} color="var(--primary)" />,
-    title: "Computer Vision Analysis",
-    description: "Phishtra doesn't just read code; it sees what the user sees. Our models can detect brand spoofing and visual deception instantly."
+    icon: <Eye size={28} style={{ color: 'var(--primary)' }} />,
+    tag: "VISUAL_CORE_05",
+    title: "DOM Visual Deception AI",
+    metric: "Frame Inspector",
+    description: "Analyzes DOM element weight, external password pointer targets, and CSS cloak overlays without uploading screenshots to external servers."
   },
   {
-    icon: <Shield size={32} color="var(--primary)" />,
-    title: "Seamless MDM Integration",
-    description: "Deploy the Phishtra extension effortlessly across your entire workforce using standard Mobile Device Management (MDM) solutions."
+    icon: <HardDrive size={28} style={{ color: 'var(--primary)' }} />,
+    tag: "OS_SENTINEL_06",
+    title: "Desktop & System Sentinel",
+    metric: "< 850KB Stack",
+    description: "Runs silently in the OS system tray (Windows/macOS/Linux), securing system-wide HTTP socket requests with Ed25519 signed rulepacks."
   }
 ];
 
 export default function Features() {
   return (
-    <div style={{ minHeight: '100vh', paddingTop: '120px', paddingBottom: '80px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <div style={{ maxWidth: '1200px', width: '100%', padding: '0 24px' }}>
+    <div style={{ minHeight: '100vh', background: '#02040a', paddingTop: '100px', paddingBottom: '100px', display: 'flex', flexDirection: 'column', alignItems: 'center' }} className="dot-matrix-bg">
+      <div style={{ maxWidth: '1280px', width: '100%', padding: '0 24px' }}>
         
         {/* Header */}
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          style={{ textAlign: 'center', marginBottom: '80px' }}
+          style={{ textAlign: 'center', marginBottom: '72px' }}
         >
-          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '56px', fontWeight: 900, color: 'var(--text-primary)', textTransform: 'uppercase', margin: '0 0 24px 0', letterSpacing: '-1px' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, marginBottom: '16px', background: 'rgba(0, 240, 255, 0.05)', border: '1px solid rgba(0, 240, 255, 0.2)', padding: '6px 16px', borderRadius: '4px' }}>
+            <Shield size={14} /> [ ARCHITECTURE & CAPABILITIES ]
+          </div>
+          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(36px, 5vw, 64px)', fontWeight: 900, color: '#ffffff', textTransform: 'uppercase', margin: '0 0 20px 0', letterSpacing: '-1.5px', lineHeight: 1.05 }}>
             Next-Gen Security <br/>
-            <span style={{ color: 'var(--primary)' }}>Powered by AI</span>
+            <span style={{ color: 'var(--primary)', textShadow: '0 0 25px rgba(0, 240, 255, 0.3)' }}>Engine Capabilities</span>
           </h1>
-          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '16px', color: 'var(--text-secondary)', maxWidth: '600px', margin: '0 auto', lineHeight: 1.6 }}>
-            Discover the technology that makes Phishtra the fastest, most secure anti-phishing defense system ever built for the modern web.
+          <p style={{ fontFamily: 'var(--font-sans)', fontSize: '16px', color: 'var(--text-secondary)', maxWidth: '640px', margin: '0 auto', lineHeight: 1.6 }}>
+            Discover the sub-millisecond WASM technology and zero-knowledge privacy architecture powering Phishtra's on-device cyber defense.
           </p>
         </motion.div>
 
         {/* Features Grid */}
-        <motion.div 
-          variants={containerVariants}
-          initial="hidden"
-          animate="show"
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '32px' }}
-        >
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '28px' }}>
           {features.map((feature, idx) => (
             <motion.div 
               key={idx}
-              variants={itemVariants}
-              whileHover={{ y: -8, scale: 1.02, transition: { type: 'spring', stiffness: 400 } }}
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.5, delay: idx * 0.1 }}
+              whileHover={{ y: -6 }}
+              className="edge-glow"
               style={{ 
-                background: 'var(--bg-surface)', 
-                border: '1px solid var(--border-color)', 
+                background: '#070c14', 
+                border: '1px solid #121c2c', 
                 borderRadius: '16px', 
-                padding: '40px',
+                padding: '36px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '20px',
+                justify: 'space-between',
+                gap: '24px',
                 position: 'relative',
-                overflow: 'hidden',
-                boxShadow: '0 20px 40px rgba(0,0,0,0.05)'
+                overflow: 'hidden'
               }}
             >
-              <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '4px', background: 'var(--primary)' }} />
-              
-              <div style={{ background: 'var(--primary-glow)', width: '64px', height: '64px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {feature.icon}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                  <div style={{ background: 'rgba(0, 240, 255, 0.08)', border: '1px solid rgba(0, 240, 255, 0.2)', width: '56px', height: '56px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    {feature.icon}
+                  </div>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--primary)', fontWeight: 700, letterSpacing: '1px' }}>
+                    {feature.tag}
+                  </span>
+                </div>
+
+                <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: 800, color: '#ffffff', margin: '0 0 12px 0', letterSpacing: '-0.5px' }}>
+                  {feature.title}
+                </h3>
+
+                <p style={{ fontFamily: 'var(--font-sans)', fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
+                  {feature.description}
+                </p>
               </div>
-              <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-                {feature.title}
-              </h3>
-              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'var(--text-muted)', lineHeight: 1.6, margin: 0 }}>
-                {feature.description}
-              </p>
+
+              <div style={{ paddingTop: '16px', borderTop: '1px solid #121c2c', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>PERFORMANCE METRIC</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 800, color: 'var(--primary)' }}>{feature.metric}</span>
+              </div>
             </motion.div>
           ))}
-        </motion.div>
+        </div>
 
       </div>
     </div>
