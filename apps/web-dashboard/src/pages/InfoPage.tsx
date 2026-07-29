@@ -317,39 +317,41 @@ export default function InfoPage() {
   );
 
   return (
-    <StaggerContainer style={{ display: 'flex', gap: 32, padding: '40px 32px', maxWidth: '1200px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="info-page-container">
-      <FadeIn style={{ width: '250px', flexShrink: 0 }}>
-        {renderSidebar()}
-      </FadeIn>
-      
-      <FadeIn style={{ flex: 1, display: 'flex' }}>
-      <motion.div
-        key={location.pathname}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2 }}
-        style={{ flex: 1, display: 'flex' }}
-      >
-        <BentoCard title={title.toUpperCase()} subtitle={subtitle} style={{ flex: 1 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <div style={{ border: '1px solid var(--primary)', padding: '8px', display: 'flex', background: 'var(--primary-glow)' }}>
-                {icon}
+    <div style={{ minHeight: 'calc(100vh - 80px)', background: '#02040a', paddingTop: '40px', paddingBottom: '80px' }} className="dot-matrix-bg">
+      <StaggerContainer style={{ display: 'flex', gap: 32, padding: '0 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="info-page-container">
+        <FadeIn style={{ width: '250px', flexShrink: 0 }}>
+          {renderSidebar()}
+        </FadeIn>
+        
+        <FadeIn style={{ flex: 1, display: 'flex' }}>
+        <motion.div
+          key={location.pathname}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2 }}
+          style={{ flex: 1, display: 'flex' }}
+        >
+          <BentoCard title={title.toUpperCase()} subtitle={subtitle} style={{ flex: 1 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                <div style={{ border: '1px solid var(--primary)', padding: '8px', display: 'flex', background: 'var(--primary-glow)' }}>
+                  {icon}
+                </div>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '13px', fontFamily: 'var(--font-mono)', margin: 0, lineHeight: 1.5 }}>
+                  {description}
+                </p>
               </div>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '13px', fontFamily: 'var(--font-mono)', margin: 0, lineHeight: 1.5 }}>
-                {description}
-              </p>
+              
+              <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)', margin: '10px 0' }} />
+              
+              <div>
+                {content}
+              </div>
             </div>
-            
-            <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)', margin: '10px 0' }} />
-            
-            <div>
-              {content}
-            </div>
-          </div>
-        </BentoCard>
-      </motion.div>
-      </FadeIn>
-    </StaggerContainer>
+          </BentoCard>
+        </motion.div>
+        </FadeIn>
+      </StaggerContainer>
+    </div>
   );
 }
