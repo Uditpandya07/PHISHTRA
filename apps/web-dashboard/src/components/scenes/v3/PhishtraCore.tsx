@@ -1,213 +1,397 @@
-import { useRef, useMemo, useEffect, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
-import { Float, Line, Edges } from '@react-three/drei';
+import { useRef, useMemo, useEffect, useState, Suspense } from 'react';
+import { useFrame, Canvas } from '@react-three/fiber';
+import { Float, Edges, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
-import { Canvas } from '@react-three/fiber';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 
-// --- Geometry Generators ---
+/* ============================================================
+   COLOR CONSTANTS (STEALTH OBSIDIAN CYBER CORE)
+   ============================================================ */
 
-function createHexagonShape(radius: number, holeRadius?: number) {
-  const shape = new THREE.Shape();
+const START_ANGLE = Math.PI / 2; // Top vertex straight up
+const ELECTRIC_CYAN = '#00f0ff';
+const ULTRA_VIOLET = '#7928ca';
+const VOID_BG_DARK = '#02040a';
+
+/* ============================================================
+   SHAPE GENERATORS (OFFICIAL PHISHTRA LOGO FRAME)
+   ============================================================ */
+
+function getHexagonVertices(radius: number, startAngle = START_ANGLE) {
+  const pts: THREE.Vector2[] = [];
   for (let i = 0; i < 6; i++) {
-    const angle = Math.PI / 2 + (Math.PI / 3) * i;
-    const x = Math.cos(angle) * radius;
-    const y = Math.sin(angle) * radius;
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
+    const angle = startAngle + (Math.PI / 3) * i;
+    pts.push(new THREE.Vector2(radius * Math.cos(angle), radius * Math.sin(angle)));
   }
-  shape.closePath();
+  return pts;
+}
 
-  if (holeRadius) {
-    const hole = new THREE.Path();
-    for (let i = 0; i < 6; i++) {
-      const angle = Math.PI / 2 + (Math.PI / 3) * i;
-      const x = Math.cos(angle) * holeRadius;
-      const y = Math.sin(angle) * holeRadius;
-      if (i === 0) hole.moveTo(x, y);
-      else hole.lineTo(x, y);
-    }
-    hole.closePath();
-    shape.holes.push(hole);
-  }
-
+function createHexagonBorderShape(outerRadius: number, thickness: number, startAngle = START_ANGLE) {
+  const outer = getHexagonVertices(outerRadius, startAngle);
+  const inner = getHexagonVertices(outerRadius - thickness, startAngle);
+  const shape = new THREE.Shape(outer);
+  shape.holes.push(new THREE.Path(inner));
   return shape;
 }
 
-function createShieldShape(width: number, height: number) {
+function createBeamShape(innerRadius: number, outerRadius: number, innerWidth: number, outerWidth: number) {
+  const hi = innerWidth / 2;
+  const ho = outerWidth / 2;
   const shape = new THREE.Shape();
-  const topCorner = height * 0.5;
-  const topCenter = height * 0.35;
-  const mid = -height * 0.05;
-  const bottom = -height * 0.5;
-  const w = width * 0.5;
-
-  // True Phishtra shield path
-  shape.moveTo(0, topCenter);
-  shape.lineTo(-w, topCorner); // Wide V top
-  shape.lineTo(-w, mid); // Straight vertical side
-  shape.lineTo(0, bottom); // Sharp point bottom
-  shape.lineTo(w, mid);
-  shape.lineTo(w, topCorner);
-  shape.lineTo(0, topCenter);
-  
+  shape.moveTo(-hi, innerRadius);
+  shape.lineTo(hi, innerRadius);
+  shape.lineTo(ho, outerRadius);
+  shape.lineTo(-ho, outerRadius);
   shape.closePath();
   return shape;
 }
 
-// --- Components ---
+/* ============================================================
+   PROPS INTERFACE
+   ============================================================ */
 
 interface CoreProps {
   mouse: React.MutableRefObject<{ x: number; y: number }>;
   darkMode: boolean;
   scrollRef: React.MutableRefObject<number>;
+  pulseRef: React.MutableRefObject<number>;
 }
 
-function LogoOuterHexagon({ mouse, darkMode, scrollRef }: CoreProps) {
-  const groupRef = useRef<THREE.Group>(null);
-  
-  const outerGeom = useMemo(() => new THREE.ExtrudeGeometry(createHexagonShape(3.0, 2.7), { depth: 0.4, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 }), []);
-  const innerGeom = useMemo(() => new THREE.ExtrudeGeometry(createHexagonShape(2.5, 2.4), { depth: 0.2, bevelEnabled: false }), []);
+/* ============================================================
+   EXACT BRANDING EMBLEM (LOADS /phishtra-icon-only.png)
+   ============================================================ */
 
-  useFrame((state) => {
-    if (!groupRef.current) return;
-    const scrollY = scrollRef.current;
-    
-    // Parallax tracking + Scroll rotation
-    const targetX = mouse.current.x * 0.2 + scrollY * 0.0002;
-    const targetY = mouse.current.y * 0.2 - scrollY * 0.0005;
-    
-    groupRef.current.rotation.x = THREE.MathUtils.lerp(groupRef.current.rotation.x, targetY, 0.05);
-    groupRef.current.rotation.y = THREE.MathUtils.lerp(groupRef.current.rotation.y, targetX, 0.05);
-    // Z-axis parallax (layer separation on scroll)
-    groupRef.current.position.z = THREE.MathUtils.lerp(groupRef.current.position.z, -0.2 - scrollY * 0.001, 0.05);
-  });
-
-  const baseColor = darkMode ? '#051a24' : '#e2e8f0';
-  const backPlateColor = darkMode ? '#020813' : '#ffffff';
-
-  return (
-    <group ref={groupRef} position={[0, 0, -0.2]}>
-      <mesh position={[0, 0, -0.1]}>
-        <extrudeGeometry args={[createHexagonShape(3.0), { depth: 0.1, bevelEnabled: false }]} />
-        <meshPhysicalMaterial color={backPlateColor} metalness={0.9} roughness={0.4} />
-      </mesh>
-      <mesh geometry={outerGeom} position={[0, 0, 0]}>
-        <meshPhysicalMaterial color={baseColor} metalness={0.8} roughness={0.2} clearcoat={1.0} />
-        <Edges scale={1.0} threshold={15} color="#00ffcc" />
-      </mesh>
-      <mesh geometry={innerGeom} position={[0, 0, 0.1]}>
-        <meshStandardMaterial color="#00ffcc" emissive="#00ffcc" emissiveIntensity={1} />
-      </mesh>
-    </group>
-  );
-}
-
-function LogoShield({ mouse, darkMode, scrollRef }: CoreProps) {
-  const groupRef = useRef<THREE.Group>(null);
+function BrandingLogoEmblem({ pulseRef }: { pulseRef: React.MutableRefObject<number> }) {
   const meshRef = useRef<THREE.Mesh>(null);
-  
-  const shieldGeom = useMemo(() => new THREE.ExtrudeGeometry(createShieldShape(1.6, 1.8), { depth: 0.2, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3 }), []);
+  const texture = useTexture('/phishtra-android-icon.png');
 
   useFrame((state) => {
-    if (!groupRef.current || !meshRef.current) return;
-    const scrollY = scrollRef.current;
-    
-    const targetX = mouse.current.x * 0.4 + scrollY * 0.0003;
-    const targetY = mouse.current.y * 0.4 - scrollY * 0.0008;
-    
-    groupRef.current.rotation.x = THREE.MathUtils.lerp(groupRef.current.rotation.x, targetY, 0.05);
-    groupRef.current.rotation.y = THREE.MathUtils.lerp(groupRef.current.rotation.y, targetX, 0.05);
-    groupRef.current.position.z = THREE.MathUtils.lerp(groupRef.current.position.z, 0.5 + scrollY * 0.002, 0.05);
-    
-    const material = meshRef.current.material as THREE.MeshStandardMaterial;
-    material.emissiveIntensity = 0.8 + Math.sin(state.clock.elapsedTime * 2) * 0.4;
+    const time = state.clock.elapsedTime;
+    const pulse = pulseRef.current;
+    const pulseBoost = Math.max(0, pulse);
+
+    if (meshRef.current) {
+      const mat = meshRef.current.material as THREE.MeshStandardMaterial;
+      mat.emissiveIntensity = 0.5 + Math.sin(time * 2.2) * 0.15 + pulseBoost * 1.5;
+    }
   });
 
-  const shieldColor = darkMode ? '#031020' : '#f8fafc';
-  const emissiveColor = darkMode ? '#004455' : '#88eecc';
-
   return (
-    <group ref={groupRef} position={[0, 0, 0.5]}>
-      <mesh ref={meshRef} geometry={shieldGeom}>
-        <meshPhysicalMaterial color={shieldColor} emissive={emissiveColor} emissiveIntensity={1} metalness={0.9} roughness={0.1} clearcoat={1.0} />
-        <Edges scale={1.0} threshold={15} color="#00ffcc" />
+    <group position={[0, 0, 0.15]}>
+      {/* 3D Illuminated Emblem Disc with Branding Logo Texture */}
+      <mesh ref={meshRef} position={[0, 0, 0]}>
+        <planeGeometry args={[4.2, 4.2]} />
+        <meshStandardMaterial
+          map={texture}
+          transparent={true}
+          emissive={ELECTRIC_CYAN}
+          emissiveMap={texture}
+          emissiveIntensity={0.6}
+          roughness={0.15}
+          metalness={0.8}
+          side={THREE.DoubleSide}
+        />
       </mesh>
     </group>
   );
 }
 
-function CircuitLines({ mouse, darkMode, scrollRef }: CoreProps) {
-  const groupRef = useRef<THREE.Group>(null);
-  
-  const circuits = useMemo(() => {
-    const lines = [];
-    const pointsCount = 16;
-    for (let i = 0; i < pointsCount; i++) {
-      const angle = (Math.PI * 2 / pointsCount) * i;
-      if (Math.abs(Math.sin(angle)) > 0.9) continue; // Skip straight up/down
+/* ============================================================
+   LAYER 1 & 2: HIGH-CONTRAST METALLIC PHISHTRA CORE LOGO FRAME
+   ============================================================ */
 
-      const innerRadius = 1.0;
-      const midRadius = 1.6 + Math.random() * 0.4;
-      const outerRadius = 2.2;
-      
-      const start = new THREE.Vector3(Math.cos(angle) * innerRadius, Math.sin(angle) * innerRadius, 0);
-      const midAngle = angle + (Math.random() > 0.5 ? 0.2 : -0.2);
-      const mid = new THREE.Vector3(Math.cos(midAngle) * midRadius, Math.sin(midAngle) * midRadius, 0);
-      const end = new THREE.Vector3(Math.cos(midAngle) * outerRadius, Math.sin(midAngle) * outerRadius, 0);
-      
-      lines.push({ path: [start, mid, end], end });
+function PhishtraCoreLogoFrame({ mouse, darkMode, scrollRef, pulseRef }: CoreProps) {
+  const outerGroupRef = useRef<THREE.Group>(null);
+  const innerGroupRef = useRef<THREE.Group>(null);
+  const outerMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
+
+  const EXTRUDE_OUTER = useMemo(() => ({ depth: 0.38, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 3 }), []);
+  const EXTRUDE_INNER = useMemo(() => ({ depth: 0.28, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 }), []);
+  const EXTRUDE_CORE = useMemo(() => ({ depth: 0.32, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 }), []);
+
+  const outerHexGeo = useMemo(() => new THREE.ExtrudeGeometry(createHexagonBorderShape(3.2, 0.35, START_ANGLE), EXTRUDE_OUTER), [EXTRUDE_OUTER]);
+  const innerHexGeo = useMemo(() => new THREE.ExtrudeGeometry(createHexagonBorderShape(2.5, 0.15, START_ANGLE), EXTRUDE_INNER), [EXTRUDE_INNER]);
+  const beamGeo = useMemo(() => new THREE.ExtrudeGeometry(createBeamShape(0.55, 2.35, 0.4, 0.22), EXTRUDE_CORE), [EXTRUDE_CORE]);
+
+  const beamAngles = useMemo(() => [1, 3, 5].map((i) => START_ANGLE + (Math.PI / 3) * i), []);
+
+  useFrame((state) => {
+    const time = state.clock.elapsedTime;
+    const scrollY = scrollRef.current;
+    const pulse = pulseRef.current;
+
+    // Smooth Mouse Tilt & Parallax Tracking
+    const targetRotX = mouse.current.y * 0.28 - scrollY * 0.0003;
+    const targetRotY = mouse.current.x * 0.28 + scrollY * 0.0003;
+
+    if (outerGroupRef.current) {
+      outerGroupRef.current.rotation.x = THREE.MathUtils.lerp(outerGroupRef.current.rotation.x, targetRotX, 0.06);
+      outerGroupRef.current.rotation.y = THREE.MathUtils.lerp(outerGroupRef.current.rotation.y, targetRotY, 0.06);
+      outerGroupRef.current.position.z = THREE.MathUtils.lerp(outerGroupRef.current.position.z, -0.6 - scrollY * 0.001, 0.06);
     }
-    return lines;
+
+    if (innerGroupRef.current) {
+      innerGroupRef.current.rotation.x = THREE.MathUtils.lerp(innerGroupRef.current.rotation.x, targetRotX * 1.2, 0.08);
+      innerGroupRef.current.rotation.y = THREE.MathUtils.lerp(innerGroupRef.current.rotation.y, targetRotY * 1.2, 0.08);
+      innerGroupRef.current.position.z = THREE.MathUtils.lerp(innerGroupRef.current.position.z, -0.2 + scrollY * 0.0015, 0.08);
+    }
+
+    if (pulseRef.current > 0) pulseRef.current *= 0.92;
+    const pulseBoost = Math.max(0, pulse);
+    const baseEmissive = 0.15 + Math.sin(time * 2.0) * 0.05 + pulseBoost * 0.8;
+
+    if (outerMatRef.current) {
+      outerMatRef.current.emissiveIntensity = baseEmissive;
+    }
+  });
+
+  const baseMetalColor = darkMode ? '#040b16' : '#d1d5db';
+  const emissiveColor = darkMode ? '#003d4d' : '#006655';
+
+  return (
+    <>
+      {/* Outer Hexagon Frame - Dark Stealth Metallic */}
+      <group ref={outerGroupRef} position={[0, 0, -0.6]}>
+        <mesh geometry={outerHexGeo} castShadow receiveShadow>
+          <meshPhysicalMaterial
+            ref={outerMatRef}
+            color={baseMetalColor}
+            emissive={emissiveColor}
+            emissiveIntensity={0.2}
+            metalness={0.98}
+            roughness={0.2}
+            clearcoat={0.9}
+            clearcoatRoughness={0.1}
+          />
+          <Edges scale={1.001} color={ELECTRIC_CYAN} threshold={15} />
+        </mesh>
+      </group>
+
+      {/* Floating Inner Shield & Y-Beams */}
+      <group ref={innerGroupRef} position={[0, 0, -0.2]}>
+        <mesh geometry={innerHexGeo} castShadow receiveShadow>
+          <meshPhysicalMaterial
+            color={baseMetalColor}
+            emissive={emissiveColor}
+            emissiveIntensity={0.25}
+            metalness={0.98}
+            roughness={0.15}
+            clearcoat={1.0}
+          />
+          <Edges scale={1.001} color={ELECTRIC_CYAN} threshold={15} />
+        </mesh>
+
+        {/* 3 Y-Beams */}
+        {beamAngles.map((angle, i) => (
+          <mesh
+            key={i}
+            geometry={beamGeo}
+            rotation={[0, 0, angle - Math.PI / 2]}
+            castShadow
+            receiveShadow
+          >
+            <meshPhysicalMaterial
+              color={baseMetalColor}
+              emissive={emissiveColor}
+              emissiveIntensity={0.3}
+              metalness={0.95}
+              roughness={0.15}
+            />
+            <Edges scale={1.001} color={ELECTRIC_CYAN} threshold={15} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Exact Phishtra Branding Emblem Texture */}
+      <Suspense fallback={null}>
+        <BrandingLogoEmblem pulseRef={pulseRef} />
+      </Suspense>
+    </>
+  );
+}
+
+/* ============================================================
+   LAYER 3: SUBTLE FLOATING RADAR RINGS
+   ============================================================ */
+
+function FloatingRadarRings({ mouse }: { mouse: React.MutableRefObject<{ x: number; y: number }> }) {
+  const radarGroupRef = useRef<THREE.Group>(null);
+  const ring1Ref = useRef<THREE.Group>(null);
+  const ring2Ref = useRef<THREE.Group>(null);
+
+  useFrame((state) => {
+    const time = state.clock.elapsedTime;
+    if (radarGroupRef.current) {
+      radarGroupRef.current.rotation.x = mouse.current.y * 0.1 + Math.sin(time * 0.4) * 0.04;
+      radarGroupRef.current.rotation.y = mouse.current.x * 0.1 + time * 0.05;
+    }
+    if (ring1Ref.current) ring1Ref.current.rotation.z = time * 0.25;
+    if (ring2Ref.current) ring2Ref.current.rotation.z = -time * 0.4;
+  });
+
+  return (
+    <group ref={radarGroupRef} position={[0, 0, -1.5]}>
+      {/* Outer Thin Radar Ring */}
+      <group ref={ring1Ref} rotation={[Math.PI / 3, 0, 0]}>
+        <mesh>
+          <torusGeometry args={[4.8, 0.012, 16, 100]} />
+          <meshBasicMaterial color={ELECTRIC_CYAN} transparent opacity={0.25} />
+        </mesh>
+        <mesh position={[4.8, 0, 0]}>
+          <sphereGeometry args={[0.06, 16, 16]} />
+          <meshBasicMaterial color={ELECTRIC_CYAN} />
+        </mesh>
+      </group>
+
+      {/* Inner Tilted Ring */}
+      <group ref={ring2Ref} rotation={[-Math.PI / 4, Math.PI / 6, 0]}>
+        <mesh>
+          <torusGeometry args={[3.8, 0.01, 16, 100]} />
+          <meshBasicMaterial color={ULTRA_VIOLET} transparent opacity={0.3} />
+        </mesh>
+        <mesh position={[-3.8, 0, 0]}>
+          <sphereGeometry args={[0.05, 16, 16]} />
+          <meshBasicMaterial color={ULTRA_VIOLET} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/* ============================================================
+   LAYER 4: SUBTLE LASER DATA STREAMS
+   ============================================================ */
+
+function LaserDataStreams({ darkMode }: { darkMode: boolean }) {
+  const groupRef = useRef<THREE.Group>(null);
+  const nodesRef = useRef<THREE.Group>(null);
+
+  const streams = useMemo(() => {
+    const items = [];
+    for (let i = 0; i < 6; i++) {
+      const angle = START_ANGLE + (Math.PI / 3) * i;
+      const start = new THREE.Vector3(Math.cos(angle) * 3.2, Math.sin(angle) * 3.2, -0.4);
+      const mid = new THREE.Vector3(Math.cos(angle + 0.2) * 5.2, Math.sin(angle + 0.2) * 5.2, -1.0);
+      const end = new THREE.Vector3(Math.cos(angle + 0.2) * 8.0, Math.sin(angle + 0.2) * 8.0, -2.0);
+      
+      const curve = new THREE.CatmullRomCurve3([start, mid, end]);
+      items.push({ curve, start, end });
+    }
+    return items;
   }, []);
 
   useFrame((state) => {
-    if (!groupRef.current) return;
-    const scrollY = scrollRef.current;
-    const targetX = mouse.current.x * 0.3 + scrollY * 0.00025;
-    const targetY = mouse.current.y * 0.3 - scrollY * 0.0006;
-    
-    groupRef.current.rotation.x = THREE.MathUtils.lerp(groupRef.current.rotation.x, targetY, 0.05);
-    groupRef.current.rotation.y = THREE.MathUtils.lerp(groupRef.current.rotation.y, targetX, 0.05);
-    groupRef.current.position.z = THREE.MathUtils.lerp(groupRef.current.position.z, 0.2 + scrollY * 0.001, 0.05);
+    const time = state.clock.elapsedTime;
+    if (nodesRef.current) {
+      nodesRef.current.children.forEach((child, i) => {
+        const progress = (time * 0.3 + i * 0.16) % 1.0;
+        const pt = streams[i % 6].curve.getPoint(progress);
+        child.position.copy(pt);
+      });
+    }
   });
 
-  const lineColor = darkMode ? '#00ffcc' : '#00ddaa';
+  const laserColor = darkMode ? ELECTRIC_CYAN : '#00aa88';
 
   return (
-    <group ref={groupRef} position={[0, 0, 0.2]}>
-      {circuits.map((circuit, i) => (
-        <group key={i}>
-          <Line points={circuit.path} color={lineColor} lineWidth={1.5} transparent opacity={0.6} />
-          <mesh position={circuit.end} rotation={[0, 0, Math.PI / 4]}>
-            <planeGeometry args={[0.08, 0.08]} />
-            <meshBasicMaterial color={lineColor} />
-          </mesh>
-        </group>
+    <group ref={groupRef} position={[0, 0, 0]}>
+      {/* 3D Laser Tubes */}
+      {streams.map((s, idx) => (
+        <mesh key={idx}>
+          <tubeGeometry args={[s.curve, 32, 0.012, 8, false]} />
+          <meshBasicMaterial color={laserColor} transparent opacity={0.2} />
+        </mesh>
       ))}
+
+      {/* Traveling Energy Packets */}
+      <group ref={nodesRef}>
+        {streams.map((_, idx) => (
+          <mesh key={idx}>
+            <sphereGeometry args={[0.06, 16, 16]} />
+            <meshBasicMaterial color={ELECTRIC_CYAN} />
+          </mesh>
+        ))}
+      </group>
     </group>
   );
 }
 
-function BackgroundTopology({ darkMode }: { darkMode: boolean }) {
-  const group = useRef<THREE.Group>(null);
+/* ============================================================
+   LAYER 5 & 6: TACTICAL PARTICLE VOID & CYBER GRID
+   ============================================================ */
+
+function TacticalParticleVoid({ darkMode }: { darkMode: boolean }) {
+  const particlesRef = useRef<THREE.Points>(null);
+
+  const { positions, colors } = useMemo(() => {
+    const count = 220;
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+
+    const cyanColor = new THREE.Color(ELECTRIC_CYAN);
+    const purpleColor = new THREE.Color(ULTRA_VIOLET);
+
+    for (let i = 0; i < count; i++) {
+      const radius = 2.0 + Math.random() * 8.0;
+      const angle = Math.random() * Math.PI * 2;
+      const z = (Math.random() - 0.5) * 8;
+
+      pos[i * 3] = Math.cos(angle) * radius;
+      pos[i * 3 + 1] = Math.sin(angle) * radius;
+      pos[i * 3 + 2] = z;
+
+      const mixed = cyanColor.clone().lerp(purpleColor, Math.random());
+      col[i * 3] = mixed.r;
+      col[i * 3 + 1] = mixed.g;
+      col[i * 3 + 2] = mixed.b;
+    }
+    return { positions: pos, colors: col };
+  }, []);
+
   useFrame((state) => {
-    if (group.current) group.current.rotation.y = state.clock.elapsedTime * 0.02;
+    if (particlesRef.current) {
+      particlesRef.current.rotation.z = state.clock.elapsedTime * 0.03;
+    }
   });
-  const color = darkMode ? '#005544' : '#88eedd';
+
   return (
-    <group ref={group} position={[0, 0, -10]}>
-      <mesh>
-        <icosahedronGeometry args={[15, 2]} />
-        <meshBasicMaterial color={color} wireframe transparent opacity={0.05} />
-      </mesh>
+    <points ref={particlesRef}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+        <bufferAttribute attach="attributes-color" args={[colors, 3]} />
+      </bufferGeometry>
+      <pointsMaterial size={0.045} vertexColors transparent opacity={darkMode ? 0.5 : 0.3} sizeAttenuation />
+    </points>
+  );
+}
+
+function DeepCyberGrid({ darkMode }: { darkMode: boolean }) {
+  const gridRef = useRef<THREE.Group>(null);
+
+  useFrame((state) => {
+    if (gridRef.current) {
+      gridRef.current.rotation.z = state.clock.elapsedTime * 0.008;
+    }
+  });
+
+  const gridColor = darkMode ? '#0a192f' : '#e2e8f0';
+
+  return (
+    <group ref={gridRef} position={[0, 0, -10]}>
+      <gridHelper args={[50, 50, gridColor, gridColor]} rotation={[Math.PI / 2, 0, 0]} />
     </group>
   );
 }
+
+/* ============================================================
+   MAIN SCENE & CONTAINER (WITH SCROLL-TO-3D MORPHING)
+   ============================================================ */
 
 export function PhishtraCoreScene({ darkMode }: { darkMode: boolean }) {
   const mouse = useRef({ x: 0, y: 0 });
   const scrollRef = useRef(0);
+  const pulseRef = useRef(0);
+  const coreGroupRef = useRef<THREE.Group>(null);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -216,39 +400,70 @@ export function PhishtraCoreScene({ darkMode }: { darkMode: boolean }) {
         y: -(e.clientY / window.innerHeight) * 2 + 1,
       };
     };
+
     const handleScroll = () => {
       scrollRef.current = window.scrollY;
     };
-    
+
+    const handlePulse = () => {
+      pulseRef.current = 1.0;
+    };
+
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('scroll', handleScroll);
+    window.addEventListener('phishtra-pulse', handlePulse);
+
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('phishtra-pulse', handlePulse);
     };
   }, []);
 
+  useFrame(() => {
+    if (!coreGroupRef.current) return;
+    const scrollY = scrollRef.current;
+    
+    // Smooth GSAP / Math lerp position & rotation based on scroll fraction
+    const targetX = Math.max(0, 2.0 - scrollY * 0.003);
+    const targetY = -scrollY * 0.0005;
+    const targetRotZ = scrollY * 0.0004;
+
+    coreGroupRef.current.position.x = THREE.MathUtils.lerp(coreGroupRef.current.position.x, targetX, 0.08);
+    coreGroupRef.current.position.y = THREE.MathUtils.lerp(coreGroupRef.current.position.y, targetY, 0.08);
+    coreGroupRef.current.rotation.z = THREE.MathUtils.lerp(coreGroupRef.current.rotation.z, targetRotZ, 0.08);
+  });
+
+  const fogColor = darkMode ? VOID_BG_DARK : '#f4f4f5';
+
   return (
     <group>
-      <ambientLight intensity={darkMode ? 0.4 : 0.8} />
-      <directionalLight position={[5, 10, 5]} intensity={darkMode ? 2 : 3} color="#ffffff" />
-      <directionalLight position={[-5, -10, -5]} intensity={darkMode ? 0.5 : 1} color="#00ffcc" />
-      <pointLight position={[0, 0, 2]} intensity={darkMode ? 2 : 1.5} color="#00ffcc" distance={10} />
-      
-      <Float speed={1.5} rotationIntensity={0.05} floatIntensity={0.2}>
-        <LogoOuterHexagon mouse={mouse} darkMode={darkMode} scrollRef={scrollRef} />
-        <CircuitLines mouse={mouse} darkMode={darkMode} scrollRef={scrollRef} />
-        <LogoShield mouse={mouse} darkMode={darkMode} scrollRef={scrollRef} />
-      </Float>
-      
-      <BackgroundTopology darkMode={darkMode} />
+      {/* Volumetric Distance Fog */}
+      <fogExp2 attach="fog" args={[fogColor, 0.04]} />
+
+      {/* Controlled Lighting */}
+      <ambientLight intensity={darkMode ? 0.3 : 0.7} color="#050e1a" />
+      <directionalLight position={[5, 10, 5]} intensity={darkMode ? 1.2 : 2.0} color="#ffffff" />
+      <directionalLight position={[-5, -10, -5]} intensity={darkMode ? 0.4 : 0.8} color={ELECTRIC_CYAN} />
+      <pointLight position={[2, 0, 3]} intensity={darkMode ? 0.6 : 1.0} color={ELECTRIC_CYAN} distance={14} />
+
+      <group ref={coreGroupRef} position={[2.0, 0, 0]}>
+        <Float speed={1.5} rotationIntensity={0.03} floatIntensity={0.1}>
+          <PhishtraCoreLogoFrame mouse={mouse} darkMode={darkMode} scrollRef={scrollRef} pulseRef={pulseRef} />
+          <LaserDataStreams darkMode={darkMode} />
+          <FloatingRadarRings mouse={mouse} />
+          <TacticalParticleVoid darkMode={darkMode} />
+        </Float>
+      </group>
+
+      <DeepCyberGrid darkMode={darkMode} />
     </group>
   );
 }
 
 export default function PhishtraCoreCanvas() {
   const [darkMode, setDarkMode] = useState(document.documentElement.classList.contains('dark'));
-  
+
   useEffect(() => {
     const observer = new MutationObserver(() => {
       setDarkMode(document.documentElement.classList.contains('dark'));
@@ -259,10 +474,10 @@ export default function PhishtraCoreCanvas() {
 
   return (
     <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', zIndex: -1, pointerEvents: 'none' }}>
-      <Canvas camera={{ position: [0, 0, 8], fov: 45 }} dpr={[1, 2]}>
+      <Canvas camera={{ position: [0, 0, 9.0], fov: 45 }} dpr={[1, 2]}>
         <PhishtraCoreScene darkMode={darkMode} />
-        <EffectComposer disableNormalPass>
-          <Bloom luminanceThreshold={0.2} mipmapBlur intensity={1.5} />
+        <EffectComposer>
+          <Bloom luminanceThreshold={0.75} mipmapBlur intensity={0.4} />
         </EffectComposer>
       </Canvas>
     </div>
