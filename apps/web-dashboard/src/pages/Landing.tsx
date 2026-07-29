@@ -5,13 +5,14 @@ import Viewport4Dashboard from '../components/scenes/v3/Viewport4Dashboard';
 import Viewport5Comparison from '../components/scenes/v3/Viewport5Comparison';
 import Viewport6Command from '../components/scenes/v3/Viewport6Command';
 import Viewport7Deployment from '../components/scenes/v3/Viewport7Deployment';
+import Pricing from './Pricing';
 
 export default function Landing() {
   return (
-    <div style={{ color: '#fff', overflowX: 'hidden', position: 'relative' }}>
+    <div style={{ color: '#fff', overflowX: 'hidden', position: 'relative', background: '#02040a' }}>
       {/* 
         Phishtra Premium Interactive Product Laboratory
-        Structured 7-Viewport Architecture
+        Structured Full-Page Scroll Architecture (Stitch & Flow Inspired)
       */}
       <Viewport1Hero />
       <Viewport2Demo />
@@ -19,6 +20,9 @@ export default function Landing() {
       <Viewport4Dashboard />
       <Viewport5Comparison />
       <Viewport6Command />
+      <div id="pricing">
+        <Pricing />
+      </div>
       <Viewport7Deployment />
     </div>
   );
