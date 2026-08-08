@@ -16,7 +16,7 @@ export default function Viewport1Hero() {
         alignItems: 'center', 
         justifyContent: 'center', 
         overflow: 'hidden',
-        background: '#02040a',
+        background: 'transparent',
         paddingTop: '60px'
       }}
     >
@@ -124,7 +124,7 @@ export default function Viewport1Hero() {
               fontSize: 'clamp(42px, 5.2vw, 74px)', 
               fontWeight: 900, 
               lineHeight: 1.02, 
-              color: '#ffffff', 
+              color: 'var(--text-primary)', 
               letterSpacing: '-2.5px',
               margin: 0
             }}
@@ -171,7 +171,7 @@ export default function Viewport1Hero() {
               style={{ 
                 padding: '16px 36px', 
                 background: '#ffffff', 
-                color: '#000000', 
+                color: 'var(--text-inverse)', 
                 fontFamily: 'var(--font-mono)', 
                 fontSize: '13px', 
                 fontWeight: 800, 
@@ -256,7 +256,7 @@ export default function Viewport1Hero() {
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)' }}>PROTOCOL:</span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, color: '#ffffff' }}>WASM-V3</span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>WASM-V3</span>
             </div>
           </motion.div>
 
