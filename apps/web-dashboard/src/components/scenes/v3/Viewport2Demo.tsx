@@ -157,7 +157,7 @@ export default function Viewport2Demo() {
                 padding: '10px 20px',
                 borderRadius: '6px',
                 border: '1px solid var(--border-color)',
-                background: 'var(--bg-base)',
+                background: 'transparent',
                 color: 'var(--text-primary)',
                 fontFamily: 'var(--font-mono)',
                 fontSize: '12px',
@@ -179,7 +179,7 @@ export default function Viewport2Demo() {
                 borderRadius: '6px',
                 border: 'none',
                 background: 'var(--primary)',
-                color: '#000',
+                color: 'var(--text-inverse)',
                 fontFamily: 'var(--font-mono)',
                 fontSize: '12px',
                 fontWeight: 800,
@@ -208,7 +208,7 @@ export default function Viewport2Demo() {
             minHeight: '340px',
             position: 'relative'
           }}>
-            <div style={{ height: '36px', background: 'var(--bg-base)', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', padding: '0 14px', gap: '8px' }}>
+            <div style={{ height: '36px', background: 'transparent', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', padding: '0 14px', gap: '8px' }}>
               <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#ff5f56' }} />
               <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#ffbd2e' }} />
               <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#27c93f' }} />
@@ -265,7 +265,7 @@ export default function Viewport2Demo() {
                       </div>
                     </div>
 
-                    <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '14px', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '14px', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span>Target Organization:</span>
                         <strong style={{ color: 'var(--text-primary)' }}>{scenario.target}</strong>
@@ -305,7 +305,7 @@ export default function Viewport2Demo() {
                   style={{
                     padding: '10px 12px',
                     borderRadius: '6px',
-                    background: 'var(--bg-base)',
+                    background: 'transparent',
                     borderLeft: '3px solid',
                     borderColor: h.severity === 'CRITICAL' ? 'var(--error)' : h.severity === 'HIGH' ? 'var(--warning)' : 'var(--success)',
                     display: 'flex',
