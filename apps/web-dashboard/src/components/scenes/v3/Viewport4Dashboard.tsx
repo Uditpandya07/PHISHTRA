@@ -71,7 +71,7 @@ export default function Viewport4Dashboard() {
         
         {/* KPI Cards Row */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-          <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '16px' }}>
+          <div style={{ background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-muted)' }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600 }}>ACTIVE PROTECTED SHIELDS</span>
               <Shield size={16} style={{ color: 'var(--primary)' }} />
@@ -82,7 +82,7 @@ export default function Viewport4Dashboard() {
             <span style={{ fontSize: '11px', color: 'var(--success)', fontFamily: 'var(--font-mono)' }}>+100% On-Device Verified</span>
           </div>
 
-          <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '16px' }}>
+          <div style={{ background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-muted)' }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600 }}>AVG INFER LATENCY</span>
               <Zap size={16} style={{ color: 'var(--primary)' }} />
@@ -93,7 +93,7 @@ export default function Viewport4Dashboard() {
             <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>Sub-millisecond Rust scoring</span>
           </div>
 
-          <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '16px' }}>
+          <div style={{ background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-muted)' }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600 }}>CPU OVERHEAD</span>
               <Cpu size={16} style={{ color: 'var(--primary)' }} />
@@ -104,7 +104,7 @@ export default function Viewport4Dashboard() {
             <span style={{ fontSize: '11px', color: 'var(--success)', fontFamily: 'var(--font-mono)' }}>Negligible background impact</span>
           </div>
 
-          <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '16px' }}>
+          <div style={{ background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-muted)' }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600 }}>WASM MEMORY</span>
               <HardDrive size={16} style={{ color: 'var(--primary)' }} />
