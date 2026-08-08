@@ -75,7 +75,7 @@ export default function Viewport3Engine() {
                   <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>{crate.role}</span>
                 </div>
               </div>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', fontWeight: 800, color: 'var(--primary)', background: 'var(--bg-base)', padding: '4px 8px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', fontWeight: 800, color: 'var(--primary)', background: 'transparent', padding: '4px 8px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
                 {crate.latency}
               </span>
             </motion.div>
@@ -120,11 +120,11 @@ export default function Viewport3Engine() {
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px', marginTop: '12px' }}>
-                <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px' }}>
+                <div style={{ background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px' }}>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>EXECUTION TIME</span>
                   <span style={{ display: 'block', fontFamily: 'var(--font-heading)', fontSize: '18px', fontWeight: 800, color: 'var(--primary)', marginTop: '4px' }}>{selected.latency}</span>
                 </div>
-                <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px' }}>
+                <div style={{ background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px' }}>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>MEMORY FOOTPRINT</span>
                   <span style={{ display: 'block', fontFamily: 'var(--font-heading)', fontSize: '18px', fontWeight: 800, color: 'var(--primary)', marginTop: '4px' }}>&lt; 850 KB</span>
                 </div>
@@ -133,7 +133,7 @@ export default function Viewport3Engine() {
           </AnimatePresence>
 
           {/* Engine Spec Footer */}
-          <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
             <Zap size={20} style={{ color: 'var(--primary)' }} />
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-secondary)' }}>
               Total Combined Pipeline Latency: <strong style={{ color: 'var(--primary)' }}>1.82 ms</strong>. Zero background threads spawned.
