@@ -52,11 +52,10 @@ export default function DashboardLayout() {
   }, [location.pathname]);
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-base)', position: 'relative', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', background: 'transparent', position: 'relative', overflow: 'hidden' }}>
       <div className="noise-overlay" />
-      <div className="scan-line-overlay" />
-      <div className="cyber-grid-bg" />
-      
+      <div className="aurora-bg" />
+                  
       {/* Global 3D Environment */}
       <CyberCore viewState={viewState} />
 
