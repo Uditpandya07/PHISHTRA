@@ -43,7 +43,7 @@ export default function InfoPage() {
               <section style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '16px' }}>
                 <h4 style={{ margin: '0 0 8px', color: 'var(--primary)', fontWeight: 700 }}>03. LICENSE MANAGEMENT</h4>
                 <p style={{ margin: '0 0 10px', color: 'var(--text-secondary)' }}>To activate Phishtra endpoints, you must generate License Keys via the Admin Console. Each key can be configured with an expiration date and a maximum device limit. When a device activates, its unique hardware hash is bound to the license.</p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--bg-base)', padding: '12px', border: '1px solid var(--border-color)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'transparent', padding: '12px', border: '1px solid var(--border-color)' }}>
                   <div><strong style={{ color: 'var(--primary)' }}>Standard Keys:</strong> Tied to a single device hash.</div>
                   <div><strong style={{ color: 'var(--primary)' }}>Volume Keys:</strong> Multi-seat licenses for enterprise deployments (requires an active API connection for seat verification).</div>
                 </div>
@@ -317,7 +317,7 @@ export default function InfoPage() {
   );
 
   return (
-    <div style={{ minHeight: 'calc(100vh - 80px)', background: '#02040a', paddingTop: '40px', paddingBottom: '80px' }} className="dot-matrix-bg">
+    <div style={{ minHeight: 'calc(100vh - 80px)', background: 'transparent', paddingTop: '40px', paddingBottom: '80px' }}>
       <StaggerContainer style={{ display: 'flex', gap: 32, padding: '0 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="info-page-container">
         <FadeIn style={{ width: '250px', flexShrink: 0 }}>
           {renderSidebar()}
