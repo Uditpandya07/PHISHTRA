@@ -48,7 +48,7 @@ const features = [
 
 export default function Features() {
   return (
-    <div style={{ minHeight: '100vh', background: '#02040a', paddingTop: '100px', paddingBottom: '100px', display: 'flex', flexDirection: 'column', alignItems: 'center' }} className="dot-matrix-bg">
+    <div style={{ minHeight: '100vh', background: 'transparent', paddingTop: '100px', paddingBottom: '100px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       <div style={{ maxWidth: '1280px', width: '100%', padding: '0 24px' }}>
         
         {/* Header */}
@@ -61,7 +61,7 @@ export default function Features() {
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, marginBottom: '16px', background: 'rgba(0, 240, 255, 0.05)', border: '1px solid rgba(0, 240, 255, 0.2)', padding: '6px 16px', borderRadius: '4px' }}>
             <Shield size={14} /> [ ARCHITECTURE & CAPABILITIES ]
           </div>
-          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(36px, 5vw, 64px)', fontWeight: 900, color: '#ffffff', textTransform: 'uppercase', margin: '0 0 20px 0', letterSpacing: '-1.5px', lineHeight: 1.05 }}>
+          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(36px, 5vw, 64px)', fontWeight: 900, color: 'var(--text-primary)', textTransform: 'uppercase', margin: '0 0 20px 0', letterSpacing: '-1.5px', lineHeight: 1.05 }}>
             Next-Gen Security <br/>
             <span style={{ color: 'var(--primary)', textShadow: '0 0 25px rgba(0, 240, 255, 0.3)' }}>Engine Capabilities</span>
           </h1>
@@ -104,7 +104,7 @@ export default function Features() {
                   </span>
                 </div>
 
-                <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: 800, color: '#ffffff', margin: '0 0 12px 0', letterSpacing: '-0.5px' }}>
+                <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 12px 0', letterSpacing: '-0.5px' }}>
                   {feature.title}
                 </h3>
 
