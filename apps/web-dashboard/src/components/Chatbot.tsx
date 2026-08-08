@@ -29,7 +29,7 @@ export default function Chatbot() {
           position: 'fixed', bottom: 32, right: 32, zIndex: 9999,
           width: 60, height: 60, borderRadius: '50%',
           background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
-          color: '#fff', border: 'none', cursor: 'pointer',
+          color: 'var(--text-primary)', border: 'none', cursor: 'pointer',
           display: isOpen ? 'none' : 'flex', alignItems: 'center', justifyContent: 'center',
           boxShadow: '0 8px 32px rgba(56, 189, 248, 0.4)'
         }}
@@ -86,7 +86,7 @@ export default function Chatbot() {
               className="input-minimalist" 
               style={{ flex: 1, padding: '10px 14px', borderRadius: 20 }}
             />
-            <button type="submit" style={{ background: 'var(--primary)', color: '#fff', border: 'none', width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+            <button type="submit" style={{ background: 'var(--primary)', color: 'var(--text-primary)', border: 'none', width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
               <Send size={18} />
             </button>
           </form>
