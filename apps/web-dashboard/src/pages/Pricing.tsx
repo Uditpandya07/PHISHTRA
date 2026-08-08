@@ -60,7 +60,7 @@ export default function Pricing() {
   ];
 
   return (
-    <div style={{ minHeight: '100vh', background: '#02040a', paddingTop: '100px', paddingBottom: '100px', display: 'flex', flexDirection: 'column', alignItems: 'center' }} className="dot-matrix-bg">
+    <div style={{ minHeight: '100vh', background: 'transparent', paddingTop: '100px', paddingBottom: '100px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       <div style={{ maxWidth: '1280px', width: '100%', padding: '0 24px' }}>
         
         {/* Header */}
@@ -73,7 +73,7 @@ export default function Pricing() {
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, marginBottom: '16px', background: 'rgba(0, 240, 255, 0.05)', border: '1px solid rgba(0, 240, 255, 0.2)', padding: '6px 16px', borderRadius: '4px' }}>
             <Shield size={14} /> [ FLEXIBLE SECURITY TIERS ]
           </div>
-          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(36px, 5vw, 64px)', fontWeight: 900, color: '#ffffff', textTransform: 'uppercase', margin: '0 0 20px 0', letterSpacing: '-1.5px', lineHeight: 1.05 }}>
+          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(36px, 5vw, 64px)', fontWeight: 900, color: 'var(--text-primary)', textTransform: 'uppercase', margin: '0 0 20px 0', letterSpacing: '-1.5px', lineHeight: 1.05 }}>
             Security for <span style={{ color: 'var(--primary)', textShadow: '0 0 25px rgba(0, 240, 255, 0.3)' }}>Everyone</span>
           </h1>
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: '16px', color: 'var(--text-secondary)', maxWidth: '640px', margin: '0 auto 32px', lineHeight: 1.6 }}>
@@ -151,7 +151,7 @@ export default function Pricing() {
 
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                  <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '20px', fontWeight: 900, color: '#ffffff', letterSpacing: '0.5px', margin: 0 }}>
+                  <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '20px', fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '0.5px', margin: 0 }}>
                     {tier.name}
                   </h3>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: tier.highlight ? 'var(--primary)' : 'var(--text-muted)', fontWeight: 700, letterSpacing: '1px' }}>
