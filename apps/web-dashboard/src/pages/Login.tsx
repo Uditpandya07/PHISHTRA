@@ -79,7 +79,7 @@ export default function Login() {
   };
 
   return (
-    <div style={{ display: 'flex', flex: 1, background: 'var(--bg-base)', alignItems: 'center', justifyContent: 'center', padding: '60px 20px', position: 'relative' }}>
+    <div style={{ display: 'flex', flex: 1, background: 'transparent', alignItems: 'center', justifyContent: 'center', padding: '60px 20px', position: 'relative' }}>
       
       {/* Decorative grid lines */}
       <div style={{
