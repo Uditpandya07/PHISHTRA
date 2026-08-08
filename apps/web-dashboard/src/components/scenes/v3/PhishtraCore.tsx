@@ -1,6 +1,6 @@
 import { useRef, useMemo, useEffect, useState, Suspense } from 'react';
 import { useFrame, Canvas } from '@react-three/fiber';
-import { Float, Edges, useTexture } from '@react-three/drei';
+import { Float, Edges, useTexture, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 
@@ -365,23 +365,7 @@ function TacticalParticleVoid({ darkMode }: { darkMode: boolean }) {
   );
 }
 
-function DeepCyberGrid({ darkMode }: { darkMode: boolean }) {
-  const gridRef = useRef<THREE.Group>(null);
 
-  useFrame((state) => {
-    if (gridRef.current) {
-      gridRef.current.rotation.z = state.clock.elapsedTime * 0.008;
-    }
-  });
-
-  const gridColor = darkMode ? '#0a192f' : '#e2e8f0';
-
-  return (
-    <group ref={gridRef} position={[0, 0, -10]}>
-      <gridHelper args={[50, 50, gridColor, gridColor]} rotation={[Math.PI / 2, 0, 0]} />
-    </group>
-  );
-}
 
 /* ============================================================
    MAIN SCENE & CONTAINER (WITH SCROLL-TO-3D MORPHING)
@@ -434,18 +418,18 @@ export function PhishtraCoreScene({ darkMode }: { darkMode: boolean }) {
     coreGroupRef.current.rotation.z = THREE.MathUtils.lerp(coreGroupRef.current.rotation.z, targetRotZ, 0.08);
   });
 
-  const fogColor = darkMode ? VOID_BG_DARK : '#f4f4f5';
+  const fogColor = darkMode ? VOID_BG_DARK : '#f4f4f5'; // Matches --bg-base
 
   return (
     <group>
       {/* Volumetric Distance Fog */}
-      <fogExp2 attach="fog" args={[fogColor, 0.04]} />
+      <fogExp2 attach="fog" args={[fogColor, darkMode ? 0.04 : 0.02]} />
 
       {/* Controlled Lighting */}
-      <ambientLight intensity={darkMode ? 0.3 : 0.7} color="#050e1a" />
-      <directionalLight position={[5, 10, 5]} intensity={darkMode ? 1.2 : 2.0} color="#ffffff" />
-      <directionalLight position={[-5, -10, -5]} intensity={darkMode ? 0.4 : 0.8} color={ELECTRIC_CYAN} />
-      <pointLight position={[2, 0, 3]} intensity={darkMode ? 0.6 : 1.0} color={ELECTRIC_CYAN} distance={14} />
+      <ambientLight intensity={darkMode ? 0.3 : 1.2} color={darkMode ? "#050e1a" : "#ffffff"} />
+      <directionalLight position={[5, 10, 5]} intensity={darkMode ? 1.2 : 2.5} color="#ffffff" />
+      <directionalLight position={[-5, -10, -5]} intensity={darkMode ? 0.4 : 1.0} color={ELECTRIC_CYAN} />
+      <pointLight position={[2, 0, 3]} intensity={darkMode ? 0.6 : 1.5} color={ELECTRIC_CYAN} distance={14} />
 
       <group ref={coreGroupRef} position={[2.0, 0, 0]}>
         <Float speed={1.5} rotationIntensity={0.03} floatIntensity={0.1}>
@@ -456,8 +440,30 @@ export function PhishtraCoreScene({ darkMode }: { darkMode: boolean }) {
         </Float>
       </group>
 
-      <DeepCyberGrid darkMode={darkMode} />
+
     </group>
+  );
+}
+
+function CoreLoader() {
+  return (
+    <Html center>
+      <div style={{ 
+        color: ELECTRIC_CYAN, 
+        fontFamily: 'var(--font-mono)', 
+        fontSize: '12px', 
+        letterSpacing: '4px', 
+        whiteSpace: 'nowrap',
+        textShadow: `0 0 10px ${ELECTRIC_CYAN}`,
+        background: 'rgba(0,0,0,0.5)',
+        padding: '12px 24px',
+        border: `1px solid rgba(0, 240, 255, 0.2)`,
+        borderRadius: '8px',
+        backdropFilter: 'blur(10px)'
+      }}>
+        [ INITIALIZING CYBER CORE ]
+      </div>
+    </Html>
   );
 }
 
@@ -475,10 +481,12 @@ export default function PhishtraCoreCanvas() {
   return (
     <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', zIndex: -1, pointerEvents: 'none' }}>
       <Canvas camera={{ position: [0, 0, 9.0], fov: 45 }} dpr={[1, 2]}>
-        <PhishtraCoreScene darkMode={darkMode} />
-        <EffectComposer>
-          <Bloom luminanceThreshold={0.75} mipmapBlur intensity={0.4} />
-        </EffectComposer>
+        <Suspense fallback={<CoreLoader />}>
+          <PhishtraCoreScene darkMode={darkMode} />
+          <EffectComposer>
+            <Bloom luminanceThreshold={0.75} mipmapBlur intensity={0.4} />
+          </EffectComposer>
+        </Suspense>
       </Canvas>
     </div>
   );
