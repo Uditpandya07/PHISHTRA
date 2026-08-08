@@ -277,22 +277,22 @@ export default function UserPortal() {
                 </div>
                 
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                  <code style={{ fontSize: '12px', background: 'var(--bg-base)', padding: '10px', border: '1px solid var(--border-color)', flex: 1, color: 'var(--primary)' }}>{lic.license_key}</code>
+                  <code style={{ fontSize: '12px', background: 'transparent', padding: '10px', border: '1px solid var(--border-color)', flex: 1, color: 'var(--primary)' }}>{lic.license_key}</code>
                   <button onClick={() => handleCopy(lic.license_key)} className="btn-cyber" style={{ padding: '10px' }}>
                     {copied === lic.license_key ? <Check size={14} /> : <Copy size={14} />}
                   </button>
                 </div>
 
                 <div className="grid-container grid-cols-3" style={{ gap: 12 }}>
-                  <div style={{ background: 'var(--bg-base)', padding: 10, border: '1px solid var(--border-color)' }}>
+                  <div style={{ background: 'transparent', padding: 10, border: '1px solid var(--border-color)' }}>
                     <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginBottom: 4, fontFamily: 'var(--font-mono)' }}>PRODUCT TIER</div>
                     <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '12px', fontFamily: 'var(--font-mono)' }}>{lic.product_tier}</div>
                   </div>
-                  <div style={{ background: 'var(--bg-base)', padding: 10, border: '1px solid var(--border-color)' }}>
+                  <div style={{ background: 'transparent', padding: 10, border: '1px solid var(--border-color)' }}>
                     <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginBottom: 4, fontFamily: 'var(--font-mono)' }}>DAYS REMAINING</div>
                     <div style={{ fontWeight: 700, fontSize: '12px', fontFamily: 'var(--font-mono)' }}>{lic.days_remaining} D</div>
                   </div>
-                  <div style={{ background: 'var(--bg-base)', padding: 10, border: '1px solid var(--border-color)' }}>
+                  <div style={{ background: 'transparent', padding: 10, border: '1px solid var(--border-color)' }}>
                     <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginBottom: 4, fontFamily: 'var(--font-mono)' }}>DEVICE</div>
                     <div style={{ fontWeight: 700, fontSize: '12px', fontFamily: 'var(--font-mono)' }}>{lic.device_name ? lic.device_name.toUpperCase() : 'UNBOUND'}</div>
                   </div>
@@ -394,7 +394,7 @@ export default function UserPortal() {
             {customRules.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {customRules.map(rule => (
-                  <div key={rule.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-base)', padding: '8px 12px', border: '1px solid var(--border-color)' }}>
+                  <div key={rule.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'transparent', padding: '8px 12px', border: '1px solid var(--border-color)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                       <span className={`badge-glowing ${rule.action === 'allow' ? 'success' : 'error'}`} style={{ padding: '2px 6px', fontSize: '9px' }}>
                         {rule.action.toUpperCase()}
@@ -406,7 +406,7 @@ export default function UserPortal() {
                 ))}
               </div>
             ) : (
-              <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: '11px', background: 'var(--bg-base)', border: '1px dashed var(--border-color)', fontFamily: 'var(--font-mono)' }}>
+              <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: '11px', background: 'transparent', border: '1px dashed var(--border-color)', fontFamily: 'var(--font-mono)' }}>
                 NO_CUSTOM_DNS_POLICIES_SET
               </div>
             )}
@@ -448,7 +448,7 @@ export default function UserPortal() {
   );
 
   return (
-    <div style={{ minHeight: 'calc(100vh - 80px)', background: '#02040a', paddingTop: '40px', paddingBottom: '80px' }} className="dot-matrix-bg">
+    <div style={{ minHeight: 'calc(100vh - 80px)', background: 'transparent', paddingTop: '40px', paddingBottom: '80px' }}>
       <StaggerContainer style={{ display: 'flex', gap: 32, padding: '0 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="user-account-manager">
         <FadeIn style={{ width: '250px', flexShrink: 0 }}>
           {renderSidebar()}
