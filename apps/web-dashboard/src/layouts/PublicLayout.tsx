@@ -5,6 +5,8 @@ import ParticleField from '../components/animations/ParticleField';
 import CyberCore from '../components/animations/CyberCore';
 import Chatbot from '../components/Chatbot';
 import PhishtraCoreCanvas from '../components/scenes/v3/PhishtraCore';
+import { AnimatePresence } from 'framer-motion';
+import AnimatedPage from '../components/animations/AnimatedPage';
 
 export default function PublicLayout() {
   const [darkMode, setDarkMode] = useState(() => {
@@ -271,8 +273,12 @@ export default function PublicLayout() {
       </div>
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 10 }}>
         <div className="noise-overlay" />
-        <div className="scan-line-overlay" />
-        <Outlet />
+      <div className="aurora-bg" />
+                <AnimatePresence mode="wait">
+          <AnimatedPage key={location.pathname}>
+            <Outlet />
+          </AnimatedPage>
+        </AnimatePresence>
       </main>
 
       {/* Professional Footer */}
