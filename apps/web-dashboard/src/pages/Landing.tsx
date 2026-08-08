@@ -9,7 +9,7 @@ import Pricing from './Pricing';
 
 export default function Landing() {
   return (
-    <div style={{ color: '#fff', overflowX: 'hidden', position: 'relative', background: '#02040a' }}>
+    <div style={{ color: 'var(--text-primary)', overflowX: 'hidden', position: 'relative', background: 'transparent' }}>
       {/* 
         Phishtra Premium Interactive Product Laboratory
         Structured Full-Page Scroll Architecture (Stitch & Flow Inspired)
