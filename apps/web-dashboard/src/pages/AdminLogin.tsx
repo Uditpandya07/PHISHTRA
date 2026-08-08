@@ -35,7 +35,7 @@ export default function AdminLogin() {
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-base)', alignItems: 'center', justifyContent: 'center', padding: '60px 20px', position: 'relative' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', background: 'transparent', alignItems: 'center', justifyContent: 'center', padding: '60px 20px', position: 'relative' }}>
       
       {/* Decorative grid lines */}
       <div style={{
