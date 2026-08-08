@@ -2,8 +2,8 @@
 
 :root {
   /* HSL Colors - Tactical Cyber Theme */
-  --primary: hsl(180, 100%, 40%); /* Slightly darker cyan for light mode visibility */
-  --primary-glow: hsla(180, 100%, 40%, 0.1);
+  --primary: hsl(180, 100%, 35%); /* Darker cyan for light mode visibility */
+  --primary-glow: hsla(180, 100%, 35%, 0.1);
   --primary-dim: hsl(180, 100%, 80%);
   
   --secondary: hsl(280, 100%, 55%);
@@ -31,6 +31,7 @@
   --text-primary: #09090b;
   --text-secondary: #3f3f46;
   --text-muted: #71717a;
+  --text-inverse: #ffffff;
   
   /* Fonts - Cinematic Update */
   --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
@@ -60,6 +61,7 @@
   --text-primary: #f0f6fc;
   --text-secondary: #8b949e;
   --text-muted: #484f58;
+  --text-inverse: #000000;
 }
 
 * {
@@ -100,28 +102,25 @@ body {
   background: var(--primary);
 }
 
-/* Grid Overlay Background Animation */
-.cyber-grid-bg {
+/* Premium Enterprise Aurora Background */
+.aurora-bg {
   position: fixed;
   top: 0;
   left: 0;
-  width: 100%;
-  height: 100%;
-  background-image: 
-    linear-gradient(to right, rgba(255,255,255,0.02) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255,255,255,0.02) 1px, transparent 1px);
-  background-size: 40px 40px;
+  width: 100vw;
+  height: 100vh;
   z-index: -1;
+  background: radial-gradient(circle at 15% 50%, var(--primary-glow), transparent 40%),
+              radial-gradient(circle at 85% 30%, hsla(280, 100%, 55%, 0.05), transparent 40%);
+  background-color: var(--bg-base);
+  filter: blur(60px);
+  animation: aurora 20s ease-in-out infinite alternate;
   pointer-events: none;
 }
-.cyber-grid-bg::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: radial-gradient(circle at center, transparent 0%, var(--bg-base) 90%);
+
+@keyframes aurora {
+  0% { transform: scale(1) translate(0, 0); }
+  100% { transform: scale(1.1) translate(2%, -2%); }
 }
 
 /* Neo-Brutalist Tactical Cards */
@@ -195,7 +194,7 @@ body {
 
 .btn-gradient:hover, .btn-cyber:hover {
   background: var(--primary);
-  color: #000;
+  color: var(--text-inverse);
   box-shadow: 0 0 15px var(--primary-glow);
 }
 
@@ -417,21 +416,13 @@ code, pre {
 .animate-scan-line { animation: scan-line 8s linear infinite; }
 
 /* Fixed Overlays */
-.scan-line-overlay {
-  position: fixed;
-  z-index: 50;
-  width: 100%;
-  height: 2px;
-  background: rgba(0, 210, 255, 0.06);
-  pointer-events: none;
-}
 
 .noise-overlay {
   position: fixed;
   inset: 0;
   z-index: 40;
   pointer-events: none;
-  opacity: 0.025;
+  opacity: 0.012;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
   background-size: 128px 128px;
   background-repeat: repeat;
@@ -553,9 +544,5 @@ code, pre {
   100% { top: 100%; }
 }
 
-.dot-matrix-bg {
-  background-color: #02040a;
-  background-image: radial-gradient(#121c2c 1.2px, transparent 1.2px);
-  background-size: 24px 24px;
-}
+
 
