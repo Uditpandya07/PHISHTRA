@@ -119,8 +119,7 @@ export default function DiagnosticsHub() {
       zIndex: 20
     }}>
       {/* CRT Overlay Effects */}
-      <div className="scan-line-overlay" style={{ pointerEvents: 'none', zIndex: 50 }} />
-      <div style={{
+            <div style={{
         position: 'absolute',
         inset: 0,
         background: 'radial-gradient(circle, transparent 50%, rgba(0, 0, 0, 0.4) 100%)',
