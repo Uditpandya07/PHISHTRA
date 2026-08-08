@@ -220,7 +220,7 @@ export default function LicenseManager() {
         <button 
           onClick={() => setWizardOpen(true)} 
           style={{
-            background: 'var(--primary)', color: '#000', border: 'none', padding: '12px 24px',
+            background: 'var(--primary)', color: 'var(--text-inverse)', border: 'none', padding: '12px 24px',
             borderRadius: '12px', display: 'flex', alignItems: 'center', gap: 8,
             fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '13px', cursor: 'pointer',
             textTransform: 'uppercase', letterSpacing: '1px'
@@ -439,7 +439,7 @@ export default function LicenseManager() {
                   <button 
                     type="submit" 
                     style={{
-                      background: 'var(--primary)', color: '#000', border: 'none', padding: '16px',
+                      background: 'var(--primary)', color: 'var(--text-inverse)', border: 'none', padding: '16px',
                       borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                       fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '14px', cursor: 'pointer',
                       textTransform: 'uppercase', letterSpacing: '2px', marginTop: '16px'
