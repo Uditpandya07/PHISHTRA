@@ -74,7 +74,7 @@ export default function Scene3Engine() {
               </div>
 
               {/* Output Tensor */}
-              <div style={{ width: 100, height: 100, background: 'var(--primary)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#000', boxShadow: '0 0 40px rgba(0,255,255,0.3)' }}>
+              <div style={{ width: 100, height: 100, background: 'var(--primary)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-inverse)', boxShadow: '0 0 40px rgba(0,255,255,0.3)' }}>
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', fontWeight: 800 }}>TENSOR_OUT</span>
                 <span style={{ fontFamily: 'var(--font-heading)', fontSize: '32px', fontWeight: 900 }}>98%</span>
               </div>
