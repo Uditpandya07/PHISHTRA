@@ -16,7 +16,7 @@ export default function Scene8Clearance() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#000', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+    <div style={{ minHeight: '100vh', background: 'transparent', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
       
       <AnimatePresence mode="wait">
         {!cleared ? (
@@ -76,7 +76,7 @@ export default function Scene8Clearance() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
               
               <div style={{ background: '#0a0a0a', border: '1px solid #222', padding: 40, display: 'flex', flexDirection: 'column', gap: 24 }}>
-                <h3 style={{ fontFamily: 'var(--font-mono)', color: '#fff', fontSize: '20px' }}>STANDARD_ISSUE</h3>
+                <h3 style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', fontSize: '20px' }}>STANDARD_ISSUE</h3>
                 <p style={{ color: '#666', lineHeight: 1.6 }}>Cloud-assisted ONNX intelligence with standard telemetry reporting. Suitable for typical corporate perimeters.</p>
                 <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 12, color: 'var(--primary)', fontWeight: 800, cursor: 'pointer' }}>
                   INITIALIZE_PROTOCOL <ArrowRight size={16} />
@@ -84,8 +84,8 @@ export default function Scene8Clearance() {
               </div>
 
               <div style={{ background: '#111', border: '1px solid var(--primary)', padding: 40, display: 'flex', flexDirection: 'column', gap: 24, position: 'relative', overflow: 'hidden' }}>
-                <div style={{ position: 'absolute', top: 0, right: 0, background: 'var(--primary)', color: '#000', fontFamily: 'var(--font-mono)', fontSize: '10px', padding: '4px 12px', fontWeight: 800 }}>AIR_GAPPED</div>
-                <h3 style={{ fontFamily: 'var(--font-mono)', color: '#fff', fontSize: '20px' }}>ZERO_EGRESS (CLASSIFIED)</h3>
+                <div style={{ position: 'absolute', top: 0, right: 0, background: 'var(--primary)', color: 'var(--text-inverse)', fontFamily: 'var(--font-mono)', fontSize: '10px', padding: '4px 12px', fontWeight: 800 }}>AIR_GAPPED</div>
+                <h3 style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', fontSize: '20px' }}>ZERO_EGRESS (CLASSIFIED)</h3>
                 <p style={{ color: '#666', lineHeight: 1.6 }}>Strict 100% local execution. Mathematical guarantee of zero data exfiltration. Custom ONNX weights deployed via secure channel.</p>
                 <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 12, color: 'var(--primary)', fontWeight: 800, cursor: 'pointer' }}>
                   REQUEST_CLEARANCE <ArrowRight size={16} />
