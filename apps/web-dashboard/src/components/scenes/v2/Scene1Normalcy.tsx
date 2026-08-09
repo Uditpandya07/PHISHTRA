@@ -30,7 +30,7 @@ export default function Scene1Normalcy() {
   );
 
   return (
-    <div ref={containerRef} style={{ height: '300vh', position: 'relative', background: '#ffffff', color: '#000000', overflow: 'hidden' }}>
+    <div ref={containerRef} style={{ height: '300vh', position: 'relative', background: '#ffffff', color: 'var(--text-inverse)', overflow: 'hidden' }}>
       
       <motion.div 
         style={{ 
@@ -55,7 +55,7 @@ export default function Scene1Normalcy() {
             The best way to manage your enterprise data in the cloud. Fast, secure, and beautiful.
           </p>
           <div style={{ display: 'flex', gap: 16, justifyContent: 'center' }}>
-            <div style={{ padding: '16px 32px', background: '#0066ff', color: '#fff', borderRadius: '8px', fontWeight: 600 }}>Get Started</div>
+            <div style={{ padding: '16px 32px', background: '#0066ff', color: 'var(--text-primary)', borderRadius: '8px', fontWeight: 600 }}>Get Started</div>
             <div style={{ padding: '16px 32px', border: '1px solid #ccc', color: '#333', borderRadius: '8px', fontWeight: 600 }}>Book Demo</div>
           </div>
         </div>
@@ -95,7 +95,7 @@ export default function Scene1Normalcy() {
            }}
         >
           CRITICAL INTEGRITY FAILURE<br/>
-          <span style={{ fontSize: '18px', color: '#fff' }}>[ DOM MUTATION DETECTED ]</span>
+          <span style={{ fontSize: '18px', color: 'var(--text-primary)' }}>[ DOM MUTATION DETECTED ]</span>
         </motion.div>
 
       </motion.div>
