@@ -89,9 +89,9 @@ export default function Scene6Clearance() {
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20, fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'var(--text-secondary)', marginBottom: 80 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>ACTIVE_NODES</span> <span style={{ color: '#fff' }}>01</span></div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>HEURISTICS</span> <span style={{ color: '#fff' }}>STANDARD</span></div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>SYNC_MODE</span> <span style={{ color: '#fff' }}>MANUAL</span></div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>ACTIVE_NODES</span> <span style={{ color: 'var(--text-primary)' }}>01</span></div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>HEURISTICS</span> <span style={{ color: 'var(--text-primary)' }}>STANDARD</span></div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>SYNC_MODE</span> <span style={{ color: 'var(--text-primary)' }}>MANUAL</span></div>
                 </div>
 
                 <Link to="/login" style={{
@@ -100,7 +100,7 @@ export default function Scene6Clearance() {
                   justifyContent: 'space-between',
                   padding: '24px',
                   border: '1px solid rgba(255,255,255,0.2)',
-                  color: '#fff',
+                  color: 'var(--text-primary)',
                   textDecoration: 'none',
                   fontFamily: 'var(--font-mono)',
                   fontWeight: 800,
@@ -112,7 +112,7 @@ export default function Scene6Clearance() {
 
               {/* Pro Tier */}
               <div style={{ border: '1px solid var(--primary)', padding: '60px 40px', position: 'relative', background: 'rgba(0,255,255,0.02)' }}>
-                <div style={{ position: 'absolute', top: 0, right: 40, background: 'var(--primary)', color: '#000', padding: '8px 16px', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 800 }}>ENTERPRISE_READY</div>
+                <div style={{ position: 'absolute', top: 0, right: 40, background: 'var(--primary)', color: 'var(--text-inverse)', padding: '8px 16px', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 800 }}>ENTERPRISE_READY</div>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--primary)', marginBottom: 24, letterSpacing: '2px' }}>LEVEL_MAX :: PRO</div>
                 <div style={{ fontFamily: 'var(--font-heading)', fontSize: '80px', fontWeight: 900, lineHeight: 1, marginBottom: 60, color: 'var(--primary)' }}>
                   $7.49 <span style={{ fontSize: '20px', color: 'var(--text-muted)' }}>/mo</span>
@@ -130,7 +130,7 @@ export default function Scene6Clearance() {
                   justifyContent: 'space-between',
                   padding: '24px',
                   background: 'var(--primary)',
-                  color: '#000',
+                  color: 'var(--text-inverse)',
                   textDecoration: 'none',
                   fontFamily: 'var(--font-mono)',
                   fontWeight: 800,
