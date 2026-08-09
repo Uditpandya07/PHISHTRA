@@ -28,7 +28,7 @@ export default function Scene7Performance() {
           
           {/* Top Track: Local ONNX (Phishtra) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', color: '#fff' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Cpu size={16} /> PHISHTRA_LOCAL_ONNX</div>
               <div style={{ color: 'var(--primary)' }}>0.5ms</div>
             </div>
