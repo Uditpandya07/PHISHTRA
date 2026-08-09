@@ -51,7 +51,7 @@ export default function Viewport5Comparison() {
           <div style={{ 
             display: 'grid', 
             gridTemplateColumns: '1.5fr 1fr 1fr', 
-            background: 'var(--bg-base)', 
+            background: 'transparent', 
             borderBottom: '1px solid var(--border-color)', 
             padding: '20px 24px',
             alignItems: 'center'
