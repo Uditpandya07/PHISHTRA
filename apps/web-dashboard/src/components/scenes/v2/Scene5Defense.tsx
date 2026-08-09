@@ -116,13 +116,13 @@ export default function Scene5Defense() {
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: '#666', borderBottom: '1px solid #333', paddingBottom: 8, marginBottom: 8 }}>
               [ LOCAL_QUARANTINE_LOG ]
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'var(--font-mono)', fontSize: '12px', color: '#fff' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-primary)' }}>
               <Zap size={14} color="var(--primary)" /> Connection Severed
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'var(--font-mono)', fontSize: '12px', color: '#fff' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-primary)' }}>
               <Zap size={14} color="var(--primary)" /> Script Execution Blocked
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'var(--font-mono)', fontSize: '12px', color: '#fff' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-primary)' }}>
               <Zap size={14} color="var(--primary)" /> Domain Added to Local Blacklist
             </div>
           </motion.div>
