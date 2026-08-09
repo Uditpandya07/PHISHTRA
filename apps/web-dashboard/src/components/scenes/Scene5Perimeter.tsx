@@ -12,7 +12,7 @@ export default function Scene5Perimeter() {
   const pathLength = useTransform(scrollYProgress, [0.3, 0.6], [0, 1]);
 
   return (
-    <div ref={containerRef} style={{ minHeight: '150vh', background: '#e4e4e7', color: '#000', position: 'relative' }}>
+    <div ref={containerRef} style={{ minHeight: '150vh', background: '#e4e4e7', color: 'var(--text-inverse)', position: 'relative' }}>
       
       <div style={{ position: 'sticky', top: 0, height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         
@@ -48,7 +48,7 @@ export default function Scene5Perimeter() {
               </div>
 
               {/* The Hard Boundary */}
-              <div style={{ position: 'absolute', top: '50%', left: 0, width: '100%', height: 4, background: '#000', transform: 'translateY(-50%)' }}>
+              <div style={{ position: 'absolute', top: '50%', left: 0, width: '100%', height: 4, background: 'transparent', transform: 'translateY(-50%)' }}>
                 <div style={{ position: 'absolute', right: 20, top: -24, fontFamily: 'var(--font-mono)', fontSize: '10px', fontWeight: 800 }}>LOCAL_DEVICE_PERIMETER</div>
               </div>
 
@@ -65,7 +65,7 @@ export default function Scene5Perimeter() {
                 <circle cx="200" cy="200" r="8" fill="#ff3333" />
               </svg>
 
-              <div style={{ display: 'flex', gap: 12, alignItems: 'center', fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '14px', zIndex: 10, background: '#000', color: '#fff', padding: '20px 40px' }}>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '14px', zIndex: 10, background: 'transparent', color: 'var(--text-primary)', padding: '20px 40px' }}>
                 <Lock size={24} color="#33ffcc" />
                 PHISHTRA_LOCAL_ENGINE
               </div>
