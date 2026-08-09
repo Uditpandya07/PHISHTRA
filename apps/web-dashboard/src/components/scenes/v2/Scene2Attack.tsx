@@ -59,7 +59,7 @@ export default function Scene2Attack() {
           </div>
 
           {/* Browser Body (Login Form) */}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#050505', color: '#fff', position: 'relative' }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#050505', color: 'var(--text-primary)', position: 'relative' }}>
             
             <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', marginBottom: 32 }}>Corporate Single Sign-On</h2>
 
@@ -74,7 +74,7 @@ export default function Scene2Attack() {
                 <motion.span style={{ fontFamily: 'var(--font-mono)', opacity: passTextOpacity }}>••••••••••••</motion.span>
               </div>
 
-              <div style={{ height: '48px', background: 'var(--primary)', color: '#000', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, marginTop: 8 }}>
+              <div style={{ height: '48px', background: 'var(--primary)', color: 'var(--text-inverse)', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, marginTop: 8 }}>
                 AUTHENTICATE
               </div>
             </div>
@@ -113,7 +113,7 @@ export default function Scene2Attack() {
             position: 'absolute',
             width: '200px',
             background: 'var(--error)',
-            color: '#fff',
+            color: 'var(--text-primary)',
             fontFamily: 'var(--font-mono)',
             fontSize: '12px',
             padding: '8px 12px',
