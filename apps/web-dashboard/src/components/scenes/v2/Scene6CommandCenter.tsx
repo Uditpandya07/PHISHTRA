@@ -56,7 +56,7 @@ export default function Scene6CommandCenter() {
               </div>
               {[1,2,3,4,5].map(i => (
                 <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid #222', fontFamily: 'var(--font-mono)', fontSize: '12px' }}>
-                   <span style={{ color: '#fff' }}>0x{Math.floor(Math.random()*10000).toString(16)}</span>
+                   <span style={{ color: 'var(--text-primary)' }}>0x{Math.floor(Math.random()*10000).toString(16)}</span>
                    <span style={{ color: 'var(--error)' }}>BLOCKED</span>
                 </div>
               ))}
@@ -74,7 +74,7 @@ export default function Scene6CommandCenter() {
                <path d="M 100 200 Q 300 100 500 200" fill="none" stroke="var(--primary)" strokeWidth="2" opacity="0.5" />
              </svg>
 
-             <div style={{ position: 'absolute', bottom: 20, left: 20, fontFamily: 'var(--font-mono)', fontSize: '14px', color: '#fff', background: '#000', padding: '8px 16px', border: '1px solid #333' }}>
+             <div style={{ position: 'absolute', bottom: 20, left: 20, fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'var(--text-primary)', background: 'transparent', padding: '8px 16px', border: '1px solid #333' }}>
                GLOBAL_THREAT_MATRIX
              </div>
           </div>
@@ -85,7 +85,7 @@ export default function Scene6CommandCenter() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#666', marginBottom: 12 }}>
                 <ShieldCheck size={16} /> ACTIVE_ENDPOINTS
               </div>
-              <div style={{ fontSize: '32px', fontFamily: 'var(--font-heading)', color: '#fff', marginBottom: 24 }}>
+              <div style={{ fontSize: '32px', fontFamily: 'var(--font-heading)', color: 'var(--text-primary)', marginBottom: 24 }}>
                 8,092
               </div>
               
