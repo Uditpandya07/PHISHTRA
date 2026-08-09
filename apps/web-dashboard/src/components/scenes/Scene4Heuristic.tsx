@@ -29,7 +29,7 @@ export default function Scene4Heuristic() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: '12px', marginBottom: 12, color: 'var(--text-secondary)' }}>
               <span>DOMAIN_ENTROPY</span>
-              <span style={{ color: '#fff' }}>{Math.round(entropy * 100)}%</span>
+              <span style={{ color: 'var(--text-primary)' }}>{Math.round(entropy * 100)}%</span>
             </div>
             <input 
               type="range" 
@@ -43,7 +43,7 @@ export default function Scene4Heuristic() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: '12px', marginBottom: 12, color: 'var(--text-secondary)' }}>
               <span>VISUAL_BRAND_SPOOFING</span>
-              <span style={{ color: '#fff' }}>{Math.round(visualMatch * 100)}%</span>
+              <span style={{ color: 'var(--text-primary)' }}>{Math.round(visualMatch * 100)}%</span>
             </div>
             <input 
               type="range" 
@@ -57,7 +57,7 @@ export default function Scene4Heuristic() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: '12px', marginBottom: 12, color: 'var(--text-secondary)' }}>
               <span>DOM_STRUCTURAL_SIMILARITY</span>
-              <span style={{ color: '#fff' }}>{Math.round(domSimilarity * 100)}%</span>
+              <span style={{ color: 'var(--text-primary)' }}>{Math.round(domSimilarity * 100)}%</span>
             </div>
             <input 
               type="range" 
