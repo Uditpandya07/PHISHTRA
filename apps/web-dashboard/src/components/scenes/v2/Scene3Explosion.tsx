@@ -63,7 +63,7 @@ export default function Scene3Explosion() {
             }}
           >
             <div style={{ opacity: 0.2 }}>[ RENDERED_VIEWPORT ]</div>
-            <motion.div style={{ position: 'absolute', right: -200, opacity: labelOpacity, display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'var(--font-mono)', color: '#fff' }}>
+            <motion.div style={{ position: 'absolute', right: -200, opacity: labelOpacity, display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
               <FileCode size={20} /> RENDER_LAYER
             </motion.div>
           </motion.div>
