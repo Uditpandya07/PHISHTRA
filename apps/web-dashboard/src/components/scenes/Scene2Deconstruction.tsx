@@ -96,7 +96,7 @@ export default function Scene2Deconstruction() {
                   <motion.div 
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    style={{ position: 'absolute', right: -200, top: '50%', background: 'var(--error)', color: '#000', padding: '16px', fontFamily: 'var(--font-mono)', fontSize: '14px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 12 }}
+                    style={{ position: 'absolute', right: -200, top: '50%', background: 'var(--error)', color: 'var(--text-inverse)', padding: '16px', fontFamily: 'var(--font-mono)', fontSize: '14px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 12 }}
                   >
                     <AlertTriangle size={24} />
                     {layer.threat}
