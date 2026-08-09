@@ -15,7 +15,7 @@ export default function Scene9Conclusion() {
   const textOpacity = useTransform(scrollYProgress, [0.5, 0.8], [0, 1]);
 
   return (
-    <div ref={containerRef} style={{ height: '200vh', background: '#000', position: 'relative' }}>
+    <div ref={containerRef} style={{ height: '200vh', background: 'transparent', position: 'relative' }}>
       
       <div style={{ position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
         
@@ -44,7 +44,7 @@ export default function Scene9Conclusion() {
         >
           <div style={{ width: 40, height: 40, background: '#fff', marginBottom: 40 }} /> {/* Minimal logo marker */}
           
-          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '72px', color: '#fff', textAlign: 'center', margin: '0 0 24px 0', lineHeight: 1.1 }}>
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '72px', color: 'var(--text-primary)', textAlign: 'center', margin: '0 0 24px 0', lineHeight: 1.1 }}>
             THE PERIMETER<br/>IS YOURS AGAIN.
           </h2>
           
