@@ -157,7 +157,7 @@ export default function Viewport6Command() {
                 padding: '12px 24px',
                 borderRadius: '8px',
                 background: 'var(--primary)',
-                color: '#000',
+                color: 'var(--text-inverse)',
                 fontFamily: 'var(--font-mono)',
                 fontSize: '12px',
                 fontWeight: 800,

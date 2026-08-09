@@ -97,7 +97,7 @@ export default function Viewport7Deployment() {
               padding: '14px 28px',
               borderRadius: '8px',
               background: 'linear-gradient(135deg, var(--primary) 0%, hsl(180, 100%, 35%) 100%)',
-              color: '#000',
+              color: 'var(--text-inverse)',
               fontFamily: 'var(--font-mono)',
               fontSize: '13px',
               fontWeight: 800,
@@ -137,7 +137,7 @@ export default function Viewport7Deployment() {
           </div>
 
           {generatedKey ? (
-            <div style={{ background: 'var(--bg-base)', border: '1px dashed var(--primary)', borderRadius: '8px', padding: '16px', textAlign: 'center' }}>
+            <div style={{ background: 'transparent', border: '1px dashed var(--primary)', borderRadius: '8px', padding: '16px', textAlign: 'center' }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>YOUR TRIAL KEY</span>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', fontWeight: 800, color: 'var(--primary)', margin: '6px 0' }}>
                 {generatedKey}
@@ -155,7 +155,7 @@ export default function Viewport7Deployment() {
                 style={{
                   height: '42px',
                   borderRadius: '6px',
-                  background: 'var(--bg-base)',
+                  background: 'transparent',
                   border: '1px solid var(--border-color)',
                   padding: '0 14px',
                   color: 'var(--text-primary)',
@@ -170,7 +170,7 @@ export default function Viewport7Deployment() {
                 style={{
                   height: '42px',
                   borderRadius: '6px',
-                  background: 'var(--bg-base)',
+                  background: 'transparent',
                   border: '1px solid var(--border-color)',
                   color: 'var(--text-primary)',
                   fontFamily: 'var(--font-mono)',
