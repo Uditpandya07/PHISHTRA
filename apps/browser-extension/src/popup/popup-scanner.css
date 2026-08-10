@@ -83,7 +83,48 @@ body.large-text .popup-scanner__action-btn {
   font-size: 14px;
 }
 
-/* ── URL Input Area ────────────────────────────────────────────────────────── */
+/* ── Design Tokens & Dark Glass Theme ────────────────────────────────────────── */
+:root {
+  --pg-bg-dark: #0f172a;
+  --pg-glass-bg: rgba(30, 41, 59, 0.75);
+  --pg-glass-border: rgba(255, 255, 255, 0.1);
+  --pg-glow-cyan: rgba(6, 182, 212, 0.4);
+  --pg-glow-rose: rgba(244, 63, 94, 0.4);
+  --pg-glow-emerald: rgba(16, 185, 129, 0.4);
+  --pg-cyan: #06b6d4;
+  --pg-emerald: #10b981;
+  --pg-amber: #f59e0b;
+  --pg-rose: #f43f5e;
+  --pg-indigo: #6366f1;
+}
+
+/* ── URL Input Area & Quick Scan Actions ───────────────────────────────────── */
+
+.popup-scanner__quick-action-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.popup-scanner__scan-current-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--pg-glass-border, #e2e8f0);
+  background: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.popup-scanner__scan-current-btn:hover {
+  background: rgba(37, 99, 235, 0.16);
+  transform: translateY(-1px);
+}
 
 .popup-scanner__input-area {
   display: flex;
@@ -102,26 +143,29 @@ body.large-text .popup-scanner__action-btn {
   width: 100%;
   padding: 10px 14px;
   border: 1px solid #d1d5db;
-  border-radius: 8px;
-  font-size: 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
   outline: none;
   box-sizing: border-box;
+  background: #f8fafc;
+  color: #0f172a;
   transition: border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .popup-scanner__input:focus {
   border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
 }
 
 .popup-scanner__input--error {
   border-color: #dc2626;
-  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
 }
 
 .popup-scanner__input--error:focus {
   border-color: #dc2626;
-  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.25);
 }
 
 .popup-scanner__input-error {
@@ -135,19 +179,21 @@ body.large-text .popup-scanner__action-btn {
 .popup-scanner__scan-btn {
   padding: 10px 18px;
   border: none;
-  border-radius: 8px;
-  background: #2563eb;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.1s ease;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
-  min-width: 60px;
+  min-width: 70px;
 }
 
 .popup-scanner__scan-btn:hover:not(:disabled) {
-  background: #1d4ed8;
+  background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
   transform: translateY(-1px);
 }
 
@@ -158,6 +204,7 @@ body.large-text .popup-scanner__action-btn {
 .popup-scanner__scan-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
 .popup-scanner__scan-btn:focus-visible {
@@ -165,23 +212,64 @@ body.large-text .popup-scanner__action-btn {
   outline-offset: 2px;
 }
 
-/* ── Loading Spinner ───────────────────────────────────────────────────────── */
+/* ── Radar Loading Scanner Animation ─────────────────────────────────────── */
 
 .popup-scanner__loading {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 24px 16px;
+  justify-content: center;
+  gap: 14px;
+  padding: 28px 16px;
+  position: relative;
+}
+
+.popup-scanner__radar-container {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.popup-scanner__radar-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(37, 99, 235, 0.2);
+  animation: radarPulse 1.8s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+.popup-scanner__radar-ring:nth-child(2) {
+  animation-delay: -0.6s;
+}
+
+.popup-scanner__radar-ring:nth-child(3) {
+  animation-delay: -1.2s;
 }
 
 .popup-scanner__spinner {
-  width: 28px;
-  height: 28px;
-  border: 3px solid #e5e7eb;
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(37, 99, 235, 0.15);
   border-top-color: #2563eb;
   border-radius: 50%;
-  animation: popupScannerSpin 0.7s linear infinite;
+  animation: popupScannerSpin 0.75s linear infinite;
+  z-index: 2;
+}
+
+@keyframes radarPulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 1;
+    border-color: rgba(37, 99, 235, 0.8);
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+    border-color: rgba(37, 99, 235, 0);
+  }
 }
 
 @keyframes popupScannerSpin {
