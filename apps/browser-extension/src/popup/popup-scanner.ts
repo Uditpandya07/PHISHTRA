@@ -194,6 +194,32 @@ export function renderScannerInput(
   onScan: (url: string) => void,
   resetValidation: () => void,
 ): void {
+  // Quick Action Bar with "Scan Current Tab" button
+  const quickActionBar = createElement('div', { class: 'popup-scanner__quick-action-bar' });
+  const scanCurrentTabBtn = createElement('button', {
+    class: 'popup-scanner__scan-current-btn',
+    type: 'button',
+    'aria-label': 'Scan current open tab',
+  }, '🔍 Scan Current Tab');
+
+  scanCurrentTabBtn.addEventListener('click', () => {
+    if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        const activeTab = tabs && tabs[0];
+        if (activeTab && activeTab.url) {
+          const inputEl = container.querySelector('.popup-scanner__input') as HTMLInputElement;
+          if (inputEl) {
+            inputEl.value = activeTab.url;
+            onScan(activeTab.url);
+          }
+        }
+      });
+    }
+  });
+
+  quickActionBar.appendChild(scanCurrentTabBtn);
+  container.appendChild(quickActionBar);
+
   const inputArea = createElement('div', { class: 'popup-scanner__input-area' });
 
   const inputWrapper = createElement('div', { class: 'popup-scanner__input-wrapper' });
@@ -288,12 +314,22 @@ export function renderScannerLoading(container: HTMLElement): void {
     'aria-label': 'Scanning URL',
   });
 
+  const radarContainer = createElement('div', { class: 'popup-scanner__radar-container' });
+  const ring1 = createElement('div', { class: 'popup-scanner__radar-ring' });
+  const ring2 = createElement('div', { class: 'popup-scanner__radar-ring' });
+  const ring3 = createElement('div', { class: 'popup-scanner__radar-ring' });
   const spinner = createElement('div', { class: 'popup-scanner__spinner' });
+
+  radarContainer.appendChild(ring1);
+  radarContainer.appendChild(ring2);
+  radarContainer.appendChild(ring3);
+  radarContainer.appendChild(spinner);
+
   const text = createElement('p', {
     class: 'popup-scanner__loading-text',
-  }, 'Scanning URL…');
+  }, 'Analyzing URL Threat Heuristics…');
 
-  loadingEl.appendChild(spinner);
+  loadingEl.appendChild(radarContainer);
   loadingEl.appendChild(text);
   container.appendChild(loadingEl);
 }
@@ -375,19 +411,29 @@ export function renderScannerResult(
     role: 'status',
   }, riskLevel);
 
+  const scorePercentage = Math.round(numericScore * 100);
   const scoreSpan = createElement('span', {
     class: 'popup-scanner__risk-score',
-    'aria-label': `Numeric risk score: ${(numericScore * 100).toFixed(0)}%`,
-  }, `${(numericScore * 100).toFixed(0)}% confidence`);
+    'aria-label': `Numeric risk score: ${scorePercentage}%`,
+  }, `${scorePercentage}% risk score`);
 
   header.appendChild(iconSpan);
   header.appendChild(badgeSpan);
   header.appendChild(scoreSpan);
   resultEl.appendChild(header);
 
+  // ── Threat Gauge Meter Bar ─────────────────────────────────────────────
+  const gaugeContainer = createElement('div', { class: 'popup-scanner__gauge-container' });
+  const gaugeFill = createElement('div', {
+    class: `popup-scanner__gauge-fill popup-scanner__gauge-fill--${riskBadgeClass(riskLevel)}`,
+    style: `width: ${Math.max(5, scorePercentage)}%;`,
+  });
+  gaugeContainer.appendChild(gaugeFill);
+  resultEl.appendChild(gaugeContainer);
+
   // ── Normalized host display ───────────────────────────────────────────
   const hostEl = createElement('p', {
-    style: 'font-size: 11px; color: #6b7280; margin: 0; padding: 0 2px;',
+    style: 'font-size: 11.5px; font-weight: 500; color: #64748b; margin: 0; padding: 2px 2px 0 2px;',
   }, `Domain: ${normalizedHost}`);
   resultEl.appendChild(hostEl);
 
