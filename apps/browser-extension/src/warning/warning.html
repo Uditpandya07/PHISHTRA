@@ -21,8 +21,8 @@
           Oxygen, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
         font-size: 16px;
         line-height: 1.5;
-        color: #1a1a2e;
-        background: #f5f5f7;
+        color: #f8fafc;
+        background: #090d16;
       }
 
       body {
@@ -31,8 +31,8 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding: 1rem;
-        background: #f5f5f7;
+        padding: 1.5rem;
+        background: radial-gradient(circle at 50% 20%, rgba(225, 29, 72, 0.15) 0%, rgba(9, 13, 22, 1) 70%);
         transition: background 0.5s ease;
       }
 
@@ -70,7 +70,7 @@
 
       /* ── S9-T7: Focus visible ring ──────────────────────────────────── */
       :focus-visible {
-        outline: 3px solid #2563eb;
+        outline: 3px solid #06b6d4;
         outline-offset: 2px;
       }
 
@@ -113,13 +113,16 @@
 
       /* ── Warning Container ───────────────────────────────────────────── */
       .warning-container {
-        max-width: 600px;
+        max-width: 620px;
         width: 100%;
-        background: #ffffff;
-        border-radius: 16px;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+        background: rgba(15, 23, 42, 0.85);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border-radius: 20px;
+        border: 1px solid rgba(244, 63, 94, 0.25);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 30px rgba(225, 29, 72, 0.2);
         padding: 2.5rem 2rem;
-        border-top: 6px solid #b42318;
+        border-top: 6px solid #f43f5e;
         animation: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1);
       }
 
