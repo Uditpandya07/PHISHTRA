@@ -477,7 +477,7 @@ describe('renderScannerLoading', () => {
     renderScannerLoading(container);
     expect(container.querySelector('.popup-scanner__spinner')).not.toBeNull();
     expect(container.querySelector('.popup-scanner__loading-text')).not.toBeNull();
-    expect(container.querySelector('.popup-scanner__loading-text')?.textContent).toBe('Scanning URL…');
+    expect(container.querySelector('.popup-scanner__loading-text')?.textContent).toBe('Analyzing URL Threat Heuristics…');
   });
 
   it('has role="status" for accessibility', () => {
