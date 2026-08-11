@@ -5,11 +5,21 @@
     <meta name="viewport" content="width=device-width" />
     <meta name="color-scheme" content="dark light" />
     <title>Phishtra</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./license-ui.css" />
     <link rel="stylesheet" href="./popup-scanner.css" />
   </head>
   <body>
-    <main id="app" role="main" aria-live="polite"></main>
+    <!-- Animated fluid background layer -->
+    <div class="pg-animated-bg">
+      <div class="pg-animated-bg__blob pg-animated-bg__blob--1"></div>
+      <div class="pg-animated-bg__blob pg-animated-bg__blob--2"></div>
+      <div class="pg-animated-bg__blob pg-animated-bg__blob--3"></div>
+    </div>
+    <!-- Main glass app container -->
+    <main id="app" role="main" aria-live="polite" class="glass-panel"></main>
     <script type="module" src="./index.js"></script>
   </body>
 </html>
