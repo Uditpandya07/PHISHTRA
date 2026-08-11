@@ -156,7 +156,7 @@
       "category": "shortener",
       "severity": "low",
       "description": "Bitly URL shortener — treat direct clicks as low risk",
-      "pattern": "bit\\.ly",
+      "pattern": "^bit\\.ly$",
       "match_on": "host"
     },
     {
@@ -165,7 +165,7 @@
       "category": "shortener",
       "severity": "low",
       "description": "TinyURL URL shortener",
-      "pattern": "tinyurl\\.com",
+      "pattern": "^tinyurl\\.com$",
       "match_on": "host"
     },
     {
@@ -174,7 +174,7 @@
       "category": "shortener",
       "severity": "low",
       "description": "Twitter/X URL shortener",
-      "pattern": "t\\.co",
+      "pattern": "^t\\.co$",
       "match_on": "host"
     },
     {
@@ -183,7 +183,7 @@
       "category": "shortener",
       "severity": "low",
       "description": "Ow.ly URL shortener (Hootsuite)",
-      "pattern": "ow\\.ly",
+      "pattern": "^ow\\.ly$",
       "match_on": "host"
     },
     {
@@ -192,7 +192,7 @@
       "category": "shortener",
       "severity": "low",
       "description": "Rebrandly URL shortener",
-      "pattern": "rebrand\\.ly",
+      "pattern": "^rebrand\\.ly$",
       "match_on": "host"
     },
     {
@@ -201,7 +201,7 @@
       "category": "shortener",
       "severity": "low",
       "description": "is.gd URL shortener",
-      "pattern": "is\\.gd",
+      "pattern": "^is\\.gd$",
       "match_on": "host"
     },
     {
@@ -248,6 +248,80 @@
       "description": "Open redirect pattern — URL contains a redirect parameter with a full URL value",
       "pattern": "(redirect|redirect_uri|return|return_to|next|continue|url|u)=https?://",
       "match_on": "path"
+    },
+    {
+      "id": "amtso-phishing",
+      "type": "pattern",
+      "category": "official_block",
+      "severity": "critical",
+      "description": "AMTSO Phishing Test Page",
+      "pattern": "^/check-desktop-(phishing-page|malware|pua)/?",
+      "match_on": "path"
+    },
+    {
+      "id": "wicar-test",
+      "type": "exact_domain",
+      "category": "malware_download",
+      "severity": "critical",
+      "description": "WICAR Browser Test Kit",
+      "domain": "wicar.org"
+    },
+    {
+      "id": "brand-ledger",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Ledger brand impersonation",
+      "brand_name": "Ledger",
+      "keywords": ["ledger", "ledgr", "ledgre"],
+      "official_domains": ["ledger.com", "ledger.fr"]
+    },
+    {
+      "id": "brand-coinbase",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Coinbase brand impersonation",
+      "brand_name": "Coinbase",
+      "keywords": ["coinbase", "coin-base", "c0inbase"],
+      "official_domains": ["coinbase.com"]
+    },
+    {
+      "id": "brand-binance",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Binance brand impersonation",
+      "brand_name": "Binance",
+      "keywords": ["binance", "b1nance"],
+      "official_domains": ["binance.com"]
+    },
+    {
+      "id": "brand-roblox",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Roblox brand impersonation",
+      "brand_name": "Roblox",
+      "keywords": ["roblox", "robiox", "r0blox"],
+      "official_domains": ["roblox.com"]
+    },
+    {
+      "id": "free-hosting-abuse-regex",
+      "type": "pattern",
+      "category": "official_block",
+      "severity": "high",
+      "description": "Suspicious keywords on free hosting providers",
+      "pattern": "(?i)(login|auth|verify|secure|wallet|refund|support).*\\.(pages\\.dev|vercel\\.app|workers\\.dev|blogspot\\.com)$",
+      "match_on": "host"
+    },
+    {
+      "id": "block-icefactory",
+      "type": "suffix_domain",
+      "category": "official_block",
+      "severity": "high",
+      "description": "Compromised TLD generating phishing subdomains",
+      "suffix_domain": "icefactory.cl"
     }
   ]
 }
