@@ -184,17 +184,17 @@ fn is_token_boundary_match(text: &str, keyword: &str) -> bool {
     while i <= max_start {
         // Quick prefix check before detailed boundary checking
         if &text_bytes[i..i + kw_len] == kw_bytes {
-            // Check boundary before the match
-            let valid_start = i == 0
-                || !is_alphanumeric(text[i.saturating_sub(1)..].chars().next().unwrap());
+            // Ensure we are at valid UTF-8 character boundaries
+            if text.is_char_boundary(i) && text.is_char_boundary(i + kw_len) {
+                let prev_char = text[..i].chars().last();
+                let next_char = text[i + kw_len..].chars().next();
 
-            // Check boundary after the match
-            let end_idx = i + kw_len;
-            let valid_end = end_idx >= text_bytes.len()
-                || !is_alphanumeric(text[end_idx..].chars().next().unwrap());
+                let valid_start = prev_char.map_or(true, |c| !is_alphanumeric(c));
+                let valid_end = next_char.map_or(true, |c| !is_alphanumeric(c));
 
-            if valid_start && valid_end {
-                return true;
+                if valid_start && valid_end {
+                    return true;
+                }
             }
 
             // If not a boundary match, skip past this occurrence to avoid O(n²)
