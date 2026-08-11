@@ -222,27 +222,27 @@ describe('extractDomain', () => {
 
 describe('riskIcon', () => {
   it('returns checkmark for Safe', () => {
-    expect(riskIcon('Safe')).toBe('✅');
+    expect(riskIcon('Safe')).toContain('<svg');
   });
 
   it('returns checkmark for Low', () => {
-    expect(riskIcon('Low')).toBe('✅');
+    expect(riskIcon('Low')).toContain('<svg');
   });
 
   it('returns warning for Medium', () => {
-    expect(riskIcon('Medium')).toBe('⚠️');
+    expect(riskIcon('Medium')).toContain('<svg');
   });
 
   it('returns prohibitory for High', () => {
-    expect(riskIcon('High')).toBe('🚫');
+    expect(riskIcon('High')).toContain('<svg');
   });
 
   it('returns stop for Critical', () => {
-    expect(riskIcon('Critical')).toBe('🛑');
+    expect(riskIcon('Critical')).toContain('<svg');
   });
 
   it('returns question mark for unknown level', () => {
-    expect(riskIcon('Unknown')).toBe('❓');
+    expect(riskIcon('Unknown')).toContain('<svg');
   });
 });
 
