@@ -170,72 +170,100 @@ const SHADOW_CSS = `
     z-index: 2147483647;
     pointer-events: auto;
     cursor: pointer;
-    vertical-align: middle;
+    vertical-align: -0.15em;
     margin-left: ${BADGE_MARGIN_PX}px;
     flex-shrink: 0;
   }
 
   .${LINK_SHIELD_CLASS_PREFIX}shield {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
     width: ${BADGE_SIZE_PX}px;
     height: ${BADGE_SIZE_PX}px;
-    font-size: ${BADGE_SIZE_PX - 2}px;
-    line-height: 1;
-    border-radius: 3px;
-    transition: opacity 0.15s ease, transform 0.15s ease;
+    border-radius: 50%;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     box-sizing: border-box;
     user-select: none;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+    color: #fff;
   }
 
   .${LINK_SHIELD_CLASS_PREFIX}shield:hover {
-    transform: scale(1.2);
+    transform: scale(1.15) translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.25);
+  }
+
+  .${LINK_SHIELD_CLASS_PREFIX}shield svg {
+    width: 55%;
+    height: 55%;
+    stroke-width: 2.5px;
+  }
+
   }
 
   .${LINK_SHIELD_CLASS_PREFIX}tooltip {
-    display: none;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
     position: absolute;
-    bottom: calc(100% + 6px);
+    bottom: calc(100% + 8px);
     left: 50%;
-    transform: translateX(-50%);
-    background: ${RISK_COLORS.TooltipBackground};
+    transform: translateX(-50%) translateY(4px);
+    background: rgba(31, 41, 55, 0.85);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     color: ${RISK_COLORS.TooltipText};
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    font-size: 12px;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 13px;
     line-height: 1.4;
-    padding: 6px 10px;
-    border-radius: 6px;
+    padding: 8px 12px;
+    border-radius: 8px;
     white-space: nowrap;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
     pointer-events: none;
     z-index: 2147483647;
     max-width: 280px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
   }
 
+  .${LINK_SHIELD_CLASS_PREFIX}tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    margin-left: -5px;
+    border-width: 5px;
+    border-style: solid;
+    border-color: rgba(31, 41, 55, 0.85) transparent transparent transparent;
+  }
+
+  :host(:hover) .${LINK_SHIELD_CLASS_PREFIX}tooltip,
   .${LINK_SHIELD_CLASS_PREFIX}shield:hover + .${LINK_SHIELD_CLASS_PREFIX}tooltip,
   .${LINK_SHIELD_CLASS_PREFIX}tooltip:hover {
-    display: block;
+    visibility: visible;
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
   }
 
   .${LINK_SHIELD_CLASS_PREFIX}tooltip-label {
     font-weight: 600;
-    margin-bottom: 2px;
+    margin-bottom: 3px;
+    letter-spacing: 0.2px;
   }
 
   .${LINK_SHIELD_CLASS_PREFIX}tooltip-domain {
-    opacity: 0.8;
-    font-size: 11px;
+    opacity: 0.85;
+    font-size: 11.5px;
   }
 
   .${LINK_SHIELD_CLASS_PREFIX}tooltip-signals {
-    margin-top: 4px;
-    padding-top: 4px;
+    margin-top: 6px;
+    padding-top: 6px;
     border-top: 1px solid rgba(255, 255, 255, 0.15);
     font-size: 11px;
-    opacity: 0.85;
+    opacity: 0.8;
     max-width: 260px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -500,18 +528,16 @@ export class LinkShield {
     styleSheet.textContent = SHADOW_CSS;
     shadow.appendChild(styleSheet);
 
-    // ── Sprint 2 Task 2.2: Shield icon element ───────────────────
-    // Uses the shield emoji (🛡️) as a visual metaphor for protection.
-    // The shield colour is applied via CSS (background-color) and
-    // changes based on risk level:
-    //   - Grey (Pending): Scanning in progress
-    //   - Orange (Medium): Warning
-    //   - Red (High/Critical): Danger
+    // ── SVG Icons ──────────────────────────────────────────────────────────
+    const ICONS = {
+      pending: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke-width="2"/><path d="M12 8v4" stroke-width="2"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/></svg>`,
+      threat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke-width="2"/><path d="M12 8v4" stroke-width="2"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/></svg>`
+    };
+
     const shield = document.createElement('span');
     shield.className = `${LINK_SHIELD_CLASS_PREFIX}shield`;
-    shield.textContent = riskLevel === 'Pending' ? '⏳' : '🛡️';
+    shield.innerHTML = riskLevel === 'Pending' ? ICONS.pending : ICONS.threat;
     shield.style.backgroundColor = color;
-    shield.style.color = '#fff';
     shadow.appendChild(shield);
 
     // ── Tooltip element ──────────────────────────────────────────
@@ -742,15 +768,15 @@ export class LinkShield {
     // shadowRootMap entry would have been cleaned up and we'd have returned
     // above.
     domBatcher.scheduleSync(() => {
-      // Sprint 2 Task 2.2: Update the shield icon colour
+      // Update the shield icon colour
       const shieldEl = shadow.querySelector<HTMLElement>(
         `.${LINK_SHIELD_CLASS_PREFIX}shield`,
       );
       if (shieldEl) {
         shieldEl.style.backgroundColor = color;
-        // Update icon from hourglass (Pending) to shield (scanned)
-        if (shieldEl.textContent === '⏳') {
-          shieldEl.textContent = '🛡️';
+        // Update icon from pending spinner to shield (scanned)
+        if (shieldEl.querySelector(`.${LINK_SHIELD_CLASS_PREFIX}icon-spinner`)) {
+          shieldEl.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke-width="2"/><path d="M12 8v4" stroke-width="2"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/></svg>`;
         }
       }
 
