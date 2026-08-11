@@ -83,19 +83,43 @@ body.large-text .popup-scanner__action-btn {
   font-size: 14px;
 }
 
-/* ── Design Tokens & Dark Glass Theme ────────────────────────────────────────── */
+/* ── Design Tokens & Deep Glass Theme ────────────────────────────────────────── */
 :root {
-  --pg-bg-dark: #0f172a;
-  --pg-glass-bg: rgba(30, 41, 59, 0.75);
-  --pg-glass-border: rgba(255, 255, 255, 0.1);
-  --pg-glow-cyan: rgba(6, 182, 212, 0.4);
-  --pg-glow-rose: rgba(244, 63, 94, 0.4);
-  --pg-glow-emerald: rgba(16, 185, 129, 0.4);
-  --pg-cyan: #06b6d4;
+  --pg-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --pg-bg-dark: #020617;
+  
+  /* Glass Surfaces */
+  --pg-glass-bg: rgba(255, 255, 255, 0.02);
+  --pg-glass-bg-hover: rgba(255, 255, 255, 0.04);
+  --pg-glass-border: rgba(255, 255, 255, 0.05);
+  --pg-glass-border-hover: rgba(255, 255, 255, 0.15);
+  
+  /* Phishtra Brand Palette */
+  --pg-brand-cyan: #06b6d4;
+  --pg-brand-indigo: #6366f1;
+  --pg-brand-gradient: linear-gradient(135deg, #06b6d4 0%, #6366f1 100%);
+  --pg-brand-gradient-hover: linear-gradient(135deg, #0891b2 0%, #4f46e5 100%);
+  
+  /* Status Colors */
   --pg-emerald: #10b981;
   --pg-amber: #f59e0b;
   --pg-rose: #f43f5e;
-  --pg-indigo: #6366f1;
+  
+  /* Text */
+  --pg-text-primary: #f8fafc;
+  --pg-text-secondary: #94a3b8;
+  --pg-text-muted: #64748b;
+  
+  /* Metrics */
+  --pg-radius-sm: 8px;
+  --pg-radius-md: 12px;
+  --pg-radius-lg: 16px;
+  --pg-radius-xl: 20px;
+}
+
+body {
+  font-family: var(--pg-font);
+  color: var(--pg-text-primary);
 }
 
 /* ── URL Input Area & Quick Scan Actions ───────────────────────────────────── */
@@ -177,24 +201,26 @@ body.large-text .popup-scanner__action-btn {
 }
 
 .popup-scanner__scan-btn {
-  padding: 10px 18px;
+  padding: 12px 18px;
   border: none;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  border-radius: var(--pg-radius-md);
+  background: var(--pg-brand-gradient);
   color: #fff;
+  font-family: var(--pg-font);
   font-size: 14px;
   font-weight: 600;
+  letter-spacing: 0.3px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 16px rgba(6, 182, 212, 0.25);
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   white-space: nowrap;
   min-width: 70px;
 }
 
 .popup-scanner__scan-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
-  transform: translateY(-1px);
+  background: var(--pg-brand-gradient-hover);
+  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
+  transform: translateY(-2px);
 }
 
 .popup-scanner__scan-btn:active:not(:disabled) {
@@ -983,6 +1009,140 @@ body.large-text .popup-scanner__action-btn {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+}
+
+/* ── UI/UX Overhaul: Animated Background & Glassmorphism ── */
+
+html, body {
+  background: #020617; /* Base deep dark */
+  overflow: hidden; /* Important to keep the blobs inside */
+  border-radius: 12px;
+}
+
+/* Glass panel wrapper around #app */
+.glass-panel {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  background: rgba(15, 23, 42, 0.4);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+/* Animated fluid blobs */
+.pg-animated-bg {
+  position: fixed;
+  inset: -100px; /* Oversize to allow smooth animation */
+  z-index: 0;
+  pointer-events: none;
+  background: #020617;
+  overflow: hidden;
+}
+
+.pg-animated-bg__blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.6;
+  animation: blob-float 20s infinite alternate ease-in-out;
+}
+
+.pg-animated-bg__blob--1 {
+  width: 300px;
+  height: 300px;
+  background: rgba(99, 102, 241, 0.3); /* Indigo */
+  top: -50px;
+  left: -50px;
+  animation-delay: 0s;
+}
+
+.pg-animated-bg__blob--2 {
+  width: 400px;
+  height: 400px;
+  background: rgba(16, 185, 129, 0.2); /* Emerald */
+  bottom: -100px;
+  right: -50px;
+  animation-delay: -5s;
+}
+
+.pg-animated-bg__blob--3 {
+  width: 250px;
+  height: 250px;
+  background: rgba(6, 182, 212, 0.25); /* Cyan */
+  top: 40%;
+  left: 40%;
+  animation-delay: -10s;
+}
+
+@keyframes blob-float {
+  0% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(30px, -50px) scale(1.1); }
+  66% { transform: translate(-20px, 20px) scale(0.9); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+
+/* Refined Apple-style component styling */
+.threats-on-page, 
+.popup-scanner-shell,
+.scanner-active__header,
+.scanner-locked,
+.license-activation,
+.license-regeneration,
+.popup-dashboard {
+  background: var(--pg-glass-bg);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid var(--pg-glass-border);
+  border-radius: var(--pg-radius-lg);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s ease, border-color 0.3s ease, background 0.3s ease;
+  padding: 20px !important;
+  margin: 16px 18px !important;
+}
+
+.threats-on-page:hover,
+.popup-scanner-shell:hover,
+.popup-dashboard:hover {
+  transform: translateY(-2px);
+  background: var(--pg-glass-bg-hover);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.25);
+  border-color: var(--pg-glass-border-hover);
+}
+
+.popup-scanner-shell {
+  margin-top: 16px;
+  padding: 16px;
+}
+
+/* Custom icon styling for SVG replacement */
+.custom-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  vertical-align: -0.15em;
+}
+
+/* Make body translucent to show the blobs */
+.scanner-active {
+  background: transparent !important;
+}
+
+.popup-scanner__loading,
+.popup-scanner__error {
+  background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.popup-scanner__input {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: white !important;
+}
+
+.popup-scanner__input:focus {
+  background: rgba(255, 255, 255, 0.1) !important;
 }
 
 
