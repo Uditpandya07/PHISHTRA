@@ -117,7 +117,7 @@ function renderLicensePopup(): void {
   appEl.innerHTML = '';
   appEl.className = 'scanner-active';
 
-  // Header with badge
+  // Header with badge and settings
   const header = document.createElement('div');
   header.className = 'scanner-active__header';
 
@@ -125,9 +125,28 @@ function renderLicensePopup(): void {
   title.textContent = 'Phishtra';
   header.appendChild(title);
 
+  const headerRight = document.createElement('div');
+  headerRight.style.display = 'flex';
+  headerRight.style.alignItems = 'center';
+  headerRight.style.gap = '8px';
+
   const badgeContainer = document.createElement('div');
   badgeContainer.id = 'license-badge';
-  header.appendChild(badgeContainer);
+  headerRight.appendChild(badgeContainer);
+
+  const settingsBtn = document.createElement('button');
+  settingsBtn.className = 'scanner-active__settings-btn';
+  settingsBtn.setAttribute('aria-label', 'Open Settings');
+  settingsBtn.innerHTML = `<svg class="custom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px; color: #94a3b8; cursor: pointer; transition: color 0.2s;"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>`;
+  settingsBtn.style.background = 'none';
+  settingsBtn.style.border = 'none';
+  settingsBtn.style.padding = '4px';
+  settingsBtn.addEventListener('click', () => {
+    chrome.runtime.openOptionsPage();
+  });
+  headerRight.appendChild(settingsBtn);
+
+  header.appendChild(headerRight);
   appEl.appendChild(header);
 
   // Render badge
@@ -205,19 +224,7 @@ function renderLicensePopup(): void {
   popupScanner = new PopupScanner(scannerContainer);
   popupScanner.render();
 
-  // License info footer
-  const footer = document.createElement('div');
-  footer.className = 'scanner-active__footer';
 
-  const licenseLink = document.createElement('button');
-  licenseLink.className = 'scanner-active__license-link';
-  licenseLink.textContent = 'Manage License';
-  licenseLink.setAttribute('aria-label', 'Open Phishtra settings page to manage your license');
-  licenseLink.addEventListener('click', () => {
-    chrome.runtime.openOptionsPage();
-  });
-  footer.appendChild(licenseLink);
-  appEl.appendChild(footer);
 }
 
 // ── Handlers ───────────────────────────────────────────────────────────────
@@ -344,7 +351,7 @@ function renderThreatsSummary(
   container.innerHTML = `
     <div class="threats-on-page__kicker">Current tab analysis</div>
     <div class="threats-on-page__header">
-      <span class="threats-on-page__icon">⚠️</span>
+      <span class="threats-on-page__icon"><svg class="custom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #f87171;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></span>
       <span class="threats-on-page__count">${threatCount} threat${threatCount > 1 ? 's' : ''} detected</span>
     </div>
     <ul class="threats-on-page__list">
@@ -383,7 +390,7 @@ function renderNoThreats(container: HTMLElement): void {
   container.innerHTML = `
     <div class="threats-on-page__kicker">Current tab analysis</div>
     <div class="threats-on-page__header threats-on-page__header--safe">
-      <span class="threats-on-page__icon">✅</span>
+      <span class="threats-on-page__icon"><svg class="custom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #34d399;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg></span>
       <span class="threats-on-page__count">No threats detected on this page</span>
     </div>
   `;

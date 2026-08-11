@@ -15,13 +15,19 @@ import { announce, moveFocus } from '../shared/a11y-utils';
 function createElement<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   attrs: Record<string, string> = {},
-  text?: string,
+  text?: string
 ): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   for (const [key, val] of Object.entries(attrs)) {
     el.setAttribute(key, val);
   }
-  if (text !== undefined) el.textContent = text;
+  if (text !== undefined) {
+    if (text.trim().startsWith('<svg')) {
+      el.innerHTML = text;
+    } else {
+      el.textContent = text;
+    }
+  }
   return el;
 }
 
@@ -30,10 +36,17 @@ function el<K extends keyof HTMLElementTagNameMap>(
   attrs: Record<string, string> = {},
   ...children: (HTMLElement | string)[]
 ): HTMLElementTagNameMap[K] {
-  const element = createElement(tag, attrs);
+  const element = document.createElement(tag);
+  for (const [key, val] of Object.entries(attrs)) {
+    element.setAttribute(key, val);
+  }
   for (const child of children) {
     if (typeof child === 'string') {
-      element.appendChild(document.createTextNode(child));
+      if (child.trim().startsWith('<svg')) {
+        element.insertAdjacentHTML('beforeend', child);
+      } else {
+        element.appendChild(document.createTextNode(child));
+      }
     } else {
       element.appendChild(child);
     }
@@ -152,7 +165,7 @@ export function renderLicenseWarningBanner(
   // ── Case 2: Invalid license — banner ───────────────────────────────────
   if (state === LicenseState.Invalid) {
     const banner = el('div', { class: 'license-warning-banner license-warning-banner--expired' });
-    const icon = el('span', { class: 'license-warning-banner__icon' }, '⚠️');
+    const icon = el('span', { class: 'license-warning-banner__icon' }, `<svg class="custom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #ef4444;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`);
     banner.appendChild(icon);
     const text = el('span', { class: 'license-warning-banner__text' });
     text.textContent = 'Your license key is invalid. Please check your key or activate a new one.';
@@ -172,7 +185,9 @@ export function renderLicenseWarningBanner(
     const isTrial = state === LicenseState.TrialActive;
     const banner = el('div', { class: 'license-warning-banner license-warning-banner--nearing' });
 
-    const icon = el('span', { class: 'license-warning-banner__icon' }, isTrial ? '⏳' : '🟡');
+    const icon = el('span', { class: 'license-warning-banner__icon' }, isTrial 
+      ? `<svg class="custom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #f59e0b;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>` 
+      : `<svg class="custom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #f59e0b;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`);
     banner.appendChild(icon);
 
     const text = el('span', { class: 'license-warning-banner__text' });

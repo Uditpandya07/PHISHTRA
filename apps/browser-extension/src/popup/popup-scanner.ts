@@ -124,15 +124,14 @@ export function riskIcon(riskLevel: string): string {
   switch (riskLevel) {
     case 'Safe':
     case 'Low':
-      return '✅';
+      return `<svg class="custom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
     case 'Medium':
-      return '⚠️';
+      return `<svg class="custom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`;
     case 'High':
-      return '🚫';
     case 'Critical':
-      return '🛑';
+      return `<svg class="custom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
     default:
-      return '❓';
+      return `<svg class="custom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`;
   }
 }
 
@@ -170,7 +169,11 @@ function createElement<K extends keyof HTMLElementTagNameMap>(
   }
   for (const child of children) {
     if (typeof child === 'string') {
-      el.appendChild(document.createTextNode(child));
+      if (child.trim().startsWith('<svg')) {
+        el.insertAdjacentHTML('beforeend', child);
+      } else {
+        el.appendChild(document.createTextNode(child));
+      }
     } else {
       el.appendChild(child);
     }
@@ -200,7 +203,8 @@ export function renderScannerInput(
     class: 'popup-scanner__scan-current-btn',
     type: 'button',
     'aria-label': 'Scan current open tab',
-  }, '🔍 Scan Current Tab');
+    'title': 'Scan the URL currently active in this window',
+  }, `<svg class="custom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg> Scan Current Tab`);
 
   scanCurrentTabBtn.addEventListener('click', () => {
     if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
