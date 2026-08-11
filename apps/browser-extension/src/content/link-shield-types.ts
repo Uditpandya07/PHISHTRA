@@ -57,8 +57,8 @@ export const LINK_SHIELD_CLASS_PREFIX = 'pg-shield-' as const;
 /**
  * Badge dimensions in pixels.
  */
-export const BADGE_SIZE_PX = 10;
-export const BADGE_MARGIN_PX = 4;
+export const BADGE_SIZE_PX = 18;
+export const BADGE_MARGIN_PX = 6;
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
