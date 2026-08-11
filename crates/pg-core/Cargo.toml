@@ -26,6 +26,7 @@ sha2 = "0.10"
 [dev-dependencies]
 serde_json = "1"
 criterion = { version = "0.5", features = ["html_reports"] }
+reqwest = { version = "0.12", features = ["json", "blocking"] }
 
 [[bench]]
 name = "scan_benchmark"
