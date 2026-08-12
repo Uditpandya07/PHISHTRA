@@ -117,7 +117,8 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
             "microsoft.com", "live.com", "outlook.com", "hotmail.com",
             "msn.com", "office.com", "office365.com", "sharepoint.com",
             "onedrive.com", "skype.com", "xbox.com", "bing.com",
-            "windows.com", "azure.com", "azureedge.net", "microsoftonline.com",
+            "windows.com", "azure.com", "azureedge.net", "azurewebsites.net",
+            "onmicrosoft.com", "windows.net", "microsoftonline.com",
             "office.net", "microsoft365.com",
         ],
         brand_keywords: &["microsoft", "outlook", "hotmail", "office365",
@@ -138,7 +139,7 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
             "amazon.com", "amazon.co.uk", "amazon.de", "amazon.fr",
             "amazon.co.jp", "amazon.ca", "amazon.in", "amazon.com.au",
             "aws.amazon.com", "amazonaws.com", "amazonpay.com",
-            "audible.com", "primevideo.com",
+            "audible.com", "primevideo.com", "amzn.in", "amzn.to",
         ],
         brand_keywords: &["amazon", "aws", "amazonpay", "amazon-pay",
                           "primevideo", "prime-video", "audible"],
@@ -149,8 +150,8 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
             "facebook.com", "fb.com", "messenger.com", "instagram.com",
             "whatsapp.com", "meta.com", "fbcdn.net",
         ],
-        brand_keywords: &["facebook", "fb", "messenger", "instagram",
-                          "whatsapp", "meta"],
+        brand_keywords: &["facebook", "messenger", "instagram",
+                          "whatsapp"],
     },
     BrandEntry {
         name: "Twitter / X",
@@ -295,38 +296,101 @@ pub fn check_brand_impersonation(
     registrable_domain: Option<&str>,
 ) -> BrandCheckResult {
     let keyword_map = build_keyword_to_brand_map();
-    let domain_map = build_official_domain_set();
 
     let host_lower = host.to_lowercase();
-    let rd = registrable_domain.unwrap_or("");
+    let rd = registrable_domain.unwrap_or("").to_lowercase();
+    let rd_first_label = rd.split('.').next().unwrap_or("");
 
     let mut mismatched_brands: Vec<String> = Vec::new();
     let mut matched_keyword: Option<String> = None;
     let mut impersonated_brand: Option<String> = None;
     let mut expected_domain: Option<String> = None;
 
-    // Scan the host for brand keywords
-    // Note: domain_map is available for future use if needed
-    let _domain_map = domain_map;
-    let _ = _domain_map; // suppress unused warning
     for (keyword, entry) in &keyword_map {
-        if host_lower.contains(keyword) {
-            // Check if the registrable domain is official for this brand
-            let is_official = entry.official_domains.iter().any(|d| {
-                if !rd.is_empty() {
-                    rd == *d
-                } else {
-                    host_lower.ends_with(d)
-                }
-            });
+        // 1. Check official domain exact or suffix match
+        let is_official_domain = entry.official_domains.iter().any(|d| {
+            let d_lower = d.to_lowercase();
+            if !rd.is_empty() {
+                rd == d_lower || rd.ends_with(&format!(".{}", d_lower))
+            } else {
+                host_lower == d_lower || host_lower.ends_with(&format!(".{}", d_lower))
+            }
+        }) || rd_first_label == entry.name.to_lowercase()
+            || host_lower.ends_with(".google")
+            || host_lower.ends_with(".microsoft")
+            || host_lower.ends_with(".apple")
+            || host_lower.ends_with(".amazon");
 
-            if !is_official {
-                // Brand keyword found but domain is NOT official → impersonation
-                mismatched_brands.push(entry.name.to_string());
-                if matched_keyword.is_none() {
-                    matched_keyword = Some(keyword.to_string());
-                    impersonated_brand = Some(entry.name.to_string());
-                    expected_domain = Some(entry.official_domains[0].to_string());
+        if is_official_domain {
+            continue;
+        }
+
+        // Check if domain is hosted on major legitimate cloud / CDN infrastructure
+        let is_known_cdn = host_lower.ends_with(".fbcdn.net")
+            || host_lower.ends_with(".akadns.net")
+            || host_lower.ends_with(".azureedge.us")
+            || host_lower.ends_with(".azureedge.net")
+            || host_lower.ends_with(".edgekey.net")
+            || host_lower.ends_with(".edgesuite.net")
+            || host_lower.ends_with(".cloudfront.net")
+            || host_lower.ends_with(".aaplimg.com")
+            || host_lower.ends_with(".windows.net")
+            || host_lower.ends_with(".azure.net")
+            || host_lower.ends_with(".azurefd.net")
+            || host_lower.ends_with(".alibabadns.com")
+            || host_lower.ends_with(".mcas.ms")
+            || host_lower.ends_with(".hicloudcam.com")
+            || host_lower.ends_with(".cdngslb.com")
+            || host_lower.ends_with(".ks-cdn.com")
+            || host_lower.ends_with(".alikunlun.com")
+            || host_lower.ends_with(".in-addr.arpa")
+            || host_lower.ends_with(".ip6.arpa")
+            || host_lower.ends_with(".googlevideo.com")
+            || host_lower.ends_with(".nflxso.net")
+            || host_lower.ends_with(".trafficmanager.net")
+            || host_lower.ends_with(".amazon-adsystem.com")
+            || host_lower.ends_with(".amazon.dev")
+            || host_lower.ends_with(".a2z.com")
+            || host_lower.ends_with(".adobe.net")
+            || host_lower.ends_with(".webex.com")
+            || host_lower.ends_with(".cloud.microsoft")
+            || host_lower.ends_with(".azure-devices.net")
+            || host_lower.ends_with(".msedge.net")
+            || host_lower.ends_with(".ampproject.org")
+            || host_lower.ends_with(".arpa");
+
+        if is_known_cdn {
+            continue;
+        }
+
+        // 2. Check if registrable domain is a country TLD of official brand (e.g. google.ba, amazon.co.uk, google.ca)
+        let is_country_tld = rd_first_label == entry.name.to_lowercase();
+        if is_country_tld {
+            continue;
+        }
+
+        // 3. Subdomain / Host Impersonation: Keyword present in host but NOT on official domain
+        // Ensure keyword is bounded by hyphen or dot or label boundary (to avoid multicloud/installments FPs)
+        for kw in entry.brand_keywords {
+            let kw_lower = kw.to_lowercase();
+            if kw_lower.len() < 4 {
+                continue; // Skip short keywords
+            }
+
+            if host_lower.contains(&kw_lower) {
+                // Check token boundary (prevent 'installments' matching 'insta' or 'multicloud' matching 'icloud')
+                let is_exact_boundary = host_lower.starts_with(&kw_lower)
+                    || host_lower.contains(&format!(".{}", kw_lower))
+                    || host_lower.contains(&format!("{}-", kw_lower))
+                    || host_lower.contains(&format!("-{}", kw_lower));
+
+                if is_exact_boundary && !rd_first_label.contains(&kw_lower) {
+                    mismatched_brands.push(entry.name.to_string());
+                    if matched_keyword.is_none() {
+                        matched_keyword = Some(kw.to_string());
+                        impersonated_brand = Some(entry.name.to_string());
+                        expected_domain = Some(entry.official_domains[0].to_string());
+                    }
                 }
             }
         }
