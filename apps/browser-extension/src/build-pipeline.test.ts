@@ -122,12 +122,9 @@ describe('S7-T2: Production build pipeline', () => {
     expect(content).toContain("form-action 'none'");
     // Verify it references the compiled index.js
     expect(content).toContain('./index.js');
-    // Verify risk-level-specific classes exist
-    expect(content).toContain('warning-container--critical');
-    expect(content).toContain('btn-primary');
-    expect(content).toContain('btn-danger');
-    // Verify keyboard hint classes
-    expect(content).toContain('kb-hint');
+    // Verify loading container exists for dynamic injection
+    expect(content).toContain('warning-loading');
+    expect(content).toContain('Loading threat analysis');
   });
 
   it('should copy CSS files', () => {
