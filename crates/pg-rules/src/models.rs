@@ -112,6 +112,8 @@ pub struct CompiledRules {
     pub brand_entries: Vec<BrandEntry>,
     /// Compiled regex patterns with their severity (populated by S3-T7).
     pub patterns: Vec<PatternEntry>,
+    /// High entropy threshold entries (populated by S3-T8).
+    pub entropy_entries: Vec<EntropyEntry>,
     /// The category assigned to all rules in this compilation unit.
     pub category: RuleCategory,
 }
@@ -127,6 +129,7 @@ impl CompiledRules {
             url_hashes: Vec::new(),
             brand_entries: Vec::new(),
             patterns: Vec::new(),
+            entropy_entries: Vec::new(),
             category,
         }
     }
@@ -138,6 +141,7 @@ impl CompiledRules {
             + self.url_hashes.len()
             + self.brand_entries.len()
             + self.patterns.len()
+            + self.entropy_entries.len()
     }
 }
 
@@ -150,8 +154,18 @@ pub struct BrandEntry {
     pub keywords: Vec<String>,
     /// Official domains owned by this brand.
     pub official_domains: Vec<String>,
+    /// Optional maximum Levenshtein distance for typosquatting.
+    pub max_levenshtein_distance: Option<usize>,
     /// Severity when impersonation is detected.
     pub severity: Severity,
+}
+
+/// An entry for high entropy DGA detection.
+#[derive(Debug, Clone)]
+pub struct EntropyEntry {
+    pub min_entropy: f64,
+    pub severity: Severity,
+    pub description: String,
 }
 
 /// A pattern entry with a compiled regex (populated by S3-T7).
@@ -159,6 +173,8 @@ pub struct BrandEntry {
 pub struct PatternEntry {
     /// The original pattern string (for display/debug).
     pub pattern: String,
+    /// Which field to match on ("host", "path", "query", etc.)
+    pub match_on: String,
     /// The compiled regex, if it passed complexity checks.
     pub compiled: Option<regex::Regex>,
     /// Severity when this pattern matches.
