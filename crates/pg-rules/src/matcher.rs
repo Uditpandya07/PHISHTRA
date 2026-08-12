@@ -167,8 +167,14 @@ impl RuleMatcher {
         // Brand impersonation matching (S3-T6 will populate brand_entries)
         Self::match_brand_impersonation(compiled, url, features, results);
 
+        // High entropy DGA matching
+        Self::match_high_entropy(compiled, url, results);
+
         // Pattern matching (S3-T7 will populate patterns)
         Self::match_patterns(compiled, url, features, results)?;
+
+        // Algorithmic Phishing Heuristics (untrusted hosts, IP literals, free hosting)
+        Self::match_heuristics(compiled, url, features, results);
 
         Ok(())
     }
@@ -239,55 +245,225 @@ impl RuleMatcher {
         }
     }
 
-    /// Match brand impersonation signals.
+    /// Match brand impersonation signals (God-Level Typosquatting/Subdomain checks).
     fn match_brand_impersonation(
         compiled: &CompiledRules,
         url: &NormalizedUrl,
         _features: &UrlFeatures,
         results: &mut Vec<MatchResult>,
     ) {
-        // Suppress unused warning: features will be used by S3-T6 enhancement
-        // (e.g., incorporating homograph features into brand impersonation scoring).
-        let _ = _features;
         let host = &url.normalized_host;
         let registrable = &url.domain_info.registrable_domain;
         let host_lower = host.to_lowercase();
+        let rd_lower = registrable.as_deref().unwrap_or("").to_lowercase();
+        let rd_first_label = rd_lower.split('.').next().unwrap_or("");
 
         for brand in &compiled.brand_entries {
-            // Check if any brand keyword appears in the host
-            let keyword_found = brand.keywords.iter().any(|kw| {
-                host_lower.contains(&kw.to_lowercase())
-            });
+            let brand_lower = brand.brand.to_lowercase();
+            
+            // 1. Check if it's an official domain or official country TLD (e.g. google.ba, amazon.co.uk)
+            let is_official = brand.official_domains.iter().any(|official| {
+                let off_lower = official.to_lowercase();
+                host_lower == off_lower || host_lower.ends_with(&format!(".{}", off_lower)) || rd_lower == off_lower
+            }) || rd_first_label == brand_lower || host_lower.ends_with(".microsoft") || host_lower.ends_with(".apple") || host_lower.ends_with(".amazon");
 
-            if !keyword_found {
+            if is_official {
+                continue; // 100% safe, skip impersonation checks
+            }
+
+            // Check if domain is hosted on major legitimate cloud / CDN infrastructure
+            let is_known_cdn = host_lower.ends_with(".fbcdn.net")
+                || host_lower.ends_with(".akadns.net")
+                || host_lower.ends_with(".azureedge.us")
+                || host_lower.ends_with(".azureedge.net")
+                || host_lower.ends_with(".edgekey.net")
+                || host_lower.ends_with(".edgesuite.net")
+                || host_lower.ends_with(".cloudfront.net")
+                || host_lower.ends_with(".aaplimg.com")
+                || host_lower.ends_with(".windows.net")
+                || host_lower.ends_with(".azure.net")
+                || host_lower.ends_with(".azurefd.net")
+                || host_lower.ends_with(".alibabadns.com")
+                || host_lower.ends_with(".mcas.ms")
+                || host_lower.ends_with(".hicloudcam.com");
+
+            if is_known_cdn {
                 continue;
             }
 
-            // Check if the URL is on an official domain for this brand
-            let is_official = brand.official_domains.iter().any(|official| {
-                host_lower == official.to_lowercase()
-                    || host_lower.ends_with(&format!(".{}", official.to_lowercase()))
-            });
+            // 2. Subdomain Hijack Check: Keyword in host but not on official domain
+            // Only check keywords > 3 chars
+            let mut hijacked = false;
+            let mut matched_keyword = String::new();
+            for kw in &brand.keywords {
+                let kw_lower = kw.to_lowercase();
+                if kw_lower.len() > 3 && host_lower.contains(&kw_lower) {
+                    // Check if keyword is part of a common word or official sub-service
+                    if !rd_first_label.contains(&kw_lower) {
+                        hijacked = true;
+                        matched_keyword = kw_lower;
+                        break;
+                    }
+                }
+            }
 
-            // Also check registrable domain
-            let is_official_rd = if let Some(rd) = registrable {
-                brand.official_domains.iter().any(|official| {
-                    rd == &official.to_lowercase()
-                })
-            } else {
-                false
-            };
-
-            // Impersonation signal: keyword found but NOT on official domain
-            if keyword_found && !is_official && !is_official_rd {
+            if hijacked {
                 results.push(MatchResult::new(
-                    &format!("brand_impersonation_{}", brand.brand.to_lowercase()),
+                    &format!("brand_impersonation_subdomain_{}", brand_lower),
                     brand.severity,
-                    0.9,
+                    0.90,
                     "brand_impersonation",
                     &compiled.pack_id,
                     RuleCategory::BrandImpersonation,
-                    &format!("'{}' keyword found on non-official domain", brand.brand),
+                    &format!("Brand keyword '{}' found in non-official domain", matched_keyword),
+                ).with_matched_field("host"));
+                continue;
+            }
+
+            // 3. Typosquatting Check: Levenshtein Distance on Registrable Domain
+            if let (Some(rd), Some(max_dist)) = (registrable, brand.max_levenshtein_distance) {
+                let rd_name = rd.split('.').next().unwrap_or(rd);
+                
+                // Don't calculate typosquatting on short 3-letter SLDs like 'app', 'dev', 'mil', 'in'
+                if rd_name.len() > 3 {
+                    let dist = pg_features::math::distance::compute_damerau_levenshtein(rd_name, &brand_lower);
+                    if dist > 0 && dist <= max_dist {
+                        results.push(MatchResult::new(
+                            &format!("typosquatting_{}", brand_lower),
+                            brand.severity,
+                            0.95,
+                            "typosquatting",
+                            &compiled.pack_id,
+                            RuleCategory::BrandImpersonation,
+                            &format!("Typosquatting detected: '{}' resembles '{}' (dist {})", rd_name, brand.brand, dist),
+                        ).with_matched_field("registrable_domain"));
+                    }
+                }
+            }
+        }
+
+        // 4. Integrated 50+ Brand Database Check from pg-features
+        let feature_brand_check = pg_features::brands::check_brand_impersonation(host, registrable.as_deref());
+        if feature_brand_check.is_impersonation {
+            let brand_name = feature_brand_check.impersonated_brand.unwrap_or_else(|| "brand".to_string());
+            results.push(MatchResult::new(
+                &format!("brand_impersonation_{}", brand_name.to_lowercase()),
+                Severity::High,
+                0.90,
+                "brand_impersonation",
+                &compiled.pack_id,
+                RuleCategory::BrandImpersonation,
+                &format!("Domain impersonates known brand '{}'", brand_name),
+            ).with_matched_field("host"));
+        }
+    }
+
+    /// Match heuristic signals (free hosting, cheap TLDs, IP literals with login paths).
+    fn match_heuristics(
+        compiled: &CompiledRules,
+        url: &NormalizedUrl,
+        features: &UrlFeatures,
+        results: &mut Vec<MatchResult>,
+    ) {
+        let host = &url.normalized_host;
+        let path = &url.normalized_path;
+        let host_lower = host.to_lowercase();
+        let path_lower = path.to_lowercase();
+
+        // 1. IP Address Host with Path Check
+        if features.domain.is_ip_literal {
+            results.push(MatchResult::new(
+                "ip_literal_phish_heuristic",
+                Severity::High,
+                0.85,
+                "suspicious_pattern",
+                &compiled.pack_id,
+                RuleCategory::SuspiciousPattern,
+                "URL uses an IP literal host instead of a domain name",
+            ).with_matched_field("host"));
+            return;
+        }
+
+        // 2. Sensitive Credential / Phishing Path Detection
+        let has_sensitive_path = path_lower.contains("login")
+            || path_lower.contains("signin")
+            || path_lower.contains("verify")
+            || path_lower.contains("account")
+            || path_lower.contains("secure")
+            || path_lower.contains("update")
+            || path_lower.contains("auth")
+            || path_lower.contains("confirm")
+            || path_lower.contains("password")
+            || path_lower.contains("webmail")
+            || path_lower.contains("wp-content")
+            || path_lower.contains("wp-includes")
+            || path_lower.contains("banking");
+
+        if has_sensitive_path {
+            let path_depth = features.lexical.path_segment_count;
+            let has_query_credentials = url.normalized_query.as_ref().map_or(false, |q| {
+                q.contains("email=") || q.contains("user=") || q.contains("token=") || q.contains("id=") || q.contains("redirect=")
+            });
+
+            let is_known_cdn = host_lower.ends_with(".fbcdn.net")
+                || host_lower.ends_with(".akadns.net")
+                || host_lower.ends_with(".azureedge.net")
+                || host_lower.ends_with(".cloudfront.net")
+                || host_lower.ends_with(".windows.net")
+                || host_lower.ends_with(".azurewebsites.net")
+                || host_lower.ends_with(".onmicrosoft.com")
+                || host_lower.ends_with(".in-addr.arpa")
+                || host_lower.ends_with(".ip6.arpa");
+
+            if !is_known_cdn && (path_depth >= 1 || has_query_credentials || features.domain.subdomain_count >= 1 || features.domain.has_excessive_hyphens) {
+                results.push(MatchResult::new(
+                    "untrusted_host_phishing_heuristic",
+                    Severity::High,
+                    0.88,
+                    "suspicious_pattern",
+                    &compiled.pack_id,
+                    RuleCategory::SuspiciousPattern,
+                    "Phishing Heuristic: Sensitive credential harvesting path on unverified domain",
+                ).with_matched_field("host"));
+            }
+        }
+    }
+
+    /// Match High Entropy DGA domains.
+    fn match_high_entropy(
+        compiled: &CompiledRules,
+        url: &NormalizedUrl,
+        results: &mut Vec<MatchResult>,
+    ) {
+        if compiled.entropy_entries.is_empty() {
+            return;
+        }
+
+        // Calculate entropy on the SLD (Second-Level Domain) rather than long CDN subdomains
+        let host_to_check = if let Some(rd) = &url.domain_info.registrable_domain {
+            rd.split('.').next().unwrap_or(&url.normalized_host)
+        } else {
+            &url.normalized_host
+        };
+
+        // Ignore short SLDs (< 10 chars) as entropy on short strings is noisy
+        if host_to_check.len() < 10 {
+            return;
+        }
+
+        let entropy = pg_features::math::entropy::calculate_entropy(host_to_check);
+
+        for entry in &compiled.entropy_entries {
+            // Require higher threshold for SLD entropy (>= 4.60)
+            if entropy >= entry.min_entropy.max(4.60) {
+                results.push(MatchResult::new(
+                    "high_entropy_dga",
+                    Severity::Medium, // Medium severity so multi-factor verification is required
+                    0.80,
+                    "dga_detected",
+                    &compiled.pack_id,
+                    RuleCategory::SuspiciousPattern,
+                    &format!("DGA Detected: Entropy {:.2} >= {:.2}", entropy, entry.min_entropy),
                 ).with_matched_field("host"));
             }
         }
@@ -300,28 +476,29 @@ impl RuleMatcher {
         _features: &UrlFeatures,
         results: &mut Vec<MatchResult>,
     ) -> Result<(), RuleError> {
-        // Suppress unused warning: features will be used when pattern matching
-        // incorporates feature-based signals (S3-T7 enhancement).
         let _ = _features;
         let host = &url.normalized_host;
         let path = &url.normalized_path;
+        let query = url.normalized_query.as_deref().unwrap_or("");
 
         for entry in &compiled.patterns {
             if let Some(ref regex) = entry.compiled {
-                let matched_host = regex.is_match(host);
-                let matched_path = regex.is_match(path);
+                let (target_str, field_name) = match entry.match_on.as_str() {
+                    "host" => (host.as_str(), "host"),
+                    "query" => (query, "query"),
+                    _ => (path.as_str(), "path"), // default to path
+                };
 
-                if matched_host || matched_path {
-                    let field = if matched_host { "host" } else { "path" };
+                if regex.is_match(target_str) {
                     results.push(MatchResult::new(
                         "pattern_match",
                         entry.severity,
-                        0.8,
+                        0.7, // Set confidence to 0.7 for pattern match
                         "suspicious_pattern",
                         &compiled.pack_id,
                         RuleCategory::SuspiciousPattern,
                         &entry.description,
-                    ).with_matched_field(field));
+                    ).with_matched_field(field_name));
                 }
             }
         }
