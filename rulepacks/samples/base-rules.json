@@ -68,7 +68,8 @@
       "description": "Detect PayPal brand impersonation: non-official domain using PayPal keywords",
       "brand_name": "PayPal",
       "keywords": ["paypal", "pay-pal", "paypall", "paypai", "paypa1"],
-      "official_domains": ["paypal.com", "paypal.me", "paypal-mktg.com"]
+      "official_domains": ["paypal.com", "paypal.me", "paypal-mktg.com"],
+      "max_levenshtein_distance": 2
     },
     {
       "id": "brand-google",
@@ -78,7 +79,8 @@
       "description": "Detect Google brand impersonation: non-official domain using Google keywords",
       "brand_name": "Google",
       "keywords": ["google", "g00gle", "googie", "go0gle", "gooogle"],
-      "official_domains": ["google.com", "googleapis.com", "google-analytics.com", "googletagmanager.com"]
+      "official_domains": ["google.com", "googleapis.com", "google-analytics.com", "googletagmanager.com"],
+      "max_levenshtein_distance": 2
     },
     {
       "id": "brand-facebook",
@@ -88,7 +90,8 @@
       "description": "Detect Facebook brand impersonation",
       "brand_name": "Facebook",
       "keywords": ["facebook", "face-book", "faceb00k", "fb"],
-      "official_domains": ["facebook.com", "fb.com", "messenger.com"]
+      "official_domains": ["facebook.com", "fb.com", "messenger.com"],
+      "max_levenshtein_distance": 2
     },
     {
       "id": "brand-microsoft",
@@ -98,7 +101,8 @@
       "description": "Detect Microsoft brand impersonation",
       "brand_name": "Microsoft",
       "keywords": ["microsoft", "ms", "office365", "outlook", "m365"],
-      "official_domains": ["microsoft.com", "office.com", "office365.com", "live.com", "outlook.com"]
+      "official_domains": ["microsoft.com", "office.com", "office365.com", "live.com", "outlook.com"],
+      "max_levenshtein_distance": 2
     },
     {
       "id": "brand-amazon",
@@ -108,7 +112,8 @@
       "description": "Detect Amazon brand impersonation",
       "brand_name": "Amazon",
       "keywords": ["amazon", "amzn", "aws", "prime"],
-      "official_domains": ["amazon.com", "aws.amazon.com", "amazonaws.com"]
+      "official_domains": ["amazon.com", "aws.amazon.com", "amazonaws.com"],
+      "max_levenshtein_distance": 2
     },
     {
       "id": "brand-apple",
@@ -118,7 +123,8 @@
       "description": "Detect Apple brand impersonation",
       "brand_name": "Apple",
       "keywords": ["apple", "icloud", "appstore", "itunes"],
-      "official_domains": ["apple.com", "icloud.com"]
+      "official_domains": ["apple.com", "icloud.com"],
+      "max_levenshtein_distance": 2
     },
     {
       "id": "brand-netflix",
@@ -128,7 +134,8 @@
       "description": "Detect Netflix brand impersonation",
       "brand_name": "Netflix",
       "keywords": ["netflix", "net-flix"],
-      "official_domains": ["netflix.com"]
+      "official_domains": ["netflix.com"],
+      "max_levenshtein_distance": 2
     },
     {
       "id": "brand-instagram",
@@ -138,7 +145,8 @@
       "description": "Detect Instagram brand impersonation",
       "brand_name": "Instagram",
       "keywords": ["instagram", "insta", "instgram"],
-      "official_domains": ["instagram.com"]
+      "official_domains": ["instagram.com"],
+      "max_levenshtein_distance": 2
     },
     {
       "id": "brand-whatsapp",
@@ -148,7 +156,16 @@
       "description": "Detect WhatsApp brand impersonation",
       "brand_name": "WhatsApp",
       "keywords": ["whatsapp", "whats-app", "wa"],
-      "official_domains": ["whatsapp.com"]
+      "official_domains": ["whatsapp.com"],
+      "max_levenshtein_distance": 2
+    },
+    {
+      "id": "dga-entropy-detection",
+      "type": "high_entropy",
+      "category": "suspicious_pattern",
+      "severity": "critical",
+      "description": "Detects high-entropy domains (DGA/Malware)",
+      "min_entropy": 4.0
     },
     {
       "id": "shortener-bitly",
