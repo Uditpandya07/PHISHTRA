@@ -156,7 +156,7 @@ function renderLicensePopup(): void {
   }
 
   const dashboard = document.createElement('section');
-  dashboard.className = 'popup-dashboard';
+  dashboard.className = 'popup-dashboard glass-panel animate-stagger-2';
   dashboard.setAttribute('aria-label', 'Protection dashboard');
   dashboard.innerHTML = `
     <div class="popup-dashboard__status">
