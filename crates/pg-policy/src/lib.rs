@@ -110,6 +110,21 @@ impl PolicyEngine {
             ));
         }
 
+        // Phase 1b: Evaluate ML Model Signal from pg-model
+        let model_provider = pg_model::HeuristicLexicalModelProvider::new();
+        if let Ok(Some(model_score)) = pg_model::ModelScoreProvider::score_url_features(&model_provider, features) {
+            if model_score.score > 0.20 {
+                signals.push(self.scoring.create_signal(
+                    decision::SignalSource::Model,
+                    "ml_model_score",
+                    model_score.score,
+                    model_score.score > 0.60,
+                    None,
+                    &format!("Offline ML Model estimated risk: {:.2}", model_score.score),
+                ));
+            }
+        }
+
         // Security signals
         if features.security.has_credentials {
             signals.push(self.scoring.create_signal(
@@ -125,7 +140,7 @@ impl PolicyEngine {
             signals.push(self.scoring.create_signal(
                 decision::SignalSource::Security,
                 "missing_https",
-                0.3,
+                0.05,
                 false,
                 None,
                 "URL does not use HTTPS",
@@ -135,8 +150,8 @@ impl PolicyEngine {
             signals.push(self.scoring.create_signal(
                 decision::SignalSource::Security,
                 "file_download_like",
-                0.7,
-                true,
+                0.35,
+                false,
                 None,
                 "URL path suggests a file download",
             ));
@@ -150,16 +165,16 @@ impl PolicyEngine {
         // When behavior is expected, we suppress low-confidence token signals
         // to reduce false positives on legitimate URLs.
 
-        // Brand impersonation is ALWAYS suspicious, regardless of expected behavior
+        // Brand impersonation keyword in token is a medium signal unless confirmed by typosquatting/obfuscation rules
         if features.tokens.has_brand_domain_mismatch {
             signals.push(self.scoring.create_signal(
                 decision::SignalSource::Token,
-                "brand_impersonation",
-                0.9,
-                true,
+                "brand_impersonation_keyword",
+                0.45,
+                false,
                 Some(features.domain.registrable_domain.clone().unwrap_or_default()),
                 &format!(
-                    "Domain appears to impersonate a known brand ({} mismatched brand keywords)",
+                    "Domain contains a brand keyword ({} mismatched brand keywords)",
                     features.tokens.mismatched_brand_count
                 ),
             ));
