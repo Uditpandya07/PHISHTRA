@@ -12,25 +12,6 @@ import { announce, moveFocus } from '../shared/a11y-utils';
 
 // ── Render helpers ─────────────────────────────────────────────────────────
 
-function createElement<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  attrs: Record<string, string> = {},
-  text?: string
-): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  for (const [key, val] of Object.entries(attrs)) {
-    el.setAttribute(key, val);
-  }
-  if (text !== undefined) {
-    if (text.trim().startsWith('<svg')) {
-      el.innerHTML = text;
-    } else {
-      el.textContent = text;
-    }
-  }
-  return el;
-}
-
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   attrs: Record<string, string> = {},
