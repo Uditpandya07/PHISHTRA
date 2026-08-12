@@ -30,13 +30,22 @@ fn test_live_threat_evaluation() {
     println!("Fetching Zero-Day Intelligence Feeds...");
     
     let mut openphish_urls = Vec::new();
-    if let Ok(response) = client.get("https://openphish.com/feed.txt").send() {
-        if let Ok(text) = response.text() {
-            openphish_urls = text.lines()
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .take(300)
-                .collect();
+    if let Ok(content) = std::fs::read_to_string("../../phishing-100k.txt").or_else(|_| std::fs::read_to_string("phishing-100k.txt")) {
+        openphish_urls = content.lines()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty() && s.starts_with("http"))
+            .take(100_000)
+            .collect();
+    }
+    if openphish_urls.is_empty() {
+        if let Ok(response) = client.get("https://raw.githubusercontent.com/mitchellkrogza/Phishing.Database/master/phishing-links-ACTIVE.txt").send() {
+            if let Ok(text) = response.text() {
+                openphish_urls = text.lines()
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty() && s.starts_with("http"))
+                    .take(100_000)
+                    .collect();
+            }
         }
     }
     
@@ -47,12 +56,12 @@ fn test_live_threat_evaluation() {
                 .filter(|s| !s.starts_with('#'))
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty() && s.starts_with("http"))
-                .take(300)
+                .take(5000)
                 .collect();
         }
     }
 
-    println!("Fetched {} OpenPhish and {} URLhaus URLs.\n", openphish_urls.len(), urlhaus_urls.len());
+    println!("Fetched {} Massive Phish and {} URLhaus URLs.\n", openphish_urls.len(), urlhaus_urls.len());
 
     // 3. AMTSO Industry Standard Test Kit
     let amtso_urls = vec![
@@ -62,29 +71,30 @@ fn test_live_threat_evaluation() {
         "http://wicar.org/test/malware.exe".to_string(),
     ];
 
-    // 4. False Positive / Safe Baseline (Top Enterprise & Tech Domains)
-    let safe_urls = vec![
-        "https://www.google.com/".to_string(),
-        "https://github.com/".to_string(),
-        "https://www.microsoft.com/en-us/".to_string(),
-        "https://aws.amazon.com/".to_string(),
-        "https://www.wikipedia.org/".to_string(),
-        "https://www.apple.com/".to_string(),
-        "https://www.netflix.com/".to_string(),
-        "https://www.facebook.com/".to_string(),
-        "https://www.chase.com/".to_string(),
-        "https://www.bankofamerica.com/".to_string(),
-        "https://www.paypal.com/us/home".to_string(),
-        "https://www.cloudflare.com/".to_string(),
-        "https://vercel.com/".to_string(),
-        "https://pages.dev/".to_string(),
-        "https://ledger.com/".to_string(),
-        "https://coinbase.com/".to_string(),
-        "https://binance.com/".to_string(),
-        "https://www.roblox.com/".to_string(),
-        "https://crates.io/".to_string(),
-        "https://docs.rs/".to_string(),
-    ];
+    // 4. False Positive / Safe Baseline (Top 100k Enterprise & Tech Domains)
+    let mut safe_urls = Vec::new();
+    if let Ok(content) = std::fs::read_to_string("../../top-1m.csv") {
+        safe_urls = content.lines()
+            .take(100_000)
+            .filter_map(|line| {
+                let parts: Vec<&str> = line.split(',').collect();
+                if parts.len() == 2 {
+                    Some(format!("http://{}", parts[1].trim()))
+                } else {
+                    None
+                }
+            })
+            .collect();
+    }
+    
+    if safe_urls.is_empty() {
+        println!("Failed to load top-1m.csv, using fallback safe URLs...");
+        safe_urls = vec![
+            "https://www.google.com/".to_string(),
+            "https://github.com/".to_string(),
+            "https://www.microsoft.com/en-us/".to_string(),
+        ];
+    }
 
     println!("Initializing Phishtra Scanner...");
     let config = ScannerConfig::default();
@@ -126,7 +136,7 @@ fn test_live_threat_evaluation() {
     let (_, _, amtso_tp, amtso_fn, amtso_rate) = evaluate_feed("AMTSO Compliance", &amtso_urls, false);
     let (_, _, fp_caught, fp_safe, fp_rate) = evaluate_feed("False Positive Baseline", &safe_urls, true);
     
-    let (_, op_total, op_tp, op_fn, op_rate) = evaluate_feed("OpenPhish Zero-Day", &openphish_urls, false);
+    let (_, op_total, op_tp, op_fn, op_rate) = evaluate_feed("Massive Phishing (100k+)", &openphish_urls, false);
     let (_, uh_total, uh_tp, uh_fn, uh_rate) = evaluate_feed("URLhaus Zero-Day", &urlhaus_urls, false);
 
     let zero_day_total = op_total + uh_total;
@@ -150,7 +160,7 @@ fn test_live_threat_evaluation() {
     println!();
     
     println!("[PILLAR 3] Zero-Day Efficacy");
-    println!("   OpenPhish (Phishing): {:.2}% (Caught {}/{})", op_rate, op_tp, op_total);
+    println!("   Phishing.Database   : {:.2}% (Caught {}/{})", op_rate, op_tp, op_total);
     println!("   URLhaus (Malware)   : {:.2}% (Caught {}/{})", uh_rate, uh_tp, uh_total);
     println!("   Combined Efficacy   : {:.2}%", zero_day_rate);
     println!("=======================================================\n");
