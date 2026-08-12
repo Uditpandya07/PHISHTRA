@@ -58,6 +58,7 @@ pub fn compile_from_pack(pack: &RulePack) -> Result<RuleSet, RuleError> {
             RuleDefinition::UrlHash { category, .. } => category,
             RuleDefinition::BrandImpersonation { category, .. } => category,
             RuleDefinition::Pattern { category, .. } => category,
+            RuleDefinition::HighEntropy { category, .. } => category,
         }))
         .unwrap_or(RuleCategory::OfficialBlock);
 
@@ -142,6 +143,7 @@ fn compile_single_rule(
             brand_name,
             keywords,
             official_domains,
+            max_levenshtein_distance,
             severity,
             ..
         } => {
@@ -150,6 +152,7 @@ fn compile_single_rule(
                 brand: brand_name.clone(),
                 keywords: keywords.clone(),
                 official_domains: official_domains.clone(),
+                max_levenshtein_distance: *max_levenshtein_distance,
                 severity: sev,
             });
             let _ = id;
@@ -159,16 +162,19 @@ fn compile_single_rule(
         RuleDefinition::Pattern {
             id,
             pattern,
+            match_on,
             severity,
             description,
             ..
         } => {
             let sev = severity_from_str(severity);
+            let target_field = if match_on.is_empty() { "path".to_string() } else { match_on.clone() };
             // Compile and guard against complex patterns
             match Regex::new(pattern) {
                 Ok(re) => {
                     compiled.patterns.push(PatternEntry {
                         pattern: pattern.clone(),
+                        match_on: target_field,
                         compiled: Some(re),
                         severity: sev,
                         description: description.clone(),
@@ -180,6 +186,23 @@ fn compile_single_rule(
                     id, pattern, e
                 ))),
             }
+        }
+
+        RuleDefinition::HighEntropy {
+            id,
+            min_entropy,
+            severity,
+            description,
+            ..
+        } => {
+            let sev = severity_from_str(severity);
+            compiled.entropy_entries.push(crate::models::EntropyEntry {
+                min_entropy: *min_entropy,
+                severity: sev,
+                description: description.clone(),
+            });
+            let _ = id;
+            Ok(())
         }
     }
 }
