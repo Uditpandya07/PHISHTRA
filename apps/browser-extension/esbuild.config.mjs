@@ -85,7 +85,14 @@ async function copyStaticAssets() {
   // 2. Copy CSS files (popup's CSS is also referenced by settings)
   // S9-T1: Added popup-scanner.css for the popup URL scanner UI
   // S9-T7: Added settings.css for the settings page UI
-  const cssFiles = ['popup/license-ui.css', 'popup/popup-scanner.css', 'settings/settings.css'];
+  const cssFiles = [
+    'popup/license-ui.css',
+    'popup/popup-scanner.css',
+    'settings/settings.css',
+    'shared/theme.css',
+    'onboarding/onboarding.css',
+    'warning/warning.css'
+  ];
   for (const file of cssFiles) {
     const src = resolve(srcDir, file);
     const dest = resolve(distDir, file);
