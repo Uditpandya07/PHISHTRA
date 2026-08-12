@@ -77,9 +77,8 @@ pub fn extract_security_features(url: &NormalizedUrl) -> SecurityPostureFeatures
     // Detect file download paths
     let is_file_download_like = DOWNLOAD_EXTENSIONS.iter().any(|ext| {
         path.to_lowercase().ends_with(ext)
-            || path.to_lowercase().contains(&format!("/dl/"))
-            || path.to_lowercase().contains(&format!("/download"))
-            || path.to_lowercase().contains(&format!("/file"))
+            || path.to_lowercase().contains("/dl/")
+            || path.to_lowercase().contains("/download")
     });
 
     // Detect insecure form (HTTP for what looks like a sensitive page)
