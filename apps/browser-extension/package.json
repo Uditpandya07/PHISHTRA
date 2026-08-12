@@ -35,8 +35,9 @@
     "build:edge:dev": "node scripts/build-browsers.mjs --edge --dev",
     "build:safari:dev": "node scripts/build-browsers.mjs --safari --dev"
   },
-
   "devDependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/outfit": "^5.3.0",
     "@types/chrome": "^0.0.280",
     "@types/node": "^20.0.0",
     "esbuild": "^0.28.0",
