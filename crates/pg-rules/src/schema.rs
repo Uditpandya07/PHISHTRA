@@ -124,8 +124,11 @@ pub enum RuleDefinition {
         brand_name: String,
         /// Keywords that indicate this brand.
         keywords: Vec<String>,
-        /// Domains officially owned by this brand.
+        /// Official domains officially owned by this brand.
         official_domains: Vec<String>,
+        /// Optional maximum Levenshtein distance for typosquatting detection on registrable domain.
+        #[serde(default)]
+        max_levenshtein_distance: Option<usize>,
     },
     /// Regex pattern rule.
     #[serde(rename = "pattern")]
@@ -144,6 +147,21 @@ pub enum RuleDefinition {
         /// Which URL component to match against.
         #[serde(default = "default_match_on")]
         match_on: String,
+    },
+    /// High entropy DGA detection rule.
+    #[serde(rename = "high_entropy")]
+    HighEntropy {
+        /// Unique rule identifier.
+        id: String,
+        /// Rule category.
+        #[serde(default = "default_suspicious_category")]
+        category: String,
+        /// Risk severity.
+        severity: String,
+        /// Human-readable description.
+        description: String,
+        /// Minimum entropy threshold to trigger.
+        min_entropy: f64,
     },
 }
 
@@ -290,6 +308,13 @@ fn validate_rule(rule: &RuleDefinition) -> Result<(), RuleError> {
             regex::Regex::new(pattern).map_err(|e| {
                 RuleError::InvalidPattern(format!("Rule '{}' pattern '{}' failed to compile: {}", id, pattern, e))
             })?;
+            Ok(())
+        }
+        RuleDefinition::HighEntropy { id, category, severity, min_entropy, .. } => {
+            validate_common(id, category, severity)?;
+            if *min_entropy < 0.0 {
+                return Err(RuleError::InvalidPattern(format!("Rule '{}' has negative entropy", id)));
+            }
             Ok(())
         }
     }
