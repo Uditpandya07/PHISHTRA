@@ -1190,6 +1190,41 @@ async function _initPhase2(): Promise<void> {
   performance.measure('Phase 2', 'Phishtra-phase2-start', 'Phishtra-phase2-end');
   performance.measure('Total Init', 'Phishtra-phase1-start', 'Phishtra-phase2-end');
 
+  // Trigger Phase 2 DOM Inspection (TAD Compliance)
+  if (linkShield) {
+    let localProactiveAlert: ProactiveAlert | null = null;
+    
+    // Run once immediately
+    const checkDom = () => {
+      const result = linkShield!.inspectPageDomContent();
+      console.log('[Phishtra] DOM Inspection Result:', JSON.stringify(result));
+      
+      if (result.hasSuspiciousPasswordForm || result.brandMismatch) {
+        console.log('[Phishtra] Credential Form Detected! Injecting Proactive Alert...');
+        if (!localProactiveAlert) {
+          localProactiveAlert = new ProactiveAlert({ enabled: true, minRiskLevel: 'High' });
+        }
+        localProactiveAlert.showAlert({
+          url: window.location.href,
+          riskLevel: 'Critical',
+          normalizedHost: window.location.hostname,
+          explanation: 'Credential harvesting form detected on unverified domain.',
+          matchedSignalNames: ['credential_harvesting_form']
+        });
+      }
+    };
+    
+    // Check when DOM is ready
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', checkDom);
+    } else {
+      checkDom();
+    }
+    
+    // Check again after 2 seconds for SPAs / dynamic forms
+    setTimeout(checkDom, 2000);
+  }
+
   // Log a warning if total initialization exceeds 50ms
   const totalMeasure = performance.getEntriesByName('Total Init')[0];
   if (totalMeasure && totalMeasure.duration > 50) {
