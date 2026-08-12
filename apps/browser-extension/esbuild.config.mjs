@@ -155,6 +155,23 @@ async function copyStaticAssets() {
     // icons directory doesn't exist or is empty — not a build error
     console.log('  ~ No icons found (assets/icons/ is empty or missing)');
   }
+
+  // 7. Copy illustrations
+  const illusSrcDir = resolve(srcDir, 'assets/illustrations');
+  const illusDestDir = resolve(distDir, 'assets/illustrations');
+  try {
+    const illusFiles = await readdir(illusSrcDir);
+    const pngFiles = illusFiles.filter(function (f) { return f.endsWith('.png'); });
+    if (pngFiles.length > 0) {
+      await mkdir(illusDestDir, { recursive: true });
+      for (const file of pngFiles) {
+        await copyFile(resolve(illusSrcDir, file), resolve(illusDestDir, file));
+        console.log('  \u2713 dist/assets/illustrations/' + file);
+      }
+    }
+  } catch {
+    console.log('  ~ No illustrations found');
+  }
 }
 
 // ── Main build / watch ─────────────────────────────────────────────────────
