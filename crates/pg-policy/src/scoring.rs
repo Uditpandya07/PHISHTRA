@@ -99,34 +99,31 @@ impl ScoringEngine {
         })
     }
 
-    /// Computes the base weighted score from all signals.
+    /// Computes the base score using a probabilistic Noisy-OR accumulation.
     ///
-    /// Each signal contributes its confidence value scaled by its weight.
-    /// High-confidence signals contribute their weight as a multiplier.
+    /// Single weak or medium signals contribute proportionally to their confidence
+    /// and weight, but cannot reach High/Critical risk alone. Multiple correlated
+    /// signals accumulate risk toward 1.0.
     fn compute_base_score(&self, signals: &[RiskSignal]) -> f64 {
         if signals.is_empty() {
             return 0.0;
         }
 
-        let mut weighted_sum = 0.0_f64;
-        let mut total_weight = 0.0_f64;
+        // Complement product for Noisy-OR: Risk = 1 - PRODUCT(1 - (confidence * weight))
+        let mut non_risk_prob = 1.0_f64;
 
         for signal in signals {
             let weight = if signal.is_high_confidence {
-                1.0 // High-confidence signals contribute full weight
+                0.85 // High confidence signal weight (Typosquatting, Homoglyph, IP Host)
             } else {
-                0.5 // Low-confidence signals contribute half weight
+                0.40 // Low/Medium confidence signal weight (Entropy, Hyphens)
             };
 
-            weighted_sum += signal.confidence * weight;
-            total_weight += weight;
+            let signal_risk = (signal.confidence * weight).clamp(0.0, 0.90);
+            non_risk_prob *= 1.0 - signal_risk;
         }
 
-        if total_weight == 0.0 {
-            return 0.0;
-        }
-
-        weighted_sum / total_weight
+        1.0 - non_risk_prob
     }
 
     /// Applies a boost when high-confidence signals are present.
@@ -202,9 +199,9 @@ mod tests {
         let result = engine.evaluate(signals).expect("should succeed");
         assert_eq!(result.total_signal_count, 1);
         assert_eq!(result.high_confidence_count, 0);
-        // Low confidence signals get 0.5 weight: 0.3 * 0.5 / 0.5 = 0.3
-        assert!((result.numeric_score - 0.3).abs() < 0.01);
-        assert_eq!(result.risk_level, RiskLevel::Low);
+        // Low confidence signal: risk = 0.3 * 0.25 = 0.075 -> score = 0.075
+        assert!((result.numeric_score - 0.075).abs() < 0.01);
+        assert_eq!(result.risk_level, RiskLevel::Safe);
     }
 
     #[test]
@@ -214,10 +211,9 @@ mod tests {
         let result = engine.evaluate(signals).expect("should succeed");
         assert_eq!(result.total_signal_count, 1);
         assert_eq!(result.high_confidence_count, 1);
-        // All high-confidence: fraction=1.0, boost=1.3x
-        // 0.9 * 1.0 / 1.0 * 1.3 = 1.17, capped at 0.9
-        assert!((result.numeric_score - 0.9).abs() < 0.01);
-        assert_eq!(result.risk_level, RiskLevel::Critical);
+        // High confidence signal: risk = 0.9 * 0.6 = 0.54, boosted * 1.3 = 0.702 -> score = 0.702
+        assert!((result.numeric_score - 0.702).abs() < 0.01);
+        assert_eq!(result.risk_level, RiskLevel::High);
     }
 
     #[test]
@@ -231,8 +227,8 @@ mod tests {
         let result = engine.evaluate(signals).expect("should succeed");
         assert_eq!(result.total_signal_count, 3);
         assert_eq!(result.high_confidence_count, 0);
-        // (0.3*0.5 + 0.5*0.5 + 0.4*0.5) / (0.5+0.5+0.5) = (0.15 + 0.25 + 0.20) / 1.5 = 0.6/1.5 = 0.4
-        assert!((result.numeric_score - 0.4).abs() < 0.02);
+        // Acc: 1 - (1-0.075)*(1-0.125)*(1-0.1) = 1 - (0.925 * 0.875 * 0.9) = 1 - 0.728 = 0.271
+        assert!((result.numeric_score - 0.271).abs() < 0.02);
     }
 
     #[test]
@@ -245,11 +241,9 @@ mod tests {
         let result = engine.evaluate(signals).expect("should succeed");
         assert_eq!(result.total_signal_count, 2);
         assert_eq!(result.high_confidence_count, 1);
-        // fraction = 1/2 = 0.5, boost = (1 + 0.5*0.3) = 1.15
-        // base = (0.8*1.0 + 0.3*0.5) / (1.0+0.5) = (0.8+0.15)/1.5 = 0.95/1.5 = 0.633...
-        // boosted = 0.633 * 1.15 = 0.728
-        assert!((result.numeric_score - 0.728).abs() < 0.01);
-        assert_eq!(result.risk_level, RiskLevel::High);
+        // Acc = 1 - (1-0.48)*(1-0.075) = 1 - 0.52*0.925 = 1 - 0.481 = 0.519, boosted * 1.15 = 0.596
+        assert!((result.numeric_score - 0.596).abs() < 0.02);
+        assert_eq!(result.risk_level, RiskLevel::Medium);
     }
 
     #[test]
