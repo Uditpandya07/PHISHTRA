@@ -15,8 +15,10 @@
     <div class="pg-animated-bg">
       <div class="pg-animated-bg__blob pg-animated-bg__blob--cyan"></div>
       <div class="pg-animated-bg__blob pg-animated-bg__blob--indigo"></div>
+      <canvas id="bg-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;"></canvas>
     </div>
     <main id="app" role="main" aria-live="polite" class="animate-stagger-1"></main>
+    <script type="module" src="./bg-canvas.js"></script>
     <script type="module" src="./index.js"></script>
   </body>
 </html>
