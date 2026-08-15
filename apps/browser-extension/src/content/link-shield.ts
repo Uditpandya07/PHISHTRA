@@ -200,8 +200,6 @@ const SHADOW_CSS = `
     stroke-width: 2.5px;
   }
 
-  }
-
   .${LINK_SHIELD_CLASS_PREFIX}tooltip {
     display: block;
     visibility: hidden;
@@ -462,25 +460,28 @@ export class LinkShield {
     const cached = this.resultCache.get(url);
     const riskLevel = cached?.riskLevel ?? 'Pending';
 
-    // ── Always Create Badge ─────────────────────────────────────────────
+    // ── Threat-Only Rendering ─────────────────────────────────────────────
     //
-    // Badges are ALWAYS created regardless of risk level. This ensures
-    // immediate visual feedback (Pending/grey) when a link is discovered.
-    // If the scan result later shows Safe/Low, the badge is removed by
-    // applyResultToBadge(). If the result is Medium/High/Critical, the
-    // badge colour is updated.
-    //
-    // This replaces the previous "Threat-Only Rendering" approach which
-    // skipped badge creation for Pending state, resulting in no badge
-    // ever appearing because injectBadge() is called before scan results
-    // arrive.
+    // Only create a badge immediately if we ALREADY know it's a threat.
+    // If it's Pending, Safe, or Low, we DO NOT create a badge to save DOM memory.
+    // Instead, we just cache the element. When the background script returns a
+    // threat result, `applyResultToBadge` will create the badge retroactively.
+    
+    // Store the element so we can create the badge later if needed
+    if (!this.elementClickHandler.has(element)) {
+      this.urlToBadge.set(url, null as unknown as HTMLDivElement); // placeholder
+      this.elementClickHandler.set(element, () => {}); // placeholder to mark as seen
+    }
 
-    // At this point we either have:
-    // 1. No cached result (Pending) — create a neutral/grey badge
-    // 2. A cached non-Safe result — create a coloured badge
-    const color = cached ? riskLevelToColor(riskLevel) : RISK_COLORS.Pending;
-    const label = cached ? riskLevelToLabel(riskLevel) : 'Scanning...';
-    const classSuffix = cached ? riskLevelToClassSuffix(riskLevel) : 'pending';
+    // Only create a badge if the risk is explicitly Medium, High, or Critical.
+    // Anything else (Pending, Safe, Low, Unknown, Error) does not get a badge.
+    if (riskLevel !== 'Medium' && riskLevel !== 'High' && riskLevel !== 'Critical') {
+      return false;
+    }
+
+    const color = riskLevelToColor(riskLevel);
+    const label = riskLevelToLabel(riskLevel);
+    const classSuffix = riskLevelToClassSuffix(riskLevel);
 
     // ── CRITICAL FIX: Perform DOM append SYNCHRONOUSLY ─────────────────
     //
@@ -502,10 +503,7 @@ export class LinkShield {
 
     // Create the badge host element
     const badgeHost = document.createElement('div');
-
-    // Set inline display: none by default for Pending/Safe links to prevent UI clutter.
-    // We only show the badge if it is a known threat level.
-    badgeHost.style.display = (cached && this.isThreatLevel(riskLevel)) ? 'inline-flex' : 'none';
+    badgeHost.style.display = 'inline-flex';
 
     // Attach a CLOSED shadow root for full style isolation
     const shadow = badgeHost.attachShadow({ mode: 'closed' });
@@ -536,7 +534,7 @@ export class LinkShield {
 
     const shield = document.createElement('span');
     shield.className = `${LINK_SHIELD_CLASS_PREFIX}shield`;
-    shield.innerHTML = riskLevel === 'Pending' ? ICONS.pending : ICONS.threat;
+    shield.innerHTML = ICONS.threat;
     shield.style.backgroundColor = color;
     shadow.appendChild(shield);
 
@@ -705,24 +703,103 @@ export class LinkShield {
       return;
     }
 
-    // ── Pending: Keep badge visible ─────────────────────────────────────
-    // Pending badges should remain visible until scan results arrive.
-    // No visual update is needed — the badge is already in its grey/Pending
-    // state. We return early to avoid unnecessary DOM operations.
-    // Sprint 2 Task 2.3 (Extension_ready.md Fix #6): Explicit Pending case
-    // ensures Pending badges are preserved even when empty/incomplete scan
-    // results arrive.
-    if (entry.riskLevel === 'Pending') {
+    // ── Unknown/Pending: Keep badge hidden (or visible if already there) ───
+    if (entry.riskLevel === 'Pending' || entry.riskLevel === 'Unknown') {
       return;
     }
 
-    // ── Medium/High/Critical: Update existing badge ────────────────────
+    // ── Medium/High/Critical: Update or Create badge ────────────────────
     // Update the badge colour and tooltip to reflect the threat level.
-    // We do NOT retroactively search the DOM for anchors — badges are
-    // only created during the extraction phase.
+    // If the badge doesn't exist yet (because it was Pending), create it!
     if (existingBadgeHost) {
       this.updateBadgeVisuals(existingBadgeHost, entry);
+    } else {
+      // Retroactively create the badge for this URL by finding all anchors
+      // We stored the element previously in elementClickHandler, but we need the exact elements for this URL.
+      // Since urlToBadge only stores one host, we can query the DOM for anchors matching this URL!
+      const anchors = Array.from(document.querySelectorAll(`a[href="${entry.url}"]`));
+      if (anchors.length > 0) {
+        for (const anchor of anchors) {
+          this.injectBadgeForThreat(anchor, entry);
+        }
+      } else {
+        // Fallback: the URL might be relative in the DOM, so query all anchors and match resolved URL
+        // (This is a slow path but only runs for THREATS, which are rare)
+        const allAnchors = document.querySelectorAll('a[href]');
+        for (let i = 0; i < allAnchors.length; i++) {
+          const a = allAnchors[i] as HTMLAnchorElement;
+          try {
+            const resolved = new URL(a.getAttribute('href') || '', window.location.href).href;
+            if (resolved === entry.url) {
+              this.injectBadgeForThreat(a, entry);
+            }
+          } catch {}
+        }
+      }
     }
+  }
+
+  /**
+   * Retroactively injects a badge for a known threat.
+   */
+  private injectBadgeForThreat(element: Element, entry: LinkShieldResultEntry): void {
+    if (this.elementToBadge.has(element)) return;
+
+    const color = riskLevelToColor(entry.riskLevel);
+    const label = riskLevelToLabel(entry.riskLevel);
+    const classSuffix = riskLevelToClassSuffix(entry.riskLevel);
+
+    const badgeHost = document.createElement('div');
+    badgeHost.style.display = 'inline-flex';
+    const shadow = badgeHost.attachShadow({ mode: 'closed' });
+    this.shadowRootMap.set(badgeHost, shadow);
+    this.urlToBadge.set(entry.url, badgeHost);
+    this.elementToBadge.set(element, badgeHost);
+    this.badgeCount++;
+
+    const styleSheet = document.createElement('style');
+    styleSheet.textContent = SHADOW_CSS;
+    shadow.appendChild(styleSheet);
+
+    const shield = document.createElement('span');
+    shield.className = `${LINK_SHIELD_CLASS_PREFIX}shield`;
+    shield.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke-width="2"/><path d="M12 8v4" stroke-width="2"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/></svg>`;
+    shield.style.backgroundColor = color;
+    shadow.appendChild(shield);
+
+    const tooltip = document.createElement('div');
+    tooltip.className = `${LINK_SHIELD_CLASS_PREFIX}tooltip`;
+    const labelEl = document.createElement('div');
+    labelEl.className = `${LINK_SHIELD_CLASS_PREFIX}tooltip-label`;
+    labelEl.textContent = `Phishtra: ${label}`;
+    tooltip.appendChild(labelEl);
+
+    const domainEl = document.createElement('div');
+    domainEl.className = `${LINK_SHIELD_CLASS_PREFIX}tooltip-domain`;
+    domainEl.textContent = entry.normalizedHost;
+    tooltip.appendChild(domainEl);
+
+    if (entry.matchedSignalNames.length > 0) {
+      const signalsEl = document.createElement('div');
+      signalsEl.className = `${LINK_SHIELD_CLASS_PREFIX}tooltip-signals`;
+      signalsEl.textContent = entry.matchedSignalNames.slice(0, 3).join(', ');
+      tooltip.appendChild(signalsEl);
+    }
+    shadow.appendChild(tooltip);
+
+    badgeHost.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      this.openThreatDialog(entry);
+    });
+
+    domBatcher.scheduleSync(() => {
+      element.appendChild(badgeHost);
+      switch (classSuffix) {
+        case 'warning': element.classList.add(this.config.warningBadgeClass); break;
+        case 'danger': element.classList.add(this.config.dangerBadgeClass); break;
+      }
+    });
   }
 
   /**
@@ -1079,7 +1156,6 @@ export class LinkShield {
   public inspectPageDomContent(): { hasSuspiciousPasswordForm: boolean; brandMismatch: boolean; detectedBrand?: string } {
     const host = window.location.hostname.toLowerCase();
     const title = document.title.toLowerCase();
-    const bodyText = document.body ? document.body.innerText.slice(0, 2000).toLowerCase() : '';
 
     const hasPasswordInput = !!document.querySelector('input[type="password"]');
     const hasSensitiveForm = hasPasswordInput || !!document.querySelector('input[name*="ssn"], input[name*="otp"], input[name*="creditcard"]');
@@ -1098,7 +1174,10 @@ export class LinkShield {
     let detectedBrand: string | undefined = undefined;
 
     for (const b of brandKeywords) {
-      if ((title.includes(b.kw) || bodyText.includes(`sign in to ${b.kw}`)) && !host.endsWith(b.official)) {
+      // Only check the page TITLE — body text is too broad and causes false
+      // positives on job boards (wellfound.com, linkedin.com) that legitimately
+      // list company names like "Google" or "Amazon" in job descriptions.
+      if (title.includes(b.kw) && !host.endsWith(b.official)) {
         brandMismatch = true;
         detectedBrand = b.name;
         break;
