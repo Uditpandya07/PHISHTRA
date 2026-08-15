@@ -240,7 +240,7 @@ function respondAsync<R extends ResponseShape>(
  * overwhelmed. Each chunk includes chunkIndex and totalChunks metadata for
  * progress tracking and out-of-order delivery detection.
  */
-const RESULTS_CHUNK_SIZE = 5;
+const RESULTS_CHUNK_SIZE = 200;
 
 /**
  * P3 Task 3.3: Delay between result chunk sends (milliseconds).
@@ -253,7 +253,7 @@ const RESULTS_CHUNK_SIZE = 5;
  * - Fast enough that 200 results arrive in ~1 second (20 chunks × 50ms)
  * - Slow enough that the content script can process each chunk without jank
  */
-const RESULTS_CHUNK_DELAY_MS = 50;
+const RESULTS_CHUNK_DELAY_MS = 0;
 
 // ── Fire-and-forget SCAN_BATCH handler ──────────────────────────────────────
 /**
@@ -495,8 +495,8 @@ async function handleBatchScan(
 
     // Delay between chunks to allow the content script to process
     // the results before the next chunk arrives.
-    // Skip the delay after the last chunk.
-    if (chunkIndex < totalChunks - 1) {
+    // Skip the delay after the last chunk or when delay is 0.
+    if (RESULTS_CHUNK_DELAY_MS > 0 && chunkIndex < totalChunks - 1) {
       await new Promise<void>((resolve) =>
         setTimeout(resolve, RESULTS_CHUNK_DELAY_MS),
       );
