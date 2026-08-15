@@ -191,8 +191,12 @@ async function main() {
   const mainEntries = [
     resolve(srcDir, 'background/index.ts'),
     resolve(srcDir, 'popup/index.ts'),
+    resolve(srcDir, 'popup/bg-canvas.ts'),
     resolve(srcDir, 'warning/index.ts'),
+    resolve(srcDir, 'warning/warning-react.tsx'),
+    resolve(srcDir, 'warning/bg-canvas.ts'),
     resolve(srcDir, 'settings/index.ts'),
+    resolve(srcDir, 'settings/bg-canvas.ts'),
     resolve(srcDir, 'onboarding/index.ts'),
   ];
 
