@@ -36,7 +36,7 @@ export const RISK_COLORS = {
   Safe: '#22c55e' as const,
   Low: '#22c55e' as const,
   Medium: '#eab308' as const,
-  High: '#ef4444' as const,
+  High: '#f97316' as const, // Changed to Orange (#f97316)
   Critical: '#dc2626' as const,
   /** Fallback color when scan is pending or an error occurred. */
   Pending: '#9ca3af' as const,
