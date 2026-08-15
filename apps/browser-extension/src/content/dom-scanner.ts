@@ -81,22 +81,10 @@ import { extractTextUrls } from './text-url-extractor';
 const ANCHOR_SELECTOR = 'a[href]';
 
 /**
- * Scroll debounce delay (ms).
- * Waits until user stops scrolling before triggering a batch scan.
- */
-const SCROLL_DEBOUNCE_MS = 200;
-
-/**
  * IntersectionObserver root margin.
  * Starts scanning slightly before the element enters the viewport.
  */
 const VIEWPORT_MARGIN = '200px 100px';
-
-/**
- * Maximum number of anchors to process per batch.
- * Prevents jank on pages with thousands of links.
- */
-const MAX_BATCH_SIZE = 50;
 
 /**
  * CSS selectors for high-CPU, low-risk areas to hard-exclude from scanning.
@@ -165,14 +153,10 @@ export class DomScanner {
   // ── Single instances (RULE-P1 through RULE-P4) ────────────────────────
 
   /** Exactly ONE IntersectionObserver (RULE-P4). */
-  private _intersectionObserver: IntersectionObserver | null = null;
+  private _linkVisibilityObserver: IntersectionObserver | null = null;
 
   /** Exactly ONE MutationObserver on document.body (RULE-P2). */
   private _mutationObserver: MutationObserver | null = null;
-
-  /** Exactly ONE scroll listener with debounce (RULE-P3). */
-  private _scrollTimer: ReturnType<typeof setTimeout> | null = null;
-  private _scrollPendingScan = false;
 
   // ── State ─────────────────────────────────────────────────────────────
 
@@ -182,14 +166,10 @@ export class DomScanner {
   /** Shared SeenUrlSet for cross-module deduplication. */
   private readonly _seenUrls: SeenUrlSet;
 
-  /** Cached anchor list — populated once on init (RULE-P1). */
-  private _cachedAnchors: HTMLAnchorElement[] = [];
-
-  /** Index into _cachedAnchors for incremental viewport scanning. */
-  private _nextAnchorScanIndex = 0;
-
-  /** Whether a viewport re-scan is currently scheduled. */
-  private _rescanScheduled = false;
+  /** Scroll lag mitigation: Pause processing while scrolling */
+  private _isScrolling = false;
+  private _scrollTimeout: ReturnType<typeof setTimeout> | null = null;
+  private _intersectingQueue = new Set<HTMLAnchorElement>();
 
   // ── Callbacks ─────────────────────────────────────────────────────────
 
@@ -211,10 +191,6 @@ export class DomScanner {
    * is found, the corresponding callback is invoked with the matching element.
    */
   private _containerSelectors: Map<string, (element: Element) => void> = new Map();
-
-  // ── Config ────────────────────────────────────────────────────────────
-
-  private _autoScanLinks = true;
 
   // ── Constructor ───────────────────────────────────────────────────────
 
@@ -335,23 +311,21 @@ export class DomScanner {
       return;
     }
 
-    // RULE-P1: Exactly ONE querySelectorAll('a[href]') on initialization
-    this._cachedAnchors = Array.from(
-      document.querySelectorAll<HTMLAnchorElement>(ANCHOR_SELECTOR),
-    );
-    this._nextAnchorScanIndex = 0;
+    // Attach scroll listener to mitigate scroll lag (capture phase for inner containers)
+    window.addEventListener('scroll', this._onScroll, { capture: true, passive: true });
 
-    // Scan visible anchors in the current viewport
-    this._scanVisibleAnchors();
+    // RULE-P4: Exactly ONE IntersectionObserver for all links
+    this._setupLinkVisibilityObserver();
 
-    // RULE-P4: Exactly ONE IntersectionObserver
-    this._setupIntersectionObserver();
+    // Handle initial URLs already in the DOM
+    const initialAnchors = document.querySelectorAll<HTMLAnchorElement>(ANCHOR_SELECTOR);
+    for (let i = 0; i < initialAnchors.length; i++) {
+      const anchor = initialAnchors[i];
+      if (anchor) this._linkVisibilityObserver?.observe(anchor);
+    }
 
     // RULE-P2: Exactly ONE MutationObserver on document.body
     this._setupMutationObserver();
-
-    // RULE-P3: Exactly ONE scroll listener with debounce
-    this._setupScrollListener();
   }
 
   /**
@@ -362,14 +336,16 @@ export class DomScanner {
     this._destroyed = true;
     this._initialized = false;
 
+    window.removeEventListener('scroll', this._onScroll, { capture: true } as EventListenerOptions);
+
     // Disconnect IntersectionObserver
-    if (this._intersectionObserver) {
+    if (this._linkVisibilityObserver) {
       try {
-        this._intersectionObserver.disconnect();
+        this._linkVisibilityObserver.disconnect();
       } catch {
         // Ignore errors during cleanup
       }
-      this._intersectionObserver = null;
+      this._linkVisibilityObserver = null;
     }
 
     // Disconnect MutationObserver
@@ -383,65 +359,43 @@ export class DomScanner {
     }
 
     // Clear scroll timer
-    if (this._scrollTimer !== null) {
-      clearTimeout(this._scrollTimer);
-      this._scrollTimer = null;
+    if (this._scrollTimeout !== null) {
+      clearTimeout(this._scrollTimeout);
+      this._scrollTimeout = null;
     }
 
     // Clear state
-    this._cachedAnchors = [];
-    this._nextAnchorScanIndex = 0;
-    this._scrollPendingScan = false;
-    this._rescanScheduled = false;
+    this._intersectingQueue.clear();
     this._anchorCallbacks = [];
     this._textUrlCallbacks = [];
   }
 
-  // ── Viewport Anchor Scanning ──────────────────────────────────────────
+  // ── Scroll Handling (Lag Mitigation) ───────────────────────────────────
 
-  /**
-   * Scan anchors currently visible in the viewport.
-   *
-   * Uses the cached anchor list populated during initialization (RULE-P1).
-   * Only processes anchors that are visible and not in noise-excluded areas.
-   *
-   * Sprint 4 Task 4.2 (Extension_ready.md Fix #8): Viewport-only scanning is
-   * preserved. The `_isElementInViewport()` check at line 422 ensures only
-   * visible anchors are processed. This prevents unnecessary DOM operations
-   * on off-screen elements, maintaining the critical performance optimization
-   * that keeps layout recalculations to a minimum.
-   *
-   * FIX (Pipeline Audit): Changed from iterating ALL anchors to using a
-   * range-based approach that tracks the last processed index. Previously,
-   * `_nextAnchorScanIndex` was set to `_cachedAnchors.length` after this
-   * method, which caused `_rescanViewport()` to start from the end of the
-   * array on the next call — making the loop body never execute. This meant
-   * anchors beyond the first MAX_BATCH_SIZE that were NOT in the viewport
-   * during initial scan were NEVER discovered by `_rescanViewport()` until
-   * the user scrolled 2-3 times.
-   *
-   * Now, `_nextAnchorScanIndex` is set to the actual last index checked,
-   * so `_rescanViewport()` can continue from where this method left off.
-   */
-  private _scanVisibleAnchors(): void {
-    if (!this._autoScanLinks) return;
+  private readonly _onScroll = (): void => {
+    this._isScrolling = true;
+    if (this._scrollTimeout) {
+      clearTimeout(this._scrollTimeout);
+    }
+    
+    // Stop scrolling after 100ms of inactivity
+    this._scrollTimeout = setTimeout(() => {
+      this._isScrolling = false;
+      this._processIntersectingQueue();
+    }, 100);
+  };
+
+  private _processIntersectingQueue(): void {
+    if (this._destroyed || this._intersectingQueue.size === 0) return;
 
     const discovered: DiscoveredAnchorInfo[] = [];
-    const totalAnchors = this._cachedAnchors.length;
-    let lastCheckedIndex = 0;
 
-    for (let i = 0; i < totalAnchors; i++) {
-      if (discovered.length >= MAX_BATCH_SIZE) break;
+    for (const anchor of this._intersectingQueue) {
+      // Process it and unobserve
+      this._linkVisibilityObserver?.unobserve(anchor);
+      this._intersectingQueue.delete(anchor);
 
-      const anchor = this._cachedAnchors[i];
-      if (!anchor) continue;
-      lastCheckedIndex = i + 1;
-
-      // Skip noise-excluded areas
       if (this._isNoiseExcluded(anchor)) continue;
-
-      // Skip if not in viewport
-      if (!this._isElementInViewport(anchor)) continue;
 
       const href = anchor.getAttribute('href');
       if (!href) continue;
@@ -449,7 +403,6 @@ export class DomScanner {
       const resolved = this._resolveUrl(href, anchor);
       if (!resolved) continue;
 
-      // Deduplicate using shared SeenUrlSet
       if (!this._seenUrls.add(resolved)) continue;
 
       discovered.push({
@@ -459,122 +412,32 @@ export class DomScanner {
       });
     }
 
-    // Update scan index to the last checked position, not the end of the array.
-    // This allows _rescanViewport() to continue from where we left off,
-    // discovering anchors that were not in the viewport during this initial scan.
-    this._nextAnchorScanIndex = lastCheckedIndex;
-
-    // Notify callbacks
     if (discovered.length > 0) {
       this._notifyAnchorCallbacks(discovered);
     }
   }
 
-  /**
-   * Re-scan the current viewport for newly visible anchors.
-   *
-   * Called when the user stops scrolling (after debounce).
-   * Uses incremental scanning from the last scan position.
-   *
-   * Sprint 4 Task 4.2 (Extension_ready.md Fix #8): Viewport-only scanning is
-   * preserved. The `_isElementInViewport()` check at line 477 ensures only
-   * visible anchors are processed during re-scans. This prevents unnecessary
-   * DOM operations on off-screen elements when the user scrolls.
-   *
-   * FIX (Pipeline Audit): Added early wrap-around when `_nextAnchorScanIndex`
-   * is already at or past the end of the cached anchors array. Previously,
-   * when `_scanVisibleAnchors()` set `_nextAnchorScanIndex` to the end of the
-   * array (after processing all anchors), the first call to `_rescanViewport()`
-   * would compute `startIndex = endIndex = _cachedAnchors.length`, causing the
-   * loop body to never execute. The wrap-around to 0 would only happen AFTER
-   * this no-op call, meaning the user had to scroll TWICE before any new
-   * anchors were discovered.
-   *
-   * Now, if `_nextAnchorScanIndex` is at or past the end, we immediately wrap
-   * to 0 so the next batch of anchors is processed on the very first re-scan.
-   */
-  private _rescanViewport(): void {
-    if (this._destroyed || !document.body) return;
-    if (this._rescanScheduled) return;
-    this._rescanScheduled = true;
+  // ── IntersectionObserver (Push Model) ─────────────────────────────────
 
-    try {
-      // Refresh anchor cache if new anchors were added via DOM mutations
-      this._refreshAnchorCache();
-
-      // FIX: If the scan index is at or past the end of the cache, wrap to 0
-      // immediately. This prevents a no-op scan when _scanVisibleAnchors()
-      // set _nextAnchorScanIndex to the end of the array.
-      if (this._nextAnchorScanIndex >= this._cachedAnchors.length) {
-        this._nextAnchorScanIndex = 0;
-      }
-
-      const discovered: DiscoveredAnchorInfo[] = [];
-      const startIndex = this._nextAnchorScanIndex;
-      const endIndex = Math.min(
-        startIndex + MAX_BATCH_SIZE,
-        this._cachedAnchors.length,
-      );
-
-      for (let i = startIndex; i < endIndex; i++) {
-        const anchor = this._cachedAnchors[i];
-        if (!anchor) continue;
-        if (discovered.length >= MAX_BATCH_SIZE) break;
-
-        if (this._isNoiseExcluded(anchor)) continue;
-        if (!this._isElementInViewport(anchor)) continue;
-
-        const href = anchor.getAttribute('href');
-        if (!href) continue;
-
-        const resolved = this._resolveUrl(href, anchor);
-        if (!resolved) continue;
-
-        if (!this._seenUrls.add(resolved)) continue;
-
-        discovered.push({
-          url: resolved,
-          sourceElement: anchor,
-          anchorText: anchor.textContent?.trim() || null,
-        });
-      }
-
-      this._nextAnchorScanIndex = endIndex;
-
-      // Wrap around if we've exhausted the cache
-      if (this._nextAnchorScanIndex >= this._cachedAnchors.length) {
-        this._nextAnchorScanIndex = 0;
-      }
-
-      if (discovered.length > 0) {
-        this._notifyAnchorCallbacks(discovered);
-      }
-    } finally {
-      this._rescanScheduled = false;
-    }
-  }
-
-  // ── IntersectionObserver (RULE-P4) ────────────────────────────────────
-
-  /**
-   * Set up exactly ONE IntersectionObserver (RULE-P4).
-   *
-   * Observes `document.documentElement` as a single target. When the page
-   * becomes visible, triggers a viewport re-scan.
-   */
-  private _setupIntersectionObserver(): void {
+  private _setupLinkVisibilityObserver(): void {
     if (typeof IntersectionObserver === 'undefined') return;
 
     try {
-      this._intersectionObserver = new IntersectionObserver(
+      this._linkVisibilityObserver = new IntersectionObserver(
         (entries: IntersectionObserverEntry[]) => {
           if (this._destroyed) return;
+          
           for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            // When the page becomes visible, trigger a viewport re-scan
-            if (!this._scrollPendingScan) {
-              this._rescanViewport();
+            const anchor = entry.target as HTMLAnchorElement;
+            if (entry.isIntersecting) {
+              this._intersectingQueue.add(anchor);
+            } else {
+              this._intersectingQueue.delete(anchor);
             }
+          }
+
+          if (!this._isScrolling) {
+            this._processIntersectingQueue();
           }
         },
         {
@@ -582,12 +445,6 @@ export class DomScanner {
           threshold: 0,
         },
       );
-
-      // Observe document.documentElement as single target
-      const targetNode = document.documentElement;
-      if (targetNode && typeof targetNode.nodeType === 'number') {
-        this._intersectionObserver.observe(targetNode);
-      }
     } catch {
       // IntersectionObserver setup may fail — gracefully degrade
     }
@@ -615,8 +472,6 @@ export class DomScanner {
   private _setupMutationObserver(): void {
     if (typeof document === 'undefined') return;
 
-    // Determine the target node: prefer document.body, fall back to
-    // document.documentElement if body is not yet available.
     const targetNode: Node | null = document.body ?? document.documentElement;
     if (!targetNode) return;
 
@@ -624,42 +479,31 @@ export class DomScanner {
       this._mutationObserver = new MutationObserver((mutations: MutationRecord[]) => {
         if (this._destroyed) return;
 
-        let anchorCacheNeedsRefresh = false;
-
         for (const mutation of mutations) {
-          if (this._destroyed) return;
-
           for (const node of mutation.addedNodes) {
             if (node.nodeType === Node.ELEMENT_NODE) {
               const element = node as Element;
 
-              // Check if this element or its descendants contain anchors
-              if (
-                element instanceof HTMLAnchorElement ||
-                element.querySelector(ANCHOR_SELECTOR)
-              ) {
-                anchorCacheNeedsRefresh = true;
+              if (element instanceof HTMLAnchorElement && element.hasAttribute('href')) {
+                this._linkVisibilityObserver?.observe(element);
+              } else if (element.querySelectorAll) {
+                const anchors = element.querySelectorAll<HTMLAnchorElement>(ANCHOR_SELECTOR);
+                for (let i = 0; i < anchors.length; i++) {
+                  const anchor = anchors[i];
+                  if (anchor) this._linkVisibilityObserver?.observe(anchor);
+                }
               }
 
-              // Sprint 3 Task 3.5: Check platform-specific container selectors.
-              // Social adaptors (Gmail, WhatsApp, Telegram) register their
-              // message container selectors with the shared DomScanner. When
-              // a new element matches one of these selectors, the corresponding
-              // adaptor callback is invoked with the matching element.
-              //
-              // This eliminates the need for each social adaptor to create its
-              // own MutationObserver, reducing the total number of observers
-              // from N+1 to exactly 1.
               if (this._containerSelectors.size > 0) {
                 for (const [selector, callback] of this._containerSelectors) {
                   try {
                     if (element.matches(selector)) {
                       callback(element);
                     } else if (element.querySelector(selector)) {
-                      // The element contains a child matching the selector
                       const matches = element.querySelectorAll(selector);
-                      for (const match of matches) {
-                        callback(match);
+                      for (let i = 0; i < matches.length; i++) {
+                        const match = matches[i];
+                        if (match) callback(match);
                       }
                     }
                   } catch {
@@ -668,33 +512,16 @@ export class DomScanner {
                 }
               }
 
-              // Extract text-URLs from content areas
               if (!this._isNoiseExcluded(element)) {
                 this._extractTextUrlsFromElement(element);
               }
             } else if (node.nodeType === Node.TEXT_NODE) {
-              // Text node added — extract URLs from parent
               const parent = (node as Text).parentElement;
               if (parent && !this._isNoiseExcluded(parent)) {
                 this._extractTextUrlsFromElement(parent);
               }
             }
           }
-        }
-
-        // Refresh anchor cache if new anchors were added
-        if (anchorCacheNeedsRefresh) {
-          this._refreshAnchorCache();
-        }
-
-        // Schedule a viewport re-scan if not already scheduled
-        if (!this._scrollPendingScan && this._scrollTimer === null) {
-          this._scrollPendingScan = true;
-          this._scrollTimer = setTimeout(() => {
-            this._scrollPendingScan = false;
-            this._scrollTimer = null;
-            this._rescanViewport();
-          }, SCROLL_DEBOUNCE_MS);
         }
       });
 
@@ -703,37 +530,6 @@ export class DomScanner {
         subtree: true,
       });
     } catch {
-      // MutationObserver setup may fail — gracefully degrade
-    }
-  }
-
-  // ── Scroll Listener (RULE-P3) ─────────────────────────────────────────
-
-  /**
-   * Set up exactly ONE scroll listener with debounce (RULE-P3).
-   *
-   * When the user stops scrolling, triggers a viewport re-scan.
-   */
-  private _setupScrollListener(): void {
-    try {
-      const onScroll = (): void => {
-        if (this._destroyed) return;
-
-        if (this._scrollTimer !== null) {
-          clearTimeout(this._scrollTimer);
-        }
-
-        this._scrollPendingScan = true;
-        this._scrollTimer = setTimeout(() => {
-          this._scrollPendingScan = false;
-          this._scrollTimer = null;
-          this._rescanViewport();
-        }, SCROLL_DEBOUNCE_MS);
-      };
-
-      window.addEventListener('scroll', onScroll, { passive: true });
-    } catch {
-      // Scroll listener setup may fail — gracefully degrade
     }
   }
 
@@ -801,38 +597,6 @@ export class DomScanner {
     return false;
   }
 
-  // ── Viewport Check ────────────────────────────────────────────────────
-
-  /**
-   * Check whether an element is currently visible in the viewport.
-   *
-   * @param element - The element to check.
-   * @returns `true` if the element is in the viewport (or visibility cannot be determined).
-   */
-  private _isElementInViewport(element: Element): boolean {
-    try {
-      const rect = element.getBoundingClientRect();
-
-      // If all dimensions are zero, we cannot determine visibility
-      // (e.g., jsdom test environment or pre-layout). Treat as visible.
-      const cannotDetermineVisibility =
-        rect.top === 0 && rect.bottom === 0 &&
-        rect.left === 0 && rect.right === 0;
-
-      if (cannotDetermineVisibility) return true;
-
-      return (
-        rect.top < window.innerHeight &&
-        rect.bottom > 0 &&
-        rect.left < window.innerWidth &&
-        rect.right > 0
-      );
-    } catch {
-      // If getBoundingClientRect fails, assume visible
-      return true;
-    }
-  }
-
   // ── URL Resolution ────────────────────────────────────────────────────
 
   /**
@@ -885,37 +649,6 @@ export class DomScanner {
       return fallback.href;
     } catch {
       return null;
-    }
-  }
-
-  // ── Cache Management ──────────────────────────────────────────────────
-
-  /**
-   * Refresh the anchor cache if the DOM has changed.
-   *
-   * Always performs a fresh DOM query to catch ALL anchor changes:
-   * - New anchors added (count increased)
-   * - Anchors removed (count decreased)
-   * - Anchors replaced (same count, different elements — e.g., React/Vue
-   *   lazy-loading that swaps placeholder elements with real content)
-   *
-   * The previous implementation only refreshed when count INCREASED,
-   * missing cases where lazy-loaded content replaced existing anchors
-   * with the same count. This caused `_rescanViewport()` to process
-   * stale element references that were no longer in the DOM, resulting
-   * in no badges appearing for newly visible URLs after scrolling.
-   *
-   * Performance note: This is called from `_rescanViewport()` which is
-   * already debounced at SCROLL_DEBOUNCE_MS (200ms), so the cost of a
-   * fresh querySelectorAll is negligible in practice.
-   */
-  private _refreshAnchorCache(): void {
-    try {
-      this._cachedAnchors = Array.from(
-        document.querySelectorAll<HTMLAnchorElement>(ANCHOR_SELECTOR),
-      );
-    } catch {
-      // DOM query may fail — keep existing cache
     }
   }
 
