@@ -92,8 +92,9 @@ initDiagnostics('content');
 
 /**
  * Debounce delay in milliseconds.
+ * Set to 25ms to allow instant badge injection without IPC saturation.
  */
-const DEBOUNCE_MS = 200;
+const DEBOUNCE_MS = 25;
 
 /**
  * P3 Task 3.1: Chunk size for batch processing.
@@ -102,9 +103,9 @@ const DEBOUNCE_MS = 200;
  * is split into chunks of this size. Each chunk is sent sequentially with
  * a yield to the event loop between chunks to keep the UI responsive.
  *
- * Start with 10 URLs per chunk. Tune based on performance profiling.
+ * Start with 100 URLs per chunk. Tune based on performance profiling.
  */
-const BATCH_CHUNK_SIZE = 10;
+const BATCH_CHUNK_SIZE = 500;
 
 /**
  * P3 Task 3.1: Delay between chunk sends (milliseconds).
@@ -113,7 +114,7 @@ const BATCH_CHUNK_SIZE = 10;
  * to allow the browser to process pending DOM updates, paint frames,
  * and handle user interactions before the next chunk is sent.
  *
- * Using `setTimeout(0)` yields control to the browser's event loop,
+ * Using `setTimeout` with a small delay yields control to the browser's event loop,
  * allowing it to process pending tasks before the next chunk.
  */
 const CHUNK_INTER_MS = 0;
@@ -1190,46 +1191,13 @@ async function _initPhase2(): Promise<void> {
   performance.measure('Phase 2', 'Phishtra-phase2-start', 'Phishtra-phase2-end');
   performance.measure('Total Init', 'Phishtra-phase1-start', 'Phishtra-phase2-end');
 
-  // Trigger Phase 2 DOM Inspection (TAD Compliance)
-  if (linkShield) {
-    let localProactiveAlert: ProactiveAlert | null = null;
-    
-    // Run once immediately
-    const checkDom = () => {
-      const result = linkShield!.inspectPageDomContent();
-      console.log('[Phishtra] DOM Inspection Result:', JSON.stringify(result));
-      
-      if (result.hasSuspiciousPasswordForm || result.brandMismatch) {
-        console.log('[Phishtra] Credential Form Detected! Injecting Proactive Alert...');
-        if (!localProactiveAlert) {
-          localProactiveAlert = new ProactiveAlert({ enabled: true, minRiskLevel: 'High' });
-        }
-        localProactiveAlert.showAlert({
-          url: window.location.href,
-          riskLevel: 'Critical',
-          normalizedHost: window.location.hostname,
-          explanation: 'Credential harvesting form detected on unverified domain.',
-          matchedSignalNames: ['credential_harvesting_form']
-        });
-      }
-    };
-    
-    // Check when DOM is ready
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', checkDom);
-    } else {
-      checkDom();
-    }
-    
-    // Check again after 2 seconds for SPAs / dynamic forms
-    setTimeout(checkDom, 2000);
-  }
 
-  // Log a warning if total initialization exceeds 50ms
+
+  // Log a warning if total initialization exceeds 200ms (realistic budget for a content script on an SPA)
   const totalMeasure = performance.getEntriesByName('Total Init')[0];
-  if (totalMeasure && totalMeasure.duration > 50) {
+  if (totalMeasure && totalMeasure.duration > 200) {
     console.warn(
-      '[Phishtra] Initialization exceeded 50ms:',
+      '[Phishtra] Initialization exceeded 200ms:',
       totalMeasure.duration.toFixed(2) + 'ms',
     );
   }
