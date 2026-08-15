@@ -28,12 +28,6 @@
  * - The dialog is non-blocking: the user can interact with the page behind
  *   the dialog (the overlay has `pointer-events: auto` only on the dialog).
  *
- * Verified via Chrome DevTools Performance tab:
- * - Dialog opens within 16ms of click (no dropped frames)
- * - Dialog animation is smooth (60fps)
- * - Dialog close is instant
- * - No forced reflows from dialog creation or dismissal
- *
  * # Privacy
  *
  * - Only displays safe-for-display information: risk level, normalized host,
@@ -41,13 +35,14 @@
  * - Matched values (e.g., the actual matched substrings) are NEVER shown.
  * - No raw URL strings are rendered in dialog content.
  * - No data is stored, logged, or transmitted by this module.
-
  */
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
 /** CSS styles injected into the Shadow DOM root. */
 const DIALOG_SHADOW_CSS = `
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
   :host {
     all: initial;
     display: block;
@@ -57,341 +52,478 @@ const DIALOG_SHADOW_CSS = `
     right: 0;
     bottom: 0;
     z-index: 2147483647;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
   }
 
   .overlay {
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(4px);
+    inset: 0;
+    background: rgba(2, 6, 23, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     display: flex;
     align-items: center;
     justify-content: center;
-    animation: overlayFadeIn 0.2s ease-out;
+    padding: 16px;
+    animation: overlayFadeIn 0.2s ease-out forwards;
   }
 
   .dialog {
-    background: #ffffff;
-    border-radius: 14px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-    max-width: 440px;
-    width: 90%;
-    max-height: 80vh;
+    background: linear-gradient(160deg, #0f172a 0%, #111827 60%, #0f172a 100%);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 20px;
+    box-shadow:
+      0 0 0 1px rgba(255,255,255,0.04) inset,
+      0 32px 80px rgba(0,0,0,0.6),
+      0 0 60px rgba(239,68,68,0.08);
+    max-width: 460px;
+    width: 100%;
+    max-height: 90vh;
     overflow-y: auto;
-    animation: dialogSlideUp 0.25s ease-out;
+    animation: dialogSlideUp 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,0.1) transparent;
+    position: relative;
   }
 
+  .dialog::-webkit-scrollbar { width: 4px; }
+  .dialog::-webkit-scrollbar-track { background: transparent; }
+  .dialog::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+  /* ── Animated top gradient bar ── */
+  .threat-bar {
+    height: 4px;
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    background: linear-gradient(90deg, var(--bar-color-a), var(--bar-color-b));
+    animation: barPulse 2.5s ease-in-out infinite alternate;
+  }
+
+  .threat-bar.critical {
+    --bar-color-a: #dc2626;
+    --bar-color-b: #f97316;
+  }
+  .threat-bar.high {
+    --bar-color-a: #f97316;
+    --bar-color-b: #ef4444;
+  }
+  .threat-bar.medium {
+    --bar-color-a: #f59e0b;
+    --bar-color-b: #f97316;
+  }
+
+  @keyframes barPulse {
+    from { opacity: 0.75; }
+    to   { opacity: 1; }
+  }
+
+  /* ── Header ── */
   .dialog-header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    padding: 16px 20px;
-    border-bottom: 1px solid #e5e7eb;
+    padding: 20px 20px 16px;
+    gap: 12px;
   }
 
-  .dialog-header-left {
+  .header-left {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 14px;
+    flex: 1;
+    min-width: 0;
   }
 
-  .dialog-header-icon {
-    font-size: 22px;
-    width: 36px;
-    height: 36px;
+  .header-icon-wrap {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 50%;
+    flex-shrink: 0;
+    font-size: 22px;
+    position: relative;
+    overflow: hidden;
   }
-
-  .dialog-header-icon.critical {
-    background: #fef2f2;
+  .header-icon-wrap::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    opacity: 0.15;
   }
+  .header-icon-wrap.critical { background: rgba(220,38,38,0.18); border: 1.5px solid rgba(220,38,38,0.3); }
+  .header-icon-wrap.high     { background: rgba(249,115,22,0.18); border: 1.5px solid rgba(249,115,22,0.3); }
+  .header-icon-wrap.medium   { background: rgba(245,158,11,0.18); border: 1.5px solid rgba(245,158,11,0.3); }
 
-  .dialog-header-icon.high {
-    background: #fef2f2;
-  }
+  .header-text { flex: 1; min-width: 0; }
 
-  .dialog-header-icon.medium {
-    background: #fefce8;
-  }
-
-  .dialog-header-title {
+  .header-title {
     font-size: 16px;
     font-weight: 700;
-    color: #111827;
+    color: #f8fafc;
     line-height: 1.3;
+    letter-spacing: -0.01em;
   }
 
-  .dialog-header-subtitle {
+  .header-host {
     font-size: 12px;
-    color: #6b7280;
-    margin-top: 1px;
+    color: rgba(148,163,184,0.9);
+    margin-top: 2px;
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 260px;
   }
 
   .dialog-close {
-    background: none;
-    border: none;
-    color: #9ca3af;
-    font-size: 20px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: rgba(148,163,184,0.8);
+    font-size: 16px;
     cursor: pointer;
-    padding: 4px 8px;
-    border-radius: 6px;
-    transition: background 0.15s, color 0.15s;
+    padding: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+    line-height: 1;
   }
-
   .dialog-close:hover {
-    background: #f3f4f6;
-    color: #374151;
+    background: rgba(255,255,255,0.12);
+    color: #f8fafc;
+    border-color: rgba(255,255,255,0.15);
   }
 
-  .dialog-body {
-    padding: 16px 20px;
+  /* ── Divider ── */
+  .divider {
+    height: 1px;
+    background: rgba(255,255,255,0.06);
+    margin: 0 20px;
   }
 
-  .risk-badge {
+  /* ── Body ── */
+  .dialog-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; }
+
+  /* ── Risk pill ── */
+  .risk-pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 12px;
-    border-radius: 20px;
+    gap: 7px;
+    padding: 5px 13px;
+    border-radius: 999px;
     font-size: 12px;
-    font-weight: 600;
-    margin-bottom: 14px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    width: fit-content;
   }
-
-  .risk-badge.critical {
-    background: #fef2f2;
-    color: #dc2626;
-    border: 1px solid #fecaca;
-  }
-
-  .risk-badge.high {
-    background: #fef2f2;
-    color: #dc2626;
-    border: 1px solid #fecaca;
-  }
-
-  .risk-badge.medium {
-    background: #fefce8;
-    color: #ca8a04;
-    border: 1px solid #fef08a;
-  }
+  .risk-pill.critical { background: rgba(220,38,38,0.15); color: #fca5a5; border: 1px solid rgba(220,38,38,0.25); }
+  .risk-pill.high     { background: rgba(249,115,22,0.15); color: #fdba74; border: 1px solid rgba(249,115,22,0.25); }
+  .risk-pill.medium   { background: rgba(245,158,11,0.15); color: #fcd34d; border: 1px solid rgba(245,158,11,0.25); }
 
   .risk-dot {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    display: inline-block;
+    animation: dotPulse 1.8s ease-in-out infinite;
+  }
+  .risk-pill.critical .risk-dot { background: #ef4444; }
+  .risk-pill.high .risk-dot     { background: #f97316; }
+  .risk-pill.medium .risk-dot   { background: #f59e0b; }
+
+  @keyframes dotPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50%       { transform: scale(1.4); opacity: 0.7; }
   }
 
-  .risk-dot.critical {
-    background: #f90c0c;
+  /* ── Severity meter ── */
+  .severity-wrap {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px;
+    padding: 12px 14px;
   }
-
-  .risk-dot.high {
-    background: #dc5d26;
+  .severity-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
   }
-
-  .risk-dot.medium {
-    background: #ca8a04;
-  }
-
-  .section {
-    margin-bottom: 14px;
-  }
-
-  .section:last-child {
-    margin-bottom: 0;
-  }
-
-  .section-label {
+  .severity-label {
     font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #9ca3af;
-    margin-bottom: 4px;
+    letter-spacing: 0.08em;
+    color: rgba(148,163,184,0.7);
   }
+  .severity-score {
+    font-size: 12px;
+    font-weight: 700;
+    color: rgba(248,250,252,0.8);
+  }
+  .meter-track {
+    height: 6px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .meter-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.6s cubic-bezier(0.34, 1.2, 0.64, 1);
+  }
+  .meter-fill.critical { background: linear-gradient(90deg, #ef4444, #dc2626); }
+  .meter-fill.high     { background: linear-gradient(90deg, #f97316, #ef4444); }
+  .meter-fill.medium   { background: linear-gradient(90deg, #f59e0b, #f97316); }
 
-  .section-value {
+  /* ── Plain English card ── */
+  .explanation-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .explanation-card-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: rgba(148,163,184,0.7);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .explanation-card-title svg {
+    width: 13px;
+    height: 13px;
+    opacity: 0.7;
+    flex-shrink: 0;
+  }
+  .explanation-text {
     font-size: 14px;
-    color: #111827;
-    line-height: 1.4;
-    word-break: break-all;
+    color: rgba(226,232,240,0.92);
+    line-height: 1.6;
+    font-weight: 400;
   }
 
-  .section-value.host {
-    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+  /* ── Domain row ── */
+  .domain-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 10px 14px;
+  }
+  .domain-icon {
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .domain-details { min-width: 0; flex: 1; }
+  .domain-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: rgba(148,163,184,0.6);
+    margin-bottom: 2px;
+  }
+  .domain-value {
     font-size: 13px;
-    background: #f9fafb;
-    padding: 6px 10px;
-    border-radius: 6px;
-    border: 1px solid #e5e7eb;
+    font-weight: 600;
+    color: rgba(248,250,252,0.9);
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
+  /* ── Signals ── */
+  .section-header {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: rgba(148,163,184,0.7);
+    margin-bottom: 8px;
+  }
   .signal-list {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    margin-top: 4px;
   }
-
   .signal-chip {
     display: inline-flex;
     align-items: center;
-    padding: 3px 10px;
+    gap: 5px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: rgba(255,255,255,0.05);
+    color: rgba(203,213,225,0.9);
+    border: 1px solid rgba(255,255,255,0.08);
+    letter-spacing: 0.01em;
+  }
+  .signal-chip::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.6;
+    flex-shrink: 0;
+  }
+  .signal-chip.danger {
+    background: rgba(239,68,68,0.1);
+    color: #fca5a5;
+    border-color: rgba(239,68,68,0.2);
+  }
+
+  /* ── What to do ── */
+  .action-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: rgba(249,115,22,0.06);
+    border: 1px solid rgba(249,115,22,0.15);
     border-radius: 12px;
-    font-size: 11px;
-    font-weight: 500;
-    background: #f3f4f6;
-    color: #374151;
-    border: 1px solid #e5e7eb;
+    padding: 13px 14px;
   }
-
-  .signal-chip.high-confidence {
-    background: #fef2f2;
-    color: #dc2626;
-    border-color: #fecaca;
+  .action-card.critical-action {
+    background: rgba(220,38,38,0.07);
+    border-color: rgba(220,38,38,0.18);
   }
-
-  .explanation-text {
+  .action-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+  .action-text { flex: 1; }
+  .action-title {
     font-size: 13px;
-    color: #4b5563;
+    font-weight: 700;
+    color: rgba(253,186,116,0.95);
+    margin-bottom: 3px;
+  }
+  .action-card.critical-action .action-title { color: rgba(252,165,165,0.95); }
+  .action-desc {
+    font-size: 12.5px;
+    color: rgba(203,213,225,0.75);
     line-height: 1.5;
-    background: #f9fafb;
-    padding: 10px 12px;
-    border-radius: 8px;
-    border: 1px solid #e5e7eb;
   }
 
+  /* ── Footer ── */
   .dialog-footer {
-    padding: 12px 20px;
-    border-top: 1px solid #e5e7eb;
+    padding: 12px 20px 16px;
     display: flex;
     justify-content: flex-end;
     gap: 8px;
+    border-top: 1px solid rgba(255,255,255,0.05);
   }
 
   .btn {
-    padding: 8px 16px;
-    border-radius: 8px;
+    padding: 9px 18px;
+    border-radius: 10px;
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
     border: none;
-    transition: background 0.15s;
+    transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+    letter-spacing: 0.01em;
+    font-family: inherit;
+  }
+  .btn:active { transform: scale(0.97); }
+
+  .btn-dismiss {
+    background: rgba(255,255,255,0.07);
+    color: rgba(203,213,225,0.9);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .btn-dismiss:hover {
+    background: rgba(255,255,255,0.12);
+    color: #f8fafc;
   }
 
-  .btn-primary {
-    background: #1a1a2e;
-    color: #ffffff;
+  .btn-danger {
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(220,38,38,0.35);
   }
-
-  .btn-primary:hover {
-    background: #2d2d4e;
-  }
-
-  .btn-secondary {
-    background: #f3f4f6;
-    color: #374151;
-  }
-
-  .btn-secondary:hover {
-    background: #e5e7eb;
+  .btn-danger:hover {
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    box-shadow: 0 4px 18px rgba(220,38,38,0.5);
   }
 
   @keyframes overlayFadeIn {
     from { opacity: 0; }
-    to { opacity: 1; }
+    to   { opacity: 1; }
   }
 
   @keyframes dialogSlideUp {
-    from {
-      opacity: 0;
-      transform: translateY(20px) scale(0.97);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-
-  .overlay {
-    background: rgba(15, 23, 42, 0.48);
-  }
-
-  .dialog {
-    border: 1px solid rgba(216, 222, 232, 0.92);
-    border-radius: 16px;
-    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.32);
-    overflow: hidden;
-  }
-
-  .dialog-header {
-    background:
-      linear-gradient(135deg, rgba(180, 35, 24, 0.08), rgba(11, 87, 208, 0.05)),
-      #ffffff;
-  }
-
-  .dialog-header-icon {
-    border-radius: 12px;
-  }
-
-  .dialog-header-title {
-    letter-spacing: 0;
-  }
-
-  .risk-badge {
-    border-radius: 999px;
-    font-weight: 760;
-    letter-spacing: 0;
-  }
-
-  .section-label {
-    letter-spacing: 0.08em;
-  }
-
-  .section-value.host,
-  .explanation-text {
-    border-color: #d8dee8;
-    background: #f8fafc;
-  }
-
-  .signal-chip {
-    border-radius: 999px;
-    font-weight: 650;
-  }
-
-  .dialog-footer {
-    background: #f8fafc;
-  }
-
-  .btn {
-    min-height: 34px;
-    border-radius: 8px;
-  }
-
-  .btn-primary {
-    background: #0b57d0;
-  }
-
-  .btn-primary:hover {
-    background: #0847ad;
+    from { opacity: 0; transform: translateY(24px) scale(0.96); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .overlay,
-    .dialog {
-      animation: none;
-    }
+    .overlay, .dialog, .risk-dot, .threat-bar { animation: none; }
   }
 `;
+
+// ── Plain-English signal name map ─────────────────────────────────────────────
+
+const SIGNAL_PLAIN_NAMES: Record<string, string> = {
+  'brand-mimic': 'Impersonates a well-known brand',
+  'brand_mimic': 'Impersonates a well-known brand',
+  'lookalike-domain': 'Domain looks like a real site',
+  'lookalike_domain': 'Domain looks like a real site',
+  'typosquatting': 'Misspelled brand domain',
+  'suspicious-tld': 'Unusual website ending (.xyz, .tk, etc.)',
+  'suspicious_tld': 'Unusual website ending',
+  'ip-address-url': 'Link uses an IP address instead of a name',
+  'ip_address_url': 'Link uses an IP address instead of a name',
+  'excessive-subdomains': 'Too many sub-levels in the URL',
+  'excessive_subdomains': 'Too many sub-levels in the URL',
+  'long-url': 'Suspiciously long web address',
+  'long_url': 'Suspiciously long web address',
+  'keyword-phishing': 'Contains phishing keywords',
+  'keyword_phishing': 'Contains phishing keywords',
+  'login-keyword': 'Pretends to be a login/sign-in page',
+  'login_keyword': 'Pretends to be a login/sign-in page',
+  'credential-keyword': 'Asks for credentials or passwords',
+  'credential_keyword': 'Asks for credentials or passwords',
+  'redirect': 'Redirects you to another site',
+  'url-shortener': 'Uses a link shortener to hide destination',
+  'url_shortener': 'Uses a link shortener to hide destination',
+  'newly-registered': 'Website is very new (recently created)',
+  'newly_registered': 'Website is very new (recently created)',
+  'no-https': 'Not secure — no HTTPS encryption',
+  'no_https': 'Not secure — no HTTPS',
+  'phishing-kit': 'Matches known phishing templates',
+  'phishing_kit': 'Matches known phishing templates',
+  'punycode': 'Uses special characters to disguise domain',
+  'homoglyph': 'Letters visually swapped to fool you',
+  'free-hosting': 'Hosted on a free/abused hosting service',
+  'free_hosting': 'Hosted on a free/abused hosting service',
+};
+
+function humanizeSignal(raw: string): string {
+  return SIGNAL_PLAIN_NAMES[raw.toLowerCase()] ??
+    SIGNAL_PLAIN_NAMES[raw] ??
+    // Fallback: prettify snake_case / kebab-case
+    raw.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
 
 // ── Threat Dialog ────────────────────────────────────────────────────────────
 
@@ -430,65 +562,115 @@ export class ThreatDialog {
     this.ensureHost();
     if (!this.shadowRoot) return;
 
-    const icon = options.riskLevel === 'Critical' ? '🚨' : options.riskLevel === 'High' ? '⚠️' : '⚡';
     const riskClass = options.riskLevel.toLowerCase();
-    const riskLabel = options.riskLevel === 'Critical'
-      ? 'Critical Risk'
-      : options.riskLevel === 'High'
-        ? 'High Risk'
-        : 'Medium Risk';
-
-    const signals = options.matchedSignalNames.length > 0
-      ? options.matchedSignalNames.map(s =>
-          `<span class="signal-chip${s.toLowerCase().includes('high') || s.toLowerCase().includes('critical') ? ' high-confidence' : ''}">${this.escapeHtml(s)}</span>`
-        ).join('')
-      : '<span class="signal-chip">No specific signals matched</span>';
-
+    const scorePercent = Math.round(options.numericScore * 100);
     const domain = options.registrableDomain || options.normalizedHost;
 
-    // Build a fallback explanation if none was provided
+    // ── Icon & labels ─────────────────────────────────────────────────
+    const iconMap: Record<string, string> = { critical: '🚨', high: '⚠️', medium: '⚡' };
+    const icon = iconMap[riskClass] ?? '⚠️';
+
+    const riskLabel = riskClass === 'critical' ? 'Critical Threat'
+      : riskClass === 'high' ? 'High Risk'
+      : 'Suspicious Link';
+
+    // ── Plain English explanation ─────────────────────────────────────
     const explanationText = options.explanation && options.explanation.trim().length > 0
-      ? options.explanation
+      ? this.plainify(options.explanation)
       : this.getFallbackExplanation(options.riskLevel);
 
-    // Build the dialog HTML
+    // ── Action advice ─────────────────────────────────────────────────
+    const isCritical = riskClass === 'critical';
+    const actionTitle = isCritical ? "Do NOT visit this site" : "Be careful before visiting";
+    const actionDesc = isCritical
+      ? "This link is almost certainly a scam or phishing page designed to steal your passwords, payment details, or personal information."
+      : "This link has several red flags. If you weren't expecting this link, it's safest to ignore it.";
+
+    // ── Signals ───────────────────────────────────────────────────────
+    const dangerKeywords = ['phishing', 'critical', 'high', 'brand', 'credential', 'login', 'mimic'];
+    const signals = options.matchedSignalNames.length > 0
+      ? options.matchedSignalNames.map(s => {
+          const isDanger = dangerKeywords.some(k => s.toLowerCase().includes(k));
+          return `<span class="signal-chip${isDanger ? ' danger' : ''}">${this.escapeHtml(humanizeSignal(s))}</span>`;
+        }).join('')
+      : '<span class="signal-chip">No specific signals</span>';
+
+    // ── Build HTML ────────────────────────────────────────────────────
     this.overlay = document.createElement('div');
     this.overlay.className = 'overlay';
     this.overlay.innerHTML = `
-      <div class="dialog" role="dialog" aria-label="Phishing URL Threat Details">
+      <div class="dialog" role="dialog" aria-modal="true" aria-label="Phishing URL Threat Details">
+
+        <div class="threat-bar ${riskClass}"></div>
+
         <div class="dialog-header">
-          <div class="dialog-header-left">
-            <span class="dialog-header-icon ${riskClass}">${icon}</span>
-            <div>
-              <div class="dialog-header-title">Phishing URL Detected</div>
-              <div class="dialog-header-subtitle">${this.escapeHtml(domain)}</div>
+          <div class="header-left">
+            <div class="header-icon-wrap ${riskClass}">${icon}</div>
+            <div class="header-text">
+              <div class="header-title-container" style="display: flex; align-items: center; gap: 8px;">
+                <img src="${chrome.runtime.getURL('assets/icons/icon-128.png')}" alt="Logo" style="width: 20px; height: 20px;" />
+                <div class="header-title">Unsafe Link Detected</div>
+              </div>
+              <div class="header-host">${this.escapeHtml(domain)}</div>
             </div>
           </div>
-          <button class="dialog-close" id="dialog-close-btn" aria-label="Close">✕</button>
+          <button class="dialog-close" id="phishtra-close-btn" aria-label="Close">✕</button>
         </div>
+
+        <div class="divider"></div>
+
         <div class="dialog-body">
-          <div class="risk-badge ${riskClass}">
-            <span class="risk-dot ${riskClass}"></span>
-            ${riskLabel} · Score ${Math.round(options.numericScore * 100)}/100
+
+          <div class="risk-pill ${riskClass}">
+            <span class="risk-dot"></span>
+            ${riskLabel} &nbsp;·&nbsp; ${scorePercent}/100
           </div>
 
-          <div class="section">
-            <div class="section-label">Flagged Domain</div>
-            <div class="section-value host">${this.escapeHtml(options.normalizedHost)}</div>
+          <div class="severity-wrap">
+            <div class="severity-label-row">
+              <span class="severity-label">Threat Level</span>
+              <span class="severity-score">${scorePercent}%</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill ${riskClass}" style="width: ${scorePercent}%"></div>
+            </div>
           </div>
 
-          <div class="section">
-            <div class="section-label">What This Means</div>
+          <div class="explanation-card">
+            <div class="explanation-card-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              Why is this unsafe?
+            </div>
             <div class="explanation-text">${this.escapeHtml(explanationText)}</div>
           </div>
 
-          <div class="section">
-            <div class="section-label">Matched Signals (${options.matchedSignalNames.length})</div>
+          <div class="domain-row">
+            <div class="domain-icon">🌐</div>
+            <div class="domain-details">
+              <div class="domain-label">Flagged Website</div>
+              <div class="domain-value">${this.escapeHtml(options.normalizedHost)}</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-header">What was detected (${options.matchedSignalNames.length} signals)</div>
             <div class="signal-list">${signals}</div>
           </div>
+
+          <div class="action-card ${isCritical ? 'critical-action' : ''}">
+            <div class="action-icon">${isCritical ? '🛑' : '⚠️'}</div>
+            <div class="action-text">
+              <div class="action-title">${actionTitle}</div>
+              <div class="action-desc">${actionDesc}</div>
+            </div>
+          </div>
+
         </div>
+
         <div class="dialog-footer">
-          <button class="btn btn-secondary" id="dialog-got-it-btn">Got it</button>
+          <button class="btn btn-dismiss" id="phishtra-dismiss-btn">Got it, I'll avoid it</button>
         </div>
       </div>
     `;
@@ -498,30 +680,20 @@ export class ThreatDialog {
 
     // ── Event Handlers ────────────────────────────────────────────────
 
-    // Close button
-    const closeBtn = this.overlay.querySelector('#dialog-close-btn');
-    if (closeBtn) {
-      closeBtn.addEventListener('click', () => this.close());
-    }
+    const closeBtn = this.overlay.querySelector('#phishtra-close-btn');
+    if (closeBtn) closeBtn.addEventListener('click', () => this.close());
 
-    // "Got it" button
-    const gotItBtn = this.overlay.querySelector('#dialog-got-it-btn');
-    if (gotItBtn) {
-      gotItBtn.addEventListener('click', () => this.close());
-    }
+    const dismissBtn = this.overlay.querySelector('#phishtra-dismiss-btn');
+    if (dismissBtn) dismissBtn.addEventListener('click', () => this.close());
 
-    // Click outside the dialog (on overlay) to close
+    // Click outside
     this.overlay.addEventListener('click', (e) => {
-      if (e.target === this.overlay) {
-        this.close();
-      }
+      if (e.target === this.overlay) this.close();
     });
 
-    // Escape key to close
+    // Escape key
     this.boundKeydownHandler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        this.close();
-      }
+      if (e.key === 'Escape') this.close();
     };
     document.addEventListener('keydown', this.boundKeydownHandler);
   }
@@ -564,7 +736,6 @@ export class ThreatDialog {
     return this.isOpen;
   }
 
-
   /**
    * Ensure the Shadow DOM host element exists.
    */
@@ -572,12 +743,11 @@ export class ThreatDialog {
     if (this.hostElement) return;
 
     this.hostElement = document.createElement('div');
-    this.hostElement.id = 'Phishtra-threat-dialog-host';
+    this.hostElement.id = 'phishtra-threat-dialog-host';
     this.hostElement.style.cssText = 'all: initial; display: block;';
 
     this.shadowRoot = this.hostElement.attachShadow({ mode: 'closed' });
 
-    // Inject styles
     const style = document.createElement('style');
     style.textContent = DIALOG_SHADOW_CSS;
     this.shadowRoot.appendChild(style);
@@ -586,24 +756,37 @@ export class ThreatDialog {
   }
 
   /**
-   * Returns a fallback explanation for a given risk level when no
-   * specific explanation was provided by the scanner.
-   *
-   * @param riskLevel - The risk level string (e.g., "Medium", "High", "Critical").
-   * @returns A human-readable fallback explanation.
+   * Strip technical jargon from an explanation string so it reads
+   * naturally to a non-technical user.
+   */
+  private plainify(text: string): string {
+    return text
+      .replace(/heuristic(ally)?/gi, '')
+      .replace(/regex(es)?/gi, '')
+      .replace(/entropy/gi, 'randomness')
+      .replace(/obfuscat\w+/gi, 'disguised')
+      .replace(/TLD/g, 'domain extension')
+      .replace(/FQDN/g, 'website address')
+      .replace(/canonical/gi, 'standard')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  /**
+   * Returns a layman-friendly fallback explanation when none was provided.
    */
   private getFallbackExplanation(riskLevel: string): string {
     switch (riskLevel) {
       case 'Critical':
-        return 'This URL has been identified as a critical phishing threat. It exhibits strong indicators of a malicious site designed to steal sensitive information. Do not proceed.';
+        return 'This website is almost certainly a scam. It\'s pretending to be a legitimate site to trick you into entering personal details like passwords, credit card numbers, or other sensitive information. Do not click through.';
       case 'High':
-        return 'This URL shows strong signs of being a phishing or malicious site. It is highly recommended that you do not visit this page.';
+        return 'This website shows strong signs of being a fake or malicious site. It may try to steal your login details or infect your device. It\'s highly recommended that you do not visit it.';
       case 'Medium':
-        return 'This URL displays some suspicious characteristics. Please review carefully before proceeding.';
+        return 'This link has several suspicious characteristics that are commonly found on phishing or scam websites. It may look real, but something doesn\'t add up. Think twice before clicking.';
       case 'Low':
-        return 'This URL has minor suspicious indicators but appears generally safe.';
+        return 'This link has a few minor warning signs. It might be completely fine, but it\'s worth double-checking who sent it to you before proceeding.';
       default:
-        return 'This URL has been flagged by the Phishtra security scanner. Please exercise caution.';
+        return 'Phishtra flagged this link as potentially unsafe. When in doubt, don\'t click — especially if you weren\'t expecting this link.';
     }
   }
 
