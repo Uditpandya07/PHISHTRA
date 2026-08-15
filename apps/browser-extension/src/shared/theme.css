@@ -72,6 +72,21 @@
   --pg-transition-bounce: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+body.light-theme {
+  --pg-bg-base: #f8fafc; /* Slate 50 */
+  --pg-bg-surface: #ffffff;
+  
+  --pg-glass-bg: rgba(255, 255, 255, 0.7);
+  --pg-glass-bg-hover: rgba(255, 255, 255, 0.95);
+  --pg-glass-border: rgba(15, 23, 42, 0.08);
+  --pg-glass-border-hover: rgba(15, 23, 42, 0.16);
+  --pg-glass-shadow: 0 10px 30px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+
+  --pg-text-primary: #0f172a; /* Slate 900 */
+  --pg-text-secondary: #475569; /* Slate 600 */
+  --pg-text-muted: #64748b; /* Slate 500 */
+}
+
 /* ── Base Reset ── */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -234,3 +249,27 @@ body {
 .pg-btn-primary:hover::before {
   left: 100%;
 }
+
+.pg-btn-secondary {
+  background: var(--pg-glass-bg);
+  color: var(--pg-text-primary);
+  border: 1px solid var(--pg-glass-border);
+  border-radius: var(--pg-radius-pill);
+  padding: 0.8rem 1.8rem;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: var(--pg-transition-bounce);
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+}
+
+.pg-btn-secondary:hover {
+  background: var(--pg-glass-bg-hover);
+  border-color: var(--pg-glass-border-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(255, 255, 255, 0.1);
+}
+
