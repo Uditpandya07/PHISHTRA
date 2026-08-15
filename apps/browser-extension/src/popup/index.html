@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="../shared/theme.css" />
     <link rel="stylesheet" href="./license-ui.css" />
     <link rel="stylesheet" href="./popup-scanner.css" />
+    <link rel="stylesheet" href="../settings/settings.css" />
   </head>
   <body>
     <!-- Animated fluid background layer -->
@@ -18,9 +19,11 @@
       <div class="pg-animated-bg__blob pg-animated-bg__blob--cyan"></div>
       <div class="pg-animated-bg__blob pg-animated-bg__blob--indigo"></div>
       <div class="pg-animated-bg__blob pg-animated-bg__blob--rose"></div>
+      <canvas id="bg-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;"></canvas>
     </div>
     <!-- Main glass app container -->
     <main id="app" role="main" aria-live="polite" class="glass-panel animate-stagger-1"></main>
+    <script type="module" src="./bg-canvas.js"></script>
     <script type="module" src="./index.js"></script>
   </body>
 </html>
