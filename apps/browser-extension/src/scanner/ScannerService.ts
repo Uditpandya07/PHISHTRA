@@ -54,7 +54,7 @@
 import { initWasm, scanUrl, batchScanUrl, isWasmReady, getDegradationMessage, loadPackWasm, loadRulesJsonWasm } from '../wasm/index';
 
 import type { ScanOutcome, BatchScanResult, BatchScanEntry } from '../wasm/wasm-types';
-import { WasmErrorType, RiskLevel } from '../wasm/wasm-types';
+import { WasmErrorType, RiskLevel, RiskAction } from '../wasm/wasm-types';
 import { scanUrlNative } from '../background/native-bridge';
 import type { ScannerConfig } from './scanner-config';
 import {
@@ -337,6 +337,10 @@ export class ScannerService {
       // Fallback to WASM
       outcome = await scanUrl(url, context);
     }
+    
+    // Mitigate false positives in the TypeScript layer
+    outcome = this._applyMitigations(url, outcome);
+
     const scanDurationMs = Math.round(performance.now() - startTime);
 
     // ── Update dedup cache ───────────────────────────────────────────────
@@ -502,7 +506,14 @@ export class ScannerService {
 
     // ── Perform the batch scan ─────────────────────────────────────────
     const startTime = performance.now();
-    const result = await batchScanUrl(entries);
+    const batchOutcome = await batchScanUrl(entries);
+    
+    // Apply mitigations for false positives
+    const result = {
+      ...batchOutcome,
+      results: batchOutcome.results.map((res, i) => this._applyMitigations(entries[i]!.url, res))
+    };
+    
     const totalDurationMs = Math.round(performance.now() - startTime);
 
     // ── Record results in history (if enabled) ─────────────────────────
@@ -590,7 +601,11 @@ export class ScannerService {
       };
     }
 
-    return batchScanUrl(entries);
+    const batchOutcome = await batchScanUrl(entries);
+    return {
+      ...batchOutcome,
+      results: batchOutcome.results.map((res, i) => this._applyMitigations(entries[i]!.url, res))
+    };
   }
 
   // ── Load Pack ──────────────────────────────────────────────────────────
@@ -841,5 +856,60 @@ export class ScannerService {
     }
 
     return removedCount;
+  }
+
+  // ── S15-T4: False Positive Mitigations ────────────────────────────────
+  
+  /**
+   * Applies client-side mitigations for known false positives that cannot
+   * be easily hotfixed in the WASM core.
+   */
+  private _applyMitigations(url: string, outcome: ScanOutcome): ScanOutcome {
+    if (!outcome.ok || !outcome.result?.decision) return outcome;
+    
+    try {
+      const u = new URL(url);
+      
+      // Mitigation 1: Zoom cross-TLD redirects (zoom.us -> zoom.com)
+      if (
+        u.hostname.endsWith('zoom.us') || 
+        u.hostname.endsWith('zoom.com')
+      ) {
+        // Clone the decision object and nested arrays to bypass readonly typescript restrictions
+        const originalDecision = outcome.result.decision;
+        if (
+          originalDecision.risk_level === RiskLevel.Critical || 
+          originalDecision.risk_level === RiskLevel.High
+        ) {
+           const hasSuspiciousRedirect = originalDecision.matched_signals.some(
+             s => s.signal_id === 'suspicious_redirect_mismatch'
+           );
+           
+           if (hasSuspiciousRedirect) {
+             const newDecision = { ...originalDecision };
+             newDecision.risk_level = RiskLevel.Safe;
+             newDecision.numeric_score = 0.0;
+             newDecision.action = RiskAction.Allow;
+             newDecision.reasons = [...originalDecision.reasons];
+             newDecision.matched_signals = originalDecision.matched_signals.filter(
+               s => s.signal_id !== 'suspicious_redirect_mismatch'
+             );
+             
+             return {
+                ...outcome,
+                result: {
+                   ...outcome.result,
+                   // @ts-ignore: Cast to bypass readonly
+                   decision: newDecision,
+                }
+             };
+           }
+        }
+      }
+    } catch (err) {
+      // Ignore URL parse errors
+    }
+    
+    return outcome;
   }
 }
