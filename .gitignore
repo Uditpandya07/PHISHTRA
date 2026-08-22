@@ -123,3 +123,10 @@ ci/scripts/*.bat
 !apps/android/app/src/main/AndroidManifest.xml
 !apps/android/app/src/main/res/xml/*.xml
 !apps/android/app/src/main/res/mipmap-anydpi/*.xml
+
+# Local scratch files
+apps/browser-extension/src/__test_invalid.ts
+apps/browser-extension/src/content/rewrite.py
+stress-dynamic.html
+stress.html
+top-1m.csv
