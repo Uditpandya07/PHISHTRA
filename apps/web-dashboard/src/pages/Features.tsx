@@ -66,7 +66,7 @@ export default function Features() {
             <span style={{ color: 'var(--primary)', textShadow: '0 0 25px rgba(0, 240, 255, 0.3)' }}>Engine Capabilities</span>
           </h1>
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: '16px', color: 'var(--text-secondary)', maxWidth: '640px', margin: '0 auto', lineHeight: 1.6 }}>
-            Discover the sub-millisecond WASM technology and zero-knowledge privacy architecture powering Phishtra's on-device cyber defense.
+            Discover the sub-millisecond WASM technology and zero-knowledge privacy architecture powering Phishtra's on-device cyber defense. As a top-rated AI anti-phishing solution, it blocks phishing sites, zero-day attacks, and malicious links seamlessly.
           </p>
         </motion.div>
 
