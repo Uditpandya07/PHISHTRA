@@ -111,15 +111,15 @@ export default function InfoPage() {
             </div>
           ),
         };
-      case '/about':
+          case '/about':
         return {
           title: 'About Us',
           subtitle: 'COMPANY.MISSION_STATEMENT',
           icon: <Users size={24} color="var(--primary)" />,
-          description: 'We are on a mission to end phishing without sacrificing privacy.',
+          description: 'We are on a mission to end phishing without sacrificing privacy, offering top-tier cyber threat intelligence and AI-powered security.',
           content: (
             <p style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
-              Phishtra was founded by a team of security engineers who believed that sending private browsing data to the cloud for analysis was a flawed paradigm. We brought the defense directly to the device.
+              Phishtra was founded by a team of security engineers who believed that sending private browsing data to the cloud for analysis was a flawed paradigm. We brought the defense directly to the device, creating a powerful enterprise anti-phishing solution.
             </p>
           ),
         };
