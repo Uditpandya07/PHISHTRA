@@ -77,7 +77,7 @@ export default function Pricing() {
             Security for <span style={{ color: 'var(--primary)', textShadow: '0 0 25px rgba(0, 240, 255, 0.3)' }}>Everyone</span>
           </h1>
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: '16px', color: 'var(--text-secondary)', maxWidth: '640px', margin: '0 auto 32px', lineHeight: 1.6 }}>
-            Transparent, zero-nonsense pricing for individual users, power professionals, and global corporate SOC fleets.
+            Transparent, zero-nonsense pricing for individual users, power professionals, and global corporate SOC fleets. Choose the best anti-phishing software plan for your cybersecurity needs and protect against malware and phishing attacks.
           </p>
 
           {/* Billing Cycle Toggle Switch */}
