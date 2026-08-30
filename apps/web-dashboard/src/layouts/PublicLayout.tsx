@@ -1,10 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Sun, Moon, LogOut, Menu, X } from 'lucide-react';
-import ParticleField from '../components/animations/ParticleField';
-import CyberCore from '../components/animations/CyberCore';
 import Chatbot from '../components/Chatbot';
-import PhishtraCoreCanvas from '../components/scenes/v3/PhishtraCore';
 import { AnimatePresence } from 'framer-motion';
 import AnimatedPage from '../components/animations/AnimatedPage';
 
@@ -265,12 +262,7 @@ export default function PublicLayout() {
         </nav>
       )}
 
-      {/* Main Content Area & Admin Cyber Core 3D Particle Overlay */}
-      <PhishtraCoreCanvas />
-      <CyberCore viewState="overview" />
-      <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
-        <ParticleField />
-      </div>
+      {/* Main Content Area */}
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 10 }}>
         <div className="noise-overlay" />
       <div className="aurora-bg" />
@@ -283,6 +275,8 @@ export default function PublicLayout() {
 
       {/* Professional Footer */}
       <footer style={{
+        position: 'relative',
+        zIndex: 10,
         background: 'var(--bg-sidebar)',
         borderTop: '1px solid var(--border-color)',
         padding: '60px 32px 30px',
