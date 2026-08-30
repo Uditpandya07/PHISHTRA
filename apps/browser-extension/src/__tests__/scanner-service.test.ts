@@ -19,6 +19,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ScannerService } from '../scanner/ScannerService';
 
+vi.mock('../shared/license-client', () => {
+  return {
+    checkTrialState: vi.fn(() => Promise.resolve({ state: 'Valid', isValid: true })),
+  };
+});
+
 // The test setup (setup.ts) stubs `chrome` on the global object via
 // `vi.stubGlobal`.  This declaration provides TypeScript types for the stub.
 declare const chrome: {
