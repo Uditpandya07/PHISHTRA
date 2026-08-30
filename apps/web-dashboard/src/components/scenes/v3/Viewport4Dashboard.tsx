@@ -2,21 +2,30 @@ import { useState, useEffect } from 'react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, Tooltip, YAxis, CartesianGrid } from 'recharts';
 import { Shield, Activity, HardDrive, Cpu, Zap } from 'lucide-react';
 
-const MOCK_SERIES = [
-  { time: '00:00', threats: 12, latency: 1.2 },
-  { time: '04:00', threats: 18, latency: 1.4 },
-  { time: '08:00', threats: 45, latency: 1.8 },
-  { time: '12:00', threats: 89, latency: 1.6 },
-  { time: '16:00', threats: 62, latency: 1.3 },
-  { time: '20:00', threats: 34, latency: 1.1 },
-  { time: '24:00', threats: 22, latency: 1.2 },
-];
+import { api } from '../../../api';
 
 export default function Viewport4Dashboard() {
-  const [telemetry] = useState(MOCK_SERIES);
+  const [telemetry, setTelemetry] = useState<any[]>([]);
   const [liveMetrics, setLiveMetrics] = useState({ cpu: 0.04, mem: 4.8, activeShields: 14209 });
 
   useEffect(() => {
+    const loadTelemetry = async () => {
+      try {
+        const data = await api.getDashboardTelemetry();
+        if (data && data.volume) {
+          const mapped = data.volume.map(v => ({
+            time: v.date,
+            threats: v.Blocks,
+            latency: 1.2
+          }));
+          setTelemetry(mapped);
+        }
+      } catch (err) {
+        console.error("Failed to load telemetry", err);
+      }
+    };
+    loadTelemetry();
+
     const interval = setInterval(() => {
       setLiveMetrics(prev => ({
         cpu: Number(Math.max(0.01, prev.cpu + (Math.random() * 0.02 - 0.01)).toFixed(2)),
