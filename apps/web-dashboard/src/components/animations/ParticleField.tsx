@@ -63,6 +63,14 @@ export default function ParticleField() {
     };
     window.addEventListener('mousemove', onMouseMove);
 
+    // Scroll interaction
+    let scrollY = 0;
+    let targetScrollY = 0;
+    const onScroll = () => {
+      targetScrollY = window.scrollY;
+    };
+    window.addEventListener('scroll', onScroll);
+
     // Resize
     const onResize = () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -78,10 +86,14 @@ export default function ParticleField() {
     const animate = () => {
       time += 0.01;
       
-      // Interpolate mouse for smooth movement
+      // Interpolate mouse and scroll for smooth movement
       mouse.x += (targetMouse.x - mouse.x) * 0.1;
       mouse.y += (targetMouse.y - mouse.y) * 0.1;
+      scrollY += (targetScrollY - scrollY) * 0.05;
 
+      // Camera parallax on scroll
+      camera.position.y = -(scrollY * 0.001);
+      
       const positions = particles.geometry.attributes.position.array as Float32Array;
       const phases = particles.geometry.attributes.phase.array as Float32Array;
 
@@ -122,6 +134,7 @@ export default function ParticleField() {
 
     return () => {
       window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
       cancelAnimationFrame(animationFrameId);
       
