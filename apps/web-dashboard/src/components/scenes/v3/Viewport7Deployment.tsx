@@ -1,23 +1,27 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Shield, ArrowRight, Zap, Download, Key } from 'lucide-react';
+import { api } from '../../../api';
 
 export default function Viewport7Deployment() {
   const [email, setEmail] = useState('');
   const [generatedKey, setGeneratedKey] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const generateTrialKey = (e: React.FormEvent) => {
+  const generateTrialKey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
     setSubmitting(true);
 
-    setTimeout(() => {
-      // Simulate trial license generation matching Licensing Service format
-      const mockKey = `PHISH-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}-30DAY`;
-      setGeneratedKey(mockKey);
+    try {
+      const data = await api.generateLicense({ product_tier: 'browser', notes: `Generated for ${email}` });
+      setGeneratedKey(data.license_key);
+    } catch (err) {
+      console.error("Failed to generate key", err);
+      alert("Failed to generate license key. Please check backend connection.");
+    } finally {
       setSubmitting(false);
-    }, 1200);
+    }
   };
 
   return (
