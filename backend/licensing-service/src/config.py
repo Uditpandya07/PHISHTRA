@@ -52,8 +52,9 @@ class Settings(BaseSettings):
     rate_limit_unbind: str = "10/minute"
     rate_limit_login: str = "5/minute"
 
-    # Payment (stub)
-    payment_webhook_secret: str = "change-me-webhook-secret"
+    # Payment (Stripe)
+    stripe_api_key: str = "sk_test_..."
+    stripe_webhook_secret: str = "whsec_..."
 
     model_config = {"env_prefix": "PG_LICENSING_", "env_file": ".env"}
 
