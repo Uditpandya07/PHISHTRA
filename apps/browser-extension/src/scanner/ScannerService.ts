@@ -68,6 +68,8 @@ import {
 } from './scanner-config';
 import type { ScanHistoryEntry } from './scan-history';
 import * as scanHistory from './scan-history';
+import { checkTrialState } from '../shared/license-client';
+import { LicenseState } from '../shared/license-constants';
 
 // ── Tab-scoped dedup cache ─────────────────────────────────────────────────
 
@@ -212,6 +214,16 @@ export class ScannerService {
       return {
         ok: false,
         error: 'URL scanning is disabled in Phishtra settings',
+        errorType: WasmErrorType.Policy,
+      };
+    }
+
+    // Guard: strict license check
+    const licenseResult = await checkTrialState();
+    if (licenseResult.state === LicenseState.Expired || licenseResult.state === LicenseState.TrialExpired || licenseResult.state === LicenseState.Unlicensed) {
+      return {
+        ok: false,
+        error: 'License required. Trial has expired or license is invalid.',
         errorType: WasmErrorType.Policy,
       };
     }
@@ -446,6 +458,21 @@ export class ScannerService {
       };
     }
 
+    // Guard: strict license check
+    const licenseResult = await checkTrialState();
+    if (licenseResult.state === LicenseState.Expired || licenseResult.state === LicenseState.TrialExpired || licenseResult.state === LicenseState.Unlicensed) {
+      return {
+        results: entries.map(() => ({
+          ok: false as const,
+          error: 'License required. Trial has expired or license is invalid.',
+          errorType: WasmErrorType.Policy,
+        })),
+        total_duration_ms: 0,
+        success_count: 0,
+        error_count: entries.length,
+      };
+    }
+
     // Guard: empty input
     if (!entries || entries.length === 0) {
       return {
@@ -598,6 +625,21 @@ export class ScannerService {
         total_duration_ms: 0,
         success_count: 0,
         error_count: 0,
+      };
+    }
+
+    // Guard: strict license check
+    const licenseResult = await checkTrialState();
+    if (licenseResult.state === LicenseState.Expired || licenseResult.state === LicenseState.TrialExpired || licenseResult.state === LicenseState.Unlicensed) {
+      return {
+        results: entries.map(() => ({
+          ok: false as const,
+          error: 'License required. Trial has expired or license is invalid.',
+          errorType: WasmErrorType.Policy,
+        })),
+        total_duration_ms: 0,
+        success_count: 0,
+        error_count: entries.length,
       };
     }
 
