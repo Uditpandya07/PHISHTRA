@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check, Shield, Zap, Server, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import SEO from '../components/SEO';
 
 export default function Pricing() {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
@@ -61,6 +62,7 @@ export default function Pricing() {
 
   return (
     <div style={{ minHeight: '100vh', background: 'transparent', paddingTop: '100px', paddingBottom: '100px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <SEO title="Pricing" description="Phishtra enterprise pricing plans." />
       <div style={{ maxWidth: '1280px', width: '100%', padding: '0 24px' }}>
         
         {/* Header */}

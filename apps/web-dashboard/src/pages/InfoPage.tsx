@@ -7,6 +7,7 @@ import BentoCard from '../components/BentoCard';
 import { motion } from 'framer-motion';
 import StaggerContainer from '../components/animations/StaggerContainer';
 import FadeIn from '../components/animations/FadeIn';
+import SEO from '../components/SEO';
 
 export default function InfoPage() {
   const location = useLocation();
@@ -318,7 +319,8 @@ export default function InfoPage() {
 
   return (
     <div style={{ minHeight: 'calc(100vh - 80px)', background: 'transparent', paddingTop: '40px', paddingBottom: '80px' }}>
-      <StaggerContainer style={{ display: 'flex', gap: 32, padding: '0 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="info-page-container">
+      <SEO title={title} description={typeof description === 'string' ? description.substring(0, 150) : undefined} />
+      <StaggerContainer style={{ display: 'flex', gap: 32, padding: '0 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }}>
         <FadeIn style={{ width: '250px', flexShrink: 0 }}>
           {renderSidebar()}
         </FadeIn>
