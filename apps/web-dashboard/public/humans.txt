@@ -1,0 +1,9 @@
+/* TEAM */
+Engineer: Phishtra Security Team
+Location: Global
+Twitter: @phishtrasec
+
+/* SITE */
+Standards: HTML5, CSS3
+Components: React, Framer Motion
+Software: Vite, TypeScript, Python
