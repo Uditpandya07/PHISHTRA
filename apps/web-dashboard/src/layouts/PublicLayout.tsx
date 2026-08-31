@@ -4,6 +4,7 @@ import { Sun, Moon, LogOut, Menu, X } from 'lucide-react';
 import Chatbot from '../components/Chatbot';
 import { AnimatePresence } from 'framer-motion';
 import AnimatedPage from '../components/animations/AnimatedPage';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 export default function PublicLayout() {
   const [darkMode, setDarkMode] = useState(() => {
@@ -47,7 +48,7 @@ export default function PublicLayout() {
     navigate('/login');
   };
 
-  const isAdmin = userEmail.toLowerCase() === 'admin@phishtra.com' || localStorage.getItem('token');
+  const isAdmin = isLoggedIn && userEmail.toLowerCase() === 'admin@phishtra.com';
 
   return (
     <div className="public-layout" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
@@ -265,7 +266,8 @@ export default function PublicLayout() {
       {/* Main Content Area */}
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 10 }}>
         <div className="noise-overlay" />
-      <div className="aurora-bg" />
+        <div className="aurora-bg" />
+        {location.pathname !== '/' && <Breadcrumbs />}
                 <AnimatePresence mode="wait">
           <AnimatedPage key={location.pathname}>
             <Outlet />
@@ -346,6 +348,31 @@ export default function PublicLayout() {
         </div>
       </footer>
       <Chatbot />
+
+      {/* Sticky Mobile CTA */}
+      <style>{`
+        @media (min-width: 768px) {
+          .mobile-sticky-cta { display: none !important; }
+        }
+      `}</style>
+      <div className="mobile-sticky-cta" style={{
+        position: 'fixed',
+        bottom: 0,
+        left: 0,
+        width: '100%',
+        padding: '12px 16px',
+        background: 'rgba(5, 5, 7, 0.9)',
+        backdropFilter: 'blur(10px)',
+        borderTop: '1px solid var(--border-color)',
+        zIndex: 90,
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center'
+      }}>
+        <Link to="/pricing" className="btn-gradient" style={{ width: '100%', textAlign: 'center', padding: '12px', fontSize: '16px', fontWeight: 700 }}>
+          GET STARTED
+        </Link>
+      </div>
     </div>
   );
 }
