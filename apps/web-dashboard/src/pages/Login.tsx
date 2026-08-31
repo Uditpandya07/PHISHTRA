@@ -5,6 +5,7 @@ import { api } from '../api';
 import { motion } from 'framer-motion';
 import StaggerContainer from '../components/animations/StaggerContainer';
 import FadeIn from '../components/animations/FadeIn';
+import SEO from '../components/SEO';
 
 export default function Login() {
   const [isRegistering, setIsRegistering] = useState(false);
@@ -43,14 +44,13 @@ export default function Login() {
           navigate('/portal');
         }
       } else {
-        // Check if admin login
-        if (email.toLowerCase() === 'admin@phishtra.com' || email.toLowerCase() === 'admin') {
-          // Send 'admin' to the backend since it expects username
-          const response = await api.login('admin', password);
+        if (email.toLowerCase() === 'admin@phishtra.com') {
+          // Send email to the backend as the username
+          const response = await api.login(email, password);
           if (response.access_token) {
             localStorage.setItem('token', response.access_token);
             localStorage.setItem('isLoggedIn', 'true');
-            localStorage.setItem('userEmail', 'admin@phishtra.com');
+            localStorage.setItem('userEmail', email);
             window.dispatchEvent(new Event('auth-change'));
             navigate('/admin');
           } else {
@@ -80,6 +80,7 @@ export default function Login() {
 
   return (
     <div style={{ display: 'flex', flex: 1, background: 'transparent', alignItems: 'center', justifyContent: 'center', padding: '60px 20px', position: 'relative' }}>
+      <SEO title="Login" description="Sign in to the Phishtra dashboard." />
       
       {/* Decorative grid lines */}
       <div style={{

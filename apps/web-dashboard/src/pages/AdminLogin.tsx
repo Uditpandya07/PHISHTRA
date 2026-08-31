@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Lock, User, ArrowRight, Shield } from 'lucide-react';
 import { api } from '../api';
 import { motion } from 'framer-motion';
+import SEO from '../components/SEO';
 
 export default function AdminLogin() {
   const [username, setUsername] = useState('');
@@ -36,6 +37,7 @@ export default function AdminLogin() {
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: 'transparent', alignItems: 'center', justifyContent: 'center', padding: '60px 20px', position: 'relative' }}>
+      <SEO title="Admin Console" description="Phishtra Administrator Login." />
       
       {/* Decorative grid lines */}
       <div style={{
