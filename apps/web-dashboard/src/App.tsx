@@ -10,7 +10,10 @@ import Login from './pages/Login';
 import InfoPage from './pages/InfoPage';
 import Features from './pages/Features';
 import Pricing from './pages/Pricing';
-
+import NotFound from './pages/NotFound';
+import ThankYou from './pages/ThankYou';
+import PrivacyPolicy from './pages/PrivacyPolicy';
+import Terms from './pages/Terms';
 import SmoothScrollProvider from './components/animations/SmoothScrollProvider';
 
 export default function App() {
@@ -31,11 +34,13 @@ export default function App() {
             <Route path="threat-reports" element={<InfoPage />} />
             <Route path="about" element={<InfoPage />} />
             <Route path="careers" element={<InfoPage />} />
-            <Route path="privacy" element={<InfoPage />} />
-            <Route path="terms" element={<InfoPage />} />
+            <Route path="privacy" element={<PrivacyPolicy />} />
+            <Route path="terms" element={<Terms />} />
             <Route path="cookies" element={<InfoPage />} />
             <Route path="extension" element={<InfoPage />} />
             <Route path="mobile" element={<InfoPage />} />
+            <Route path="thank-you" element={<ThankYou />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
 
           {/* Admin Dashboard Routes */}
