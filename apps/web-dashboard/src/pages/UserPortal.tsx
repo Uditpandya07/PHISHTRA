@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import BentoCard from '../components/BentoCard';
 import StaggerContainer from '../components/animations/StaggerContainer';
 import FadeIn from '../components/animations/FadeIn';
+import SEO from '../components/SEO';
 
 interface ActiveLicense {
   license_key: string;
@@ -449,6 +450,7 @@ export default function UserPortal() {
 
   return (
     <div style={{ minHeight: 'calc(100vh - 80px)', background: 'transparent', paddingTop: '40px', paddingBottom: '80px' }}>
+      <SEO title="User Portal" description="Manage your Phishtra account and settings." />
       <StaggerContainer style={{ display: 'flex', gap: 32, padding: '0 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="user-account-manager">
         <FadeIn style={{ width: '250px', flexShrink: 0 }}>
           {renderSidebar()}
