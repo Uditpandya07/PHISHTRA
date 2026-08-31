@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
-import { Shield, Zap, Lock, Globe, Cpu, Eye, QrCode, HardDrive } from 'lucide-react';
+import { Shield, Zap, Lock, Cpu, Eye, QrCode, HardDrive } from 'lucide-react';
+import SEO from '../components/SEO';
 
 const features = [
   {
@@ -49,6 +50,7 @@ const features = [
 export default function Features() {
   return (
     <div style={{ minHeight: '100vh', background: 'transparent', paddingTop: '100px', paddingBottom: '100px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <SEO title="Core Features" description="Explore Phishtra's next-gen security engine capabilities, including sub-millisecond WASM execution and zero-knowledge privacy." />
       <div style={{ maxWidth: '1280px', width: '100%', padding: '0 24px' }}>
         
         {/* Header */}
@@ -88,7 +90,7 @@ export default function Features() {
                 padding: '36px',
                 display: 'flex',
                 flexDirection: 'column',
-                justify: 'space-between',
+                justifyContent: 'space-between',
                 gap: '24px',
                 position: 'relative',
                 overflow: 'hidden'
