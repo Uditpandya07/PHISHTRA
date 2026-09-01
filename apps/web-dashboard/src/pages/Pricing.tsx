@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check, Shield, Zap, Server, ArrowRight } from 'lucide-react';
+import { Check, Shield, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import SEO from '../components/SEO';
 
@@ -21,7 +21,7 @@ export default function Pricing() {
         'Standard Ed25519 Signed Rulepacks'
       ],
       ctaText: 'GET_FREE_SHIELD',
-      ctaLink: '/user-portal',
+      ctaLink: '/portal',
       highlight: false
     },
     {
@@ -38,7 +38,7 @@ export default function Pricing() {
         'Advanced Telemetry Export'
       ],
       ctaText: 'START_PRO_TRIAL',
-      ctaLink: '/user-portal',
+      ctaLink: '/portal',
       highlight: true
     },
     {
@@ -55,7 +55,7 @@ export default function Pricing() {
         'SIEM Integration & API Access'
       ],
       ctaText: 'CONTACT_SALES',
-      ctaLink: '/user-portal',
+      ctaLink: '/portal',
       highlight: false
     }
   ];
@@ -142,7 +142,7 @@ export default function Pricing() {
                 padding: '40px',
                 display: 'flex',
                 flexDirection: 'column',
-                justify: 'space-between',
+                justifyContent: 'space-between',
                 position: 'relative',
                 overflow: 'hidden'
               }}
