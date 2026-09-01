@@ -16,9 +16,10 @@ interface StaggerContainerProps {
   children: ReactNode;
   className?: string;
   style?: React.CSSProperties;
+  id?: string;
 }
 
-export default function StaggerContainer({ children, className, style }: StaggerContainerProps) {
+export default function StaggerContainer({ children, className, style, id }: StaggerContainerProps) {
   return (
     <motion.div
       variants={containerVariants}
@@ -26,6 +27,7 @@ export default function StaggerContainer({ children, className, style }: Stagger
       animate="visible"
       className={className}
       style={style}
+      id={id}
     >
       {children}
     </motion.div>
