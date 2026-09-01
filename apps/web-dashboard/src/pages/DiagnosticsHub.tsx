@@ -8,7 +8,7 @@ interface DiagnosticTest {
   id: string;
   name: string;
   category: string;
-  status: 'pending' | 'running' | 'passed' | 'failed';
+  status: 'pending' | 'running' | 'passed' | 'failed' | 'warning';
   errorMsg?: string;
   remediation?: {
     label: string;
@@ -65,14 +65,14 @@ export default function DiagnosticsHub() {
         if (testIdx >= 0) {
           updatedTests[testIdx] = { 
             ...updatedTests[testIdx], 
-            status: (check.status === 'passed' ? 'passed' : 'failed') as any, 
+            status: (['passed', 'failed', 'warning'].includes(check.status) ? check.status : 'failed') as any, 
             errorMsg: check.details,
             remediation: check.remediation || updatedTests[testIdx].remediation
           };
         }
 
-        const passes = check.status === 'passed';
-        addLog(`${check.name.toUpperCase()} -> ${passes ? 'SECURE' : 'COMPROMISED'}`);
+        const passes = check.status === 'passed' || check.status === 'warning';
+        addLog(`${check.name.toUpperCase()} -> ${check.status === 'passed' ? 'SECURE' : check.status === 'warning' ? 'WARNING' : 'COMPROMISED'}`);
 
         setTests([...updatedTests]);
       }
@@ -184,6 +184,7 @@ export default function DiagnosticsHub() {
                   fontWeight: 800,
                   letterSpacing: '1px',
                   color: test.status === 'passed' ? 'var(--success)' : 
+                         test.status === 'warning' ? '#ffaa00' :
                          test.status === 'failed' ? 'var(--error)' : 
                          test.status === 'running' ? 'var(--primary)' : 'var(--text-muted)'
                 }}>
@@ -194,9 +195,9 @@ export default function DiagnosticsHub() {
                 {test.name}
               </div>
 
-              {test.status === 'failed' && (
+              {(test.status === 'failed' || test.status === 'warning') && (
                 <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} style={{ marginTop: 'auto' }}>
-                  <div style={{ fontSize: '11px', color: 'var(--error)', marginBottom: 12, borderLeft: '2px solid var(--error)', paddingLeft: 8 }}>
+                  <div style={{ fontSize: '11px', color: test.status === 'warning' ? '#ffaa00' : 'var(--error)', marginBottom: 12, borderLeft: `2px solid ${test.status === 'warning' ? '#ffaa00' : 'var(--error)'}`, paddingLeft: 8 }}>
                     {test.errorMsg}
                   </div>
                   {test.remediation && (
