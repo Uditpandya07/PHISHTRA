@@ -211,21 +211,7 @@ async def authenticate_admin(
     Raises:
         HTTPException: If authentication fails
     """
-    # Method 1: JWT Bearer token
-    if credentials is not None:
-        try:
-            return verify_token(credentials.credentials)
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.warning("Bearer token validation failed: %s", str(e))
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid authentication token",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-    # Method 2: Legacy API key header
+    # Method 1: Legacy API key header (Check this first to allow easy override)
     if admin_key is not None:
         if admin_key == settings.admin_api_key:
             # Legacy key maps to full admin role
@@ -239,6 +225,20 @@ async def authenticate_admin(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid admin API key",
         )
+
+    # Method 2: JWT Bearer token
+    if credentials is not None:
+        try:
+            return verify_token(credentials.credentials)
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.warning("Bearer token validation failed: %s", str(e))
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid authentication token",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
 
     # No authentication provided
     raise HTTPException(
