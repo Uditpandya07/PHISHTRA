@@ -7,6 +7,7 @@ import DashboardOverview from './pages/DashboardOverview';
 import LicenseManager from './pages/LicenseManager';
 import DiagnosticsHub from './pages/DiagnosticsHub';
 import Login from './pages/Login';
+import AdminLogin from './pages/AdminLogin';
 import InfoPage from './pages/InfoPage';
 import Features from './pages/Features';
 import Pricing from './pages/Pricing';
@@ -28,6 +29,7 @@ export default function App() {
             <Route path="pricing" element={<Pricing />} />
             <Route path="portal" element={<UserPortal />} />
             <Route path="login" element={<Login />} />
+            <Route path="admin-login" element={<AdminLogin />} />
             <Route path="docs" element={<InfoPage />} />
             <Route path="api-reference" element={<InfoPage />} />
             <Route path="blog" element={<InfoPage />} />
