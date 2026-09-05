@@ -131,7 +131,8 @@ pub fn extract_domain_info(host: &str) -> DomainInfo {
                 public_suffix: suffix,
                 subdomain: subdomain.clone(),
                 labels,
-                subdomain_count: subdomain.clone()
+                subdomain_count: subdomain
+                    .clone()
                     .as_ref()
                     .map(|s| s.split('.').count())
                     .unwrap_or(0),
@@ -196,10 +197,7 @@ mod tests {
     #[test]
     fn test_simple_domain() {
         let info = extract_domain_info("example.com");
-        assert_eq!(
-            info.registrable_domain,
-            Some("example.com".to_string())
-        );
+        assert_eq!(info.registrable_domain, Some("example.com".to_string()));
         assert_eq!(info.tld, Some("com".to_string()));
         assert_eq!(info.subdomain, None);
         assert_eq!(info.subdomain_count, 0);
@@ -210,10 +208,7 @@ mod tests {
     fn test_subdomain() {
         let info = extract_domain_info("sub.example.com");
         // psl::domain_str("sub.example.com") returns "example.com" (eTLD+1)
-        assert_eq!(
-            info.registrable_domain,
-            Some("example.com".to_string())
-        );
+        assert_eq!(info.registrable_domain, Some("example.com".to_string()));
         assert!(info.subdomain.is_some());
     }
 
