@@ -277,9 +277,9 @@ impl LeetNormalizer {
                 } else {
                     1
                 };
-                curr[j] = (prev[j] + 1)          // deletion
-                    .min(curr[j - 1] + 1)         // insertion
-                    .min(prev[j - 1] + cost);     // substitution
+                curr[j] = (prev[j] + 1) // deletion
+                    .min(curr[j - 1] + 1) // insertion
+                    .min(prev[j - 1] + cost); // substitution
             }
             std::mem::swap(&mut prev, &mut curr);
         }
@@ -370,10 +370,7 @@ mod tests {
         assert_eq!(normalizer.normalize("p@yp@l.c0m"), "paypal.com");
         assert_eq!(normalizer.normalize("g00gle.c0.uk"), "google.co.uk");
         // Subdomains preserved
-        assert_eq!(
-            normalizer.normalize("www.p@yp@l.c0m"),
-            "www.paypal.com"
-        );
+        assert_eq!(normalizer.normalize("www.p@yp@l.c0m"), "www.paypal.com");
     }
 
     #[test]
@@ -456,11 +453,7 @@ mod tests {
         let normalizer = LeetNormalizer::new();
 
         // Completely different domains should not be similar
-        assert!(!normalizer.is_visually_similar_to_brand(
-            "amazon",
-            "google",
-            2,
-        ));
+        assert!(!normalizer.is_visually_similar_to_brand("amazon", "google", 2,));
 
         // A domain that includes a brand name with a brand-name-like suffix
         // is still visually similar when compared at the registrable domain level
@@ -468,17 +461,9 @@ mod tests {
         assert_eq!(normalized, "paypal-secure.com");
         // "paypal-secure" has high Levenshtein distance to "paypal", so threshold 2 won't work
         // Instead, test a more realistic scenario: single-char typo in brand name
-        assert!(normalizer.is_visually_similar_to_brand(
-            "paypa1",
-            "paypal",
-            1,
-        ));
+        assert!(normalizer.is_visually_similar_to_brand("paypa1", "paypal", 1,));
         // Different brand names should not be similar even with generous threshold
-        assert!(!normalizer.is_visually_similar_to_brand(
-            "amazon",
-            "paypal",
-            3,
-        ));
+        assert!(!normalizer.is_visually_similar_to_brand("amazon", "paypal", 3,));
     }
 
     #[test]
@@ -486,7 +471,10 @@ mod tests {
         let normalizer = LeetNormalizer::new();
 
         // Simple domain
-        assert_eq!(normalizer.extract_registrable_part("example.com"), "example.com");
+        assert_eq!(
+            normalizer.extract_registrable_part("example.com"),
+            "example.com"
+        );
 
         // With subdomain
         assert_eq!(
@@ -495,6 +483,9 @@ mod tests {
         );
 
         // IP address
-        assert_eq!(normalizer.extract_registrable_part("192.168.1.1"), "192.168.1.1");
+        assert_eq!(
+            normalizer.extract_registrable_part("192.168.1.1"),
+            "192.168.1.1"
+        );
     }
 }
