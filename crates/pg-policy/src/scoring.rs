@@ -72,9 +72,8 @@ impl ScoringEngine {
             });
         }
 
-        let high_confidence_signals: Vec<&RiskSignal> = signals.iter()
-            .filter(|s| s.is_high_confidence)
-            .collect();
+        let high_confidence_signals: Vec<&RiskSignal> =
+            signals.iter().filter(|s| s.is_high_confidence).collect();
 
         let high_confidence_count = high_confidence_signals.len();
         let total_signal_count = signals.len();
@@ -83,7 +82,11 @@ impl ScoringEngine {
         let mut score = self.compute_base_score(&signals);
 
         // Apply high-confidence amplification
-        score = self.apply_high_confidence_boost(score, high_confidence_count as f64, total_signal_count as f64);
+        score = self.apply_high_confidence_boost(
+            score,
+            high_confidence_count as f64,
+            total_signal_count as f64,
+        );
 
         // Cap the score
         let score = score.clamp(0.0, self.config.max_non_model_score);
@@ -109,14 +112,13 @@ impl ScoringEngine {
             return 0.0;
         }
 
-        // Complement product for Noisy-OR: Risk = 1 - PRODUCT(1 - (confidence * weight))
         let mut non_risk_prob = 1.0_f64;
 
         for signal in signals {
             let weight = if signal.is_high_confidence {
-                0.85 // High confidence signal weight (Typosquatting, Homoglyph, IP Host)
+                0.60
             } else {
-                0.40 // Low/Medium confidence signal weight (Entropy, Hyphens)
+                0.25
             };
 
             let signal_risk = (signal.confidence * weight).clamp(0.0, 0.90);
