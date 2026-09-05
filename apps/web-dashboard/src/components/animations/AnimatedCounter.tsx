@@ -11,7 +11,7 @@ interface AnimatedCounterProps {
 
 export default function AnimatedCounter({ 
   value, 
-  direction = 'up',
+  direction: _direction = 'up',
   className,
   prefix = '',
   suffix = ''
