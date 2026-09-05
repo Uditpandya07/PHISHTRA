@@ -108,10 +108,7 @@ pub fn process_idn(domain: &str) -> IdnResult {
         .collect::<Vec<_>>()
         .join(".");
 
-    let unicode_labels: Vec<&str> = label_infos
-        .iter()
-        .map(|l| l.unicode.as_str())
-        .collect();
+    let unicode_labels: Vec<&str> = label_infos.iter().map(|l| l.unicode.as_str()).collect();
     let unicode_form_str = unicode_labels.join(".");
 
     let unicode_form = if unicode_form_str != ascii_form {
@@ -205,10 +202,7 @@ pub fn display_safe_domain(result: &IdnResult) -> &str {
 /// A mismatch occurs when a domain displays as one brand/organization
 /// but actually belongs to a different registered domain. This is a key
 /// signal for brand impersonation detection.
-pub fn has_display_domain_mismatch(
-    display_host: &str,
-    registrable_domain: Option<&str>,
-) -> bool {
+pub fn has_display_domain_mismatch(display_host: &str, registrable_domain: Option<&str>) -> bool {
     match registrable_domain {
         Some(reg) => {
             // If the display host contains the registrable domain, it's likely safe
