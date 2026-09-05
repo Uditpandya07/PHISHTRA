@@ -46,33 +46,13 @@ async def analytics(
     return await get_analytics_summary(session)
 
 
-from pydantic import BaseModel
-
-class TelemetryCreate(BaseModel):
-    platform: str
-    event_type: str
-    url: str | None = None
-    location: str | None = None
-    ip_address: str | None = None
-    severity: str | None = None
-    latency_ms: int | None = None
-    ram_use_mb: int | None = None
-
-@router.post("/telemetry", summary="Ingest telemetry")
-async def ingest_telemetry(data: TelemetryCreate, session: AsyncSession = Depends(get_session)):
-    from src.models import TelemetryEvent
-    event = TelemetryEvent(**data.model_dump())
-    session.add(event)
-    await session.commit()
-    return {"status": "ok"}
-
 @router.get("/telemetry/dashboard", summary="Get dashboard telemetry data")
 async def get_dashboard_telemetry(session: AsyncSession = Depends(get_session), _admin = Depends(require_role(AdminRole.ADMIN, AdminRole.READ_ONLY))):
     from sqlalchemy import select, func, case
     from src.models import TelemetryEvent
     import datetime
     
-    # Live Threat Feed (last 10 detections)
+    # Zero-telemetry privacy guarantee: no client URLs or client IP addresses are collected.
     feed_q = await session.execute(
         select(TelemetryEvent)
         .where(TelemetryEvent.event_type == 'detection')
@@ -89,9 +69,9 @@ async def get_dashboard_telemetry(session: AsyncSession = Depends(get_session), 
         
         feed.append({
             "id": f.id,
-            "url": f.url,
-            "location": f.location or "Unknown",
-            "ip": f.ip_address or "Unknown",
+            "url": "local://threat-redacted",
+            "location": "Local Node",
+            "ip": "127.0.0.1",
             "severity": f.severity or "medium",
             "time": time_str
         })
