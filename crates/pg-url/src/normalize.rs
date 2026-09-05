@@ -55,7 +55,9 @@ pub fn normalize_parsed(parsed: &ParsedUrl) -> Result<NormalizedUrl, UrlParseErr
         original: parsed.original.clone(),
         scheme: scheme.clone(),
         normalized_host: normalized_host.clone(),
-        display_host: unicode_host.clone().unwrap_or_else(|| normalized_host.clone()),
+        display_host: unicode_host
+            .clone()
+            .unwrap_or_else(|| normalized_host.clone()),
         port,
         normalized_path: normalized_path.clone(),
         original_path: parsed.path.clone(),
@@ -94,7 +96,10 @@ fn try_decode_idn(host: &str) -> Option<String> {
         return None;
     }
 
-    idna::domain_to_unicode(host).1.ok().map(|_| idna::domain_to_unicode(host).0)
+    idna::domain_to_unicode(host)
+        .1
+        .ok()
+        .map(|_| idna::domain_to_unicode(host).0)
 }
 
 /// Normalize port: return `None` for default ports (80, 443).
@@ -128,8 +133,7 @@ fn safe_percent_decode_path(path: &str) -> String {
                 // Unsafe to decode: reserved gen-delims like /, ?, #, [, ], @
                 //   and sub-delims like !, $, &, ', (, ), *, +, ,, ;, =
                 match decoded {
-                    b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' |
-                    b'-' | b'.' | b'_' | b'~' | b' ' => {
+                    b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b' ' => {
                         result.push(decoded as char);
                         i += 3;
                         continue;
@@ -163,17 +167,12 @@ fn normalize_query(
     // Use BTreeMap for deterministic key ordering
     let mut sorted: BTreeMap<String, Vec<Option<String>>> = BTreeMap::new();
     for (key, value) in pairs {
-        sorted
-            .entry(key.clone())
-            .or_default()
-            .push(value.clone());
+        sorted.entry(key.clone()).or_default().push(value.clone());
     }
 
     let normalized_pairs: Vec<(String, Option<String>)> = sorted
         .into_iter()
-        .flat_map(|(key, values)| {
-            values.into_iter().map(move |v| (key.clone(), v))
-        })
+        .flat_map(|(key, values)| values.into_iter().map(move |v| (key.clone(), v)))
         .collect();
 
     let query_string = normalized_pairs
