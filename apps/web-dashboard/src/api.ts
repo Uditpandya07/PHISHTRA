@@ -97,15 +97,12 @@ export const api = {
     return request<{
       status: string;
       checks: Array<{ id: string; name: string; category: string; status: string; latency?: number; details?: string; remediation?: { label: string; actionId: string } }>;
-    }>('/api/v1/admin/diagnostics/run', {
-      headers: { 'X-Admin-Key': 'Admin123!' }
-    });
+    }>('/api/v1/admin/diagnostics/run');
   },
 
   fixDiagnostic: async (actionId: string) => {
     return request<{ success: boolean; logs: string[] }>('/api/v1/admin/diagnostics/fix', {
       method: 'POST',
-      headers: { 'X-Admin-Key': 'Admin123!' },
       body: JSON.stringify({ actionId }),
     });
   },
