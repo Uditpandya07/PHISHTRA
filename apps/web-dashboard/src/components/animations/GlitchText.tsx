@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 interface GlitchTextProps {
   children: string;
   className?: string;
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
 }
 
 export default function GlitchText({ children, className = '', as: Component = 'span' }: GlitchTextProps) {
