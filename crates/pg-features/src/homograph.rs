@@ -14,9 +14,8 @@
 
 use crate::leet_normalizer::LeetNormalizer;
 use crate::models::HomographFeatures;
-use pg_url::idn::{is_potential_homograph, has_display_domain_mismatch, process_idn};
+use pg_url::idn::{has_display_domain_mismatch, is_potential_homograph, process_idn};
 use pg_url::models::NormalizedUrl;
-
 
 /// Sets of confusable characters: Unicode characters that look similar to
 /// ASCII characters. Maps confusable Unicode chars to their ASCII equivalents.
@@ -99,27 +98,20 @@ pub fn extract_homograph_features(url: &NormalizedUrl) -> HomographFeatures {
         .collect();
 
     let detected_script = scripts_found.first().cloned();
-    let has_mixed_scripts = idn_result.has_mixed_scripts
-        || scripts_found.len() > 1;
+    let has_mixed_scripts = idn_result.has_mixed_scripts || scripts_found.len() > 1;
 
     // Check for potential homograph
     let potential_homograph = is_potential_homograph(&idn_result);
 
     // Check for display domain mismatch
-    let display_mismatch = has_display_domain_mismatch(
-        display_host,
-        domain_info.registrable_domain.as_deref(),
-    );
+    let display_mismatch =
+        has_display_domain_mismatch(display_host, domain_info.registrable_domain.as_deref());
 
     // Check for confusable characters in the domain
     let has_confusable_characters = detect_confusable_characters(host);
 
     // Count punycode labels
-    let punycode_label_count = idn_result
-        .labels
-        .iter()
-        .filter(|l| l.is_punycode)
-        .count();
+    let punycode_label_count = idn_result.labels.iter().filter(|l| l.is_punycode).count();
 
     // ── S9-T7: LeetSpeak normalization and obfuscation detection ─────────
     let normalizer = LeetNormalizer::new();
@@ -127,16 +119,18 @@ pub fn extract_homograph_features(url: &NormalizedUrl) -> HomographFeatures {
     let leet_normalized = normalizer.normalize(&lower_host);
 
     // Check if the domain is an IP literal or localhost to bypass normalization mutations
-    let is_ip_or_local = url.domain_info.is_ip_literal || url.domain_info.is_localhost || lower_host == "localhost";
+    let is_ip_or_local =
+        url.domain_info.is_ip_literal || url.domain_info.is_localhost || lower_host == "localhost";
 
     let mut has_leet_obfuscation = false;
     if !is_ip_or_local && leet_normalized != lower_host {
         // Check if the registrable domain is an official domain of any known brand
         let is_official_domain = if let Some(ref rd) = url.domain_info.registrable_domain {
             crate::brands::BRAND_DATABASE.iter().any(|brand| {
-                brand.official_domains.iter().any(|official| {
-                    rd.to_lowercase() == official.to_lowercase()
-                })
+                brand
+                    .official_domains
+                    .iter()
+                    .any(|official| rd.to_lowercase() == official.to_lowercase())
             })
         } else {
             false
@@ -144,11 +138,16 @@ pub fn extract_homograph_features(url: &NormalizedUrl) -> HomographFeatures {
 
         if !is_official_domain {
             // Check if any symbols were substituted (symbols are always suspicious in hostnames)
-            let contains_symbols = lower_host.chars().any(|c| c == '@' || c == '$' || c == '!' || c == '|');
-            
+            let contains_symbols = lower_host
+                .chars()
+                .any(|c| c == '@' || c == '$' || c == '!' || c == '|');
+
             // Check if the normalized host is attempting to impersonate a brand
-            let brand_check = crate::brands::check_brand_impersonation(&leet_normalized, url.domain_info.registrable_domain.as_deref());
-            
+            let brand_check = crate::brands::check_brand_impersonation(
+                &leet_normalized,
+                url.domain_info.registrable_domain.as_deref(),
+            );
+
             if contains_symbols || brand_check.is_impersonation {
                 has_leet_obfuscation = true;
             }
@@ -182,7 +181,6 @@ pub fn extract_homograph_features(url: &NormalizedUrl) -> HomographFeatures {
         leet_normalized_host: leet_normalized,
         visually_similar_brands,
     }
-
 }
 
 /// Detect confusable characters in a domain string.
@@ -262,8 +260,10 @@ mod tests {
         let features = extract_homograph_features(&url);
         // This depends on the registrable domain - if it's attacker.test
         // and the user expects something else, there might be a mismatch
-        assert!(!features.has_display_domain_mismatch // No mismatch if looking at actual domain
-            || features.has_punycode); // But could have other signals
+        assert!(
+            !features.has_display_domain_mismatch // No mismatch if looking at actual domain
+            || features.has_punycode
+        ); // But could have other signals
     }
 
     #[test]
@@ -280,9 +280,10 @@ mod tests {
         // Cyrillic script should be detected
         assert!(
             features.scripts_found.is_empty()
-            || features.scripts_found.iter().any(|s| {
-                s.to_lowercase().contains("cyrillic")
-            })
+                || features
+                    .scripts_found
+                    .iter()
+                    .any(|s| { s.to_lowercase().contains("cyrillic") })
         );
     }
 
