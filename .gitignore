@@ -83,6 +83,7 @@ src-tauri/target/
 *.key
 *.p12
 *.keystore
+*.jks
 .env
 .env.*
 *.env
