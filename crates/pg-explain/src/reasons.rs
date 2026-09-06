@@ -42,7 +42,10 @@ pub fn entries_from_features(features: &UrlFeatures) -> Vec<ExplanationEntry> {
     if features.domain.brand_like_label_count > 0 {
         entries.push(build_entry(
             &ExplainReason::BrandLikeLabel,
-            Some(format!("{} brand-like labels", features.domain.brand_like_label_count)),
+            Some(format!(
+                "{} brand-like labels",
+                features.domain.brand_like_label_count
+            )),
         ));
     }
     if features.domain.is_localhost {
@@ -97,13 +100,19 @@ pub fn entries_from_features(features: &UrlFeatures) -> Vec<ExplanationEntry> {
     if features.lexical.repeated_char_count_host > 0 {
         entries.push(build_entry(
             &ExplainReason::RepeatedCharsHost,
-            Some(format!("{} repeated patterns", features.lexical.repeated_char_count_host)),
+            Some(format!(
+                "{} repeated patterns",
+                features.lexical.repeated_char_count_host
+            )),
         ));
     }
     if features.lexical.repeated_char_count_path > 0 {
         entries.push(build_entry(
             &ExplainReason::RepeatedCharsPath,
-            Some(format!("{} repeated patterns", features.lexical.repeated_char_count_path)),
+            Some(format!(
+                "{} repeated patterns",
+                features.lexical.repeated_char_count_path
+            )),
         ));
     }
 
@@ -127,19 +136,28 @@ pub fn entries_from_features(features: &UrlFeatures) -> Vec<ExplanationEntry> {
         if !features.tokens.security_keywords_host.is_empty() {
             entries.push(build_entry(
                 &ExplainReason::SecurityKeywordHost,
-                Some(format!("Keywords: {}", features.tokens.security_keywords_host.join(", "))),
+                Some(format!(
+                    "Keywords: {}",
+                    features.tokens.security_keywords_host.join(", ")
+                )),
             ));
         }
         if !features.tokens.financial_keywords_host.is_empty() {
             entries.push(build_entry(
                 &ExplainReason::FinancialKeywordHost,
-                Some(format!("Keywords: {}", features.tokens.financial_keywords_host.join(", "))),
+                Some(format!(
+                    "Keywords: {}",
+                    features.tokens.financial_keywords_host.join(", ")
+                )),
             ));
         }
         if !features.tokens.urgency_keywords_host.is_empty() {
             entries.push(build_entry(
                 &ExplainReason::UrgencyKeywordHost,
-                Some(format!("Keywords: {}", features.tokens.urgency_keywords_host.join(", "))),
+                Some(format!(
+                    "Keywords: {}",
+                    features.tokens.urgency_keywords_host.join(", ")
+                )),
             ));
         }
     }
@@ -147,19 +165,28 @@ pub fn entries_from_features(features: &UrlFeatures) -> Vec<ExplanationEntry> {
         if !features.tokens.security_keywords_path.is_empty() {
             entries.push(build_entry(
                 &ExplainReason::SecurityKeywordPath,
-                Some(format!("Keywords: {}", features.tokens.security_keywords_path.join(", "))),
+                Some(format!(
+                    "Keywords: {}",
+                    features.tokens.security_keywords_path.join(", ")
+                )),
             ));
         }
         if !features.tokens.financial_keywords_path.is_empty() {
             entries.push(build_entry(
                 &ExplainReason::FinancialKeywordPath,
-                Some(format!("Keywords: {}", features.tokens.financial_keywords_path.join(", "))),
+                Some(format!(
+                    "Keywords: {}",
+                    features.tokens.financial_keywords_path.join(", ")
+                )),
             ));
         }
         if !features.tokens.urgency_keywords_path.is_empty() {
             entries.push(build_entry(
                 &ExplainReason::UrgencyKeywordPath,
-                Some(format!("Keywords: {}", features.tokens.urgency_keywords_path.join(", "))),
+                Some(format!(
+                    "Keywords: {}",
+                    features.tokens.urgency_keywords_path.join(", ")
+                )),
             ));
         }
     }
@@ -188,7 +215,10 @@ pub fn entries_from_features(features: &UrlFeatures) -> Vec<ExplanationEntry> {
     if features.homograph.has_mixed_scripts {
         entries.push(build_entry(
             &ExplainReason::MixedScripts,
-            Some(format!("Scripts: {}", features.homograph.scripts_found.join(", "))),
+            Some(format!(
+                "Scripts: {}",
+                features.homograph.scripts_found.join(", ")
+            )),
         ));
     }
     if features.homograph.has_display_domain_mismatch {
@@ -208,12 +238,8 @@ pub fn entries_from_rule_matches(matches: &[RuleMatch]) -> Vec<ExplanationEntry>
         .map(|m| {
             let reason = reason_code_from_rule_name(m.rule_name);
             let template = resolve_template(&reason);
-            ExplanationEntry::new(
-                reason.code(),
-                template.message,
-                template.severity,
-            )
-            .with_block(template.is_block)
+            ExplanationEntry::new(reason.code(), template.message, template.severity)
+                .with_block(template.is_block)
         })
         .collect()
 }
