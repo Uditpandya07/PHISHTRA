@@ -301,8 +301,16 @@ mod tests {
         };
 
         let summary = result.summary();
-        assert!(summary.contains("duration=42ms"), "summary should include duration: {}", summary);
-        assert!(summary.contains("rules=2"), "summary should include rule count: {}", summary);
+        assert!(
+            summary.contains("duration=42ms"),
+            "summary should include duration: {}",
+            summary
+        );
+        assert!(
+            summary.contains("rules=2"),
+            "summary should include rule count: {}",
+            summary
+        );
     }
 
     #[test]
@@ -317,7 +325,11 @@ mod tests {
 
         assert!(!result.is_blocking());
         let summary = result.summary();
-        assert!(summary.contains("duration=0"), "should handle None duration: {}", summary);
+        assert!(
+            summary.contains("duration=0"),
+            "should handle None duration: {}",
+            summary
+        );
     }
 
     #[test]
