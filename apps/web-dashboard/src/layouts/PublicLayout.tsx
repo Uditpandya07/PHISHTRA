@@ -1,20 +1,18 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Sun, Moon, LogOut, Menu, X } from 'lucide-react';
+import { LogOut, Menu, X, Download } from 'lucide-react';
 import Chatbot from '../components/Chatbot';
 import { AnimatePresence } from 'framer-motion';
 import AnimatedPage from '../components/animations/AnimatedPage';
 import Breadcrumbs from '../components/Breadcrumbs';
+import BrowserInstallModal from '../components/BrowserInstallModal';
+import BackgroundAtmosphere from '../components/landing/BackgroundAtmosphere';
 
 export default function PublicLayout() {
-  const [darkMode, setDarkMode] = useState(() => {
-    return localStorage.getItem('theme') === 'dark' || 
-      (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  });
-
   const [isLoggedIn, setIsLoggedIn] = useState(localStorage.getItem('isLoggedIn') === 'true');
   const [userEmail, setUserEmail] = useState(localStorage.getItem('userEmail') || '');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
 
   useEffect(() => {
     const handleAuthChange = () => {
@@ -26,14 +24,9 @@ export default function PublicLayout() {
   }, []);
 
   useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
-    }
-  }, [darkMode]);
+    document.documentElement.classList.add('dark');
+    localStorage.setItem('theme', 'dark');
+  }, []);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -51,144 +44,196 @@ export default function PublicLayout() {
   const isAdmin = isLoggedIn && userEmail.toLowerCase() === 'admin@phishtra.com';
 
   return (
-    <div className="public-layout" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      {/* Header */}
+    <div className="public-layout" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', overflowX: 'hidden' }}>
+      {/* Master Cinematic Background Stage Across All Header Pages */}
+      <BackgroundAtmosphere />
+
+      {/* Header (Apogee Floating Island Standard) */}
       <header style={{
         position: 'sticky',
         top: 0,
         zIndex: 100,
-        background: 'var(--glass-bg)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
-        borderBottom: '1px solid var(--border-color)',
-        padding: '16px 24px',
+        background: 'rgba(8, 10, 25, 0.75)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
+        borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+        padding: '14px 28px',
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between'
+        justifyContent: 'space-between',
+        width: '100%',
       }}>
-        <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: 'var(--text-primary)' }}>
+        {/* Logo */}
+        <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: '#ffffff' }}>
           <img src="/phishtra-android-icon.png" alt="Phishtra Icon" width={32} height={32} style={{ objectFit: 'contain' }} />
-          <span style={{ fontFamily: 'var(--font-logo)', fontWeight: 800, fontSize: '24px', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+          <span style={{ fontFamily: 'var(--font-logo)', fontWeight: 800, fontSize: '22px', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
             Phish<span style={{ color: 'var(--primary)' }}>tra</span>
           </span>
         </Link>
 
-        {/* Desktop Nav */}
-        <nav className="desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+        {/* Center Desktop Nav Pill (Apogee 52px Standard) */}
+        <nav className="desktop-nav" style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '28px',
+          height: '48px',
+          padding: '0 24px',
+          background: 'rgba(255, 255, 255, 0.03)',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
+          borderRadius: '999px',
+          backdropFilter: 'blur(16px)',
+        }}>
           <Link to="/" style={{ 
             textDecoration: 'none', 
-            color: location.pathname === '/' ? 'var(--primary)' : 'var(--text-secondary)',
+            color: location.pathname === '/' ? '#ffffff' : 'rgba(255, 255, 255, 0.7)',
             fontWeight: 500,
-            fontSize: '15px',
-            transition: 'var(--transition-smooth)'
+            fontSize: '13.5px',
+            transition: 'color 0.2s ease'
           }}>
-            Home
+            Overview
           </Link>
+          <a href="/#threat-lab" style={{ 
+            textDecoration: 'none', 
+            color: 'rgba(255, 255, 255, 0.7)',
+            fontWeight: 500,
+            fontSize: '13.5px',
+            transition: 'color 0.2s ease'
+          }}>
+            Threat Lab
+          </a>
           <Link to="/features" style={{ 
             textDecoration: 'none', 
-            color: location.pathname === '/features' ? 'var(--primary)' : 'var(--text-secondary)',
+            color: location.pathname === '/features' ? '#ffffff' : 'rgba(255, 255, 255, 0.7)',
             fontWeight: 500,
-            fontSize: '15px',
-            transition: 'var(--transition-smooth)'
+            fontSize: '13.5px',
+            transition: 'color 0.2s ease'
           }}>
-            Features
+            Architecture
           </Link>
           <Link to="/pricing" style={{ 
             textDecoration: 'none', 
-            color: location.pathname === '/pricing' ? 'var(--primary)' : 'var(--text-secondary)',
+            color: location.pathname === '/pricing' ? '#ffffff' : 'rgba(255, 255, 255, 0.7)',
             fontWeight: 500,
-            fontSize: '15px',
-            transition: 'var(--transition-smooth)'
+            fontSize: '13.5px',
+            transition: 'color 0.2s ease'
           }}>
             Pricing
           </Link>
-          
           {isLoggedIn && (
             <Link to="/portal" style={{ 
               textDecoration: 'none', 
-              color: location.pathname === '/portal' ? 'var(--primary)' : 'var(--text-secondary)',
+              color: location.pathname === '/portal' ? 'var(--primary)' : 'rgba(255, 255, 255, 0.7)',
               fontWeight: 500,
-              fontSize: '15px',
-              transition: 'var(--transition-smooth)'
+              fontSize: '13.5px',
+              transition: 'color 0.2s ease'
             }}>
-              User Portal
+              Portal
             </Link>
           )}
-
-          {isAdmin && (
-            <Link to="/admin" className="btn-secondary" style={{ padding: '8px 16px', fontSize: '14px', borderRadius: '8px' }} id="admin-login-btn">
-              Admin Console
-            </Link>
-          )}
-
-          {isLoggedIn ? (
-            <button onClick={handleLogout} className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', fontSize: '14px', borderRadius: '8px', color: 'var(--error)', borderColor: 'rgba(255,50,50,0.2)', cursor: 'pointer' }}>
-              <LogOut size={16} /> Sign Out
-            </button>
-          ) : (
-            <Link to="/login" className="btn-gradient" style={{ padding: '8px 16px', fontSize: '14px', borderRadius: '8px' }}>
-              Sign In
-            </Link>
-          )}
-
-          <button 
-            onClick={() => setDarkMode(!darkMode)}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 8,
-              borderRadius: '50%',
-              backgroundColor: 'var(--border-color)',
-              transition: 'var(--transition-smooth)'
-            }}
-            aria-label="Toggle theme"
-            id="theme-toggle-btn"
-          >
-            {darkMode ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
         </nav>
 
-        {/* Mobile Control Indicators */}
-        <div className="mobile-nav-controls" style={{ display: 'none', alignItems: 'center', gap: 12 }}>
-          <button 
-            onClick={() => setDarkMode(!darkMode)}
+        {/* Right Auth Pill (Apogee 3px Outer Margin Standard) */}
+        <div className="desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div
             style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-primary)',
+              height: '48px',
+              padding: '3px',
+              background: 'rgba(0, 0, 0, 0.45)',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              borderRadius: '14px',
+              backdropFilter: 'blur(20px)',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              padding: 8,
-              borderRadius: '50%',
-              backgroundColor: 'var(--border-color)',
-              transition: 'var(--transition-smooth)'
+              gap: '4px',
             }}
-            aria-label="Toggle theme"
           >
-            {darkMode ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
+            {isLoggedIn ? (
+              <button
+                onClick={handleLogout}
+                style={{
+                  height: '42px',
+                  padding: '0 18px',
+                  borderRadius: '11px',
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--error)',
+                  fontFamily: 'var(--font-sans)',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                <LogOut size={14} /> Sign Out
+              </button>
+            ) : (
+              <Link
+                to="/login"
+                style={{
+                  height: '42px',
+                  padding: '0 18px',
+                  borderRadius: '11px',
+                  background: 'transparent',
+                  color: 'rgba(255, 255, 255, 0.85)',
+                  fontFamily: 'var(--font-sans)',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  transition: 'color 0.2s ease',
+                }}
+              >
+                Sign In
+              </Link>
+            )}
 
+            <button
+              onClick={() => setIsInstallModalOpen(true)}
+              style={{
+                height: '42px',
+                padding: '0 20px',
+                borderRadius: '11px',
+                background: '#E9E9E9',
+                color: '#0A0707',
+                fontFamily: 'var(--font-sans)',
+                fontSize: '13px',
+                fontWeight: 700,
+                border: 'none',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                transition: 'opacity 0.2s ease',
+              }}
+            >
+              <Download size={14} /> Install Free
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Control Indicators */}
+        <div className="mobile-nav-controls" style={{ display: 'none', alignItems: 'center', gap: 10 }}>
           <button
             onClick={() => setMenuOpen(!menuOpen)}
             style={{
-              background: 'none',
-              border: 'none',
+              background: 'rgba(255, 255, 255, 0.08)',
+              border: '1px solid rgba(255, 255, 255, 0.15)',
+              borderRadius: '10px',
               cursor: 'pointer',
-              color: 'var(--text-primary)',
+              color: '#ffffff',
               display: 'flex',
               alignItems: 'center',
-              padding: 8
+              justifyContent: 'center',
+              width: '42px',
+              height: '42px',
             }}
             aria-label="Toggle navigation menu"
           >
-            {menuOpen ? <X size={24} /> : <Menu size={24} />}
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
       </header>
@@ -217,6 +262,22 @@ export default function PublicLayout() {
           }}>
             Home
           </Link>
+          <a href="/#threat-lab" onClick={() => setMenuOpen(false)} style={{ 
+            textDecoration: 'none', 
+            color: 'var(--text-secondary)',
+            fontWeight: 600,
+            fontSize: '16px'
+          }}>
+            Live Threat Lab
+          </a>
+          <a href="/#architecture" onClick={() => setMenuOpen(false)} style={{ 
+            textDecoration: 'none', 
+            color: 'var(--text-secondary)',
+            fontWeight: 600,
+            fontSize: '16px'
+          }}>
+            Rust Architecture
+          </a>
           <Link to="/features" onClick={() => setMenuOpen(false)} style={{ 
             textDecoration: 'none', 
             color: location.pathname === '/features' ? 'var(--primary)' : 'var(--text-secondary)',
@@ -233,6 +294,28 @@ export default function PublicLayout() {
           }}>
             Pricing
           </Link>
+
+          <button
+            onClick={() => { setIsInstallModalOpen(true); setMenuOpen(false); }}
+            className="btn-gradient"
+            style={{
+              width: '100%',
+              padding: '12px 16px',
+              borderRadius: '12px',
+              fontSize: '14px',
+              fontWeight: 800,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              cursor: 'pointer',
+              boxShadow: '0 0 20px rgba(0, 240, 255, 0.3)',
+              border: 'none',
+              color: 'var(--text-inverse)'
+            }}
+          >
+            <Download size={16} /> Install Free Extension
+          </button>
           
           {isLoggedIn && (
             <Link to="/portal" onClick={() => setMenuOpen(false)} style={{ 
@@ -279,8 +362,10 @@ export default function PublicLayout() {
       <footer style={{
         position: 'relative',
         zIndex: 10,
-        background: 'var(--bg-sidebar)',
-        borderTop: '1px solid var(--border-color)',
+        background: 'rgba(5, 8, 18, 0.65)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
+        borderTop: '1px solid rgba(0, 240, 255, 0.15)',
         padding: '60px 32px 30px',
       }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: '40px', justifyContent: 'space-between' }}>
@@ -373,6 +458,11 @@ export default function PublicLayout() {
           GET STARTED
         </Link>
       </div>
+
+      <BrowserInstallModal
+        isOpen={isInstallModalOpen}
+        onClose={() => setIsInstallModalOpen(false)}
+      />
     </div>
   );
 }
