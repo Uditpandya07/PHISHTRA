@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import { Star } from 'lucide-react';
 import FadeIn from '../animations/FadeIn';
 
@@ -31,11 +30,11 @@ const REVIEWS = [
 
 export default function Testimonials() {
   return (
-    <section style={{ padding: '120px 24px', background: 'transparent', position: 'relative', zIndex: 10 }}>
+    <section style={{ padding: '40px 24px 30px', background: 'transparent', position: 'relative', zIndex: 10 }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         
         <FadeIn>
-          <div style={{ textAlign: 'center', marginBottom: '60px' }}>
+          <div style={{ textAlign: 'center', marginBottom: '24px' }}>
             <h2 style={{ fontSize: 'clamp(32px, 4vw, 48px)', fontWeight: 800, fontFamily: 'var(--font-heading)', margin: '0 0 16px', color: 'var(--text-primary)' }}>
               Trusted by professionals.
             </h2>
