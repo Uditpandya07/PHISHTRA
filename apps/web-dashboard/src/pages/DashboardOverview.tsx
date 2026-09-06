@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../api';
-import { Database, Zap, Smartphone, Globe, Check } from 'lucide-react';
+import { Database, Smartphone, Globe, Check } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
@@ -11,15 +11,8 @@ import FadeIn from '../components/animations/FadeIn';
 import ScrambleText from '../components/animations/ScrambleText';
 import AnimatedCounter from '../components/animations/AnimatedCounter';
 
-const DEFAULT_TIER_DIST_DATA = [
-  { name: 'Browser Tier', value: 0, color: 'var(--primary)' },
-  { name: 'Android Tier', value: 0, color: 'var(--success)' },
-  { name: 'Desktop Tier', value: 0, color: 'var(--secondary)' }
-];
-
 export default function DashboardOverview() {
   const [requestsPerSec, setRequestsPerSec] = useState(48);
-  const [activeConnections, setActiveConnections] = useState(6);
   const [loading, setLoading] = useState(true);
   
   const [browserInstalls, setBrowserInstalls] = useState(0);
@@ -29,7 +22,6 @@ export default function DashboardOverview() {
   useEffect(() => {
     const liveMetricsInterval = setInterval(() => {
       setRequestsPerSec(prev => Math.max(10, Math.min(100, prev + Math.floor(Math.random() * 11) - 5)));
-      setActiveConnections(prev => Math.max(2, Math.min(10, prev + Math.floor(Math.random() * 3) - 1)));
     }, 2500);
     return () => clearInterval(liveMetricsInterval);
   }, []);
