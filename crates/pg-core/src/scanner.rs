@@ -30,7 +30,9 @@ use pg_url::normalize_url;
 use pg_url::parse_url;
 
 use crate::errors::ScanError;
-use crate::models::{BatchScanInput, BatchScanItemResult, BatchScanResult, ScanResult, ScannerConfig};
+use crate::models::{
+    BatchScanInput, BatchScanItemResult, BatchScanResult, ScanResult, ScannerConfig,
+};
 
 /// The top-level scanner that orchestrates the detection pipeline.
 ///
@@ -79,7 +81,6 @@ impl<M: ModelScoreProvider> Scanner<M> {
             model_provider,
         }
     }
-
 
     /// Scan a URL through the full detection pipeline.
     ///
@@ -268,7 +269,6 @@ fn numeric_context_to_enum(value: u8) -> Option<ScanContext> {
 // Tests
 // ---------------------------------------------------------------------------
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -300,7 +300,10 @@ mod tests {
     #[test]
     fn test_scan_url_too_long_returns_error() {
         let scanner = make_default_scanner();
-        let long_url = format!("https://x.com/{}", "a".repeat(scanner.config.max_input_length + 1));
+        let long_url = format!(
+            "https://x.com/{}",
+            "a".repeat(scanner.config.max_input_length + 1)
+        );
         let result = scanner.scan_url(&long_url, Some(context::ScanContext::BrowserClick));
         assert!(result.is_err());
         match result.unwrap_err() {
@@ -321,7 +324,11 @@ mod tests {
             )
             .expect("legitimate URL should scan successfully");
 
-        assert!(result.is_safe(), "legitimate URL should be safe, got: {:?}", result.summary());
+        assert!(
+            result.is_safe(),
+            "legitimate URL should be safe, got: {:?}",
+            result.summary()
+        );
         assert!(result.scan_duration_ms.is_some());
         assert_eq!(result.parsed_url.scheme, "https");
         assert_eq!(result.normalized_url.normalized_host, "www.google.com");
@@ -352,8 +359,10 @@ mod tests {
     #[test]
     fn test_scan_malformed_url_no_panic() {
         let scanner = make_default_scanner();
-        let result =
-            scanner.scan_url("not a url at all !!!", Some(context::ScanContext::BrowserClick));
+        let result = scanner.scan_url(
+            "not a url at all !!!",
+            Some(context::ScanContext::BrowserClick),
+        );
         // Should either return an error or handle gracefully — but never panic
         match result {
             Ok(res) => {
@@ -455,7 +464,11 @@ mod tests {
         let batch = BatchScanInput { entries: vec![] };
 
         let result = scanner.scan_batch(&batch);
-        assert_eq!(result.results.len(), 0, "empty batch should have zero results");
+        assert_eq!(
+            result.results.len(),
+            0,
+            "empty batch should have zero results"
+        );
         assert_eq!(result.success_count, 0);
         assert_eq!(result.error_count, 0);
         assert_eq!(result.total_duration_ms, 0);
@@ -621,7 +634,11 @@ mod tests {
         assert!(result.results[1].result.is_none());
         assert!(result.results[1].error.is_some());
         let err_msg = result.results[1].error.as_ref().unwrap();
-        assert!(err_msg.contains("empty"), "error should mention empty: {}", err_msg);
+        assert!(
+            err_msg.contains("empty"),
+            "error should mention empty: {}",
+            err_msg
+        );
 
         // Third entry: safe (unaffected by second entry's failure)
         assert!(result.results[2].ok);
@@ -648,32 +665,42 @@ mod tests {
         assert_eq!(result.results.len(), 2);
         // Invalid URL may be handled as UrlParse error or may parse as something
         // — either way it should not panic, and the batch should complete gracefully
-        assert_eq!(result.success_count + result.error_count, 2, "all entries accounted for");
+        assert_eq!(
+            result.success_count + result.error_count,
+            2,
+            "all entries accounted for"
+        );
     }
 
     #[test]
     fn test_scan_batch_preserves_input_order() {
         let scanner = make_default_scanner();
-        let urls = vec![
-            "https://a.com",
-            "https://b.com",
-            "https://c.com",
-        ];
+        let urls = vec!["https://a.com", "https://b.com", "https://c.com"];
         let batch = BatchScanInput {
-            entries: urls.iter().enumerate().map(|(i, u)| BatchScanEntry {
-                url: u.to_string(),
-                context: (i % 8) as u8,
-            }).collect(),
+            entries: urls
+                .iter()
+                .enumerate()
+                .map(|(i, u)| BatchScanEntry {
+                    url: u.to_string(),
+                    context: (i % 8) as u8,
+                })
+                .collect(),
         };
 
         let result = scanner.scan_batch(&batch);
         assert_eq!(result.results.len(), 3);
         // Verify order is preserved by checking normalized hosts
-        let hosts: Vec<&str> = result.results.iter()
+        let hosts: Vec<&str> = result
+            .results
+            .iter()
             .filter_map(|r| r.result.as_ref())
             .map(|r| r.normalized_url.normalized_host.as_str())
             .collect();
-        assert_eq!(hosts, vec!["a.com", "b.com", "c.com"], "batch order must match input order");
+        assert_eq!(
+            hosts,
+            vec!["a.com", "b.com", "c.com"],
+            "batch order must match input order"
+        );
     }
 
     #[test]
@@ -700,18 +727,17 @@ mod tests {
         assert_eq!(a.error_count, b.error_count);
 
         for (i, (item_a, item_b)) in a.results.iter().zip(b.results.iter()).enumerate() {
-            assert_eq!(
-                item_a.ok, item_b.ok,
-                "entry {} ok should match", i
-            );
+            assert_eq!(item_a.ok, item_b.ok, "entry {} ok should match", i);
             if let (Some(ref ra), Some(ref rb)) = (&item_a.result, &item_b.result) {
                 assert_eq!(
                     ra.decision.risk_level, rb.decision.risk_level,
-                    "entry {} risk level should match", i
+                    "entry {} risk level should match",
+                    i
                 );
                 assert_eq!(
                     ra.decision.action, rb.decision.action,
-                    "entry {} action should match", i
+                    "entry {} action should match",
+                    i
                 );
             }
         }
