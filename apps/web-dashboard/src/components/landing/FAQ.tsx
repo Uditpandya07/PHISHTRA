@@ -26,11 +26,11 @@ export default function FAQ() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section style={{ padding: '120px 24px', position: 'relative', zIndex: 10 }}>
+    <section style={{ padding: '40px 24px 30px', position: 'relative', zIndex: 10 }}>
       <div style={{ maxWidth: '800px', margin: '0 auto' }}>
         
         <FadeIn>
-          <div style={{ textAlign: 'center', marginBottom: '60px' }}>
+          <div style={{ textAlign: 'center', marginBottom: '24px' }}>
             <h2 style={{ fontSize: 'clamp(32px, 4vw, 48px)', fontWeight: 800, fontFamily: 'var(--font-heading)', margin: '0 0 16px', color: 'var(--text-primary)' }}>
               Frequently Asked Questions
             </h2>
