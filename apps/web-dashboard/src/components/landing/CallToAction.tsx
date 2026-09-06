@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, Download, CheckCircle, AlertCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle, AlertCircle } from 'lucide-react';
 import FadeIn from '../animations/FadeIn';
 
 export default function CallToAction() {
@@ -33,7 +33,7 @@ export default function CallToAction() {
   };
 
   return (
-    <section style={{ padding: '120px 24px', position: 'relative', zIndex: 10, marginBottom: '60px' }}>
+    <section style={{ padding: '40px 24px 30px', position: 'relative', zIndex: 10, marginBottom: '20px' }}>
       <FadeIn>
         <div style={{
           maxWidth: '1000px',
