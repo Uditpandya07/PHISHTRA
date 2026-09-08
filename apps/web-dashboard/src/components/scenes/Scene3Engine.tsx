@@ -1,15 +1,9 @@
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useRef } from 'react';
 import ScrambleText from '../animations/ScrambleText';
 
 export default function Scene3Engine() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ["start end", "end start"]
-  });
-
-  const progress = useTransform(scrollYProgress, [0.3, 0.6], [0, 1]);
 
   return (
     <div ref={containerRef} style={{ minHeight: '200vh', background: '#050505', position: 'relative' }}>
