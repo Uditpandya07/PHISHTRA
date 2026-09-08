@@ -355,7 +355,11 @@ class PhishGuardVpnService : VpnService() {
         packetForwarder = VpnPacketForwarder(
             context = this,
             socketProtector = { socket ->
-                protect(socket)
+                when (socket) {
+                    is java.net.Socket -> protect(socket)
+                    is java.net.DatagramSocket -> protect(socket)
+                    is Int -> protect(socket)
+                }
             },
             connectionGate = connectionGate
         )
