@@ -227,7 +227,8 @@ class TcpStreamReassembler {
         connection.lastActivityTime = System.currentTimeMillis()
 
         // Check if this is the expected next segment (in-order)
-        if (seqNum == connection.nextExpectedSeqNum) {
+        val isFirstSegment = connection.reassembledData.isEmpty() && seqNum == connection.initialSeqNum
+        if (seqNum == connection.nextExpectedSeqNum || isFirstSegment) {
             // In-order data — append to reassembled buffer
             appendData(connection, data)
             connection.nextExpectedSeqNum = seqNum + data.size
@@ -425,11 +426,12 @@ class TcpStreamReassembler {
             }
         }
 
-        // LRU eviction if still over limit
-        if (connections.size > MAX_CONCURRENT_CONNECTIONS) {
+        // LRU eviction if at or over limit
+        if (connections.size >= MAX_CONCURRENT_CONNECTIONS) {
+            val toRemove = Math.max(1, connections.size - MAX_CONCURRENT_CONNECTIONS + 1)
             val sortedByActivity = connections.entries
                 .sortedBy { it.value.lastActivityTime }
-                .take(connections.size - MAX_CONCURRENT_CONNECTIONS)
+                .take(toRemove)
 
             for (entry in sortedByActivity) {
                 connections.remove(entry.key)
