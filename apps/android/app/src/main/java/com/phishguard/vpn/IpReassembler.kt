@@ -140,9 +140,9 @@ class IpReassembler {
         const val IP_DST_ADDR = 16
         const val IP_HEADER_SIZE_MIN = 20
 
-        // Fragment flags
-        const val MF_FLAG = 0x20  // More Fragments flag
-        const val DF_FLAG = 0x40  // Don't Fragment flag
+        // Fragment flags (in 16-bit flags + offset field)
+        const val MF_FLAG = 0x2000  // More Fragments flag (bit 13)
+        const val DF_FLAG = 0x4000  // Don't Fragment flag (bit 14)
     }
 
     // ── Fragment Buffers ────────────────────────────────────────────────────────
