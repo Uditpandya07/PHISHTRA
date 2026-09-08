@@ -1,341 +1,441 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Terminal, ShieldAlert, ShieldCheck, ArrowRight, RefreshCw, Cpu, Globe } from 'lucide-react';
+import { ShieldAlert, ShieldCheck, Lock } from 'lucide-react';
 
-const PRESET_SCENARIOS = [
+interface ThreatCase {
+  id: string;
+  category: 'delivery' | 'bank' | 'proxy' | 'clean';
+  title: string;
+  url: string;
+  targetBrand: string;
+  riskScore: number;
+  latency: string;
+  entropy: number;
+  punycodeDecoded: string;
+  verdict: 'BLOCKED' | 'SAFE';
+  humanReason: string;
+  heuristics: string[];
+}
+
+const THREAT_CASES: ThreatCase[] = [
   {
-    name: 'PayPal Credential Harvester',
-    url: 'https://secure-login.paypaI-verif-account.com/auth',
-    target: 'PayPal Inc.',
-    risk: 98.4,
-    type: 'Brand Impersonation & Homograph Attack',
+    id: '1',
+    category: 'delivery',
+    title: 'Postal Service SMS Fee Lure',
+    url: 'https://usps-post-redelivery-fees.com/tracking?id=940011',
+    targetBrand: 'United States Postal Service',
+    riskScore: 99.4,
+    latency: '1.24 ms',
+    entropy: 4.82,
+    punycodeDecoded: 'usps-post-redelivery-fees.com (Newly Registered: 18 hours ago)',
+    verdict: 'BLOCKED',
+    humanReason: 'This site mimics the Postal Service to demand a fake $1.80 redelivery fee and steal your credit card number.',
     heuristics: [
-      { rule: 'pg-url: Levenshtein distance match to paypal.com', severity: 'CRITICAL' },
-      { rule: 'pg-features: Cyrillic homograph "I" in paypaI', severity: 'HIGH' },
-      { rule: 'pg-rules: Password field pointing to external IP 185.220.101.4', severity: 'CRITICAL' }
-    ]
+      'Keyword stacking: [usps, post, redelivery, fees]',
+      'Domain registration age < 24 hours',
+      'Unencrypted credit card submission listener detected',
+    ],
   },
   {
-    name: 'India Banking Scams (UPI/KYC)',
-    url: 'https://sbi-netbanking-kyc-update-alert.in/login.php',
-    target: 'State Bank of India',
-    risk: 99.1,
-    type: 'Regional Banking Fraud & Form Hijack',
+    id: '2',
+    category: 'bank',
+    title: 'SBI Netbanking KYC Phish',
+    url: 'https://sbi-rewards-security-login.net/auth/portal',
+    targetBrand: 'State Bank of India',
+    riskScore: 98.8,
+    latency: '1.18 ms',
+    entropy: 4.65,
+    punycodeDecoded: 'sbi-rewards-security-login.net (Autonomous System: AS-BULLETPROOF)',
+    verdict: 'BLOCKED',
+    humanReason: 'A fake login page designed to harvest your netbanking credentials and SMS one-time password.',
     heuristics: [
-      { rule: 'pg-url: Keyword stacking (netbanking-kyc-update)', severity: 'HIGH' },
-      { rule: 'pg-rules: High entropy subdomains (4 levels deep)', severity: 'HIGH' },
-      { rule: 'pg-model: GBDT Classifier score > 0.985', severity: 'CRITICAL' }
-    ]
+      'Financial entity typosquatting: [sbi, rewards, security]',
+      'Subdomain depth > 3 levels',
+      'Automated form submission to external unauthorized IP',
+    ],
   },
   {
-    name: 'Legitimate OAuth Portal',
-    url: 'https://accounts.google.com/o/oauth2/auth',
-    target: 'Google LLC',
-    risk: 1.2,
-    type: 'Clean / Safe Link',
+    id: '3',
+    category: 'proxy',
+    title: 'Evilginx 2FA Proxy Harvester',
+    url: 'https://login.microsoftonline-auth2fa.com/kmsi',
+    targetBrand: 'Microsoft 365',
+    riskScore: 99.7,
+    latency: '1.45 ms',
+    entropy: 4.91,
+    punycodeDecoded: 'microsoftonline-auth2fa.com (Reverse Proxy Tunnel Kit)',
+    verdict: 'BLOCKED',
+    humanReason: 'An advanced reverse-proxy attack that sits in the middle to hijack your session token even when you use two-factor authentication.',
     heuristics: [
-      { rule: 'pg-url: Verified official eTLD+1 (google.com)', severity: 'SAFE' },
-      { rule: 'pg-policy: Valid SSL & Trusted Organization', severity: 'SAFE' }
-    ]
-  }
+      'Session cookie hijacking relay signature match',
+      'Levenshtein distance 1 from login.microsoftonline.com',
+      'TLS certificate issuer mismatch (Let’s Encrypt automated bot)',
+    ],
+  },
+  {
+    id: '4',
+    category: 'clean',
+    title: 'Official Google Cloud Console',
+    url: 'https://console.cloud.google.com/home/dashboard',
+    targetBrand: 'Google LLC',
+    riskScore: 0.8,
+    latency: '0.62 ms',
+    entropy: 3.41,
+    punycodeDecoded: 'console.cloud.google.com (Cryptographically Verified eTLD+1)',
+    verdict: 'SAFE',
+    humanReason: 'Authentic enterprise domain signed by legitimate Google root authority. Zero threat markers detected.',
+    heuristics: [
+      'Verified corporate eTLD+1 [google.com]',
+      'Cryptographic SHA-256 fingerprint verified in local allowlist',
+      'Zero anomalous heuristic markers',
+    ],
+  },
 ];
 
 export default function Viewport2Demo() {
-  const [selectedScenario, setSelectedScenario] = useState(0);
-  const [customUrl, setCustomUrl] = useState(PRESET_SCENARIOS[0].url);
-  const [step, setStep] = useState<'idle' | 'scanning' | 'complete'>('idle');
+  const [selectedFilter, setSelectedFilter] = useState<'all' | 'delivery' | 'bank' | 'proxy' | 'clean'>('all');
+  const [selectedCase, setSelectedCase] = useState<ThreatCase>(THREAT_CASES[0]);
 
-  const scenario = PRESET_SCENARIOS[selectedScenario];
-
-  const handleSelectScenario = (index: number) => {
-    setSelectedScenario(index);
-    setCustomUrl(PRESET_SCENARIOS[index].url);
-    setStep('idle');
-  };
-
-  const triggerScan = () => {
-    setStep('scanning');
-    setTimeout(() => {
-      setStep('complete');
-    }, 1500);
-  };
-
-  const reset = () => {
-    setStep('idle');
-  };
+  const filteredCases = selectedFilter === 'all'
+    ? THREAT_CASES
+    : THREAT_CASES.filter((c) => c.category === selectedFilter);
 
   return (
-    <div 
-      id="demo"
-      style={{ 
-        minHeight: '100vh', 
-        width: '100vw',
-        position: 'relative', 
-        background: 'transparent', 
-        display: 'flex', 
-        flexDirection: 'column',
-        alignItems: 'center', 
-        justifyContent: 'center', 
-        padding: '80px 24px',
-        overflow: 'hidden',
-        borderBottom: '1px solid var(--border-color)'
+    <section
+      style={{
+        position: 'relative',
+        zIndex: 10,
+        padding: '40px 24px 50px',
+        maxWidth: '1240px',
+        margin: '0 auto',
       }}
     >
-      <div style={{ width: '100%', maxWidth: '1100px', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '32px', zIndex: 20, gap: '16px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxWidth: '600px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700 }}>
-            <Cpu size={14} /> LIVE THREAT DISSECTION LAB
-          </div>
-          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 900, color: 'var(--text-primary)', margin: 0, textTransform: 'uppercase', letterSpacing: '-1px' }}>
-            Experience 2ms Local Inspection.
-          </h2>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: '14px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-            Select a sample phishing attack vector or enter any link to simulate Phishtra's on-device Rust engine.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          {PRESET_SCENARIOS.map((s, idx) => (
-            <button
-              key={idx}
-              onClick={() => handleSelectScenario(idx)}
-              style={{
-                padding: '8px 14px',
-                borderRadius: '6px',
-                border: '1px solid',
-                borderColor: selectedScenario === idx ? 'var(--primary)' : 'var(--border-color)',
-                background: selectedScenario === idx ? 'var(--primary-glow)' : 'var(--bg-surface)',
-                color: selectedScenario === idx ? 'var(--primary)' : 'var(--text-secondary)',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '11px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'var(--transition-smooth)'
-              }}
-            >
-              {s.name}
-            </button>
-          ))}
-        </div>
+      <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+        <span
+          style={{
+            fontSize: '11px',
+            fontFamily: 'var(--font-mono)',
+            textTransform: 'uppercase',
+            letterSpacing: '0.12em',
+            color: 'var(--primary)',
+            background: 'var(--primary-glow)',
+            padding: '5px 14px',
+            borderRadius: '999px',
+            border: '1px solid var(--primary)',
+            display: 'inline-block',
+            marginBottom: '16px',
+          }}
+        >
+          INTERACTIVE THREAT FORENSICS LAB
+        </span>
+        <h2
+          style={{
+            fontFamily: 'var(--font-heading)',
+            fontSize: 'clamp(32px, 4.5vw, 56px)',
+            fontWeight: 800,
+            color: '#ffffff',
+            margin: '0 0 16px',
+            letterSpacing: '-0.02em',
+          }}
+        >
+          Inspect real zero-day lures in real time.
+        </h2>
+        <p style={{ color: 'rgba(255, 255, 255, 0.65)', fontSize: '17px', maxWidth: '640px', margin: '0 auto', lineHeight: 1.6 }}>
+          Select any live threat vector to see how Phishtra’s on-device heuristics deconstruct deceptive URLs, calculate Shannon entropy, and isolate threats in under 2 milliseconds.
+        </p>
       </div>
 
-      {/* Simulator Main Container */}
-      <div style={{ width: '100%', maxWidth: '1100px', display: 'flex', flexDirection: 'column', gap: '20px', zIndex: 10 }}>
-        
-        {/* URL Bar & Action Launcher */}
-        <div style={{ 
-          background: 'var(--bg-surface)', 
-          border: '1px solid var(--border-color)', 
-          borderRadius: '12px', 
-          padding: '16px 20px', 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '12px',
-          boxShadow: '0 8px 30px rgba(0,0,0,0.1)'
-        }}>
-          <Globe size={18} style={{ color: 'var(--text-muted)' }} />
-          <input 
-            type="text"
-            value={customUrl}
-            onChange={(e) => setCustomUrl(e.target.value)}
-            placeholder="https://suspected-phishing-url.com"
-            style={{
-              flex: 1,
-              background: 'transparent',
-              border: 'none',
-              outline: 'none',
-              color: 'var(--text-primary)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '13px',
-              fontWeight: 500
-            }}
-          />
-          {step === 'complete' ? (
-            <button 
-              onClick={reset}
-              style={{
-                padding: '10px 20px',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color)',
-                background: 'transparent',
-                color: 'var(--text-primary)',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px'
-              }}
-            >
-              <RefreshCw size={14} /> RESET
-            </button>
-          ) : (
-            <button 
-              onClick={triggerScan}
-              disabled={step === 'scanning'}
-              style={{
-                padding: '10px 24px',
-                borderRadius: '6px',
-                border: 'none',
-                background: 'var(--primary)',
-                color: 'var(--text-inverse)',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '12px',
-                fontWeight: 800,
-                cursor: step === 'scanning' ? 'wait' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              {step === 'scanning' ? 'SCORING WASM...' : 'RUN_LOCAL_SCAN'} <ArrowRight size={14} />
-            </button>
-          )}
-        </div>
-
-        {/* Dual Panel Sandbox & Forensic Inspector */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
-          
-          {/* Left Panel: Simulated Browser Viewport */}
-          <div style={{ 
-            background: 'var(--bg-surface)', 
-            border: '1px solid var(--border-color)', 
-            borderRadius: '12px', 
-            overflow: 'hidden', 
-            display: 'flex', 
-            flexDirection: 'column',
-            minHeight: '340px',
-            position: 'relative'
-          }}>
-            <div style={{ height: '36px', background: 'transparent', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', padding: '0 14px', gap: '8px' }}>
-              <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#ff5f56' }} />
-              <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#ffbd2e' }} />
-              <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#27c93f' }} />
-              <span style={{ marginLeft: '12px', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)' }}>Phishtra Sandbox Inspector</span>
-            </div>
-
-            <div style={{ flex: 1, padding: '24px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', position: 'relative' }}>
-              
-              {/* Scanning Laser Effect */}
-              {step === 'scanning' && (
-                <motion.div 
-                  initial={{ top: 0 }}
-                  animate={{ top: '100%' }}
-                  transition={{ duration: 1.2, repeat: Infinity, ease: 'linear' }}
-                  style={{ position: 'absolute', left: 0, right: 0, height: '3px', background: 'var(--primary)', boxShadow: '0 0 15px var(--primary)', zIndex: 10 }}
-                />
-              )}
-
-              <AnimatePresence mode="wait">
-                {step === 'idle' && (
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                    <Globe size={40} style={{ margin: '0 auto 12px', opacity: 0.4 }} />
-                    <p style={{ fontFamily: 'var(--font-mono)', fontSize: '12px' }}>Click "RUN_LOCAL_SCAN" to dissect URL payload in real-time.</p>
-                  </motion.div>
-                )}
-
-                {step === 'scanning' && (
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ textAlign: 'center' }}>
-                    <Cpu size={40} className="pulse" style={{ color: 'var(--primary)', margin: '0 auto 12px' }} />
-                    <p style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--primary)', fontWeight: 700 }}>EXAMINING LEXICAL FEATURES & BRAND MATCHES</p>
-                  </motion.div>
-                )}
-
-                {step === 'complete' && (
-                  <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <div style={{ 
-                      padding: '16px', 
-                      borderRadius: '8px', 
-                      background: scenario.risk > 50 ? 'rgba(239, 68, 68, 0.1)' : 'rgba(34, 197, 94, 0.1)', 
-                      border: '1px solid',
-                      borderColor: scenario.risk > 50 ? 'var(--error)' : 'var(--success)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px'
-                    }}>
-                      {scenario.risk > 50 ? <ShieldAlert size={28} style={{ color: 'var(--error)' }} /> : <ShieldCheck size={28} style={{ color: 'var(--success)' }} />}
-                      <div>
-                        <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 800, color: scenario.risk > 50 ? 'var(--error)' : 'var(--success)', margin: 0 }}>
-                          {scenario.risk > 50 ? 'MALICIOUS PHISHING LINK BLOCKED' : 'VERIFIED SAFE LINK'}
-                        </h4>
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-secondary)' }}>
-                          Threat Score: {scenario.risk}% • Decision: {scenario.risk > 50 ? 'DENY & SHIELD' : 'ALLOW'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div style={{ background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '14px', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Target Organization:</span>
-                        <strong style={{ color: 'var(--text-primary)' }}>{scenario.target}</strong>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Classification Vector:</span>
-                        <strong style={{ color: 'var(--primary)' }}>{scenario.type}</strong>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+      {/* 3-Column Interactive Cockpit (From Aura #4) */}
+      <div
+        className="liquid-glass"
+        style={{
+          borderRadius: '28px',
+          padding: '24px',
+          background: 'rgba(5, 9, 22, 0.65)',
+          border: '1px solid rgba(0, 240, 255, 0.22)',
+          boxShadow: '0 30px 80px rgba(0, 0, 0, 0.6), 0 0 60px rgba(0, 240, 255, 0.12)',
+          backdropFilter: 'blur(24px)',
+          WebkitBackdropFilter: 'blur(24px)',
+        }}
+      >
+        {/* macOS Style Status Strip */}
+        <div
+          style={{
+            padding: '10px 18px',
+            background: 'rgba(3, 7, 16, 0.9)',
+            borderRadius: '16px',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            marginBottom: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#ff5f56' }} />
+            <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#ffbd2e' }} />
+            <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#27c93f' }} />
+            <span style={{ marginLeft: '10px', fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'rgba(255, 255, 255, 0.6)' }}>
+              PHISHTRA HEURISTIC SENTINEL v3.4.2 // ENGINE: WASM
+            </span>
           </div>
 
-          {/* Right Panel: Forensic Engine Telemetry */}
-          <div style={{ 
-            background: 'var(--bg-surface)', 
-            border: '1px solid var(--border-color)', 
-            borderRadius: '12px', 
-            padding: '20px', 
-            display: 'flex', 
-            flexDirection: 'column', 
-            gap: '16px' 
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-color)', paddingBottom: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                <Terminal size={16} style={{ color: 'var(--primary)' }} /> ENGINE_FORENSICS
-              </div>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>0.0ms Remote Network</span>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>
+            <span style={{ color: 'var(--primary)' }}>MEMORY: 4.2 MB</span>
+            <span style={{ color: 'rgba(255, 255, 255, 0.3)' }}>&bull;</span>
+            <span style={{ color: 'var(--success)' }}>CLOUD EGRESS: 0 BYTES</span>
+          </div>
+        </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
-              {scenario.heuristics.map((h, idx) => (
-                <div 
-                  key={idx}
+        {/* 3-Column Cockpit Grid */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '260px 1.1fr 1.3fr',
+            gap: '20px',
+            alignItems: 'stretch',
+          }}
+          className="cockpit-3col-grid"
+        >
+          <style>{`
+            @media (max-width: 1024px) {
+              .cockpit-3col-grid {
+                grid-template-columns: 1fr !important;
+              }
+            }
+          `}</style>
+
+          {/* Column 1: Filter Categories & Counts */}
+          <div
+            style={{
+              padding: '18px',
+              borderRadius: '18px',
+              background: 'rgba(3, 7, 16, 0.7)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+            }}
+          >
+            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'rgba(255, 255, 255, 0.5)', textTransform: 'uppercase', marginBottom: '8px', letterSpacing: '0.08em' }}>
+              Vector Categories
+            </span>
+
+            {[
+              { id: 'all', label: 'All Threat Vectors', count: '4' },
+              { id: 'delivery', label: 'SMS Package Scams', count: '1' },
+              { id: 'bank', label: 'Banking Fraud / KYC', count: '1' },
+              { id: 'proxy', label: '2FA Reverse Proxies', count: '1' },
+              { id: 'clean', label: 'Verified Clean', count: '1' },
+            ].map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => setSelectedFilter(cat.id as any)}
+                style={{
+                  width: '100%',
+                  padding: '10px 14px',
+                  borderRadius: '10px',
+                  border: '1px solid',
+                  borderColor: selectedFilter === cat.id ? 'var(--primary)' : 'transparent',
+                  background: selectedFilter === cat.id ? 'var(--primary-glow)' : 'transparent',
+                  color: selectedFilter === cat.id ? '#ffffff' : 'rgba(255, 255, 255, 0.7)',
+                  fontFamily: 'var(--font-sans)',
+                  fontSize: '13px',
+                  fontWeight: selectedFilter === cat.id ? 700 : 500,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                  textAlign: 'left',
+                }}
+              >
+                <span>{cat.label}</span>
+                <span
                   style={{
-                    padding: '10px 12px',
+                    fontSize: '11px',
+                    fontFamily: 'var(--font-mono)',
+                    padding: '2px 8px',
                     borderRadius: '6px',
-                    background: 'transparent',
-                    borderLeft: '3px solid',
-                    borderColor: h.severity === 'CRITICAL' ? 'var(--error)' : h.severity === 'HIGH' ? 'var(--warning)' : 'var(--success)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '4px'
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    color: selectedFilter === cat.id ? 'var(--primary)' : 'rgba(255, 255, 255, 0.5)',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 700, color: 'var(--text-primary)' }}>{h.rule.split(':')[0]}</span>
-                    <span style={{ 
-                      fontSize: '9px', 
-                      fontWeight: 800, 
-                      padding: '2px 6px', 
-                      borderRadius: '4px',
-                      background: h.severity === 'CRITICAL' ? 'var(--error-glow)' : h.severity === 'HIGH' ? 'var(--warning-glow)' : 'var(--success-glow)',
-                      color: h.severity === 'CRITICAL' ? 'var(--error)' : h.severity === 'HIGH' ? 'var(--warning)' : 'var(--success)'
-                    }}>
-                      {h.severity}
+                  {cat.count}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {/* Column 2: Live Interactive Threat Stream */}
+          <div
+            style={{
+              padding: '18px',
+              borderRadius: '18px',
+              background: 'rgba(3, 7, 16, 0.7)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'rgba(255, 255, 255, 0.5)', textTransform: 'uppercase', marginBottom: '4px', letterSpacing: '0.08em' }}>
+              Select Stream Item
+            </span>
+
+            {filteredCases.map((item) => {
+              const isSelected = selectedCase.id === item.id;
+              const isDanger = item.verdict === 'BLOCKED';
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => setSelectedCase(item)}
+                  style={{
+                    padding: '14px',
+                    borderRadius: '12px',
+                    border: '1px solid',
+                    borderColor: isSelected
+                      ? (isDanger ? 'var(--error)' : 'var(--success)')
+                      : 'rgba(255, 255, 255, 0.08)',
+                    background: isSelected
+                      ? (isDanger ? 'rgba(239, 68, 68, 0.12)' : 'rgba(16, 185, 129, 0.12)')
+                      : 'rgba(255, 255, 255, 0.02)',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                    <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#ffffff' }}>
+                      {item.title}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontFamily: 'var(--font-mono)',
+                        fontWeight: 800,
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        background: isDanger ? 'rgba(239, 68, 68, 0.2)' : 'rgba(16, 185, 129, 0.2)',
+                        color: isDanger ? 'var(--error)' : 'var(--success)',
+                      }}
+                    >
+                      {item.verdict}
                     </span>
                   </div>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-secondary)' }}>{h.rule.split(':')[1]}</span>
+
+                  <p style={{ margin: '0 0 6px', fontSize: '11.5px', fontFamily: 'var(--font-mono)', color: 'rgba(255, 255, 255, 0.6)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {item.url}
+                  </p>
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: 'rgba(255, 255, 255, 0.4)' }}>
+                    <span>Target: {item.targetBrand}</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--primary)' }}>{item.latency}</span>
+                  </div>
                 </div>
-              ))}
+              );
+            })}
+          </div>
+
+          {/* Column 3: Live Forensic Inspector */}
+          <div
+            style={{
+              padding: '22px',
+              borderRadius: '18px',
+              background: 'rgba(2, 5, 12, 0.95)',
+              border: `1px solid ${selectedCase.verdict === 'BLOCKED' ? 'rgba(239, 68, 68, 0.35)' : 'rgba(16, 185, 129, 0.35)'}`,
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+            }}
+          >
+            <div>
+              {/* Verdict Header */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  {selectedCase.verdict === 'BLOCKED' ? (
+                    <ShieldAlert size={20} style={{ color: 'var(--error)' }} />
+                  ) : (
+                    <ShieldCheck size={20} style={{ color: 'var(--success)' }} />
+                  )}
+                  <span style={{ fontSize: '15px', fontWeight: 800, color: '#ffffff', fontFamily: 'var(--font-heading)' }}>
+                    {selectedCase.verdict === 'BLOCKED' ? 'Deflected Threat Forensics' : 'Verified Entity Certificate'}
+                  </span>
+                </div>
+
+                <span
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    color: selectedCase.verdict === 'BLOCKED' ? 'var(--error)' : 'var(--success)',
+                  }}
+                >
+                  RISK: {selectedCase.riskScore}%
+                </span>
+              </div>
+
+              {/* Human Plain English Explanation */}
+              <p style={{ fontSize: '13.5px', color: 'rgba(255, 255, 255, 0.85)', lineHeight: 1.55, margin: '0 0 16px', background: 'rgba(255, 255, 255, 0.03)', padding: '12px 14px', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.06)' }}>
+                {selectedCase.humanReason}
+              </p>
+
+              {/* URL Breakdown & Entropy */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px', fontSize: '11.5px', fontFamily: 'var(--font-mono)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'rgba(255, 255, 255, 0.6)' }}>
+                  <span>Punycode Analysis:</span>
+                  <span style={{ color: '#ffffff' }}>{selectedCase.punycodeDecoded}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'rgba(255, 255, 255, 0.6)' }}>
+                  <span>Shannon Entropy (H):</span>
+                  <span style={{ color: selectedCase.entropy > 4.5 ? 'var(--error)' : 'var(--success)', fontWeight: 700 }}>
+                    {selectedCase.entropy} bits/char {selectedCase.entropy > 4.5 ? '(High Deception)' : '(Normal)'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Matched Heuristic Rules */}
+              <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '12px' }}>
+                <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'rgba(255, 255, 255, 0.5)', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
+                  Local Heuristic Triggers:
+                </span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {selectedCase.heuristics.map((h, i) => (
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'rgba(255, 255, 255, 0.85)' }}>
+                      <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: selectedCase.verdict === 'BLOCKED' ? 'var(--error)' : 'var(--success)' }} />
+                      <span>{h}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
+
+            {/* Bottom Proof Bar */}
+            <div
+              style={{
+                marginTop: '20px',
+                paddingTop: '12px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                fontSize: '11px',
+                fontFamily: 'var(--font-mono)',
+                color: 'var(--success)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Lock size={12} />
+                <span>Zero Cloud Lookups</span>
+              </div>
+              <span style={{ color: 'var(--primary)' }}>Scan Duration: {selectedCase.latency}</span>
+            </div>
+
           </div>
 
         </div>
 
       </div>
-    </div>
+    </section>
   );
 }
-
