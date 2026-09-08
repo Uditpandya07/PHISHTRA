@@ -1175,6 +1175,11 @@ chrome.runtime.onMessage.addListener(
         case LICENSE_MESSAGE_TYPES.GET_LICENSE_STATE:
           return await validateLicense();
 
+        case LICENSE_MESSAGE_TYPES.REGENERATE_LICENSE: {
+          const key = (message as any).license_key;
+          return await activateLicense(key);
+        }
+
         // ── Scanning ────────────────────
         case SCAN_MESSAGE_TYPES.SCAN_URL: {
           const req = message as unknown as ScanUrlRequest;
