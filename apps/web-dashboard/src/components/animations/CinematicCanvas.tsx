@@ -143,6 +143,7 @@ function MorphingParticles() {
           count={PARTICLE_COUNT}
           array={chaosState}
           itemSize={3}
+          args={[chaosState, 3]}
         />
       </bufferGeometry>
       <pointsMaterial
