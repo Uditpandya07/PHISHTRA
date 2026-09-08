@@ -32,8 +32,8 @@ data class TlsSni(
     val isValid: Boolean,
     /** Whether Encrypted ClientHello (ECH) was detected. */
     val isEchDetected: Boolean = false,
-    /** The TLS version detected (e.g., 0x0303 for TLS 1.2, 0x0304 for TLS 1.3). */
-    val tlsVersion: Int = 0,
+    /** The TLS version detected (e.g., "1.2" for TLS 1.2, "1.3" for TLS 1.3). */
+    val tlsVersion: String = "",
     /** Whether this is a session resumption (TLS 1.2 session ID). */
     val isSessionResumption: Boolean = false
 )
@@ -64,6 +64,7 @@ object TlsSniParser {
     private const val EXTENSION_SUPPORTED_VERSIONS = 0x002b
     private const val EXTENSION_ENCRYPTED_CLIENT_HELLO = 0xffce  // ECH (draft)
     private const val EXTENSION_ENCRYPTED_CLIENT_HELLO_OLD = 0xfe08  // ECH (older draft)
+    private const val EXTENSION_ENCRYPTED_CLIENT_HELLO_DRAFT13 = 0xfe0d  // ECH (draft-13 / RFC)
     private const val EXTENSION_PSK_KEY_EXCHANGE_MODES = 0x002d
     private const val EXTENSION_PRE_SHARED_KEY = 0x0029
 
@@ -221,7 +222,8 @@ object TlsSniParser {
                         )
                     }
                     EXTENSION_ENCRYPTED_CLIENT_HELLO,
-                    EXTENSION_ENCRYPTED_CLIENT_HELLO_OLD -> {
+                    EXTENSION_ENCRYPTED_CLIENT_HELLO_OLD,
+                    EXTENSION_ENCRYPTED_CLIENT_HELLO_DRAFT13 -> {
                         // Encrypted ClientHello (ECH) detected
                         // ECH encrypts the SNI, so we cannot extract it
                         // These connections should be blocked
@@ -240,8 +242,15 @@ object TlsSniParser {
             // Determine the actual TLS version
             // If supported_versions extension was found, use that (TLS 1.3 indicator)
             // Otherwise, use the client version field
-            val actualTlsVersion = if (detectedTlsVersion != clientVersion &&
+            val rawTlsVersion = if (detectedTlsVersion != clientVersion &&
                 detectedTlsVersion != 0) detectedTlsVersion else clientVersion
+            val actualTlsVersion = when (rawTlsVersion) {
+                TLS_1_3 -> "1.3"
+                TLS_1_2 -> "1.2"
+                0x0301 -> "1.0"
+                0x0302 -> "1.1"
+                else -> ""
+            }
 
             // If ECH is detected, return a special result indicating the connection
             // should be blocked (SNI is encrypted and cannot be extracted)
