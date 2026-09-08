@@ -11,19 +11,29 @@ const COMPARISON_ITEMS = [
 export default function Viewport5Comparison() {
   return (
     <div 
+      id="comparison"
       style={{ 
-        minHeight: '100vh', 
-        width: '100vw',
+        minHeight: 'auto', 
+        width: '100%',
         position: 'relative', 
         display: 'flex', 
         flexDirection: 'column',
         alignItems: 'center', 
-        justifyContent: 'center', 
-        padding: '80px 24px',
+        justifyContent: 'flex-start', 
+        padding: '40px 24px 50px',
         overflow: 'hidden',
         borderBottom: '1px solid var(--border-color)'
       }}
     >
+      <style>{`
+        .comparison-desktop-table { display: block; }
+        .comparison-mobile-cards { display: none; }
+        @media (max-width: 768px) {
+          .comparison-desktop-table { display: none !important; }
+          .comparison-mobile-cards { display: flex !important; flex-direction: column; gap: 14px; }
+        }
+      `}</style>
+
       <div style={{ width: '100%', maxWidth: '1100px', marginBottom: '36px', textAlign: 'left' }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>
           <EyeOff size={14} /> PRIVACY ARCHITECTURE COMPARISON
@@ -36,10 +46,11 @@ export default function Viewport5Comparison() {
         </p>
       </div>
 
-      {/* Main Grid: Comparison Table Card */}
+      {/* Main Container */}
       <div style={{ width: '100%', maxWidth: '1100px', zIndex: 10 }}>
         
-        <div style={{ 
+        {/* Desktop Table View */}
+        <div className="comparison-desktop-table" style={{ 
           background: 'var(--bg-surface)', 
           border: '1px solid var(--border-color)', 
           borderRadius: '16px', 
@@ -97,7 +108,60 @@ export default function Viewport5Comparison() {
               </div>
             ))}
           </div>
+        </div>
 
+        {/* Mobile Responsive Cards */}
+        <div className="comparison-mobile-cards">
+          {COMPARISON_ITEMS.map((item, idx) => (
+            <div 
+              key={idx} 
+              style={{
+                padding: '16px',
+                borderRadius: '14px',
+                border: '1px solid var(--border-color)',
+                backgroundColor: 'var(--bg-surface)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px'
+              }}
+            >
+              <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '14px', fontFamily: 'var(--font-heading)' }}>
+                {item.feature}
+              </span>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                color: 'var(--success)',
+                fontSize: '12px',
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 700,
+                backgroundColor: 'var(--success-glow)',
+                padding: '10px 14px',
+                borderRadius: '10px',
+                border: '1px solid var(--success)'
+              }}>
+                <Check size={14} style={{ flexShrink: 0 }} />
+                <span>Phishtra: {item.phishtra}</span>
+              </div>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                color: 'var(--error)',
+                fontSize: '12px',
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 600,
+                backgroundColor: 'var(--error-glow)',
+                padding: '10px 14px',
+                borderRadius: '10px',
+                border: '1px solid var(--error)'
+              }}>
+                <X size={14} style={{ flexShrink: 0 }} />
+                <span>Cloud Proxy: {item.cloud}</span>
+              </div>
+            </div>
+          ))}
         </div>
 
       </div>
