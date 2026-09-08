@@ -262,7 +262,6 @@ class SniFallbackFilter {
             // ── Samsung Internet ────────────────────────────────────────────
             "doh.samsung.com",
             "dns.samsung.com",
-            "samsung.com",
             "samsunginternet.com",
 
             // ── Brave Browser ───────────────────────────────────────────────
