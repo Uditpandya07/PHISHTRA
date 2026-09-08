@@ -40,7 +40,7 @@ export default function Viewport4Dashboard() {
     <div
       style={{
         minHeight: '100vh',
-        width: '100vw',
+        width: '100%',
         position: 'relative',
         display: 'flex',
         flexDirection: 'column',
