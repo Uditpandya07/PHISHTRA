@@ -17,9 +17,10 @@ export default function Viewport3Engine() {
 
   return (
     <div 
+      id="architecture"
       style={{ 
         minHeight: '100vh', 
-        width: '100vw',
+        width: '100%',
         position: 'relative', 
         display: 'flex', 
         flexDirection: 'column',
