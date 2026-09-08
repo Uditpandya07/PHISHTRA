@@ -60,7 +60,7 @@ export default function Scene4Intelligence() {
           <div style={{ display: 'flex', gap: 40 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {[1, 2, 3, 4].map(i => (
-                <motion.div key={`l1-${i}`} style={{ ...getNodeStyle(layer2Active), 
+                <motion.div key={`l1-${i}`} style={{ ...getNodeStyle(), 
                   borderColor: useTransform(layer2Active, v => v > 0.5 ? 'var(--secondary)' : '#333'),
                   color: useTransform(layer2Active, v => v > 0.5 ? 'var(--secondary)' : '#333'),
                   boxShadow: useTransform(layer2Active, v => v > 0.5 ? '0 0 20px rgba(0, 255, 204, 0.2)' : 'none')
@@ -69,7 +69,7 @@ export default function Scene4Intelligence() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 40 }}>
               {[1, 2, 3].map(i => (
-                <motion.div key={`l2-${i}`} style={{ ...getNodeStyle(layer3Active),
+                <motion.div key={`l2-${i}`} style={{ ...getNodeStyle(),
                   borderColor: useTransform(layer3Active, v => v > 0.5 ? 'var(--error)' : '#333'),
                   color: useTransform(layer3Active, v => v > 0.5 ? 'var(--error)' : '#333'),
                   boxShadow: useTransform(layer3Active, v => v > 0.5 ? '0 0 20px rgba(255, 0, 60, 0.2)' : 'none')
