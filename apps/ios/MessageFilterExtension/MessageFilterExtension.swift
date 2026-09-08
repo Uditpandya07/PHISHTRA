@@ -2,7 +2,10 @@
 //  MessageFilterExtension.swift
 //  MessageFilterExtension
 //
+//  Phishtra SMS & MMS phishing message filter extension.
+//
 
+import Foundation
 import IdentityLookup
 
 final class MessageFilterExtension: ILMessageFilterExtension {}
@@ -23,8 +26,19 @@ extension MessageFilterExtension: ILMessageFilterQueryHandling {
             let sharedDefaults = UserDefaults(suiteName: "group.com.phishtra")
             let localBlocklist = sharedDefaults?.stringArray(forKey: "LocalBlocklist") ?? []
             
-            if let host = url.host, localBlocklist.contains(host) {
-                // If it's a known phishing domain, filter it
+            if let host = url.host?.lowercased(), localBlocklist.contains(host) {
+                // If it's a known phishing domain, filter as junk
+                response.action = .filter
+                completion(response)
+                return
+            }
+
+            // Keyword heuristics on SMS phishing
+            let lowerBody = messageBody.lowercased()
+            let urgentKeywords = ["suspended", "urgent action", "unauthorized transaction", "verify your account", "click here to claim", "tax refund", "package delivery failed"]
+            let hasUrgentSmishHook = urgentKeywords.contains { lowerBody.contains($0) }
+            
+            if hasUrgentSmishHook && (url.host?.contains(".") == true) {
                 response.action = .filter
                 completion(response)
                 return
