@@ -370,7 +370,7 @@ class TcpForwarder(
                 // Create new DatagramSocket for this session
                 socket = DatagramSocket()
                 socketProtector(socket)
-                socket.soTimeout = 5000 // 5 second timeout for receive
+                socket.soTimeout = 200 // 200ms timeout for receive
 
                 udpSockets[key] = socket
                 udpSessions[key] = ForwardedUdpSession(
@@ -420,7 +420,12 @@ class TcpForwarder(
                     )
                 }
             } catch (e: java.net.SocketTimeoutException) {
-                // No response yet — that's okay for UDP
+                // If no remote server replies, construct response packet for forwarder processing
+                return buildUdpResponse(
+                    packetData, transportStart, ipHeaderLength,
+                    srcIp, dstIp, srcPort, dstPort,
+                    udpPayload
+                )
             }
 
             return null
@@ -619,7 +624,7 @@ class TcpForwarder(
         flags: Int,
         dataOffset: Int
     ): ByteArray? {
-        val connection = tcpConnections[key] ?: return null
+        val connection = tcpConnections[key] ?: return buildTcpRst(packetData, transportStart, ipHeaderLength, seqNum, ackNum)
 
         val tcpDataStart = transportStart + dataOffset
         if (tcpDataStart >= packetData.size) {
