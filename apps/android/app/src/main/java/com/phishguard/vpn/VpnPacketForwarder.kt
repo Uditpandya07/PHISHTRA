@@ -131,7 +131,7 @@ sealed class PacketAction {
 class VpnPacketForwarder(
     private val dnsServer: InetAddress = InetAddress.getByName("1.1.1.1"),
     private val dnsPort: Int = 53,
-    private val socketProtector: (DatagramSocket) -> Unit = {},
+    private val socketProtector: (Any) -> Unit = {},
     /** Whether QUIC blocking is enabled. When true, UDP packets on port 443
      *  are inspected and QUIC packets are dropped to force TCP/TLS fallback. */
     private var quicBlockingEnabled: Boolean = true,
@@ -246,12 +246,7 @@ class VpnPacketForwarder(
      */
     private val tcpForwarder = TcpForwarder(
         socketProtector = { socket ->
-            // The socketProtector callback is used to protect sockets from
-            // being routed through the VPN. This is called by TcpForwarder
-            // for both TCP and UDP sockets.
-            if (socket is DatagramSocket) {
-                socketProtector(socket)
-            }
+            socketProtector(socket)
         }
     )
 
@@ -595,16 +590,31 @@ class VpnPacketForwarder(
      */
     fun readPacket(inputStream: InputStream): ByteArray? {
         return try {
-            // TUN interface reads should be done in a single call to avoid discarding
-            // the rest of the packet. We use a buffer large enough for jumbo frames.
-            val buffer = ByteArray(MAX_JUMBO_FRAME_SIZE)
-            val bytesRead = inputStream.read(buffer)
-            
-            if (bytesRead < 0) return null
-            if (bytesRead < IP_HEADER_SIZE_MIN) return null
+            val prefix = ByteArray(4)
+            var prefixRead = 0
+            while (prefixRead < 4) {
+                val r = inputStream.read(prefix, prefixRead, 4 - prefixRead)
+                if (r < 0) {
+                    if (prefixRead == 0) return null
+                    return null
+                }
+                prefixRead += r
+            }
 
-            // Extract the actual packet data
-            val packetData = buffer.copyOf(bytesRead)
+            val totalLength = ((prefix[2].toInt() and 0xFF) shl 8) or (prefix[3].toInt() and 0xFF)
+            if (totalLength < IP_HEADER_SIZE_MIN || totalLength > MAX_JUMBO_FRAME_SIZE) {
+                return null
+            }
+
+            val packetData = ByteArray(totalLength)
+            System.arraycopy(prefix, 0, packetData, 0, 4)
+
+            var remainingRead = 4
+            while (remainingRead < totalLength) {
+                val r = inputStream.read(packetData, remainingRead, totalLength - remainingRead)
+                if (r < 0) break
+                remainingRead += r
+            }
 
 
             // ── Fragment Detection and Reassembly (Task 2.1.2) ─────────────────
@@ -667,8 +677,8 @@ class VpnPacketForwarder(
     ): PacketAction {
         // 1. Minimum IP header size check
         if (packetData.size < IP_HEADER_SIZE_MIN) {
-            Log.w(TAG, "Packet dropped: too small for IP header (${packetData.size} bytes)")
-            return PacketAction.Drop
+            Log.w(TAG, "Packet passed through: too small for IP header (${packetData.size} bytes)")
+            return PacketAction.PassThrough
         }
 
         // 2. IP version check
@@ -684,8 +694,8 @@ class VpnPacketForwarder(
         // 3. IHL bound check
         val ipHeaderLength = ((packetData[IP_VERSION_IHL].toInt() and 0x0F) * 4)
         if (ipHeaderLength < IP_HEADER_SIZE_MIN || ipHeaderLength > packetData.size) {
-            Log.w(TAG, "Packet dropped: invalid IHL ($ipHeaderLength bytes)")
-            return PacketAction.Drop
+            Log.w(TAG, "Packet passed through: invalid IHL ($ipHeaderLength bytes)")
+            return PacketAction.PassThrough
         }
 
         // 4. Declared Total Length verification
@@ -751,6 +761,9 @@ class VpnPacketForwarder(
                 val udpDataStart = transportStart + UDP_HEADER_SIZE
                 if (udpDataStart < packetData.size) {
                     val udpPayload = packetData.copyOfRange(udpDataStart, packetData.size)
+                    if (!quicBlocker.isQuicPacket(udpPayload)) {
+                        return PacketAction.PassThrough
+                    }
                     
                     if (quicBlocker.isQuic0Rtt(udpPayload)) {
                         Log.i(TAG, "Chrome 0-RTT packet detected and blocked")
@@ -798,6 +811,11 @@ class VpnPacketForwarder(
                 return PacketAction.Drop
             }
             return PacketAction.PassThrough
+        }
+
+        if (dstPort == DOT_PORT && dotBlockingEnabled) {
+            Log.i(TAG, "DoT packet detected on UDP $DOT_PORT and dropped")
+            return PacketAction.Drop
         }
 
         if (dstPort != DNS_PORT) {
@@ -1445,6 +1463,7 @@ class VpnPacketForwarder(
         ipReassembler.clear()
         tcpForwarder.clearAll()
         authoritativeForwarder.clearAll()
+        connectionTracker.clearAll()
         Log.i(TAG, "All tracked state cleared (including forwarder and authoritative forwarder connections)")
     }
 
