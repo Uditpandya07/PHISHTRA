@@ -89,7 +89,7 @@ class OemCompatibility private constructor(
          * @return The detected OemType.
          */
         fun detectOem(): OemType {
-            val manufacturer = Build.MANUFACTURER.lowercase().trim()
+            val manufacturer = Build.MANUFACTURER?.lowercase()?.trim() ?: ""
 
             return when {
                 manufacturer.contains("google") -> OemType.GOOGLE
