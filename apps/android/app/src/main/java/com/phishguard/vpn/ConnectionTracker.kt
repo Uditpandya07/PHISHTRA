@@ -654,6 +654,8 @@ class ConnectionTracker {
         Log.i(TAG, "All connections cleared")
     }
 
+    fun clear() = clearAll()
+
     // ── Eviction ────────────────────────────────────────────────────────────────
 
     /**
