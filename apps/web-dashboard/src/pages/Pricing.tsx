@@ -1,220 +1,326 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { Check, Shield, ArrowRight } from 'lucide-react';
+import { Check, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import SEO from '../components/SEO';
+import BackgroundAtmosphere from '../components/landing/BackgroundAtmosphere';
+import Magnetic from '../components/animations/Magnetic';
 
 export default function Pricing() {
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
 
   const tiers = [
     {
-      name: 'FREE CONSUMER',
+      name: 'Free Forever',
       price: '$0',
       period: '/forever',
-      description: 'Zero-cost local protection for personal web browsing.',
-      badge: 'FREE_TIER',
+      description: 'Zero-cost local protection for personal web browsing. No ads, no tracking.',
+      badge: 'PERSONAL',
       features: [
         'Local WASM Threat Scanner (< 2ms)',
         'Zero Data Leakage (100% On-Device)',
-        'Browser Extension (Chrome, Firefox, Edge)',
-        'Standard Ed25519 Signed Rulepacks'
+        'Chrome, Edge, Safari, Firefox Extensions',
+        'Automatic Rulepack Updates',
+        'Full Offline Protection Mode',
       ],
-      ctaText: 'GET_FREE_SHIELD',
+      ctaText: 'Install Free Extension',
       ctaLink: '/portal',
-      highlight: false
+      highlight: false,
     },
     {
-      name: 'PRO PROTECTION',
-      price: billingCycle === 'annual' ? '$7.20' : '$9',
+      name: 'Pro Shield',
+      price: billingCycle === 'annual' ? '$4.99' : '$6.99',
       period: '/mo',
-      description: 'Advanced heuristic analysis for power users & small teams.',
-      badge: 'MOST_POPULAR',
+      description: 'Comprehensive scam interception for families, creators, and power users.',
+      badge: 'MOST POPULAR',
       features: [
-        'Everything in Free Consumer',
+        'Everything in Free Forever',
+        'Cross-Device License Sync (Up to 5 Devices)',
         'SMS & QR Code Scam Interceptor',
-        'Cross-Device License Sync (5 Nodes)',
-        'Priority Heuristic Rulepack Updates',
-        'Advanced Telemetry Export'
+        'Priority Zero-Day Heuristic Updates',
+        'Custom Domain Allowlist & Blocklist',
+        'Instant Threat Export Logs',
       ],
-      ctaText: 'START_PRO_TRIAL',
+      ctaText: 'Start 14-Day Free Trial',
       ctaLink: '/portal',
-      highlight: true
+      highlight: true,
     },
     {
-      name: 'ENTERPRISE SOC',
-      price: billingCycle === 'annual' ? '$39' : '$49',
-      period: '/node/yr',
-      description: 'Centralized fleet management & custom policy enforcement.',
-      badge: 'ENTERPRISE_SOC',
+      name: 'Enterprise Fleet',
+      price: billingCycle === 'annual' ? '$12' : '$15',
+      period: '/user/mo',
+      description: 'Centralized fleet management and zero-trust policies for modern teams.',
+      badge: 'TEAMS & SOC',
       features: [
-        'Everything in Pro Protection',
-        'Centralized SOC Gateway Sentinel',
+        'Everything in Pro Shield',
+        'Centralized GPO / MDM Deployment',
         'Custom Corporate Regex Policy Deployment',
         'Role-Based Fleet Administration',
-        'SIEM Integration & API Access'
+        'Zero-Telemetry Audit & SOC Integrations',
+        'Dedicated Enterprise SLA Support',
       ],
-      ctaText: 'CONTACT_SALES',
+      ctaText: 'Talk to Security Team',
       ctaLink: '/portal',
-      highlight: false
-    }
+      highlight: false,
+    },
   ];
 
   return (
-    <div style={{ minHeight: '100vh', background: 'transparent', paddingTop: '100px', paddingBottom: '100px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <SEO title="Pricing" description="Phishtra enterprise pricing plans." />
-      <div style={{ maxWidth: '1280px', width: '100%', padding: '0 24px' }}>
+    <section
+      style={{
+        position: 'relative',
+        padding: '40px 24px 50px',
+        overflow: 'hidden',
+        background: 'transparent',
+        minHeight: 'auto',
+      }}
+    >
+      <SEO
+        title="Pricing - Phishtra Zero-Trust Defense"
+        description="Transparent, fair pricing. Free forever for individuals. Scalable zero-trust protection for enterprise fleets."
+      />
+
+      {/* Novel Background Atmosphere Stage */}
+      <BackgroundAtmosphere />
+
+      {/* Giant Background Watermark Typography (from Aura #4) */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '8%',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          fontSize: 'clamp(4.5rem, 11vw, 10rem)',
+          fontWeight: 900,
+          color: 'rgba(255, 255, 255, 0.025)',
+          letterSpacing: '-0.05em',
+          lineHeight: 0.9,
+          pointerEvents: 'none',
+          userSelect: 'none',
+          whiteSpace: 'nowrap',
+          zIndex: 0,
+        }}
+      >
+        ZERO TRUST. ZERO CLOUD.
+      </div>
+
+      <div style={{ maxWidth: '1200px', margin: '0 auto', position: 'relative', zIndex: 5 }}>
         
-        {/* Header */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          style={{ textAlign: 'center', marginBottom: '48px' }}
-        >
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, marginBottom: '16px', background: 'rgba(0, 240, 255, 0.05)', border: '1px solid rgba(0, 240, 255, 0.2)', padding: '6px 16px', borderRadius: '4px' }}>
-            <Shield size={14} /> [ FLEXIBLE SECURITY TIERS ]
-          </div>
-          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(36px, 5vw, 64px)', fontWeight: 900, color: 'var(--text-primary)', textTransform: 'uppercase', margin: '0 0 20px 0', letterSpacing: '-1.5px', lineHeight: 1.05 }}>
-            Security for <span style={{ color: 'var(--primary)', textShadow: '0 0 25px rgba(0, 240, 255, 0.3)' }}>Everyone</span>
-          </h1>
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: '16px', color: 'var(--text-secondary)', maxWidth: '640px', margin: '0 auto 32px', lineHeight: 1.6 }}>
-            Transparent, zero-nonsense pricing for individual users, power professionals, and global corporate SOC fleets. Choose the best anti-phishing software plan for your cybersecurity needs and protect against malware and phishing attacks.
+        {/* Header Block */}
+        <div style={{ textAlign: 'center', marginBottom: '48px' }}>
+          <span
+            style={{
+              fontSize: '11px',
+              fontFamily: 'var(--font-mono)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.12em',
+              color: 'var(--primary)',
+              background: 'var(--primary-glow)',
+              padding: '5px 14px',
+              borderRadius: '999px',
+              border: '1px solid var(--primary)',
+              display: 'inline-block',
+              marginBottom: '16px',
+            }}
+          >
+            TRANSPARENT PRICING
+          </span>
+          <h2
+            style={{
+              fontFamily: 'var(--font-heading)',
+              fontSize: 'clamp(32px, 4.5vw, 56px)',
+              fontWeight: 800,
+              color: '#ffffff',
+              margin: '0 0 16px',
+              letterSpacing: '-0.02em',
+            }}
+          >
+            Simple, honest protection for everyone.
+          </h2>
+          <p style={{ color: 'rgba(255, 255, 255, 0.65)', fontSize: '17px', maxWidth: '580px', margin: '0 auto' }}>
+            100% free forever for personal use. Upgrade for cross-device sync or enterprise fleet governance.
           </p>
 
-          {/* Billing Cycle Toggle Switch */}
-          <div style={{ display: 'inline-flex', background: '#070c14', border: '1px solid #121c2c', padding: '4px', borderRadius: '30px' }}>
+          {/* Billing Toggle (Apogee / Aura style) */}
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: 'rgba(255, 255, 255, 0.04)',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              borderRadius: '999px',
+              padding: '4px',
+              marginTop: '32px',
+            }}
+          >
             <button
               onClick={() => setBillingCycle('monthly')}
               style={{
-                padding: '8px 24px',
-                borderRadius: '20px',
+                padding: '8px 20px',
+                borderRadius: '999px',
+                background: billingCycle === 'monthly' ? '#ffffff' : 'transparent',
+                color: billingCycle === 'monthly' ? '#000000' : 'rgba(255, 255, 255, 0.7)',
+                fontFamily: 'var(--font-sans)',
+                fontSize: '13px',
+                fontWeight: 600,
                 border: 'none',
-                background: billingCycle === 'monthly' ? 'var(--primary)' : 'transparent',
-                color: billingCycle === 'monthly' ? '#000000' : 'var(--text-secondary)',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '12px',
-                fontWeight: 700,
                 cursor: 'pointer',
-                transition: 'all 0.2s ease'
+                transition: 'all 0.2s ease',
               }}
             >
-              Monthly
+              Monthly Billing
             </button>
             <button
               onClick={() => setBillingCycle('annual')}
               style={{
-                padding: '8px 24px',
-                borderRadius: '20px',
+                padding: '8px 20px',
+                borderRadius: '999px',
+                background: billingCycle === 'annual' ? '#ffffff' : 'transparent',
+                color: billingCycle === 'annual' ? '#000000' : 'rgba(255, 255, 255, 0.7)',
+                fontFamily: 'var(--font-sans)',
+                fontSize: '13px',
+                fontWeight: 600,
                 border: 'none',
-                background: billingCycle === 'annual' ? 'var(--primary)' : 'transparent',
-                color: billingCycle === 'annual' ? '#000000' : 'var(--text-secondary)',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '12px',
-                fontWeight: 700,
                 cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px'
+                gap: '6px',
+                transition: 'all 0.2s ease',
               }}
             >
-              Annual <span style={{ fontSize: '10px', background: 'rgba(16, 185, 129, 0.2)', color: '#10b981', padding: '2px 6px', borderRadius: '10px' }}>SAVE 20%</span>
+              <span>Annual Billing</span>
+              <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(0, 240, 255, 0.2)', color: 'var(--primary)', fontWeight: 800 }}>
+                SAVE 20%
+              </span>
             </button>
           </div>
-        </motion.div>
+        </div>
 
-        {/* Pricing Cards Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '32px', alignItems: 'stretch' }}>
+        {/* 3-Column Pricing Grid (Aura 44px border-radius) */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gap: '24px',
+            alignItems: 'stretch',
+          }}
+        >
           {tiers.map((tier, idx) => (
-            <motion.div
+            <div
               key={idx}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: idx * 0.15 }}
-              whileHover={{ y: -8 }}
-              className={tier.highlight ? 'cyan-glow' : 'edge-glow'}
+              className="liquid-glass"
               style={{
-                background: '#070c14',
-                border: tier.highlight ? '1px solid var(--primary)' : '1px solid #121c2c',
-                borderRadius: '20px',
-                padding: '40px',
+                borderRadius: '36px',
+                padding: '44px 32px 36px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
+                border: tier.highlight ? '2px solid var(--primary)' : '1px solid rgba(255, 255, 255, 0.1)',
+                boxShadow: tier.highlight ? '0 20px 60px rgba(0, 240, 255, 0.18)' : '0 10px 40px rgba(0, 0, 0, 0.3)',
+                background: tier.highlight ? 'rgba(7, 16, 32, 0.85)' : 'rgba(7, 12, 20, 0.75)',
                 position: 'relative',
-                overflow: 'hidden'
               }}
             >
               {tier.highlight && (
-                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '4px', background: 'var(--primary)' }} />
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '-12px',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    background: 'var(--primary)',
+                    color: '#000000',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    padding: '4px 16px',
+                    borderRadius: '999px',
+                    boxShadow: '0 0 15px var(--primary)',
+                  }}
+                >
+                  RECOMMENDED
+                </div>
               )}
 
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                  <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '20px', fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '0.5px', margin: 0 }}>
-                    {tier.name}
-                  </h3>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: tier.highlight ? 'var(--primary)' : 'var(--text-muted)', fontWeight: 700, letterSpacing: '1px' }}>
-                    {tier.badge}
-                  </span>
-                </div>
+                <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: tier.highlight ? 'var(--primary)' : 'rgba(255, 255, 255, 0.5)', letterSpacing: '0.08em' }}>
+                  {tier.badge}
+                </span>
 
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '16px' }}>
-                  <span style={{ fontFamily: 'var(--font-heading)', fontSize: '48px', fontWeight: 900, color: tier.highlight ? 'var(--primary)' : '#ffffff' }}>
+                <h3 style={{ fontSize: '26px', fontWeight: 800, color: '#ffffff', margin: '8px 0 6px', fontFamily: 'var(--font-heading)' }}>
+                  {tier.name}
+                </h3>
+
+                <p style={{ color: 'rgba(255, 255, 255, 0.6)', fontSize: '14px', lineHeight: 1.5, margin: '0 0 24px', minHeight: '42px' }}>
+                  {tier.description}
+                </p>
+
+                {/* Price Display */}
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '28px' }}>
+                  <span style={{ fontSize: '46px', fontWeight: 800, color: '#ffffff', fontFamily: 'var(--font-mono)' }}>
                     {tier.price}
                   </span>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--text-muted)' }}>
+                  <span style={{ fontSize: '15px', color: 'rgba(255, 255, 255, 0.5)', fontFamily: 'var(--font-mono)' }}>
                     {tier.period}
                   </span>
                 </div>
 
-                <p style={{ fontFamily: 'var(--font-sans)', fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '32px' }}>
-                  {tier.description}
-                </p>
-
-                <div style={{ width: '100%', height: '1px', background: '#121c2c', marginBottom: '28px' }} />
-
-                <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 36px 0', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                {/* Features List */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '36px' }}>
                   {tier.features.map((feat, fIdx) => (
-                    <li key={fIdx} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontFamily: 'var(--font-sans)', fontSize: '14px', color: tier.highlight ? '#ffffff' : 'var(--text-secondary)' }}>
-                      <Check size={16} style={{ color: '#10b981', flexShrink: 0 }} />
+                    <div key={fIdx} style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '13.5px', color: 'rgba(255, 255, 255, 0.85)' }}>
+                      <div
+                        style={{
+                          width: '20px',
+                          height: '20px',
+                          borderRadius: '50%',
+                          background: tier.highlight ? 'var(--primary-glow)' : 'rgba(255, 255, 255, 0.08)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: tier.highlight ? 'var(--primary)' : '#ffffff',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Check size={12} strokeWidth={3} />
+                      </div>
                       <span>{feat}</span>
-                    </li>
+                    </div>
                   ))}
-                </ul>
+                </div>
               </div>
 
-              <Link
-                to={tier.ctaLink}
-                style={{
-                  width: '100%',
-                  padding: '16px',
-                  borderRadius: '10px',
-                  border: tier.highlight ? 'none' : '1px solid #121c2c',
-                  background: tier.highlight ? 'var(--primary)' : 'transparent',
-                  color: tier.highlight ? '#000000' : '#ffffff',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '13px',
-                  fontWeight: 800,
-                  letterSpacing: '1px',
-                  textAlign: 'center',
-                  textDecoration: 'none',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                {tier.ctaText} <ArrowRight size={14} />
-              </Link>
-            </motion.div>
+              {/* Action Button (Apogee 20-27px Breathing Room + Magnetic) */}
+              <Magnetic strength={0.3} style={{ width: '100%' }}>
+                <Link
+                  to={tier.ctaLink}
+                  style={{
+                    height: '48px',
+                    borderRadius: '12px',
+                    background: tier.highlight ? 'var(--primary)' : 'rgba(255, 255, 255, 0.06)',
+                    color: tier.highlight ? '#000000' : '#ffffff',
+                    border: tier.highlight ? 'none' : '1px solid rgba(255, 255, 255, 0.2)',
+                    fontFamily: 'var(--font-sans)',
+                    fontSize: '14px',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    textDecoration: 'none',
+                    transition: 'all 0.2s ease',
+                    boxShadow: tier.highlight ? '0 0 25px var(--primary-glow)' : 'none',
+                  }}
+                >
+                  <span>{tier.ctaText}</span>
+                  <ArrowRight size={15} />
+                </Link>
+              </Magnetic>
+            </div>
           ))}
         </div>
 
       </div>
-    </div>
+    </section>
   );
 }
