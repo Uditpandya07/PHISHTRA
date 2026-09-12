@@ -156,9 +156,8 @@ impl LicenseCache {
     ///
     /// Returns [`LicenseError::CacheError`] if no valid cached result exists.
     pub fn get_or_err(&self) -> Result<&LicenseValidationResult, LicenseError> {
-        self.get().ok_or_else(|| {
-            LicenseError::CacheError("No valid cached license result".to_string())
-        })
+        self.get()
+            .ok_or_else(|| LicenseError::CacheError("No valid cached license result".to_string()))
     }
 }
 
