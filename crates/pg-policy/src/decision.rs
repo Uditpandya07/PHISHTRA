@@ -16,9 +16,7 @@ use std::fmt;
 ///
 /// Levels are ordered from safest to most dangerous. This ordering is used
 /// by precedence and threshold comparisons.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum RiskLevel {
     /// No suspicious signals detected. Normal operation.
     Safe = 0,
@@ -80,7 +78,10 @@ impl RiskLevel {
 
     /// Returns true if this level should produce a warning to the user.
     pub fn is_warning(&self) -> bool {
-        matches!(self, RiskLevel::Medium | RiskLevel::High | RiskLevel::Critical)
+        matches!(
+            self,
+            RiskLevel::Medium | RiskLevel::High | RiskLevel::Critical
+        )
     }
 }
 
@@ -124,7 +125,10 @@ impl RiskAction {
 
     /// Returns true if this action blocks the navigation/task.
     pub fn is_blocking(&self) -> bool {
-        matches!(self, RiskAction::BlockWithOverride | RiskAction::BlockNoOverride)
+        matches!(
+            self,
+            RiskAction::BlockWithOverride | RiskAction::BlockNoOverride
+        )
     }
 
     /// Returns true if this action shows a warning to the user.
@@ -592,7 +596,8 @@ mod tests {
             "Domain is on the blocklist",
             RiskLevel::Critical,
             ReasonCategory::UserBlocklist,
-        ).with_matched_field("host");
+        )
+        .with_matched_field("host");
 
         assert_eq!(reason.matched_field, Some("host".to_string()));
     }
@@ -651,7 +656,10 @@ mod tests {
         assert!(decision.is_safe());
         assert!(!decision.is_blocking());
         assert!(!decision.shows_warning());
-        assert_eq!(decision.summary(), "RiskDecision[Safe] score=0.00 action=Allow reasons=0");
+        assert_eq!(
+            decision.summary(),
+            "RiskDecision[Safe] score=0.00 action=Allow reasons=0"
+        );
     }
 
     #[test]
