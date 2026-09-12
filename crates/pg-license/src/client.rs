@@ -38,8 +38,8 @@
 use crate::cache::LicenseCache;
 use crate::device::DeviceFingerprintProvider;
 use crate::{
-    ActivationPayload, ActivationResult, LicenseError, LicenseState,
-    LicenseValidationResult, RegeneratePayload, RegenerateResult,
+    ActivationPayload, ActivationResult, LicenseError, LicenseState, LicenseValidationResult,
+    RegeneratePayload, RegenerateResult,
 };
 
 /// High-level licensing client for platform consumers.
@@ -162,12 +162,8 @@ impl<D: DeviceFingerprintProvider> LicenseClient<D> {
             .get_device_fingerprint()
             .map_err(|e| LicenseError::DeviceFingerprintError(e))?;
 
-        let result = crate::validation::validate_license(
-            &self.base_url,
-            license_key,
-            &fingerprint,
-        )
-        .await?;
+        let result =
+            crate::validation::validate_license(&self.base_url, license_key, &fingerprint).await?;
 
         // Cache the result
         self.cache.set(result.clone());
@@ -258,8 +254,7 @@ impl<D: DeviceFingerprintProvider> LicenseClient<D> {
         &mut self,
         payload: RegeneratePayload,
     ) -> Result<RegenerateResult, LicenseError> {
-        let result =
-            crate::regenerate::regenerate_license(&self.base_url, payload).await?;
+        let result = crate::regenerate::regenerate_license(&self.base_url, payload).await?;
 
         // Clear cache since the old key is now invalid
         self.cache.clear();
@@ -385,10 +380,7 @@ mod tests {
             message: "Active".to_string(),
         };
         client.cache.set(result);
-        assert_eq!(
-            client.cached_state(),
-            Some(LicenseState::Licensed)
-        );
+        assert_eq!(client.cached_state(), Some(LicenseState::Licensed));
         assert!(client.can_scan_cached());
     }
 
