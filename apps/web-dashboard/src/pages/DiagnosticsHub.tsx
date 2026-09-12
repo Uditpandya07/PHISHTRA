@@ -71,7 +71,6 @@ export default function DiagnosticsHub() {
           };
         }
 
-        const passes = check.status === 'passed' || check.status === 'warning';
         addLog(`${check.name.toUpperCase()} -> ${check.status === 'passed' ? 'SECURE' : check.status === 'warning' ? 'WARNING' : 'COMPROMISED'}`);
 
         setTests([...updatedTests]);
@@ -157,7 +156,7 @@ export default function DiagnosticsHub() {
               transition: 'all 0.3s'
             }}
           >
-            <ScrambleText triggerOnMount speed={20}>
+            <ScrambleText triggerOnMount>
               {isRunning ? 'EXEC_SEQ_RUNNING' : 'INIT_FULL_SCAN'}
             </ScrambleText>
           </button>
