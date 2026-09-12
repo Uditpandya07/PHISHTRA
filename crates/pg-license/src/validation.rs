@@ -78,22 +78,17 @@ pub async fn validate_license(
         "device_fingerprint": device_fingerprint,
     });
 
-    let response = client
-        .post(&url)
-        .json(&payload)
-        .send()
-        .await
-        .map_err(|e| {
-            if e.is_timeout() {
-                LicenseError::NetworkError("Request timed out contacting licensing service".to_string())
-            } else if e.is_connect() {
-                LicenseError::NetworkError(format!(
-                    "Could not connect to licensing service at {base_url}"
-                ))
-            } else {
-                LicenseError::NetworkError(format!("Network error: {e}"))
-            }
-        })?;
+    let response = client.post(&url).json(&payload).send().await.map_err(|e| {
+        if e.is_timeout() {
+            LicenseError::NetworkError("Request timed out contacting licensing service".to_string())
+        } else if e.is_connect() {
+            LicenseError::NetworkError(format!(
+                "Could not connect to licensing service at {base_url}"
+            ))
+        } else {
+            LicenseError::NetworkError(format!("Network error: {e}"))
+        }
+    })?;
 
     let status = response.status();
     if !status.is_success() {
@@ -116,10 +111,9 @@ pub async fn validate_license(
         };
     }
 
-    let result: LicenseValidationResult = response
-        .json()
-        .await
-        .map_err(|e| LicenseError::InternalError(format!("Failed to parse validation response: {e}")))?;
+    let result: LicenseValidationResult = response.json().await.map_err(|e| {
+        LicenseError::InternalError(format!("Failed to parse validation response: {e}"))
+    })?;
 
     Ok(result)
 }
@@ -152,12 +146,7 @@ mod tests {
     #[cfg(not(feature = "licensing-client"))]
     #[tokio::test]
     async fn stub_returns_error() {
-        let result = validate_license(
-            "https://license.example.com",
-            "key",
-            "fingerprint",
-        )
-        .await;
+        let result = validate_license("https://license.example.com", "key", "fingerprint").await;
         assert!(result.is_err());
         match result.unwrap_err() {
             LicenseError::InternalError(msg) => {
