@@ -253,18 +253,14 @@ mod tests {
     #[test]
     fn test_provider_returns_fixed_fingerprint() {
         let provider = TestDeviceFingerprintProvider::new("my-fingerprint");
-        assert_eq!(
-            provider.get_device_fingerprint().unwrap(),
-            "my-fingerprint"
-        );
+        assert_eq!(provider.get_device_fingerprint().unwrap(), "my-fingerprint");
     }
 
     #[test]
     fn test_provider_roundtrip() {
         let provider = TestDeviceFingerprintProvider::new("test-id");
         let json = serde_json::to_string(&provider).unwrap();
-        let deserialized: TestDeviceFingerprintProvider =
-            serde_json::from_str(&json).unwrap();
+        let deserialized: TestDeviceFingerprintProvider = serde_json::from_str(&json).unwrap();
         assert_eq!(provider, deserialized);
     }
 
@@ -301,14 +297,22 @@ mod tests {
     #[test]
     fn hash_fingerprint_handles_empty_input() {
         let hashed = hash_fingerprint("");
-        assert_eq!(hashed.len(), 64, "empty input should still produce valid SHA-256");
+        assert_eq!(
+            hashed.len(),
+            64,
+            "empty input should still produce valid SHA-256"
+        );
     }
 
     #[test]
     fn hash_fingerprint_handles_long_input() {
         let long = "a".repeat(10_000);
         let hashed = hash_fingerprint(&long);
-        assert_eq!(hashed.len(), 64, "long input should still produce 64-char hash");
+        assert_eq!(
+            hashed.len(),
+            64,
+            "long input should still produce 64-char hash"
+        );
     }
 
     #[test]
@@ -402,7 +406,7 @@ mod tests {
     #[test]
     fn stable_provider_from_fingerprint_restores() {
         let provider = StableDeviceFingerprintProvider::from_fingerprint(
-            "550e8400-e29b-41d4-a716-446655440000"
+            "550e8400-e29b-41d4-a716-446655440000",
         );
         assert_eq!(
             provider.get_device_fingerprint().unwrap(),
@@ -426,8 +430,7 @@ mod tests {
     fn stable_provider_serde_roundtrip() {
         let provider = StableDeviceFingerprintProvider::new();
         let json = serde_json::to_string(&provider).unwrap();
-        let deserialized: StableDeviceFingerprintProvider =
-            serde_json::from_str(&json).unwrap();
+        let deserialized: StableDeviceFingerprintProvider = serde_json::from_str(&json).unwrap();
         assert_eq!(
             provider.get_device_fingerprint().unwrap(),
             deserialized.get_device_fingerprint().unwrap(),
@@ -464,7 +467,10 @@ mod tests {
         let device_id = generate_device_id();
         let hash1 = hash_fingerprint(&device_id);
         let hash2 = hash_fingerprint(&device_id);
-        assert_eq!(hash1, hash2, "hashing the same generated ID twice should match");
+        assert_eq!(
+            hash1, hash2,
+            "hashing the same generated ID twice should match"
+        );
     }
 
     #[test]
@@ -476,5 +482,4 @@ mod tests {
             "hashed value must not equal raw generated ID"
         );
     }
-
 }
