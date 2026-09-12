@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { 
   Plus, Search, Key, Check, Copy, X, ShieldAlert,
-  ArrowUpDown, RefreshCw, Smartphone, Monitor, Globe, Calendar, ChevronRight
+  RefreshCw, Smartphone, Monitor, Globe, Calendar
 } from 'lucide-react';
 import { api } from '../api';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -26,21 +26,19 @@ interface MockLicense {
 
 export default function LicenseManager() {
   const [licenses, setLicenses] = useState<any[]>([]);
-  const [trials, setTrials] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'expired' | 'revoked'>('all');
   const [tierFilter, setTierFilter] = useState<'all' | 'browser' | 'android' | 'desktop'>('all');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   
-  const [sortField, setSortField] = useState<keyof MockLicense>('created_at');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [sortField] = useState<keyof MockLicense>('created_at');
+  const [sortDirection] = useState<'asc' | 'desc'>('desc');
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState<1 | 2>(1);
   const [wizardTier, setWizardTier] = useState<'browser' | 'android' | 'desktop'>('browser');
   const [wizardNotes, setWizardNotes] = useState('');
   const [wizardDuration, setWizardDuration] = useState('30');
-  const [wizardLimit, setWizardLimit] = useState(3);
   const [generatedKeyPreview, setGeneratedKeyPreview] = useState<string | null>(null);
 
   const loadLicenses = async () => {
@@ -52,18 +50,8 @@ export default function LicenseManager() {
     }
   };
 
-  const loadTrials = async () => {
-    try {
-      const data = await api.listTrials();
-      setTrials(data || []);
-    } catch (err) {
-      console.error('Backend API listTrials failed', err);
-    }
-  };
-
   useEffect(() => {
     loadLicenses();
-    loadTrials();
   }, [statusFilter]);
 
   const handleCopyKey = (key: string) => {
@@ -214,6 +202,21 @@ export default function LicenseManager() {
             <option value="active">Active Nodes</option>
             <option value="expired">Expired</option>
             <option value="revoked">Revoked</option>
+          </select>
+
+          <select 
+            value={tierFilter} 
+            onChange={(e: any) => setTierFilter(e.target.value)}
+            style={{
+              background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.1)',
+              color: 'var(--text-primary)', padding: '12px 16px', borderRadius: '12px',
+              fontFamily: 'var(--font-mono)', fontSize: '13px', textTransform: 'uppercase'
+            }}
+          >
+            <option value="all">All Tiers</option>
+            <option value="browser">Browser</option>
+            <option value="android">Android</option>
+            <option value="desktop">Desktop</option>
           </select>
         </div>
 
@@ -468,7 +471,7 @@ export default function LicenseManager() {
                     width: '100%'
                   }}>
                     <code style={{ fontSize: '24px', fontWeight: 300, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', wordBreak: 'break-all', textAlign: 'center' }}>
-                      <ScrambleText triggerOnMount speed={40}>{generatedKeyPreview || ''}</ScrambleText>
+                      <ScrambleText triggerOnMount>{generatedKeyPreview || ''}</ScrambleText>
                     </code>
                     <button 
                       onClick={() => handleCopyKey(generatedKeyPreview!)}
