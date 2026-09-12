@@ -6,6 +6,8 @@ import { motion } from 'framer-motion';
 import StaggerContainer from '../components/animations/StaggerContainer';
 import FadeIn from '../components/animations/FadeIn';
 import SEO from '../components/SEO';
+import BackgroundAtmosphere from '../components/landing/BackgroundAtmosphere';
+import Magnetic from '../components/animations/Magnetic';
 
 export default function Login() {
   const [isRegistering, setIsRegistering] = useState(false);
@@ -79,117 +81,121 @@ export default function Login() {
   };
 
   return (
-    <div style={{ display: 'flex', flex: 1, background: 'transparent', alignItems: 'center', justifyContent: 'center', padding: '60px 20px', position: 'relative' }}>
-      <SEO title="Login" description="Sign in to the Phishtra dashboard." />
+    <div style={{ display: 'flex', flex: 1, minHeight: '100vh', background: '#080A19', alignItems: 'center', justifyContent: 'center', padding: '100px 20px 80px', position: 'relative', overflowX: 'hidden' }}>
+      <SEO title="Sign In & Portal Auth - Phishtra" description="Sign in to the Phishtra dashboard and manage your zero-trust licenses." />
       
-      {/* Decorative grid lines */}
-      <div style={{
-        position: 'absolute',
-        inset: 0,
-        backgroundImage: 'radial-gradient(circle at center, transparent 30%, var(--bg-base) 80%), linear-gradient(rgba(255,255,255,0.01) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.01) 1px, transparent 1px)',
-        backgroundSize: '100% 100%, 20px 20px, 20px 20px',
-        opacity: 0.8
-      }} />
+      {/* Novel Background Stage */}
+      <BackgroundAtmosphere />
 
       <motion.div 
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.4 }}
-        className="card-tactical" 
-        style={{ width: '100%', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: 24, padding: '40px', position: 'relative', overflow: 'hidden', background: 'rgba(10, 10, 12, 0.85)', backdropFilter: 'blur(12px)' }}
+        className="liquid-glass" 
+        style={{ 
+          width: '100%', 
+          maxWidth: '440px', 
+          display: 'flex', 
+          flexDirection: 'column', 
+          gap: 24, 
+          padding: '44px 36px', 
+          position: 'relative', 
+          zIndex: 10,
+          borderRadius: '28px',
+          background: 'rgba(5, 9, 18, 0.92)',
+          border: '1px solid rgba(255, 255, 255, 0.12)',
+          boxShadow: '0 30px 80px rgba(0, 0, 0, 0.6)',
+        }}
       >
-        {/* Glowing badge decor */}
-        <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '2px', background: 'linear-gradient(90deg, transparent, var(--primary), transparent)' }} />
-
         <StaggerContainer style={{ display: 'flex', flexDirection: 'column', gap: 24, zIndex: 1 }}>
           <FadeIn style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
-            <div style={{ border: '1px solid var(--primary)', padding: '12px', color: 'var(--primary)', display: 'flex', background: 'var(--primary-glow)' }} className="pulse-glow">
-            {isRegistering ? <UserPlus size={28} /> : <Shield size={28} />}
-          </div>
-          <div style={{ textAlign: 'center' }}>
-            <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px 0', letterSpacing: '1px' }}>
-              {isRegistering ? 'INITIALIZE_ACCOUNT' : 'SECURE_AUTH_GATE'}
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '12px', margin: 0, fontFamily: 'var(--font-mono)' }}>
-              {isRegistering ? 'REGISTER CORE IDENTITY PARAMETERS' : 'AWAITING KEY DECRYPT SIGNATURE'}
-            </p>
-          </div>
+            <div style={{ border: '1px solid var(--primary)', borderRadius: '14px', padding: '14px', color: 'var(--primary)', display: 'flex', background: 'var(--primary-glow)' }}>
+              {isRegistering ? <UserPlus size={28} /> : <Shield size={28} />}
+            </div>
+            <div style={{ textAlign: 'center' }}>
+              <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 800, color: '#ffffff', margin: '0 0 6px 0', letterSpacing: '-0.02em' }}>
+                {isRegistering ? 'INITIALIZE IDENTITY' : 'SECURE PORTAL AUTH'}
+              </h2>
+              <p style={{ color: 'rgba(255, 255, 255, 0.6)', fontSize: '13px', margin: 0, fontFamily: 'var(--font-mono)' }}>
+                {isRegistering ? 'REGISTER ZERO-TRUST PARALLEL IDENTITY' : 'AUTHENTICATE ON-DEVICE SENTINEL'}
+              </p>
+            </div>
           </FadeIn>
 
-        {error && (
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            style={{ background: 'var(--error-glow)', border: '1px solid var(--error)', padding: '12px', color: 'var(--error)', fontSize: '11px', fontFamily: 'var(--font-mono)', textAlign: 'center', zIndex: 1 }}
-          >
-            [AUTH_FAULT] {error.toUpperCase()}
-          </motion.div>
-        )}
-
-        <FadeIn>
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {isRegistering && (
-            <div style={{ position: 'relative' }}>
-              <input 
-                type="text" 
-                placeholder="ID (Name)" 
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="input-minimalist"
-                style={{ width: '100%' }}
-                required={isRegistering}
-              />
-            </div>
+          {error && (
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              style={{ background: 'rgba(239, 68, 68, 0.15)', border: '1px solid var(--error)', borderRadius: '10px', padding: '12px', color: 'var(--error)', fontSize: '12px', fontFamily: 'var(--font-mono)', textAlign: 'center', zIndex: 1 }}
+            >
+              [AUTH_FAULT] {error.toUpperCase()}
+            </motion.div>
           )}
 
-          <div style={{ position: 'relative' }}>
-            <input 
-              type="text" 
-              placeholder="SECURE_ADDRESS (Email)" 
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="input-minimalist"
-              style={{ width: '100%' }}
-              required
-            />
-          </div>
+          <FadeIn>
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {isRegistering && (
+                <div style={{ position: 'relative' }}>
+                  <input 
+                    type="text" 
+                    placeholder="Full Name" 
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="input-minimalist"
+                    style={{ width: '100%', borderRadius: '10px', padding: '12px 16px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', color: '#ffffff' }}
+                    required={isRegistering}
+                  />
+                </div>
+              )}
 
-          <div style={{ position: 'relative' }}>
-            <input 
-              type="password" 
-              placeholder="SECRET_PASSCODE" 
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input-minimalist"
-              style={{ width: '100%' }}
-              required
-            />
-          </div>
+              <div style={{ position: 'relative' }}>
+                <input 
+                  type="email" 
+                  placeholder="Identity Email" 
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="input-minimalist"
+                  style={{ width: '100%', borderRadius: '10px', padding: '12px 16px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', color: '#ffffff' }}
+                  required
+                />
+              </div>
 
-          <button 
-            type="submit" 
-            className="btn-cyber" 
-            style={{ width: '100%', justifyContent: 'center', marginTop: '8px', padding: '12px', fontSize: '13px' }}
-            disabled={isLoading}
-          >
-            {isLoading ? (isRegistering ? 'CREATING...' : 'AUTHENTICATING...') : (isRegistering ? 'CREATE_ACCOUNT' : 'SIGN_IN')}
-            {!isLoading && <ArrowRight size={14} style={{ marginLeft: 8 }} />}
-          </button>
-          </form>
-        </FadeIn>
+              <div style={{ position: 'relative' }}>
+                <input 
+                  type="password" 
+                  placeholder="Master Passphrase" 
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="input-minimalist"
+                  style={{ width: '100%', borderRadius: '10px', padding: '12px 16px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', color: '#ffffff' }}
+                  required
+                />
+              </div>
 
-        <FadeIn style={{ textAlign: 'center', marginTop: '8px' }}>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '12px', margin: 0, fontFamily: 'var(--font-mono)' }}>
-            {isRegistering ? 'EXISTING IDENTITY?' : "NO IDENTITY PROTOCOL?"}
+              <Magnetic strength={0.25} style={{ width: '100%', marginTop: '8px' }}>
+                <button 
+                  type="submit" 
+                  disabled={isLoading}
+                  className="btn-apogee-primary"
+                  style={{ width: '100%', height: '48px', justifyContent: 'center' }}
+                >
+                  {isLoading ? 'AUTHENTICATING...' : isRegistering ? 'REGISTER & ENTER' : 'AUTHENTICATE SENTINEL'}
+                  <ArrowRight size={16} />
+                </button>
+              </Magnetic>
+            </form>
+          </FadeIn>
+
+          <FadeIn style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 16 }}>
             <button 
-              type="button"
+              type="button" 
               onClick={() => { setIsRegistering(!isRegistering); setError(null); }}
-              style={{ background: 'none', border: 'none', color: 'var(--primary)', fontWeight: 700, cursor: 'pointer', marginLeft: '6px', fontSize: '12px', textDecoration: 'underline' }}
+              style={{ background: 'none', border: 'none', color: 'var(--primary)', fontFamily: 'var(--font-sans)', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}
             >
-              {isRegistering ? 'SIGN_IN' : 'REGISTER'}
+              {isRegistering ? 'Existing identity? Sign In' : 'Need identity? Create Account'}
             </button>
-          </p>
-        </FadeIn>
+          </FadeIn>
+
         </StaggerContainer>
       </motion.div>
     </div>
