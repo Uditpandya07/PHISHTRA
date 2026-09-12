@@ -125,14 +125,9 @@ pub async fn activate_license(
         };
     }
 
-    let result: ActivationResult = response
-        .json()
-        .await
-        .map_err(|e| {
-            LicenseError::ActivationFailed(format!(
-                "Failed to parse activation response: {e}"
-            ))
-        })?;
+    let result: ActivationResult = response.json().await.map_err(|e| {
+        LicenseError::ActivationFailed(format!("Failed to parse activation response: {e}"))
+    })?;
 
     Ok(result)
 }
