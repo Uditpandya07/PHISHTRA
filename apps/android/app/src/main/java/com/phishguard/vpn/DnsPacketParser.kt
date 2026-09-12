@@ -420,6 +420,7 @@ object DnsPacketParser {
         val labels = mutableListOf<String>()
         val visited = mutableSetOf<Int>()
         var currentPos = buffer.position()
+        var firstPointerOffset: Int? = null
 
         while (true) {
             if (currentPos >= packetData.size) {
@@ -445,9 +446,9 @@ object DnsPacketParser {
                     return null
                 }
 
-                // If this is the first pointer, advance the buffer position past the pointer
-                if (labels.isEmpty()) {
-                    buffer.position(currentPos + 2)
+                // If this is the first pointer, record position past the pointer
+                if (firstPointerOffset == null) {
+                    firstPointerOffset = currentPos + 2
                 }
 
                 currentPos = pointer
@@ -456,8 +457,9 @@ object DnsPacketParser {
 
             // End of domain name
             if (length == 0) {
-                // If we haven't advanced the buffer past a pointer, advance it now
-                if (labels.isEmpty()) {
+                if (firstPointerOffset != null) {
+                    buffer.position(firstPointerOffset)
+                } else {
                     buffer.position(currentPos + 1)
                 }
                 break
@@ -478,7 +480,6 @@ object DnsPacketParser {
             } catch (e: Exception) {
                 return null
             }
-
             // Validate label characters (basic check)
             if (label.isEmpty() || label.any { it.code <= 0x1F }) {
                 return null
@@ -486,11 +487,6 @@ object DnsPacketParser {
 
             labels.add(label)
             currentPos += 1 + length
-
-            // If we haven't encountered a pointer yet, advance the buffer
-            if (visited.isEmpty()) {
-                buffer.position(currentPos)
-            }
         }
 
         return if (labels.isEmpty()) null else labels.joinToString(".")
@@ -756,7 +752,7 @@ object DnsPacketParser {
         // Build response with TTL=0 to prevent caching
         val domainNameBytes = encodeDomainName(query.domainName)
         val questionSize = domainNameBytes.size + 4 // type + class
-        val answerSize = 2 + 2 + 4 + 4 + 2 + responseIp.address.size // name ptr + type + class + TTL + data len + addr
+        val answerSize = 2 + 2 + 2 + 4 + 2 + responseIp.address.size // name ptr + type + class + TTL + data len + addr
 
         val totalSize = DNS_HEADER_SIZE + questionSize + answerSize
         val buffer = ByteBuffer.allocate(totalSize)
