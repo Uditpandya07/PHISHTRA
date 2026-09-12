@@ -28,14 +28,14 @@ export default function Viewport7Deployment() {
     <div 
       id="deployment"
       style={{ 
-        minHeight: '100vh', 
-        width: '100vw',
+        minHeight: 'auto', 
+        width: '100%',
         position: 'relative', 
         display: 'flex', 
         flexDirection: 'column',
         alignItems: 'center', 
-        justifyContent: 'center', 
-        padding: '100px 24px',
+        justifyContent: 'flex-start', 
+        padding: '40px 24px 50px',
         overflow: 'hidden'
       }}
     >
