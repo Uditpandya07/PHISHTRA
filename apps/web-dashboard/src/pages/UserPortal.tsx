@@ -9,6 +9,7 @@ import BentoCard from '../components/BentoCard';
 import StaggerContainer from '../components/animations/StaggerContainer';
 import FadeIn from '../components/animations/FadeIn';
 import SEO from '../components/SEO';
+import BackgroundAtmosphere from '../components/landing/BackgroundAtmosphere';
 
 interface ActiveLicense {
   license_key: string;
@@ -449,9 +450,13 @@ export default function UserPortal() {
   );
 
   return (
-    <div style={{ minHeight: 'calc(100vh - 80px)', background: 'transparent', paddingTop: '40px', paddingBottom: '80px' }}>
-      <SEO title="User Portal" description="Manage your Phishtra account and settings." />
-      <StaggerContainer style={{ display: 'flex', gap: 32, padding: '0 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="user-account-manager">
+    <div style={{ minHeight: 'calc(100vh - 80px)', background: '#080A19', paddingTop: '60px', paddingBottom: '80px', position: 'relative', overflowX: 'hidden' }}>
+      <SEO title="User Portal - Phishtra" description="Manage your Phishtra account and settings." />
+      
+      {/* Novel Background Atmosphere Stage */}
+      <BackgroundAtmosphere />
+
+      <StaggerContainer style={{ position: 'relative', zIndex: 10, display: 'flex', gap: 32, padding: '0 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="user-account-manager">
         <FadeIn style={{ width: '250px', flexShrink: 0 }}>
           {renderSidebar()}
         </FadeIn>
