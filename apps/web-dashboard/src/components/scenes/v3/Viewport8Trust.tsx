@@ -46,11 +46,11 @@ export default function Viewport8Trust() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   return (
-    <div style={{ position: 'relative', minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '100px 24px', zIndex: 10 }}>
+    <div style={{ position: 'relative', minHeight: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', padding: '40px 24px 60px', zIndex: 10 }}>
       <div style={{ maxWidth: '1280px', width: '100%' }}>
         
         {/* Testimonials Section */}
-        <div style={{ marginBottom: '100px' }}>
+        <div style={{ marginBottom: '40px' }}>
           <div style={{ textAlign: 'center', marginBottom: '60px' }}>
             <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(32px, 5vw, 48px)', fontWeight: 900, textTransform: 'uppercase', marginBottom: '16px', letterSpacing: '-1px' }}>
               Trusted by <span style={{ color: 'var(--primary)' }}>Security Leaders</span>
