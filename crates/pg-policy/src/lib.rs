@@ -37,7 +37,7 @@ pub mod scoring;
 
 // Re-export core types
 pub use config::PolicyConfig;
-pub use decision::{RiskAction, RiskDecision, RiskLevel, OverrideRequirement, DecisionReason};
+pub use decision::{DecisionReason, OverrideRequirement, RiskAction, RiskDecision, RiskLevel};
 pub use errors::PolicyError;
 
 use override_::OverrideEngine;
@@ -100,19 +100,29 @@ impl PolicyEngine {
 
         // Domain signals
         if features.domain.is_ip_literal {
-            signals.push(self.scoring.create_signal(
-                decision::SignalSource::Domain,
-                "ip_literal_host",
-                0.6,
-                false,
-                Some(features.domain.registrable_domain.clone().unwrap_or_default()),
-                "URL uses an IP literal instead of a domain name",
-            ));
+            signals.push(
+                self.scoring.create_signal(
+                    decision::SignalSource::Domain,
+                    "ip_literal_host",
+                    0.6,
+                    false,
+                    Some(
+                        features
+                            .domain
+                            .registrable_domain
+                            .clone()
+                            .unwrap_or_default(),
+                    ),
+                    "URL uses an IP literal instead of a domain name",
+                ),
+            );
         }
 
         // Phase 1b: Evaluate ML Model Signal from pg-model
         let model_provider = pg_model::HeuristicLexicalModelProvider::new();
-        if let Ok(Some(model_score)) = pg_model::ModelScoreProvider::score_url_features(&model_provider, features) {
+        if let Ok(Some(model_score)) =
+            pg_model::ModelScoreProvider::score_url_features(&model_provider, features)
+        {
             if model_score.score > 0.20 {
                 signals.push(self.scoring.create_signal(
                     decision::SignalSource::Model,
@@ -167,23 +177,32 @@ impl PolicyEngine {
 
         // Brand impersonation keyword in token is a medium signal unless confirmed by typosquatting/obfuscation rules
         if features.tokens.has_brand_domain_mismatch {
-            signals.push(self.scoring.create_signal(
-                decision::SignalSource::Token,
-                "brand_impersonation_keyword",
-                0.45,
-                false,
-                Some(features.domain.registrable_domain.clone().unwrap_or_default()),
-                &format!(
-                    "Domain contains a brand keyword ({} mismatched brand keywords)",
-                    features.tokens.mismatched_brand_count
+            signals.push(
+                self.scoring.create_signal(
+                    decision::SignalSource::Token,
+                    "brand_impersonation_keyword",
+                    0.45,
+                    false,
+                    Some(
+                        features
+                            .domain
+                            .registrable_domain
+                            .clone()
+                            .unwrap_or_default(),
+                    ),
+                    &format!(
+                        "Domain contains a brand keyword ({} mismatched brand keywords)",
+                        features.tokens.mismatched_brand_count
+                    ),
                 ),
-            ));
+            );
         }
 
         // Only generate token signals if behavior is NOT expected
         if !features.tokens.is_expected_behavior {
             // Login on untrusted host is a strong signal
-            if features.tokens.has_login_in_path && features.tokens.suspicious_host_token_count > 0 {
+            if features.tokens.has_login_in_path && features.tokens.suspicious_host_token_count > 0
+            {
                 signals.push(self.scoring.create_signal(
                     decision::SignalSource::Token,
                     "login_via_untrusted_host",
@@ -282,12 +301,12 @@ impl PolicyEngine {
             ));
         }
 
-
         // Phase 2: Evaluate precedence on rule matches
-        let (precedence_entries, highest_severity, is_blocking) = match self.precedence.evaluate(rule_matches) {
-            Ok(result) => result,
-            Err(_) => (vec![], None, false),
-        };
+        let (precedence_entries, highest_severity, is_blocking) =
+            match self.precedence.evaluate(rule_matches) {
+                Ok(result) => result,
+                Err(_) => (vec![], None, false),
+            };
 
         // Add signals from precedence entries (rule matches)
         for entry in &precedence_entries {
@@ -315,15 +334,16 @@ impl PolicyEngine {
         }
 
         // Phase 3: Score all signals
-        let score_result = self.scoring.evaluate(signals).unwrap_or_else(|_| {
-            scoring::ScoreResult {
-                numeric_score: 0.0,
-                risk_level: RiskLevel::Safe,
-                signals: vec![],
-                high_confidence_count: 0,
-                total_signal_count: 0,
-            }
-        });
+        let score_result =
+            self.scoring
+                .evaluate(signals)
+                .unwrap_or_else(|_| scoring::ScoreResult {
+                    numeric_score: 0.0,
+                    risk_level: RiskLevel::Safe,
+                    signals: vec![],
+                    high_confidence_count: 0,
+                    total_signal_count: 0,
+                });
 
         // Combine precedence severity with scoring risk level
         // If rule matches indicate higher severity, use that
@@ -350,7 +370,9 @@ impl PolicyEngine {
         };
 
         // Phase 5: Determine override requirement
-        let override_requirement = self.override_engine.determine_override(final_risk_level, is_blocking);
+        let override_requirement = self
+            .override_engine
+            .determine_override(final_risk_level, is_blocking);
 
         // Phase 6: Build decision reasons from precedence entries
         let reasons: Vec<DecisionReason> = precedence_entries
@@ -428,7 +450,6 @@ mod tests {
     use pg_features::models::ScanContext;
     use pg_rules::models::{MatchResult, RuleCategory, Severity};
 
-
     #[test]
     fn smoke() {
         assert_eq!(crate::crate_name(), "pg-policy");
@@ -439,28 +460,29 @@ mod tests {
         let features = extract_from_raw(
             "https://secure-paypal-login.attacker.test/verify/password?token=abc123",
             Some(ScanContext::BrowserClick),
-        ).expect("should parse");
+        )
+        .expect("should parse");
 
         let decision = decide(&features);
         assert!(
             decision.risk_level >= RiskLevel::Medium,
             "Expected at least medium for credential phishing URL, got {:?}: {}",
-            decision.risk_level, decision.summary()
+            decision.risk_level,
+            decision.summary()
         );
     }
 
     #[test]
     fn test_policy_marks_shortener_suspicious() {
-        let features = extract_from_raw(
-            "https://bit.ly/abc123",
-            Some(ScanContext::Sms),
-        ).expect("should parse");
+        let features = extract_from_raw("https://bit.ly/abc123", Some(ScanContext::Sms))
+            .expect("should parse");
 
         let decision = decide(&features);
         assert!(
             decision.risk_level >= RiskLevel::Low,
             "Shortener URL should be at least low, got {:?}: {}",
-            decision.risk_level, decision.summary()
+            decision.risk_level,
+            decision.summary()
         );
     }
 
@@ -469,31 +491,32 @@ mod tests {
         let features = extract_from_raw(
             "https://www.google.com/search?q=rust+programming",
             Some(ScanContext::BrowserClick),
-        ).expect("should parse");
+        )
+        .expect("should parse");
 
         let decision = decide(&features);
         assert_eq!(
             decision.risk_level,
             RiskLevel::Safe,
             "Legitimate search URL should be safe, got {:?}: {}",
-            decision.risk_level, decision.summary()
+            decision.risk_level,
+            decision.summary()
         );
     }
 
     #[test]
     fn test_policy_consumes_features_no_parse_duplication() {
         // Demonstrates policy uses pre-extracted features directly
-        let features = extract_from_raw(
-            "http://192.168.1.1/admin",
-            Some(ScanContext::Background),
-        ).expect("should parse");
+        let features = extract_from_raw("http://192.168.1.1/admin", Some(ScanContext::Background))
+            .expect("should parse");
 
         let decision = decide(&features);
         // IP literal + missing HTTPS = should be at least low risk
         assert!(
             decision.risk_level >= RiskLevel::Low,
             "IP literal without HTTPS should be at least low, got {:?}: {}",
-            decision.risk_level, decision.summary()
+            decision.risk_level,
+            decision.summary()
         );
     }
 
@@ -509,7 +532,8 @@ mod tests {
         let features = extract_from_raw(
             "https://www.google.com/search?q=rust",
             Some(ScanContext::BrowserClick),
-        ).expect("should parse");
+        )
+        .expect("should parse");
 
         let engine = PolicyEngine::new(PolicyConfig::default());
         let decision = engine.evaluate("https://www.google.com/search?q=rust", &features, vec![]);
@@ -524,20 +548,19 @@ mod tests {
         let features = extract_from_raw(
             "https://evil-phishing.test/login",
             Some(ScanContext::BrowserClick),
-        ).expect("should parse");
+        )
+        .expect("should parse");
 
         let engine = PolicyEngine::new(PolicyConfig::default());
-        let matches = vec![
-            MatchResult::new(
-                "exact_domain_block",
-                Severity::Critical,
-                1.0,
-                "exact_domain_block",
-                "safety-pack",
-                RuleCategory::OfficialBlock,
-                "Domain is on the official blocklist",
-            ),
-        ];
+        let matches = vec![MatchResult::new(
+            "exact_domain_block",
+            Severity::Critical,
+            1.0,
+            "exact_domain_block",
+            "safety-pack",
+            RuleCategory::OfficialBlock,
+            "Domain is on the official blocklist",
+        )];
 
         let decision = engine.evaluate("https://evil-phishing.test/login", &features, matches);
 
@@ -549,10 +572,8 @@ mod tests {
 
     #[test]
     fn test_policy_engine_blocklist_overrides_allowlist() {
-        let features = extract_from_raw(
-            "https://evil.test/page",
-            Some(ScanContext::BrowserClick),
-        ).expect("should parse");
+        let features = extract_from_raw("https://evil.test/page", Some(ScanContext::BrowserClick))
+            .expect("should parse");
 
         let engine = PolicyEngine::new(PolicyConfig::default());
         let matches = vec![
@@ -579,16 +600,18 @@ mod tests {
         let decision = engine.evaluate("https://evil.test/page", &features, matches);
 
         // Critical block should win over user allow
-        assert!(decision.is_blocking(), "Critical block should override user allow");
+        assert!(
+            decision.is_blocking(),
+            "Critical block should override user allow"
+        );
         assert_eq!(decision.risk_level, RiskLevel::Critical);
     }
 
     #[test]
     fn test_policy_engine_deterministic() {
-        let features = extract_from_raw(
-            "https://example.com/path",
-            Some(ScanContext::BrowserClick),
-        ).expect("should parse");
+        let features =
+            extract_from_raw("https://example.com/path", Some(ScanContext::BrowserClick))
+                .expect("should parse");
 
         let engine = PolicyEngine::new(PolicyConfig::default());
         let a = engine.evaluate("https://example.com/path", &features, vec![]);
@@ -614,7 +637,8 @@ mod tests {
         let features = extract_from_raw(
             "https://еxаmple.com", // Cyrillic 'е' and 'а'
             Some(ScanContext::BrowserClick),
-        ).expect("should parse");
+        )
+        .expect("should parse");
 
         let engine = PolicyEngine::new(PolicyConfig::default());
         let decision = engine.evaluate("https://еxаmple.com", &features, vec![]);
@@ -633,17 +657,20 @@ mod tests {
         let features_w3 = extract_from_raw(
             "https://www.w3schools.com/js/default.asp",
             Some(ScanContext::BrowserClick),
-        ).expect("should parse");
+        )
+        .expect("should parse");
         let decision_w3 = decide(&features_w3);
-        println!("w3schools decision: risk_level={:?}, score={}, signals={:?}", 
-            decision_w3.risk_level, decision_w3.numeric_score, decision_w3.matched_signals);
+        println!(
+            "w3schools decision: risk_level={:?}, score={}, signals={:?}",
+            decision_w3.risk_level, decision_w3.numeric_score, decision_w3.matched_signals
+        );
 
-        let features_ipl = extract_from_raw(
-            "https://iplt20.com",
-            Some(ScanContext::BrowserClick),
-        ).expect("should parse");
+        let features_ipl = extract_from_raw("https://iplt20.com", Some(ScanContext::BrowserClick))
+            .expect("should parse");
         let decision_ipl = decide(&features_ipl);
-        println!("iplt20 decision: risk_level={:?}, score={}, signals={:?}", 
-            decision_ipl.risk_level, decision_ipl.numeric_score, decision_ipl.matched_signals);
+        println!(
+            "iplt20 decision: risk_level={:?}, score={}, signals={:?}",
+            decision_ipl.risk_level, decision_ipl.numeric_score, decision_ipl.matched_signals
+        );
     }
 }
