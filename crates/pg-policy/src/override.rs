@@ -88,8 +88,17 @@ impl OverrideEngine {
             }
 
             RiskLevel::Critical => {
-                let timeout = if self.config.override_config.critical_override_timeout_seconds > 0 {
-                    Some(self.config.override_config.critical_override_timeout_seconds)
+                let timeout = if self
+                    .config
+                    .override_config
+                    .critical_override_timeout_seconds
+                    > 0
+                {
+                    Some(
+                        self.config
+                            .override_config
+                            .critical_override_timeout_seconds,
+                    )
                 } else {
                     None
                 };
@@ -136,7 +145,10 @@ mod tests {
         let engine = OverrideEngine::new(PolicyConfig::default());
         let req = engine.determine_override(RiskLevel::Medium, false);
         assert!(req.is_some());
-        assert_eq!(req.as_ref().unwrap().confirmation_type, ConfirmationType::Simple);
+        assert_eq!(
+            req.as_ref().unwrap().confirmation_type,
+            ConfirmationType::Simple
+        );
     }
 
     #[test]
@@ -144,7 +156,10 @@ mod tests {
         let engine = OverrideEngine::new(PolicyConfig::default());
         let req = engine.determine_override(RiskLevel::Medium, true);
         assert!(req.is_some());
-        assert_eq!(req.as_ref().unwrap().confirmation_type, ConfirmationType::Simple);
+        assert_eq!(
+            req.as_ref().unwrap().confirmation_type,
+            ConfirmationType::Simple
+        );
     }
 
     #[test]
@@ -154,8 +169,10 @@ mod tests {
         assert!(req.is_some());
         assert!(req.as_ref().unwrap().require_local_log);
         // Default config requires deliberate for high
-        assert!(req.as_ref().unwrap().confirmation_type == ConfirmationType::Deliberate
-            || req.as_ref().unwrap().confirmation_type == ConfirmationType::Timeout);
+        assert!(
+            req.as_ref().unwrap().confirmation_type == ConfirmationType::Deliberate
+                || req.as_ref().unwrap().confirmation_type == ConfirmationType::Timeout
+        );
     }
 
     #[test]
