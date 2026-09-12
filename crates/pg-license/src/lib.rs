@@ -136,16 +136,15 @@ pub mod validation;
 // ── Re-exports ─────────────────────────────────────────────────────────────
 
 pub use device::{
-    hash_fingerprint, generate_device_id, DeviceFingerprintProvider,
+    generate_device_id, hash_fingerprint, DeviceFingerprintProvider,
     StableDeviceFingerprintProvider, TestDeviceFingerprintProvider,
 };
 pub use errors::LicenseError;
 pub use regenerate::regenerate_and_activate_license;
 pub use types::{
-    ActivationPayload, ActivationResult, LicenseState, LicenseValidationResult,
-    ProductTier, RegeneratePayload, RegenerateResult,
+    ActivationPayload, ActivationResult, LicenseState, LicenseValidationResult, ProductTier,
+    RegeneratePayload, RegenerateResult,
 };
-
 
 /// Returns the crate name for smoke tests.
 pub fn crate_name() -> &'static str {
@@ -309,7 +308,10 @@ mod tests {
         let json = serde_json::to_string(&success).unwrap();
         let deserialized: RegenerateResult = serde_json::from_str(&json).unwrap();
         assert!(deserialized.success);
-        assert_eq!(deserialized.new_license_key, Some("new-uuid-here".to_string()));
+        assert_eq!(
+            deserialized.new_license_key,
+            Some("new-uuid-here".to_string())
+        );
 
         let failed = RegenerateResult {
             success: false,
@@ -333,14 +335,20 @@ mod tests {
         // Verify a stable device fingerprint can be cached alongside a
         // validation result, simulating the production activation flow.
         use crate::cache::LicenseCache;
-        use crate::device::{hash_fingerprint, DeviceFingerprintProvider, StableDeviceFingerprintProvider};
+        use crate::device::{
+            hash_fingerprint, DeviceFingerprintProvider, StableDeviceFingerprintProvider,
+        };
 
         let device = StableDeviceFingerprintProvider::new();
         let fp = device.get_device_fingerprint().unwrap();
         assert_eq!(fp.len(), 36, "fingerprint should be a UUID v4");
 
         let fp_hash = hash_fingerprint(&fp);
-        assert_eq!(fp_hash.len(), 64, "hashed fingerprint should be 64 hex chars");
+        assert_eq!(
+            fp_hash.len(),
+            64,
+            "hashed fingerprint should be 64 hex chars"
+        );
         assert_ne!(fp_hash, fp, "hashed fingerprint must differ from raw");
 
         // Simulate the cache + fingerprint flow
@@ -417,8 +425,7 @@ mod tests {
         let persisted_fp = original_fp.clone();
 
         // Restore from persisted fingerprint
-        let restored_device =
-            StableDeviceFingerprintProvider::from_fingerprint(&persisted_fp);
+        let restored_device = StableDeviceFingerprintProvider::from_fingerprint(&persisted_fp);
         let restored_fp = restored_device.get_device_fingerprint().unwrap();
 
         assert_eq!(
@@ -449,9 +456,9 @@ mod tests {
     fn cache_ttl_with_device_fingerprint() {
         // Verify that cache TTL works correctly when combined with device
         // fingerprint state management.
-        use std::time::Duration;
         use crate::cache::LicenseCache;
         use crate::device::StableDeviceFingerprintProvider;
+        use std::time::Duration;
 
         let device = StableDeviceFingerprintProvider::new();
         let _fp = device.get_device_fingerprint().unwrap();
@@ -490,5 +497,4 @@ mod tests {
         assert_eq!(hash_a.len(), 64);
         assert_eq!(hash_b.len(), 64);
     }
-
 }
