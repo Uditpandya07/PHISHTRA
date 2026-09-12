@@ -482,6 +482,8 @@ data class BrowserProfile(
         get() = packageName.contains("chrome", ignoreCase = true) ||
                 packageName.contains("chromium", ignoreCase = true) ||
                 packageName.contains("edg", ignoreCase = true) ||
+                packageName.contains("emmx", ignoreCase = true) ||
+                displayName.contains("edge", ignoreCase = true) ||
                 packageName.contains("brave", ignoreCase = true) ||
                 packageName.contains("vivaldi", ignoreCase = true) ||
                 packageName.contains("kiwi", ignoreCase = true) ||
