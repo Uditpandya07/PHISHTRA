@@ -23,9 +23,7 @@
 //! - The old key is immediately invalidated on generation of the new key.
 //! - Only the registered email or the original key can trigger regeneration.
 
-use crate::{
-    ActivationResult, LicenseError, RegeneratePayload, RegenerateResult,
-};
+use crate::{ActivationResult, LicenseError, RegeneratePayload, RegenerateResult};
 
 /// URL path for the regenerate endpoint.
 const REGENERATE_PATH: &str = "/api/v1/licenses/regenerate";
@@ -121,14 +119,9 @@ pub async fn regenerate_license(
         };
     }
 
-    let result: RegenerateResult = response
-        .json()
-        .await
-        .map_err(|e| {
-            LicenseError::InternalError(format!(
-                "Failed to parse regeneration response: {e}"
-            ))
-        })?;
+    let result: RegenerateResult = response.json().await.map_err(|e| {
+        LicenseError::InternalError(format!("Failed to parse regeneration response: {e}"))
+    })?;
 
     Ok(result)
 }
@@ -194,7 +187,8 @@ pub async fn regenerate_and_activate_license(
     // Step 2: Extract the new key
     let new_key = regenerate_result.new_license_key.ok_or_else(|| {
         LicenseError::RegenerationLimitReached(
-            "Regeneration did not return a new license key; the new key may have been lost".to_string(),
+            "Regeneration did not return a new license key; the new key may have been lost"
+                .to_string(),
         )
     })?;
 
