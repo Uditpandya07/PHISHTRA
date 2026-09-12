@@ -312,7 +312,6 @@ mod tests {
         assert!(config.override_config.high_requires_deliberate);
     }
 
-
     #[test]
     fn test_permissive_config() {
         let config = PolicyConfig::permissive();
@@ -320,7 +319,6 @@ mod tests {
         assert!(config.thresholds.safe_max > 0.1);
         assert!(!config.override_config.high_requires_deliberate);
     }
-
 
     #[test]
     fn test_default_override_config() {
