@@ -93,11 +93,13 @@ def _get_admin_credentials() -> dict[str, dict[str, Any]]:
             logger.warning("Failed to parse admin_credentials, falling back to legacy config")
 
     # Legacy fallback: single admin with the admin_api_key
+    admin_info = {
+        "password": settings.admin_api_key,
+        "role": AdminRole.ADMIN.value,
+    }
     return {
-        "admin": {
-            "password": settings.admin_api_key,
-            "role": AdminRole.ADMIN.value,
-        }
+        "admin": admin_info,
+        "admin@phishtra.com": admin_info,
     }
 
 
