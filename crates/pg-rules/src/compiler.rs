@@ -21,9 +21,7 @@
 //! - The compiler never performs network calls.
 
 use crate::errors::RuleError;
-use crate::models::{
-    BrandEntry, CompiledRules, PatternEntry, RuleCategory, RuleSet, Severity,
-};
+use crate::models::{BrandEntry, CompiledRules, PatternEntry, RuleCategory, RuleSet, Severity};
 use crate::schema::{validate_rule_pack, RuleDefinition, RulePack};
 use regex::Regex;
 
@@ -52,14 +50,16 @@ pub fn compile_from_pack(pack: &RulePack) -> Result<RuleSet, RuleError> {
     let primary_category = pack
         .rules
         .first()
-        .map(|r| category_from_str(match r {
-            RuleDefinition::ExactDomain { category, .. } => category,
-            RuleDefinition::SuffixDomain { category, .. } => category,
-            RuleDefinition::UrlHash { category, .. } => category,
-            RuleDefinition::BrandImpersonation { category, .. } => category,
-            RuleDefinition::Pattern { category, .. } => category,
-            RuleDefinition::HighEntropy { category, .. } => category,
-        }))
+        .map(|r| {
+            category_from_str(match r {
+                RuleDefinition::ExactDomain { category, .. } => category,
+                RuleDefinition::SuffixDomain { category, .. } => category,
+                RuleDefinition::UrlHash { category, .. } => category,
+                RuleDefinition::BrandImpersonation { category, .. } => category,
+                RuleDefinition::Pattern { category, .. } => category,
+                RuleDefinition::HighEntropy { category, .. } => category,
+            })
+        })
         .unwrap_or(RuleCategory::OfficialBlock);
 
     let mut compiled = CompiledRules::new(&pack.pack_id, &pack.version, primary_category);
@@ -105,7 +105,10 @@ fn compile_single_rule(
 ) -> Result<(), RuleError> {
     match rule {
         RuleDefinition::ExactDomain {
-            id, domain, severity, ..
+            id,
+            domain,
+            severity,
+            ..
         } => {
             let sev = severity_from_str(severity);
             compiled.exact_domains.push(domain.clone());
@@ -168,7 +171,11 @@ fn compile_single_rule(
             ..
         } => {
             let sev = severity_from_str(severity);
-            let target_field = if match_on.is_empty() { "path".to_string() } else { match_on.clone() };
+            let target_field = if match_on.is_empty() {
+                "path".to_string()
+            } else {
+                match_on.clone()
+            };
             // Compile and guard against complex patterns
             match Regex::new(pattern) {
                 Ok(re) => {
@@ -325,8 +332,14 @@ mod tests {
         }"#;
         let ruleset = compile_rules(json).expect("should compile exact domain rules");
         assert_eq!(ruleset.compiled_rules.exact_domains.len(), 2);
-        assert!(ruleset.compiled_rules.exact_domains.contains(&"evil-phishing.com".to_string()));
-        assert!(ruleset.compiled_rules.exact_domains.contains(&"malware-download.test".to_string()));
+        assert!(ruleset
+            .compiled_rules
+            .exact_domains
+            .contains(&"evil-phishing.com".to_string()));
+        assert!(ruleset
+            .compiled_rules
+            .exact_domains
+            .contains(&"malware-download.test".to_string()));
     }
 
     #[test]
@@ -390,7 +403,12 @@ mod tests {
         assert_eq!(ruleset.compiled_rules.brand_entries.len(), 1);
         assert_eq!(ruleset.compiled_rules.brand_entries[0].brand, "PayPal");
         assert_eq!(ruleset.compiled_rules.brand_entries[0].keywords.len(), 3);
-        assert_eq!(ruleset.compiled_rules.brand_entries[0].official_domains.len(), 2);
+        assert_eq!(
+            ruleset.compiled_rules.brand_entries[0]
+                .official_domains
+                .len(),
+            2
+        );
     }
 
     #[test]
@@ -586,7 +604,10 @@ mod tests {
         }"#;
         let r1 = compile_rules(json).expect("first compile");
         let r2 = compile_rules(json).expect("second compile");
-        assert_eq!(r1.compiled_rules.exact_domains, r2.compiled_rules.exact_domains);
+        assert_eq!(
+            r1.compiled_rules.exact_domains,
+            r2.compiled_rules.exact_domains
+        );
     }
 
     #[test]
