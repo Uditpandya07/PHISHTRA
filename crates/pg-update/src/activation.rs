@@ -24,10 +24,7 @@ const REGISTRY_FILE: &str = "pack-registry.json";
 /// 5. Logs the activation event.
 ///
 /// Returns an `ActivePack` representing the newly activated pack.
-pub fn activate_pack(
-    staged: StagedPack,
-    active_dir: &Path,
-) -> Result<ActivePack, PackError> {
+pub fn activate_pack(staged: StagedPack, active_dir: &Path) -> Result<ActivePack, PackError> {
     // Step 1: Ensure the pack is verified
     if !staged.pack.is_verified() {
         return Err(PackError::ActivationFailed(
@@ -36,13 +33,17 @@ pub fn activate_pack(
     }
 
     // Step 2: Ensure active directory exists
-    fs::create_dir_all(active_dir)
-        .map_err(|e| PackError::ActivationFailed(format!(
-            "Failed to create active directory '{}': {}", active_dir.display(), e
-        )))?;
+    fs::create_dir_all(active_dir).map_err(|e| {
+        PackError::ActivationFailed(format!(
+            "Failed to create active directory '{}': {}",
+            active_dir.display(),
+            e
+        ))
+    })?;
 
     // Step 3: Check if there is already an active pack of this type to back up
-    let rollback_dir = active_dir.parent()
+    let rollback_dir = active_dir
+        .parent()
         .map(|p| p.join("rollback"))
         .unwrap_or_else(|| active_dir.join("..").join("rollback"));
 
@@ -50,22 +51,23 @@ pub fn activate_pack(
 
     if let Some(ref current_path) = existing_active {
         // Back up the current active pack as a rollback candidate
-        fs::create_dir_all(&rollback_dir)
-            .map_err(|e| PackError::ActivationFailed(format!(
-                "Failed to create rollback directory: {}", e
-            )))?;
+        fs::create_dir_all(&rollback_dir).map_err(|e| {
+            PackError::ActivationFailed(format!("Failed to create rollback directory: {}", e))
+        })?;
 
-        let rollback_path = rollback_dir.join(format!("rollback-{}.pack", staged.pack.pack_type.as_str()));
-        fs::copy(&current_path, &rollback_path)
-            .map_err(|e| PackError::ActivationFailed(format!(
-                "Failed to back up current pack for rollback: {}", e
-            )))?;
+        let rollback_path =
+            rollback_dir.join(format!("rollback-{}.pack", staged.pack.pack_type.as_str()));
+        fs::copy(&current_path, &rollback_path).map_err(|e| {
+            PackError::ActivationFailed(format!(
+                "Failed to back up current pack for rollback: {}",
+                e
+            ))
+        })?;
 
         // Remove the old active pack
-        fs::remove_file(&current_path)
-            .map_err(|e| PackError::ActivationFailed(format!(
-                "Failed to remove old active pack: {}", e
-            )))?;
+        fs::remove_file(&current_path).map_err(|e| {
+            PackError::ActivationFailed(format!("Failed to remove old active pack: {}", e))
+        })?;
     }
 
     // Step 4: Copy the staged pack to the active directory
@@ -81,8 +83,9 @@ pub fn activate_pack(
     fs::write(&temp_path, &staged.pack.raw_data)
         .map_err(|e| PackError::ActivationFailed(format!("Failed to write active pack: {}", e)))?;
 
-    fs::rename(&temp_path, &active_path)
-        .map_err(|e| PackError::ActivationFailed(format!("Failed to finalise active pack: {}", e)))?;
+    fs::rename(&temp_path, &active_path).map_err(|e| {
+        PackError::ActivationFailed(format!("Failed to finalise active pack: {}", e))
+    })?;
 
     let _ = fs::remove_dir(&temp_dir);
 
@@ -130,8 +133,7 @@ fn update_registry(active_dir: &Path, metadata: &PackMetadata) -> Result<(), Pac
     let mut registry: Vec<PackMetadata> = if registry_path.exists() {
         let content = fs::read_to_string(&registry_path)
             .map_err(|e| PackError::ActivationFailed(format!("Failed to read registry: {}", e)))?;
-        serde_json::from_str(&content)
-            .unwrap_or_default()
+        serde_json::from_str(&content).unwrap_or_default()
     } else {
         Vec::new()
     };
@@ -193,7 +195,10 @@ fn day_to_date(day_of_year: u64) -> (u64, u64) {
 
 /// Verify that a pack activation was successful by checking its presence in the
 /// active directory and registry.
-pub fn verify_activation(active_dir: &Path, pack_type: &PackType) -> Result<VerificationReport, PackError> {
+pub fn verify_activation(
+    active_dir: &Path,
+    pack_type: &PackType,
+) -> Result<VerificationReport, PackError> {
     let mut report = VerificationReport::new(true);
 
     // Check the pack file exists
@@ -201,16 +206,31 @@ pub fn verify_activation(active_dir: &Path, pack_type: &PackType) -> Result<Veri
     let pack_path = active_dir.join(&filename);
     if !pack_path.exists() {
         report.verified = false;
-        report.add_step("active_pack_file", false, Some(format!("Active pack file not found: {}", pack_path.display())));
+        report.add_step(
+            "active_pack_file",
+            false,
+            Some(format!(
+                "Active pack file not found: {}",
+                pack_path.display()
+            )),
+        );
         return Ok(report);
     }
-    report.add_step("active_pack_file", true, Some(format!("Active pack exists at {}", pack_path.display())));
+    report.add_step(
+        "active_pack_file",
+        true,
+        Some(format!("Active pack exists at {}", pack_path.display())),
+    );
 
     // Check the registry file exists
     let registry_path = active_dir.join(REGISTRY_FILE);
     if !registry_path.exists() {
         report.verified = false;
-        report.add_step("pack_registry", false, Some("Registry file not found".to_string()));
+        report.add_step(
+            "pack_registry",
+            false,
+            Some("Registry file not found".to_string()),
+        );
         return Ok(report);
     }
     report.add_step("pack_registry", true, None);
@@ -224,10 +244,18 @@ pub fn verify_activation(active_dir: &Path, pack_type: &PackType) -> Result<Veri
     let found = registry.iter().any(|m| m.pack_type == *pack_type);
     if !found {
         report.verified = false;
-        report.add_step("registry_entry", false, Some(format!("No registry entry for {:?}", pack_type)));
+        report.add_step(
+            "registry_entry",
+            false,
+            Some(format!("No registry entry for {:?}", pack_type)),
+        );
         return Ok(report);
     }
-    report.add_step("registry_entry", true, Some(format!("Registry entry found for {:?}", pack_type)));
+    report.add_step(
+        "registry_entry",
+        true,
+        Some(format!("Registry entry found for {:?}", pack_type)),
+    );
 
     Ok(report)
 }
@@ -289,7 +317,11 @@ mod tests {
         let staged = make_verified_staged_pack(dir.path(), PackType::RulePack);
 
         let result = activate_pack(staged, &active_dir);
-        assert!(result.is_ok(), "Activation should succeed: {:?}", result.err());
+        assert!(
+            result.is_ok(),
+            "Activation should succeed: {:?}",
+            result.err()
+        );
 
         let active = result.unwrap();
         assert_eq!(active.metadata.pack_type, PackType::RulePack);
@@ -315,7 +347,14 @@ mod tests {
             compat,
             vec![],
         );
-        let pack = Pack::new(manifest, "unverified".to_string(), "1.0.0".to_string(), PackType::RulePack, None, vec![]);
+        let pack = Pack::new(
+            manifest,
+            "unverified".to_string(),
+            "1.0.0".to_string(),
+            PackType::RulePack,
+            None,
+            vec![],
+        );
         let staged = StagedPack {
             pack,
             stage_dir: "staging".to_string(),
@@ -343,7 +382,10 @@ mod tests {
         // Activate second pack of same type
         let staged2 = make_verified_staged_pack(dir.path(), PackType::RulePack);
         let active2 = activate_pack(staged2, &active_dir).expect("Second activation");
-        assert!(active2.metadata.rollback_available, "Rollback should be available after overwrite");
+        assert!(
+            active2.metadata.rollback_available,
+            "Rollback should be available after overwrite"
+        );
 
         // Verify rollback file exists
         let rollback_dir = dir.path().join("rollback");
