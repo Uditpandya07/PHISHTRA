@@ -155,7 +155,8 @@ pub fn evaluate(features: &UrlFeatures) -> Vec<RuleMatch> {
         matches.push(RuleMatch {
             rule_name: "suspicious_redirect",
             confidence: 0.75,
-            description: "URL contains a redirect parameter pointing to a different domain".to_string(),
+            description: "URL contains a redirect parameter pointing to a different domain"
+                .to_string(),
         });
     }
 
@@ -185,13 +186,16 @@ mod tests {
         let features = extract_from_raw(
             "https://secure-paypal-login.attacker.test/login/verify?token=abc123",
             Some(ScanContext::BrowserClick),
-        ).expect("should parse");
+        )
+        .expect("should parse");
 
         let matches = evaluate(&features);
 
         // Should detect login via untrusted host
         assert!(
-            matches.iter().any(|m| m.rule_name == "login_via_untrusted_host"),
+            matches
+                .iter()
+                .any(|m| m.rule_name == "login_via_untrusted_host"),
             "phishing URL should trigger login_via_untrusted_host rule. Matches: {:?}",
             matches
         );
@@ -202,12 +206,14 @@ mod tests {
         let features = extract_from_raw(
             "https://www.google.com/search?q=rust",
             Some(ScanContext::BrowserClick),
-        ).expect("should parse");
+        )
+        .expect("should parse");
 
         let matches = evaluate(&features);
 
         // Legitimate URL should have minimal rule matches
-        let phishy_rules: Vec<&str> = matches.iter()
+        let phishy_rules: Vec<&str> = matches
+            .iter()
             .filter(|m| m.confidence > 0.5)
             .map(|m| m.rule_name)
             .collect();
@@ -221,16 +227,20 @@ mod tests {
     #[test]
     fn test_rules_consume_url_features_no_parse_duplication() {
         // Verify we use the features directly, not NormalizedUrl
-        let features = extract_from_raw(
-            "http://192.168.1.1/admin",
-            Some(ScanContext::Background),
-        ).expect("should parse");
+        let features = extract_from_raw("http://192.168.1.1/admin", Some(ScanContext::Background))
+            .expect("should parse");
 
         // This should only trigger ip_literal_host and missing_https
         let matches = evaluate(&features);
         let rule_names: Vec<&str> = matches.iter().map(|m| m.rule_name).collect();
-        assert!(rule_names.contains(&"ip_literal_host"), "should detect IP literal");
-        assert!(rule_names.contains(&"missing_https"), "should detect missing HTTPS");
+        assert!(
+            rule_names.contains(&"ip_literal_host"),
+            "should detect IP literal"
+        );
+        assert!(
+            rule_names.contains(&"missing_https"),
+            "should detect missing HTTPS"
+        );
     }
 
     // ===== S3-T1 New API Tests =====
@@ -241,8 +251,14 @@ mod tests {
         assert_eq!(RuleCategory::OfficialBlock.label(), "Official Blocklist");
         assert_eq!(RuleCategory::UserAllow.label(), "User Allowlist");
         assert_eq!(RuleCategory::UserBlock.label(), "User Blocklist");
-        assert_eq!(RuleCategory::BrandImpersonation.label(), "Brand Impersonation");
-        assert_eq!(RuleCategory::SuspiciousPattern.label(), "Suspicious Pattern");
+        assert_eq!(
+            RuleCategory::BrandImpersonation.label(),
+            "Brand Impersonation"
+        );
+        assert_eq!(
+            RuleCategory::SuspiciousPattern.label(),
+            "Suspicious Pattern"
+        );
         assert_eq!(RuleCategory::Shortener.label(), "URL Shortener");
         assert_eq!(RuleCategory::Redirector.label(), "Redirector");
         assert_eq!(RuleCategory::MalwareDownload.label(), "Malware Download");
@@ -297,7 +313,8 @@ mod tests {
             "sample-pack",
             RuleCategory::BrandImpersonation,
             "Brand impersonation detected",
-        ).with_matched_field("host");
+        )
+        .with_matched_field("host");
 
         assert_eq!(result.matched_field, Some("host".to_string()));
     }
@@ -405,7 +422,8 @@ mod tests {
 
     #[test]
     fn test_compiled_rules_entry_count() {
-        let mut compiled = CompiledRules::new("test-pack", "1.0.0", RuleCategory::SuspiciousPattern);
+        let mut compiled =
+            CompiledRules::new("test-pack", "1.0.0", RuleCategory::SuspiciousPattern);
         compiled.exact_domains.push("evil.com".to_string());
         compiled.suffix_domains.push(".evil.com".to_string());
         compiled.url_hashes.push("deadbeef".to_string());
@@ -445,12 +463,12 @@ mod tests {
         // When both user allowlist and blocklist match, the blocklist
         // result (severity: High) must come first (outrank) the user
         // allowlist (severity: Safe) in sorted results.
-        let url = pg_url::normalize_url("https://evil-phishing.test/login")
-            .expect("should parse");
+        let url = pg_url::normalize_url("https://evil-phishing.test/login").expect("should parse");
         let features = extract_from_raw(
             "https://evil-phishing.test/login",
             Some(ScanContext::BrowserClick),
-        ).expect("should extract features");
+        )
+        .expect("should extract features");
 
         let mut ulm = UserListMatcher::new();
         // User explicitly allowlists the domain
@@ -458,7 +476,9 @@ mod tests {
 
         // An official block rule (High severity) also blocks this domain
         let mut compiled = CompiledRules::new("safety-pack", "1.0.0", RuleCategory::OfficialBlock);
-        compiled.exact_domains.push("evil-phishing.test".to_string());
+        compiled
+            .exact_domains
+            .push("evil-phishing.test".to_string());
 
         let ruleset = RuleSet {
             pack_id: "safety-pack".to_string(),
@@ -473,22 +493,36 @@ mod tests {
 
         // The blocklist result must come FIRST (higher severity than allowlist)
         assert!(!results.is_empty(), "should produce at least one match");
+        let allowlist_pos = results
+            .iter()
+            .position(|r| r.reason_code == "user_allowlist_match")
+            .expect("user allowlist match must be present");
         assert!(
-            results[0].severity > results[1].severity,
+            results[0].severity > results[allowlist_pos].severity,
             "blocklist (severity {:?}) must outrank user allowlist (severity {:?}) in sorted order. \nResults: {:?}",
             results[0].severity,
-            results[1].severity,
+            results[allowlist_pos].severity,
             results
         );
 
         // Verify the first result is the exact_domain_block
-        assert_eq!(results[0].reason_code, "exact_domain_block",
-            "blocklist match should come first. Results: {:?}", results);
+        assert_eq!(
+            results[0].reason_code, "exact_domain_block",
+            "blocklist match should come first. Results: {:?}",
+            results
+        );
 
         // We should have both the user allowlist and blocklist matches
-        let has_user_allow = results.iter().any(|r| r.reason_code == "user_allowlist_match");
-        let has_block = results.iter().any(|r| r.reason_code == "exact_domain_block");
-        assert!(has_user_allow, "user allowlist match should still be present");
+        let has_user_allow = results
+            .iter()
+            .any(|r| r.reason_code == "user_allowlist_match");
+        let has_block = results
+            .iter()
+            .any(|r| r.reason_code == "exact_domain_block");
+        assert!(
+            has_user_allow,
+            "user allowlist match should still be present"
+        );
         assert!(has_block, "blocklist match should be present");
     }
 
@@ -497,20 +531,22 @@ mod tests {
         // When a brand keyword appears on an official brand domain,
         // no brand_impersonation signal should be generated.
         // Test: "paypal.com" contains keyword "paypal" but IS an official domain.
-        let url = pg_url::normalize_url("https://www.paypal.com/login")
-            .expect("should parse");
+        let url = pg_url::normalize_url("https://www.paypal.com/login").expect("should parse");
         let features = extract_from_raw(
             "https://www.paypal.com/login",
             Some(ScanContext::BrowserClick),
-        ).expect("should extract features");
+        )
+        .expect("should extract features");
 
         // Create a compiled ruleset with a PayPal brand entry
-        let mut compiled = CompiledRules::new("brand-pack", "1.0.0", RuleCategory::BrandImpersonation);
+        let mut compiled =
+            CompiledRules::new("brand-pack", "1.0.0", RuleCategory::BrandImpersonation);
         compiled.brand_entries.push(BrandEntry {
             brand: "PayPal".to_string(),
             keywords: vec!["paypal".to_string()],
             official_domains: vec!["paypal.com".to_string(), "www.paypal.com".to_string()],
             severity: Severity::High,
+            max_levenshtein_distance: None,
         });
 
         let ruleset = RuleSet {
@@ -525,7 +561,8 @@ mod tests {
         let results = matcher.match_url(&url, &features).expect("should match");
 
         // No brand impersonation should be triggered
-        let impersonation_matches: Vec<&MatchResult> = results.iter()
+        let impersonation_matches: Vec<&MatchResult> = results
+            .iter()
             .filter(|r| r.reason_code == "brand_impersonation")
             .collect();
         assert!(
@@ -544,14 +581,17 @@ mod tests {
         let features = extract_from_raw(
             "https://secure-paypal.attacker.test/login",
             Some(ScanContext::BrowserClick),
-        ).expect("should extract features");
+        )
+        .expect("should extract features");
 
-        let mut compiled = CompiledRules::new("brand-pack", "1.0.0", RuleCategory::BrandImpersonation);
+        let mut compiled =
+            CompiledRules::new("brand-pack", "1.0.0", RuleCategory::BrandImpersonation);
         compiled.brand_entries.push(BrandEntry {
             brand: "PayPal".to_string(),
             keywords: vec!["paypal".to_string()],
             official_domains: vec!["paypal.com".to_string(), "www.paypal.com".to_string()],
             severity: Severity::High,
+            max_levenshtein_distance: None,
         });
 
         let ruleset = RuleSet {
@@ -566,7 +606,8 @@ mod tests {
         let results = matcher.match_url(&url, &features).expect("should match");
 
         // Brand impersonation should be triggered (paypal keyword on attacker.test)
-        let impersonation_matches: Vec<&MatchResult> = results.iter()
+        let impersonation_matches: Vec<&MatchResult> = results
+            .iter()
             .filter(|r| r.reason_code == "brand_impersonation")
             .collect();
         assert!(
@@ -577,18 +618,23 @@ mod tests {
 
     #[test]
     fn test_matcher_w3schools_iplt20() {
-        let rules_json = std::fs::read_to_string("../../apps/browser-extension/assets/packs/sample-rules.json")
-            .expect("should read sample-rules.json");
+        let rules_json =
+            std::fs::read_to_string("../../apps/browser-extension/assets/packs/sample-rules.json")
+                .expect("should read sample-rules.json");
         let ruleset = compile_rules(&rules_json).expect("should compile rules");
         let matcher = RuleMatcher::with_ruleset(ruleset);
 
         // Test w3schools
-        let url_w3 = pg_url::normalize_url("https://www.w3schools.com/js/default.asp").expect("should parse");
+        let url_w3 = pg_url::normalize_url("https://www.w3schools.com/js/default.asp")
+            .expect("should parse");
         let features_w3 = pg_features::extract_from_raw(
             "https://www.w3schools.com/js/default.asp",
             Some(pg_features::models::ScanContext::BrowserClick),
-        ).expect("should extract features");
-        let matches_w3 = matcher.match_url(&url_w3, &features_w3).expect("should match");
+        )
+        .expect("should extract features");
+        let matches_w3 = matcher
+            .match_url(&url_w3, &features_w3)
+            .expect("should match");
         println!("w3schools matches: {:?}", matches_w3);
 
         // Test iplt20
@@ -596,8 +642,11 @@ mod tests {
         let features_ipl = pg_features::extract_from_raw(
             "https://iplt20.com",
             Some(pg_features::models::ScanContext::BrowserClick),
-        ).expect("should extract features");
-        let matches_ipl = matcher.match_url(&url_ipl, &features_ipl).expect("should match");
+        )
+        .expect("should extract features");
+        let matches_ipl = matcher
+            .match_url(&url_ipl, &features_ipl)
+            .expect("should match");
         println!("iplt20 matches: {:?}", matches_ipl);
     }
 }
