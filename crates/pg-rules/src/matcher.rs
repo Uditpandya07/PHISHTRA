@@ -6,9 +6,7 @@
 //! user-list precedence.
 
 use crate::errors::RuleError;
-use crate::models::{
-    CompiledRules, MatchResult, RuleCategory, RuleSet, Severity, UserListMatcher,
-};
+use crate::models::{CompiledRules, MatchResult, RuleCategory, RuleSet, Severity, UserListMatcher};
 use pg_features::models::UrlFeatures;
 use pg_url::models::NormalizedUrl;
 
@@ -97,7 +95,11 @@ impl RuleMatcher {
         self.match_compiled_rules(compiled, url, features, &mut results)?;
 
         // Sort by severity descending (highest severity first)
-        results.sort_by(|a, b| b.severity.partial_cmp(&a.severity).unwrap_or(std::cmp::Ordering::Equal));
+        results.sort_by(|a, b| {
+            b.severity
+                .partial_cmp(&a.severity)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
 
         Ok(results)
     }
@@ -188,15 +190,18 @@ impl RuleMatcher {
         let host = &url.normalized_host;
         for domain in &compiled.exact_domains {
             if host == domain {
-                results.push(MatchResult::new(
-                    "exact_domain_match",
-                    Severity::High,
-                    0.9,
-                    "exact_domain_block",
-                    &compiled.pack_id,
-                    compiled.category,
-                    &format!("Exact domain match: {}", domain),
-                ).with_matched_field("host"));
+                results.push(
+                    MatchResult::new(
+                        "exact_domain_match",
+                        Severity::High,
+                        0.9,
+                        "exact_domain_block",
+                        &compiled.pack_id,
+                        compiled.category,
+                        &format!("Exact domain match: {}", domain),
+                    )
+                    .with_matched_field("host"),
+                );
             }
         }
     }
@@ -210,15 +215,18 @@ impl RuleMatcher {
         let host = &url.normalized_host;
         for suffix in &compiled.suffix_domains {
             if host == suffix || host.ends_with(&format!(".{}", suffix)) {
-                results.push(MatchResult::new(
-                    "suffix_domain_match",
-                    Severity::High,
-                    0.85,
-                    "suffix_domain_block",
-                    &compiled.pack_id,
-                    compiled.category,
-                    &format!("Suffix domain match: {}", suffix),
-                ).with_matched_field("host"));
+                results.push(
+                    MatchResult::new(
+                        "suffix_domain_match",
+                        Severity::High,
+                        0.85,
+                        "suffix_domain_block",
+                        &compiled.pack_id,
+                        compiled.category,
+                        &format!("Suffix domain match: {}", suffix),
+                    )
+                    .with_matched_field("host"),
+                );
             }
         }
     }
@@ -260,12 +268,17 @@ impl RuleMatcher {
 
         for brand in &compiled.brand_entries {
             let brand_lower = brand.brand.to_lowercase();
-            
+
             // 1. Check if it's an official domain or official country TLD (e.g. google.ba, amazon.co.uk)
             let is_official = brand.official_domains.iter().any(|official| {
                 let off_lower = official.to_lowercase();
-                host_lower == off_lower || host_lower.ends_with(&format!(".{}", off_lower)) || rd_lower == off_lower
-            }) || rd_first_label == brand_lower || host_lower.ends_with(".microsoft") || host_lower.ends_with(".apple") || host_lower.ends_with(".amazon");
+                host_lower == off_lower
+                    || host_lower.ends_with(&format!(".{}", off_lower))
+                    || rd_lower == off_lower
+            }) || rd_first_label == brand_lower
+                || host_lower.ends_with(".microsoft")
+                || host_lower.ends_with(".apple")
+                || host_lower.ends_with(".amazon");
 
             if is_official {
                 continue; // 100% safe, skip impersonation checks
@@ -308,53 +321,74 @@ impl RuleMatcher {
             }
 
             if hijacked {
-                results.push(MatchResult::new(
-                    &format!("brand_impersonation_subdomain_{}", brand_lower),
-                    brand.severity,
-                    0.90,
-                    "brand_impersonation",
-                    &compiled.pack_id,
-                    RuleCategory::BrandImpersonation,
-                    &format!("Brand keyword '{}' found in non-official domain", matched_keyword),
-                ).with_matched_field("host"));
+                results.push(
+                    MatchResult::new(
+                        &format!("brand_impersonation_subdomain_{}", brand_lower),
+                        brand.severity,
+                        0.90,
+                        "brand_impersonation",
+                        &compiled.pack_id,
+                        RuleCategory::BrandImpersonation,
+                        &format!(
+                            "Brand keyword '{}' found in non-official domain",
+                            matched_keyword
+                        ),
+                    )
+                    .with_matched_field("host"),
+                );
                 continue;
             }
 
             // 3. Typosquatting Check: Levenshtein Distance on Registrable Domain
             if let (Some(rd), Some(max_dist)) = (registrable, brand.max_levenshtein_distance) {
                 let rd_name = rd.split('.').next().unwrap_or(rd);
-                
+
                 // Don't calculate typosquatting on short 3-letter SLDs like 'app', 'dev', 'mil', 'in'
                 if rd_name.len() > 3 {
-                    let dist = pg_features::math::distance::compute_damerau_levenshtein(rd_name, &brand_lower);
+                    let dist = pg_features::math::distance::compute_damerau_levenshtein(
+                        rd_name,
+                        &brand_lower,
+                    );
                     if dist > 0 && dist <= max_dist {
-                        results.push(MatchResult::new(
-                            &format!("typosquatting_{}", brand_lower),
-                            brand.severity,
-                            0.95,
-                            "typosquatting",
-                            &compiled.pack_id,
-                            RuleCategory::BrandImpersonation,
-                            &format!("Typosquatting detected: '{}' resembles '{}' (dist {})", rd_name, brand.brand, dist),
-                        ).with_matched_field("registrable_domain"));
+                        results.push(
+                            MatchResult::new(
+                                &format!("typosquatting_{}", brand_lower),
+                                brand.severity,
+                                0.95,
+                                "typosquatting",
+                                &compiled.pack_id,
+                                RuleCategory::BrandImpersonation,
+                                &format!(
+                                    "Typosquatting detected: '{}' resembles '{}' (dist {})",
+                                    rd_name, brand.brand, dist
+                                ),
+                            )
+                            .with_matched_field("registrable_domain"),
+                        );
                     }
                 }
             }
         }
 
         // 4. Integrated 50+ Brand Database Check from pg-features
-        let feature_brand_check = pg_features::brands::check_brand_impersonation(host, registrable.as_deref());
+        let feature_brand_check =
+            pg_features::brands::check_brand_impersonation(host, registrable.as_deref());
         if feature_brand_check.is_impersonation {
-            let brand_name = feature_brand_check.impersonated_brand.unwrap_or_else(|| "brand".to_string());
-            results.push(MatchResult::new(
-                &format!("brand_impersonation_{}", brand_name.to_lowercase()),
-                Severity::High,
-                0.90,
-                "brand_impersonation",
-                &compiled.pack_id,
-                RuleCategory::BrandImpersonation,
-                &format!("Domain impersonates known brand '{}'", brand_name),
-            ).with_matched_field("host"));
+            let brand_name = feature_brand_check
+                .impersonated_brand
+                .unwrap_or_else(|| "brand".to_string());
+            results.push(
+                MatchResult::new(
+                    &format!("brand_impersonation_{}", brand_name.to_lowercase()),
+                    Severity::High,
+                    0.90,
+                    "brand_impersonation",
+                    &compiled.pack_id,
+                    RuleCategory::BrandImpersonation,
+                    &format!("Domain impersonates known brand '{}'", brand_name),
+                )
+                .with_matched_field("host"),
+            );
         }
     }
 
@@ -372,15 +406,18 @@ impl RuleMatcher {
 
         // 1. IP Address Host with Path Check
         if features.domain.is_ip_literal {
-            results.push(MatchResult::new(
-                "ip_literal_phish_heuristic",
-                Severity::High,
-                0.85,
-                "suspicious_pattern",
-                &compiled.pack_id,
-                RuleCategory::SuspiciousPattern,
-                "URL uses an IP literal host instead of a domain name",
-            ).with_matched_field("host"));
+            results.push(
+                MatchResult::new(
+                    "ip_literal_phish_heuristic",
+                    Severity::High,
+                    0.85,
+                    "suspicious_pattern",
+                    &compiled.pack_id,
+                    RuleCategory::SuspiciousPattern,
+                    "URL uses an IP literal host instead of a domain name",
+                )
+                .with_matched_field("host"),
+            );
             return;
         }
 
@@ -402,7 +439,11 @@ impl RuleMatcher {
         if has_sensitive_path {
             let path_depth = features.lexical.path_segment_count;
             let has_query_credentials = url.normalized_query.as_ref().map_or(false, |q| {
-                q.contains("email=") || q.contains("user=") || q.contains("token=") || q.contains("id=") || q.contains("redirect=")
+                q.contains("email=")
+                    || q.contains("user=")
+                    || q.contains("token=")
+                    || q.contains("id=")
+                    || q.contains("redirect=")
             });
 
             let is_known_cdn = host_lower.ends_with(".fbcdn.net")
@@ -415,7 +456,12 @@ impl RuleMatcher {
                 || host_lower.ends_with(".in-addr.arpa")
                 || host_lower.ends_with(".ip6.arpa");
 
-            if !is_known_cdn && (path_depth >= 1 || has_query_credentials || features.domain.subdomain_count >= 1 || features.domain.has_excessive_hyphens) {
+            if !is_known_cdn
+                && (path_depth >= 1
+                    || has_query_credentials
+                    || features.domain.subdomain_count >= 1
+                    || features.domain.has_excessive_hyphens)
+            {
                 results.push(MatchResult::new(
                     "untrusted_host_phishing_heuristic",
                     Severity::High,
@@ -456,15 +502,21 @@ impl RuleMatcher {
         for entry in &compiled.entropy_entries {
             // Require higher threshold for SLD entropy (>= 4.60)
             if entropy >= entry.min_entropy.max(4.60) {
-                results.push(MatchResult::new(
-                    "high_entropy_dga",
-                    Severity::Medium, // Medium severity so multi-factor verification is required
-                    0.80,
-                    "dga_detected",
-                    &compiled.pack_id,
-                    RuleCategory::SuspiciousPattern,
-                    &format!("DGA Detected: Entropy {:.2} >= {:.2}", entropy, entry.min_entropy),
-                ).with_matched_field("host"));
+                results.push(
+                    MatchResult::new(
+                        "high_entropy_dga",
+                        Severity::Medium, // Medium severity so multi-factor verification is required
+                        0.80,
+                        "dga_detected",
+                        &compiled.pack_id,
+                        RuleCategory::SuspiciousPattern,
+                        &format!(
+                            "DGA Detected: Entropy {:.2} >= {:.2}",
+                            entropy, entry.min_entropy
+                        ),
+                    )
+                    .with_matched_field("host"),
+                );
             }
         }
     }
@@ -490,15 +542,18 @@ impl RuleMatcher {
                 };
 
                 if regex.is_match(target_str) {
-                    results.push(MatchResult::new(
-                        "pattern_match",
-                        entry.severity,
-                        0.7, // Set confidence to 0.7 for pattern match
-                        "suspicious_pattern",
-                        &compiled.pack_id,
-                        RuleCategory::SuspiciousPattern,
-                        &entry.description,
-                    ).with_matched_field(field_name));
+                    results.push(
+                        MatchResult::new(
+                            "pattern_match",
+                            entry.severity,
+                            0.7, // Set confidence to 0.7 for pattern match
+                            "suspicious_pattern",
+                            &compiled.pack_id,
+                            RuleCategory::SuspiciousPattern,
+                            &entry.description,
+                        )
+                        .with_matched_field(field_name),
+                    );
                 }
             }
         }
