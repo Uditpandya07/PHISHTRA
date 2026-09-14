@@ -231,7 +231,14 @@ export default function Viewport2Demo() {
             ].map((cat) => (
               <button
                 key={cat.id}
-                onClick={() => setSelectedFilter(cat.id as any)}
+                onClick={() => {
+                  const catId = cat.id as any;
+                  setSelectedFilter(catId);
+                  const matching = catId === 'all' ? THREAT_CASES : THREAT_CASES.filter((c) => c.category === catId);
+                  if (matching.length > 0) {
+                    setSelectedCase(matching[0]);
+                  }
+                }}
                 style={{
                   width: '100%',
                   padding: '10px 14px',
