@@ -509,8 +509,9 @@ jobs:
       - name: Build iOS Simulator App
         run: |
           xcodebuild -project apps/ios/Phishtra.xcodeproj \
-                     -scheme Phishtra \
+                     -target Phishtra \
                      -sdk iphonesimulator \
+                     -destination 'generic/platform=iOS Simulator' \
                      -configuration Debug \
                      -derivedDataPath build/ \
                      CODE_SIGNING_ALLOWED=NO \
