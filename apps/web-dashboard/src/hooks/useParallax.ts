@@ -9,18 +9,19 @@ export function useParallax<T extends HTMLElement = HTMLDivElement>(speed: numbe
     
     let animationFrameId: number;
     let lastScrollY = window.scrollY;
+    let ticking = false;
 
     const handleScroll = () => {
-      if (!ref.current) return;
+      if (!ref.current || ticking) return;
       
-      // Use requestAnimationFrame for smooth 60fps updates
+      ticking = true;
       animationFrameId = requestAnimationFrame(() => {
         const currentScrollY = window.scrollY;
-        // Only update if scroll position changed
-        if (currentScrollY !== lastScrollY) {
-          ref.current!.style.transform = `translateY(${currentScrollY * speed}px)`;
+        if (ref.current && currentScrollY !== lastScrollY) {
+          ref.current.style.transform = `translate3d(0, ${currentScrollY * speed}px, 0)`;
           lastScrollY = currentScrollY;
         }
+        ticking = false;
       });
     };
 
