@@ -311,10 +311,7 @@ impl ScanHistoryEntry {
 
     /// Returns the registrable domain for this entry, if available.
     pub fn registrable_domain(&self) -> Option<&str> {
-        self.scan_result
-            .decision
-            .registrable_domain
-            .as_deref()
+        self.scan_result.decision.registrable_domain.as_deref()
     }
 
     /// Returns a one-line summary for list display.
@@ -609,11 +606,7 @@ fn redact_url_for_history(url: &str) -> String {
     let truncated_query = if let Some(q_pos) = without_credentials.find('?') {
         let query = &without_credentials[q_pos + 1..];
         if query.len() > 80 {
-            format!(
-                "{}?{}",
-                &without_credentials[..q_pos],
-                &query[..80]
-            )
+            format!("{}?{}", &without_credentials[..q_pos], &query[..80])
         } else {
             without_credentials.clone()
         }
@@ -663,7 +656,13 @@ fn chrono_now_iso() -> String {
     if nanos > 0 {
         format!(
             "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:06}Z",
-            year, month, day, hours, minutes, seconds, nanos / 1000
+            year,
+            month,
+            day,
+            hours,
+            minutes,
+            seconds,
+            nanos / 1000
         )
     } else {
         format!(
@@ -692,7 +691,11 @@ fn days_to_date(mut days: u64) -> (u64, u64, u64) {
         year += 1;
     }
 
-    let month_days = if is_leap(year) { MONTH_DAYS_LEAP } else { MONTH_DAYS_COMMON };
+    let month_days = if is_leap(year) {
+        MONTH_DAYS_LEAP
+    } else {
+        MONTH_DAYS_COMMON
+    };
     let mut month: u64 = 1;
     for &md in month_days.iter() {
         if days < md {
@@ -850,11 +853,8 @@ mod tests {
 
     #[test]
     fn test_user_rule_new_with_timestamp() {
-        let rule = UserRule::new_with_timestamp(
-            "test.com",
-            UserRuleAction::Allow,
-            "2026-04-27T12:00:00Z",
-        );
+        let rule =
+            UserRule::new_with_timestamp("test.com", UserRuleAction::Allow, "2026-04-27T12:00:00Z");
         assert_eq!(rule.domain, "test.com");
         assert_eq!(rule.created_at, "2026-04-27T12:00:00Z");
     }
@@ -960,8 +960,7 @@ mod tests {
     fn test_settings_entry_serialization() {
         let entry = SettingsEntry::new("onboarding_completed", "true");
         let json = serde_json::to_string(&entry).expect("should serialize");
-        let deserialized: SettingsEntry =
-            serde_json::from_str(&json).expect("should deserialize");
+        let deserialized: SettingsEntry = serde_json::from_str(&json).expect("should deserialize");
         assert_eq!(entry, deserialized);
     }
 
@@ -1127,20 +1126,24 @@ mod tests {
 
     #[test]
     fn test_redact_url_truncates_long_query() {
-        let long_query = format!(
-            "https://example.com/path?param={}",
-            "x".repeat(100)
-        );
+        let long_query = format!("https://example.com/path?param={}", "x".repeat(100));
         let redacted = redact_url_for_history(&long_query);
         assert!(redacted.contains('?'));
         let query_part = redacted.split('?').nth(1).unwrap_or("");
-        assert!(query_part.len() <= 80, "query should be truncated to 80 chars, got {}", query_part.len());
+        assert!(
+            query_part.len() <= 80,
+            "query should be truncated to 80 chars, got {}",
+            query_part.len()
+        );
     }
 
     #[test]
     fn test_redact_url_credentials() {
         let redacted = redact_url_for_history("https://user:pass@evil.test/login");
-        assert!(redacted.contains("[REDACTED]"), "credentials should be redacted");
+        assert!(
+            redacted.contains("[REDACTED]"),
+            "credentials should be redacted"
+        );
         assert!(redacted.contains("@"), "at sign should remain");
     }
 
@@ -1173,7 +1176,11 @@ mod tests {
     #[test]
     fn test_chrono_now_iso_format() {
         let ts = chrono_now_iso();
-        assert!(ts.len() >= 20, "ISO-8601 timestamp should be at least 20 chars, got: {}", ts);
+        assert!(
+            ts.len() >= 20,
+            "ISO-8601 timestamp should be at least 20 chars, got: {}",
+            ts
+        );
         assert!(ts.ends_with('Z'), "should end with Z, got: {}", ts);
         assert!(ts.contains('T'), "should contain T separator");
         assert!(ts.contains(':'), "should contain time colons");
