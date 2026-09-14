@@ -1,52 +1,13 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Orbitron:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=DM+Sans:wght@400;500&display=swap');
 
 :root {
-  /* HSL Colors - Tactical Cyber Theme */
-  --primary: hsl(180, 100%, 35%); /* Darker cyan for light mode visibility */
-  --primary-glow: hsla(180, 100%, 35%, 0.1);
-  --primary-dim: hsl(180, 100%, 80%);
-  
-  --secondary: hsl(280, 100%, 55%);
-  --accent: hsl(320, 100%, 45%);
-  
-  --success: hsl(140, 100%, 35%);
-  --success-glow: hsla(140, 100%, 35%, 0.1);
-  
-  --warning: hsl(40, 100%, 45%);
-  --warning-glow: hsla(40, 100%, 45%, 0.1);
-  
-  --error: hsl(350, 100%, 45%);
-  --error-glow: hsla(350, 100%, 45%, 0.15);
-  
-  /* Light Mode Variables - High Contrast Lab/Clinical aesthetic */
-  --bg-base: #f4f4f5;
-  --bg-surface: #ffffff;
-  --bg-sidebar: #e4e4e7;
-  
-  /* Hard Borders */
-  --border-color: #d4d4d8;
-  --border-focus: var(--primary);
-  
-  /* Text */
-  --text-primary: #09090b;
-  --text-secondary: #3f3f46;
-  --text-muted: #71717a;
-  --text-inverse: #ffffff;
-  
-  /* Fonts - Cinematic Update */
-  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
-  --font-heading: 'Cabinet Grotesk', 'Orbitron', var(--font-sans);
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --font-logo: 'Cabinet Grotesk', 'Outfit', var(--font-sans);
-  
-  --transition-smooth: all 0.2s ease-out;
-}
-
-.dark {
+  /* HSL Colors - Tactical Cyber Dark Theme */
   --primary: hsl(187, 100%, 50%); /* Electric Cyan #00f0ff */
   --primary-glow: hsla(187, 100%, 50%, 0.25);
   --primary-dim: hsl(187, 100%, 15%);
   --secondary: hsl(270, 95%, 60%); /* Ultraviolet #7928ca */
+  --accent: hsl(320, 100%, 45%);
+  
   --success: hsl(140, 100%, 50%);
   --success-glow: hsla(140, 100%, 50%, 0.2);
   --warning: hsl(40, 100%, 55%);
@@ -58,10 +19,41 @@
   --bg-surface: #070c14;
   --bg-sidebar: #050810;
   --border-color: #121c2c;
-  --text-primary: #f0f6fc;
-  --text-secondary: #8b949e;
-  --text-muted: #484f58;
-  --text-inverse: #000000;
+  --border-focus: var(--primary);
+
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.72);
+  --text-muted: rgba(255, 255, 255, 0.45);
+  --text-inverse: #02040a;
+
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-heading: 'Cabinet Grotesk', 'Orbitron', var(--font-sans);
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-logo: 'Cabinet Grotesk', 'Outfit', var(--font-sans);
+
+  --transition-smooth: all 0.2s ease-out;
+}
+
+.dark {
+  --primary: hsl(187, 100%, 50%);
+  --primary-glow: hsla(187, 100%, 50%, 0.25);
+  --primary-dim: hsl(187, 100%, 15%);
+  --secondary: hsl(270, 95%, 60%);
+  --success: hsl(140, 100%, 50%);
+  --success-glow: hsla(140, 100%, 50%, 0.2);
+  --warning: hsl(40, 100%, 55%);
+  --warning-glow: hsla(40, 100%, 55%, 0.2);
+  --error: hsl(350, 100%, 55%);
+  --error-glow: hsla(350, 100%, 55%, 0.25);
+
+  --bg-base: #02040a;
+  --bg-surface: #070c14;
+  --bg-sidebar: #050810;
+  --border-color: #121c2c;
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.72);
+  --text-muted: rgba(255, 255, 255, 0.45);
+  --text-inverse: #02040a;
 }
 
 * {
@@ -112,15 +104,16 @@ body {
   z-index: -1;
   background: radial-gradient(circle at 15% 50%, var(--primary-glow), transparent 40%),
               radial-gradient(circle at 85% 30%, hsla(280, 100%, 55%, 0.05), transparent 40%);
-  background-color: var(--bg-base);
-  filter: blur(60px);
-  animation: aurora 20s ease-in-out infinite alternate;
+  background-color: transparent;
   pointer-events: none;
+  will-change: transform;
+  transform: translateZ(0);
+  animation: aurora 20s ease-in-out infinite alternate;
 }
 
 @keyframes aurora {
-  0% { transform: scale(1) translate(0, 0); }
-  100% { transform: scale(1.1) translate(2%, -2%); }
+  0% { transform: scale(1) translate3d(0, 0, 0); }
+  100% { transform: scale(1.1) translate3d(2%, -2%, 0); }
 }
 
 /* Neo-Brutalist Tactical Cards */
@@ -544,5 +537,333 @@ code, pre {
   100% { top: 100%; }
 }
 
+/* ========================================================
+   MOTIONSITES.AI DESIGN SYSTEM TOKENS (APOGEE + AURA + NOVA)
+   ======================================================== */
 
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
 
+@keyframes fade-down {
+  from { opacity: 0; transform: translateY(-16px); }
+  to   { opacity: 1; transform: translateY(0); }
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg,
+    rgba(255,255,255,0.12) 0%,
+    rgba(255,255,255,0.04) 40%,
+    rgba(0,210,255,0.08) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Cinematic Keyframes */
+@keyframes fade-rise {
+  0% { opacity: 0; transform: translateY(28px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes glow-pulse {
+  0% { box-shadow: 0 0 20px rgba(0, 210, 255, 0.15); }
+  50% { box-shadow: 0 0 40px rgba(0, 210, 255, 0.3); }
+  100% { box-shadow: 0 0 20px rgba(0, 210, 255, 0.15); }
+}
+
+@keyframes scan-line {
+  0% { transform: translateY(-100vh); }
+  100% { transform: translateY(100vh); }
+}
+
+@keyframes glitch {
+  0% { clip-path: inset(20% 0 80% 0); transform: translate(-2px, 2px); }
+  20% { clip-path: inset(60% 0 10% 0); transform: translate(2px, -2px); }
+  40% { clip-path: inset(40% 0 50% 0); transform: translate(2px, 2px); }
+  60% { clip-path: inset(80% 0 5% 0); transform: translate(-2px, -2px); }
+  80% { clip-path: inset(10% 0 70% 0); transform: translate(2px, -2px); }
+  100% { clip-path: inset(30% 0 50% 0); transform: translate(-2px, 2px); }
+}
+
+@keyframes gradient-flow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* Animation Utilities */
+.animate-fade-rise { animation: fade-rise 0.9s ease-out both; }
+.animate-fade-rise-delay { animation: fade-rise 0.9s ease-out 0.2s both; }
+.animate-fade-rise-delay-2 { animation: fade-rise 0.9s ease-out 0.4s both; }
+.animate-fade-rise-delay-3 { animation: fade-rise 0.9s ease-out 0.6s both; }
+.animate-glow-pulse { animation: glow-pulse 2.5s ease-in-out infinite; }
+.animate-scan-line { animation: scan-line 8s linear infinite; }
+
+/* Fixed Overlays */
+
+.noise-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0.012;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  background-size: 128px 128px;
+  background-repeat: repeat;
+}
+
+.glitching {
+  position: relative;
+}
+.glitching::before, .glitching::after {
+  content: attr(data-text);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+.glitching::before {
+  color: rgba(0,210,255,0.8);
+  animation: glitch 0.3s cubic-bezier(.25, .46, .45, .94) both infinite;
+  z-index: -1;
+}
+.glitching::after {
+  color: rgba(255,80,80,0.6);
+  animation: glitch 0.3s cubic-bezier(.25, .46, .45, .94) both infinite;
+  animation-delay: 0.05s;
+  z-index: -2;
+}
+
+.gradient-flow-text {
+  background: linear-gradient(90deg, var(--primary), #fff, var(--primary-dim), var(--primary));
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradient-flow 3s ease infinite;
+}
+
+/* Spotlight Card Effect */
+.spotlight-card {
+  position: relative;
+}
+
+.spotlight-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(
+    800px circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
+    rgba(0, 255, 255, 0.08),
+    transparent 40%
+  );
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+  z-index: 10;
+  mix-blend-mode: screen;
+}
+
+.spotlight-card:hover::after {
+  opacity: 1;
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.pulse {
+  animation: pulse 2s infinite ease-in-out;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Stitch Cyber Aesthetics */
+.cyan-glow {
+  box-shadow: 0 0 25px rgba(0, 240, 255, 0.18);
+}
+
+.edge-glow {
+  border: 1px solid #121c2c;
+  transition: all 0.3s ease;
+}
+
+.edge-glow:hover {
+  border-color: #00f0ff;
+  box-shadow: inset 0 0 15px rgba(0, 240, 255, 0.12), 0 0 20px rgba(0, 240, 255, 0.1);
+}
+
+.scan-line {
+  position: absolute;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #00f0ff, transparent);
+  animation: scan 3s linear infinite;
+}
+
+@keyframes scan {
+  0% { top: 0%; }
+  100% { top: 100%; }
+}
+
+/* ========================================================
+   MOTIONSITES.AI DESIGN SYSTEM TOKENS (APOGEE + AURA + NOVA)
+   ======================================================== */
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-down {
+  from { opacity: 0; transform: translateY(-16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-scale {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes bar-grow {
+  from { transform: scaleY(0); opacity: 0; }
+  to   { transform: scaleY(1); opacity: 1; }
+}
+
+.animate-fade-up    { animation: fade-up    0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-fade-down  { animation: fade-down  0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-fade-scale { animation: fade-scale 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+.animate-bar-grow {
+  animation: bar-grow 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 0;
+}
+
+/* Continuous 6s Iridescent Shiny Gradient */
+@keyframes shiny {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+.animate-shiny {
+  background-image: linear-gradient(to right, #38bdf8 0%, #818cf8 20%, #ffffff 40%, #00f0ff 60%, #38bdf8 80%, #818cf8 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: shiny 6s linear infinite;
+  text-shadow: 0 0 30px rgba(0, 240, 255, 0.3);
+}
+
+/* Liquid-Glass Card Treatment */
+.liquid-glass {
+  background: rgba(7, 12, 20, 0.75);
+  background-blend-mode: luminosity;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.1), 0 20px 50px rgba(0, 0, 0, 0.4);
+  position: relative;
+  overflow: hidden;
+}
+
+.liquid-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.4px;
+  background: linear-gradient(180deg,
+    rgba(0, 240, 255, 0.4) 0%, rgba(0, 240, 255, 0.1) 20%,
+    rgba(255, 255, 255, 0) 40%, rgba(255, 255, 255, 0) 60%,
+    rgba(0, 240, 255, 0.1) 80%, rgba(0, 240, 255, 0.4) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Apogee Button Box Model Standard (20-27px breathing room) */
+.btn-apogee-primary {
+  height: 50px;
+  padding: 0 26px;
+  border-radius: 12px;
+  background: #E9E9E9;
+  color: #0A0707;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  box-shadow: 0 4px 20px rgba(255, 255, 255, 0.15);
+}
+
+.btn-apogee-primary:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.btn-apogee-ghost {
+  height: 50px;
+  padding: 0 26px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+}
+
+.btn-apogee-ghost:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: #ffffff;
+}
+
+@keyframes scan {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
