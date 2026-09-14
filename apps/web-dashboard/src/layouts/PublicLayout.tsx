@@ -31,6 +31,30 @@ export default function PublicLayout() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    if (location.hash) {
+      const id = location.hash.replace('#', '');
+      const element = document.getElementById(id);
+      if (element) {
+        setTimeout(() => {
+          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 150);
+      }
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }, [location.pathname, location.hash]);
+
+  const handleNavClick = (id: string, e: React.MouseEvent) => {
+    if (location.pathname === '/') {
+      e.preventDefault();
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  };
+
   const handleLogout = () => {
     localStorage.removeItem('isLoggedIn');
     localStorage.removeItem('userEmail');
@@ -92,7 +116,7 @@ export default function PublicLayout() {
           }}>
             Overview
           </Link>
-          <a href="/#threat-lab" style={{ 
+          <a href="/#threat-lab" onClick={(e) => handleNavClick('threat-lab', e)} style={{ 
             textDecoration: 'none', 
             color: 'rgba(255, 255, 255, 0.7)',
             fontWeight: 500,
@@ -262,7 +286,7 @@ export default function PublicLayout() {
           }}>
             Home
           </Link>
-          <a href="/#threat-lab" onClick={() => setMenuOpen(false)} style={{ 
+          <a href="/#threat-lab" onClick={(e) => { handleNavClick('threat-lab', e); setMenuOpen(false); }} style={{ 
             textDecoration: 'none', 
             color: 'var(--text-secondary)',
             fontWeight: 600,
