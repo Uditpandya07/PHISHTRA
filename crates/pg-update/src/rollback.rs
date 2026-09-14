@@ -47,9 +47,10 @@ pub fn rollback_pack(
     let report = crate::verification::verify_pack(&rollback_pack, public_key)?;
     if !report.verified {
         let _ = fs::remove_file(&rollback_path);
-        return Err(PackError::SignatureFailure(
-            format!("Rollback pack for {:?} failed verification. Rollback pack removed.", pack_type)
-        ));
+        return Err(PackError::SignatureFailure(format!(
+            "Rollback pack for {:?} failed verification. Rollback pack removed.",
+            pack_type
+        )));
     }
     rollback_pack.mark_verified();
 
@@ -85,11 +86,17 @@ pub fn clear_rollback_packs(rollback_dir: &Path) -> Result<(), PackError> {
     for entry in fs::read_dir(rollback_dir)
         .map_err(|e| PackError::IoError(format!("Failed to read rollback directory: {}", e)))?
     {
-        let entry = entry.map_err(|e| PackError::IoError(format!("Failed to read entry: {}", e)))?;
+        let entry =
+            entry.map_err(|e| PackError::IoError(format!("Failed to read entry: {}", e)))?;
         let path = entry.path();
         if path.is_file() && path.extension().map_or(false, |ext| ext == "pack") {
-            fs::remove_file(&path)
-                .map_err(|e| PackError::IoError(format!("Failed to remove rollback file '{}': {}", path.display(), e)))?;
+            fs::remove_file(&path).map_err(|e| {
+                PackError::IoError(format!(
+                    "Failed to remove rollback file '{}': {}",
+                    path.display(),
+                    e
+                ))
+            })?;
         }
     }
 
@@ -97,7 +104,10 @@ pub fn clear_rollback_packs(rollback_dir: &Path) -> Result<(), PackError> {
 }
 
 /// Verify that a rollback was successful.
-pub fn verify_rollback(active_dir: &Path, pack_type: &PackType) -> Result<VerificationReport, PackError> {
+pub fn verify_rollback(
+    active_dir: &Path,
+    pack_type: &PackType,
+) -> Result<VerificationReport, PackError> {
     crate::activation::verify_activation(active_dir, pack_type)
 }
 
@@ -108,7 +118,12 @@ mod tests {
     use crate::manifest::{CompatibilityRange, SignedManifest};
     use crate::models::Pack;
 
-    fn make_verified_pack_and_stage(dir: &Path, pack_type: PackType, label: &str, signing_key: &ed25519_dalek::SigningKey) -> StagedPack {
+    fn make_verified_pack_and_stage(
+        dir: &Path,
+        pack_type: PackType,
+        label: &str,
+        signing_key: &ed25519_dalek::SigningKey,
+    ) -> StagedPack {
         use ed25519_dalek::Signer;
 
         let compat = CompatibilityRange {
@@ -162,11 +177,13 @@ mod tests {
         let public_key = signing_key.verifying_key().to_bytes();
 
         // Activate first pack (v1) signed with the key
-        let staged1 = make_verified_pack_and_stage(dir.path(), PackType::RulePack, "v1", &signing_key);
+        let staged1 =
+            make_verified_pack_and_stage(dir.path(), PackType::RulePack, "v1", &signing_key);
         let _active1 = activate_pack(staged1, &active_dir).expect("First activation");
 
         // Activate second pack (v2) also signed with the same key
-        let staged2 = make_verified_pack_and_stage(dir.path(), PackType::RulePack, "v2", &signing_key);
+        let staged2 =
+            make_verified_pack_and_stage(dir.path(), PackType::RulePack, "v2", &signing_key);
         let active2 = activate_pack(staged2, &active_dir).expect("Second activation");
         assert!(active2.metadata.rollback_available);
 
@@ -174,12 +191,9 @@ mod tests {
         assert!(rollback_available(&PackType::RulePack, &rollback_dir));
 
         // Rollback to v1 — use the same matching public key for verification
-        let rolled_back = rollback_pack(
-            &PackType::RulePack,
-            &active_dir,
-            &rollback_dir,
-            &public_key,
-        ).expect("Rollback should succeed");
+        let rolled_back =
+            rollback_pack(&PackType::RulePack, &active_dir, &rollback_dir, &public_key)
+                .expect("Rollback should succeed");
 
         assert!(rolled_back.pack.is_verified());
         // After rollback, rollback_pack removes the consumed rollback file,
@@ -197,12 +211,7 @@ mod tests {
         let signing_key = ed25519_dalek::SigningKey::generate(&mut csprng);
         let public_key = signing_key.verifying_key().to_bytes();
 
-        let result = rollback_pack(
-            &PackType::RulePack,
-            &active_dir,
-            &rollback_dir,
-            &public_key,
-        );
+        let result = rollback_pack(&PackType::RulePack, &active_dir, &rollback_dir, &public_key);
         assert!(result.is_err());
         match result.unwrap_err() {
             PackError::RollbackUnavailable(msg) => assert!(msg.contains("No rollback pack")),
@@ -218,10 +227,7 @@ mod tests {
         assert!(!rollback_available(&PackType::RulePack, &rollback_dir));
 
         fs::create_dir_all(&rollback_dir).unwrap();
-        fs::write(
-            rollback_dir.join("rollback-rule.pack"),
-            b"fake pack data",
-        ).unwrap();
+        fs::write(rollback_dir.join("rollback-rule.pack"), b"fake pack data").unwrap();
 
         assert!(rollback_available(&PackType::RulePack, &rollback_dir));
         assert!(!rollback_available(&PackType::ModelPack, &rollback_dir));
@@ -241,7 +247,10 @@ mod tests {
 
         assert!(!rollback_dir.join("rollback-rule.pack").exists());
         assert!(!rollback_dir.join("rollback-model.pack").exists());
-        assert!(rollback_dir.join("readme.txt").exists(), "Non-pack files should remain");
+        assert!(
+            rollback_dir.join("readme.txt").exists(),
+            "Non-pack files should remain"
+        );
     }
 
     #[test]
@@ -250,6 +259,9 @@ mod tests {
         let active_dir = dir.path().join("active-no-pack");
 
         let report = verify_rollback(&active_dir, &PackType::RulePack).expect("Should not panic");
-        assert!(!report.verified, "Should report failure on missing active dir");
+        assert!(
+            !report.verified,
+            "Should report failure on missing active dir"
+        );
     }
 }
