@@ -186,7 +186,11 @@ mod tests {
             Ok(())
         }
 
-        fn get_scan_history(&self, _limit: u32, _offset: u32) -> Result<Vec<ScanResult>, StorageError> {
+        fn get_scan_history(
+            &self,
+            _limit: u32,
+            _offset: u32,
+        ) -> Result<Vec<ScanResult>, StorageError> {
             Ok(self.history.clone())
         }
 
