@@ -1,0 +1,4 @@
+module pg_ffi [system] {
+    header "pg_ffi.h"
+    export *
+}

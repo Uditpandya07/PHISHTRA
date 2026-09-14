@@ -495,4 +495,39 @@ jobs:
         shell: pwsh
         run: ./ci/scripts/run-android-golden-corpus.ps1
 
+  ios-simulator-build:
+    name: iOS Simulator App Build
+    runs-on: macos-latest
+    needs: quality-gates
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Select Xcode
+        run: sudo xcode-select -switch /Applications/Xcode.app
+
+      - name: Build iOS Simulator App
+        run: |
+          xcodebuild -project apps/ios/Phishtra.xcodeproj \
+                     -scheme Phishtra \
+                     -sdk iphonesimulator \
+                     -configuration Debug \
+                     -derivedDataPath build/ \
+                     CODE_SIGNING_ALLOWED=NO \
+                     CODE_SIGNING_REQUIRED=NO
+
+      - name: Package iOS Simulator App for Appetize.io
+        run: |
+          cd build/Build/Products/Debug-iphonesimulator
+          zip -r Phishtra.app.zip Phishtra.app
+
+      - name: Upload iOS Simulator App Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: phishtra-ios-simulator-app
+          path: build/Build/Products/Debug-iphonesimulator/Phishtra.app.zip
+          retention-days: 30
+
+
 
