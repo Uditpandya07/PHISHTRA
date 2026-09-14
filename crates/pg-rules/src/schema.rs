@@ -209,15 +209,20 @@ const VALID_RULE_TYPES: &[&str] = &[
 /// Returns the parsed `RulePack` on success, or a `RuleError` describing
 /// what failed validation.
 pub fn validate_rule_pack(json: &str) -> Result<RulePack, RuleError> {
-    let pack: RulePack = serde_json::from_str(json).map_err(|e| {
-        RuleError::InvalidRule(format!("Failed to parse rule pack JSON: {}", e))
-    })?;
+    let pack: RulePack = serde_json::from_str(json)
+        .map_err(|e| RuleError::InvalidRule(format!("Failed to parse rule pack JSON: {}", e)))?;
 
     // Validate pack_id format
     if pack.pack_id.is_empty() {
-        return Err(RuleError::InvalidRule("pack_id must not be empty".to_string()));
+        return Err(RuleError::InvalidRule(
+            "pack_id must not be empty".to_string(),
+        ));
     }
-    if !pack.pack_id.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
+    if !pack
+        .pack_id
+        .chars()
+        .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
+    {
         return Err(RuleError::InvalidRule(format!(
             "pack_id '{}' contains invalid characters (only alphanumeric, hyphens, underscores)",
             pack.pack_id
@@ -249,24 +254,52 @@ pub fn validate_rule_pack(json: &str) -> Result<RulePack, RuleError> {
 /// Validate a single rule definition.
 fn validate_rule(rule: &RuleDefinition) -> Result<(), RuleError> {
     match rule {
-        RuleDefinition::ExactDomain { id, category, severity, domain, .. } => {
+        RuleDefinition::ExactDomain {
+            id,
+            category,
+            severity,
+            domain,
+            ..
+        } => {
             validate_common(id, category, severity)?;
             if domain.is_empty() {
-                return Err(RuleError::InvalidDomain(format!("Rule '{}' has empty domain", id)));
+                return Err(RuleError::InvalidDomain(format!(
+                    "Rule '{}' has empty domain",
+                    id
+                )));
             }
             Ok(())
         }
-        RuleDefinition::SuffixDomain { id, category, severity, suffix_domain, .. } => {
+        RuleDefinition::SuffixDomain {
+            id,
+            category,
+            severity,
+            suffix_domain,
+            ..
+        } => {
             validate_common(id, category, severity)?;
             if suffix_domain.is_empty() {
-                return Err(RuleError::InvalidDomain(format!("Rule '{}' has empty suffix_domain", id)));
+                return Err(RuleError::InvalidDomain(format!(
+                    "Rule '{}' has empty suffix_domain",
+                    id
+                )));
             }
             Ok(())
         }
-        RuleDefinition::UrlHash { id, category, severity, hash, hash_algorithm, .. } => {
+        RuleDefinition::UrlHash {
+            id,
+            category,
+            severity,
+            hash,
+            hash_algorithm,
+            ..
+        } => {
             validate_common(id, category, severity)?;
             if hash.is_empty() {
-                return Err(RuleError::InvalidRule(format!("Rule '{}' has empty hash", id)));
+                return Err(RuleError::InvalidRule(format!(
+                    "Rule '{}' has empty hash",
+                    id
+                )));
             }
             if hash_algorithm != "sha256" {
                 return Err(RuleError::InvalidRule(format!(
@@ -283,7 +316,14 @@ fn validate_rule(rule: &RuleDefinition) -> Result<(), RuleError> {
             }
             Ok(())
         }
-        RuleDefinition::BrandImpersonation { id, category, severity, keywords, official_domains, .. } => {
+        RuleDefinition::BrandImpersonation {
+            id,
+            category,
+            severity,
+            keywords,
+            official_domains,
+            ..
+        } => {
             validate_common(id, category, severity)?;
             if keywords.is_empty() {
                 return Err(RuleError::InvalidBrandRule(format!(
@@ -299,21 +339,42 @@ fn validate_rule(rule: &RuleDefinition) -> Result<(), RuleError> {
             }
             Ok(())
         }
-        RuleDefinition::Pattern { id, category, severity, pattern, .. } => {
+        RuleDefinition::Pattern {
+            id,
+            category,
+            severity,
+            pattern,
+            ..
+        } => {
             validate_common(id, category, severity)?;
             if pattern.is_empty() {
-                return Err(RuleError::InvalidPattern(format!("Rule '{}' has empty pattern", id)));
+                return Err(RuleError::InvalidPattern(format!(
+                    "Rule '{}' has empty pattern",
+                    id
+                )));
             }
             // Validate that the regex compiles
             regex::Regex::new(pattern).map_err(|e| {
-                RuleError::InvalidPattern(format!("Rule '{}' pattern '{}' failed to compile: {}", id, pattern, e))
+                RuleError::InvalidPattern(format!(
+                    "Rule '{}' pattern '{}' failed to compile: {}",
+                    id, pattern, e
+                ))
             })?;
             Ok(())
         }
-        RuleDefinition::HighEntropy { id, category, severity, min_entropy, .. } => {
+        RuleDefinition::HighEntropy {
+            id,
+            category,
+            severity,
+            min_entropy,
+            ..
+        } => {
             validate_common(id, category, severity)?;
             if *min_entropy < 0.0 {
-                return Err(RuleError::InvalidPattern(format!("Rule '{}' has negative entropy", id)));
+                return Err(RuleError::InvalidPattern(format!(
+                    "Rule '{}' has negative entropy",
+                    id
+                )));
             }
             Ok(())
         }
@@ -323,7 +384,9 @@ fn validate_rule(rule: &RuleDefinition) -> Result<(), RuleError> {
 /// Validate common fields shared by all rule types.
 fn validate_common(id: &str, category: &str, severity: &str) -> Result<(), RuleError> {
     if id.is_empty() {
-        return Err(RuleError::InvalidRule("Rule ID must not be empty".to_string()));
+        return Err(RuleError::InvalidRule(
+            "Rule ID must not be empty".to_string(),
+        ));
     }
     if !VALID_CATEGORIES.contains(&category) {
         return Err(RuleError::UnknownRuleType(format!(
@@ -389,7 +452,10 @@ mod tests {
         }"#;
         let result = validate_rule_pack(json);
         assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("pack_id must not be empty"));
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("pack_id must not be empty"));
     }
 
     #[test]
