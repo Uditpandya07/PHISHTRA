@@ -1,7 +1,6 @@
 import { motion } from 'framer-motion';
 import { Shield, Zap, Lock, Cpu, Eye, QrCode, HardDrive, ArrowRight } from 'lucide-react';
 import SEO from '../components/SEO';
-import BackgroundAtmosphere from '../components/landing/BackgroundAtmosphere';
 import Magnetic from '../components/animations/Magnetic';
 
 const features = [
@@ -51,11 +50,8 @@ const features = [
 
 export default function Features() {
   return (
-    <div style={{ position: 'relative', minHeight: '100vh', background: '#080A19', overflowX: 'hidden' }}>
+    <div style={{ position: 'relative', minHeight: '100vh', background: 'transparent', overflowX: 'hidden' }}>
       <SEO title="Core Features & Architecture - Phishtra" description="Explore Phishtra's next-gen security engine capabilities, including sub-millisecond WASM execution and zero-knowledge privacy." />
-      
-      {/* Novel Background Atmosphere Stage */}
-      <BackgroundAtmosphere />
 
       <div style={{ position: 'relative', zIndex: 10, maxWidth: '1280px', width: '100%', margin: '0 auto', padding: '120px 24px 120px' }}>
         
