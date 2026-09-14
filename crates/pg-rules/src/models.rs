@@ -352,7 +352,11 @@ impl UserListMatcher {
         if self.allowlist_exact.iter().any(|d| d == domain) {
             return true;
         }
-        if self.allowlist_suffix.iter().any(|d| domain.ends_with(d) || domain == d) {
+        if self
+            .allowlist_suffix
+            .iter()
+            .any(|d| domain.ends_with(d) || domain == d)
+        {
             return true;
         }
         false
@@ -365,7 +369,11 @@ impl UserListMatcher {
         if self.blocklist_exact.iter().any(|d| d == domain) {
             return true;
         }
-        if self.blocklist_suffix.iter().any(|d| domain.ends_with(d) || domain == d) {
+        if self
+            .blocklist_suffix
+            .iter()
+            .any(|d| domain.ends_with(d) || domain == d)
+        {
             return true;
         }
         if let Some(hash) = url_hash {
