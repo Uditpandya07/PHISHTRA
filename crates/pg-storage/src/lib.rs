@@ -71,8 +71,8 @@ pub mod models;
 
 // Re-export public API
 pub use adapter::StorageAdapter;
-pub use in_memory::InMemoryStorage;
 pub use errors::StorageError;
+pub use in_memory::InMemoryStorage;
 pub use models::{
     OverrideLogEntry, PackMetadata, ScanHistoryEntry, SettingsEntry, StorageScannerConfig,
     UserRule, UserRuleAction,
