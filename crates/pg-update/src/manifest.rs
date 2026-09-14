@@ -265,8 +265,14 @@ mod tests {
         let bytes = manifest.canonical_bytes().expect("should serialise");
         let json_str = String::from_utf8_lossy(&bytes);
         // The canonical form should not contain a signature field
-        assert!(!json_str.contains("signature"), "Canonical bytes must not contain signature field");
-        assert!(json_str.contains("manifest_version"), "Should contain manifest_version");
+        assert!(
+            !json_str.contains("signature"),
+            "Canonical bytes must not contain signature field"
+        );
+        assert!(
+            json_str.contains("manifest_version"),
+            "Should contain manifest_version"
+        );
         assert!(json_str.contains("pack_type"), "Should contain pack_type");
     }
 
@@ -282,7 +288,11 @@ mod tests {
     fn test_verification_report() {
         let mut report = VerificationReport::new(true);
         report.pack_id = Some("test-pack".to_string());
-        report.add_step("signature_check", true, Some("Ed25519 signature valid".to_string()));
+        report.add_step(
+            "signature_check",
+            true,
+            Some("Ed25519 signature valid".to_string()),
+        );
         report.add_step("compatibility_check", true, None);
         assert!(report.verified);
         assert_eq!(report.steps.len(), 2);
@@ -292,7 +302,11 @@ mod tests {
     #[test]
     fn test_verification_report_all_fail() {
         let mut report = VerificationReport::new(false);
-        report.add_step("signature_check", false, Some("Signature missing".to_string()));
+        report.add_step(
+            "signature_check",
+            false,
+            Some("Signature missing".to_string()),
+        );
         assert!(!report.verified);
         assert_eq!(report.steps.len(), 1);
     }
