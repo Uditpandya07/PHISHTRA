@@ -498,7 +498,6 @@ jobs:
   ios-simulator-build:
     name: iOS Simulator App Build
     runs-on: macos-latest
-    needs: quality-gates
 
     steps:
       - name: Checkout

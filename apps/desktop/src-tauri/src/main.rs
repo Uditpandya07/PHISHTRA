@@ -291,12 +291,16 @@ async fn scan_url_cmd(
                 .map(|r| r.reason_code.clone())
                 .collect();
 
-            let matched_rules: Vec<String> = vec![format!("Rules Evaluated: {}", result.rule_match_count)];
+            let matched_rules: Vec<String> =
+                vec![format!("Rules Evaluated: {}", result.rule_match_count)];
 
             let mut features = std::collections::HashMap::new();
             features.insert("url_length".to_string(), url.len().to_string());
             features.insert("num_dots".to_string(), url.matches('.').count().to_string());
-            features.insert("has_https".to_string(), url.starts_with("https://").to_string());
+            features.insert(
+                "has_https".to_string(),
+                url.starts_with("https://").to_string(),
+            );
 
             if result.decision.risk_level == pg_policy::RiskLevel::High
                 || result.decision.risk_level == pg_policy::RiskLevel::Critical
