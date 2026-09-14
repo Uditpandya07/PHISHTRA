@@ -49,9 +49,7 @@ use pg_update::models::PackMetadata;
 
 use crate::adapter::StorageAdapter;
 use crate::errors::StorageError;
-use crate::models::{
-    DiagnosticsReport, ErrorLogEntry, StorageScannerConfig, UserRule,
-};
+use crate::models::{DiagnosticsReport, ErrorLogEntry, StorageScannerConfig, UserRule};
 
 /// Thread-safe in-memory storage adapter backed by `HashMap` and `Vec`.
 ///
@@ -215,9 +213,10 @@ impl Default for InMemoryStorage {
 
 impl StorageAdapter for InMemoryStorage {
     fn store_scan_result(&self, result: &ScanResult) -> Result<(), StorageError> {
-        let mut history = self.history.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let mut history = self
+            .history
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
         history.push(result.clone());
         drop(history);
 
@@ -228,9 +227,10 @@ impl StorageAdapter for InMemoryStorage {
     }
 
     fn get_scan_history(&self, limit: u32, offset: u32) -> Result<Vec<ScanResult>, StorageError> {
-        let history = self.history.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let history = self
+            .history
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
 
         if history.is_empty() || limit == 0 {
             return Ok(Vec::new());
@@ -248,10 +248,8 @@ impl StorageAdapter for InMemoryStorage {
         let end = start.saturating_sub(limit - 1);
 
         // Collect in reverse order (newest first)
-        let mut results: Vec<ScanResult> = (end..=start)
-            .rev()
-            .map(|i| history[i].clone())
-            .collect();
+        let mut results: Vec<ScanResult> =
+            (end..=start).rev().map(|i| history[i].clone()).collect();
 
         // Trim if we collected too many due to the range calculation
         results.truncate(limit);
@@ -260,32 +258,36 @@ impl StorageAdapter for InMemoryStorage {
     }
 
     fn clear_history(&self) -> Result<(), StorageError> {
-        let mut history = self.history.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let mut history = self
+            .history
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
         history.clear();
         Ok(())
     }
 
     fn set_user_rule(&self, rule: UserRule) -> Result<(), StorageError> {
-        let mut rules = self.rules.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let mut rules = self
+            .rules
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
         rules.insert(rule.domain.clone(), rule);
         Ok(())
     }
 
     fn get_user_rules(&self) -> Result<Vec<UserRule>, StorageError> {
-        let rules = self.rules.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let rules = self
+            .rules
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
         Ok(rules.values().cloned().collect())
     }
 
     fn get_pack_metadata(&self, pack_id: &str) -> Result<PackMetadata, StorageError> {
-        let pack_meta = self.pack_meta.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let pack_meta = self
+            .pack_meta
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
         pack_meta
             .get(pack_id)
             .cloned()
@@ -293,9 +295,10 @@ impl StorageAdapter for InMemoryStorage {
     }
 
     fn record_error(&self, entry: ErrorLogEntry) -> Result<(), StorageError> {
-        let mut error_log = self.error_log.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let mut error_log = self
+            .error_log
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
 
         error_log.push(entry);
 
@@ -308,33 +311,40 @@ impl StorageAdapter for InMemoryStorage {
     }
 
     fn export_diagnostics(&self) -> Result<DiagnosticsReport, StorageError> {
-        let config = self.config.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let config = self
+            .config
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
 
-        let error_log = self.error_log.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let error_log = self
+            .error_log
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
 
-        let scan_count = self.scan_count.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let scan_count = self
+            .scan_count
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
 
-        let last_scan_timestamp = self.last_scan_timestamp.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let last_scan_timestamp = self
+            .last_scan_timestamp
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
 
-        let history = self.history.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let history = self
+            .history
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
 
-        let rules = self.rules.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let rules = self
+            .rules
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
 
-        let pack_meta = self.pack_meta.lock().map_err(|e| {
-            StorageError::durability(format!("mutex poisoned: {}", e))
-        })?;
+        let pack_meta = self
+            .pack_meta
+            .lock()
+            .map_err(|e| StorageError::durability(format!("mutex poisoned: {}", e)))?;
 
         // Compute user rule counts (no domain names exposed).
         let mut allow_count: usize = 0;
@@ -760,16 +770,10 @@ mod tests {
     fn test_get_user_rules_multiple() {
         let storage = InMemoryStorage::new();
 
-        let allow = UserRule::new_with_timestamp(
-            "good.com",
-            UserRuleAction::Allow,
-            "2026-04-27T12:00:00Z",
-        );
-        let block = UserRule::new_with_timestamp(
-            "evil.com",
-            UserRuleAction::Block,
-            "2026-04-27T12:00:00Z",
-        );
+        let allow =
+            UserRule::new_with_timestamp("good.com", UserRuleAction::Allow, "2026-04-27T12:00:00Z");
+        let block =
+            UserRule::new_with_timestamp("evil.com", UserRuleAction::Block, "2026-04-27T12:00:00Z");
 
         storage.set_user_rule(allow).unwrap();
         storage.set_user_rule(block).unwrap();
@@ -901,7 +905,10 @@ mod tests {
         }
 
         // Should be capped at MAX_ERROR_LOG_ENTRIES
-        assert_eq!(storage.error_log.lock().unwrap().len(), MAX_ERROR_LOG_ENTRIES);
+        assert_eq!(
+            storage.error_log.lock().unwrap().len(),
+            MAX_ERROR_LOG_ENTRIES
+        );
     }
 
     #[test]
@@ -934,8 +941,15 @@ mod tests {
     fn test_export_diagnostics_with_errors() {
         let storage = InMemoryStorage::new();
 
-        storage.record_error(ErrorLogEntry::new("Scanner", "WASM load error")).unwrap();
-        storage.record_error(ErrorLogEntry::new("Scanner", "pack verification: invalid signature")).unwrap();
+        storage
+            .record_error(ErrorLogEntry::new("Scanner", "WASM load error"))
+            .unwrap();
+        storage
+            .record_error(ErrorLogEntry::new(
+                "Scanner",
+                "pack verification: invalid signature",
+            ))
+            .unwrap();
 
         let report = storage.export_diagnostics().unwrap();
 
@@ -982,7 +996,9 @@ mod tests {
         let report = storage.export_diagnostics().unwrap();
 
         // The URL should be redacted in the exported report
-        assert!(!report.error_log[0].message.contains("https://evil.phishing.com/malware"));
+        assert!(!report.error_log[0]
+            .message
+            .contains("https://evil.phishing.com/malware"));
         assert!(report.error_log[0].message.contains("[REDACTED]"));
     }
 
@@ -1021,11 +1037,8 @@ mod tests {
         assert!(storage.store_scan_result(&result).is_ok());
         assert!(storage.clear_history().is_ok());
 
-        let rule = UserRule::new_with_timestamp(
-            "test.com",
-            UserRuleAction::Allow,
-            "2026-04-27T12:00:00Z",
-        );
+        let rule =
+            UserRule::new_with_timestamp("test.com", UserRuleAction::Allow, "2026-04-27T12:00:00Z");
         assert!(storage.set_user_rule(rule).is_ok());
     }
 }
