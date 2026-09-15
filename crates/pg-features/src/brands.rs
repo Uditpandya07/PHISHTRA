@@ -44,7 +44,12 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
     // ── Financial / Banking ──────────────────────────────────────────
     BrandEntry {
         name: "PayPal",
-        official_domains: &["paypal.com", "paypal.me", "paypal-mktg.com", "paypalobjects.com"],
+        official_domains: &[
+            "paypal.com",
+            "paypal.me",
+            "paypal-mktg.com",
+            "paypalobjects.com",
+        ],
         brand_keywords: &["paypal", "pay-pal"],
     },
     BrandEntry {
@@ -97,68 +102,132 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
         official_domains: &["mastercard.com"],
         brand_keywords: &["mastercard", "master-card"],
     },
-
     // ── Technology / Cloud ────────────────────────────────────────────
     BrandEntry {
         name: "Google",
         official_domains: &[
-            "google.com", "google.co.in", "google.co.uk", "google.ca",
-            "google.de", "google.fr", "google.com.au", "google.co.jp",
-            "gmail.com", "youtube.com", "blogger.com", "googleapis.com",
-            "googleadservices.com", "google-analytics.com", "googlevideo.com",
-            "googleusercontent.com", "gstatic.com", "ggpht.com",
-            "googlemail.com", "googleplex.com",
+            "google.com",
+            "google.co.in",
+            "google.co.uk",
+            "google.ca",
+            "google.de",
+            "google.fr",
+            "google.com.au",
+            "google.co.jp",
+            "gmail.com",
+            "youtube.com",
+            "blogger.com",
+            "googleapis.com",
+            "googleadservices.com",
+            "google-analytics.com",
+            "googlevideo.com",
+            "googleusercontent.com",
+            "gstatic.com",
+            "ggpht.com",
+            "googlemail.com",
+            "googleplex.com",
         ],
         brand_keywords: &["google", "gmail", "youtube", "blogger"],
     },
     BrandEntry {
         name: "Microsoft",
         official_domains: &[
-            "microsoft.com", "live.com", "outlook.com", "hotmail.com",
-            "msn.com", "office.com", "office365.com", "sharepoint.com",
-            "onedrive.com", "skype.com", "xbox.com", "bing.com",
-            "windows.com", "azure.com", "azureedge.net", "azurewebsites.net",
-            "onmicrosoft.com", "windows.net", "microsoftonline.com",
-            "office.net", "microsoft365.com",
+            "microsoft.com",
+            "live.com",
+            "outlook.com",
+            "hotmail.com",
+            "msn.com",
+            "office.com",
+            "office365.com",
+            "sharepoint.com",
+            "onedrive.com",
+            "skype.com",
+            "xbox.com",
+            "bing.com",
+            "windows.com",
+            "azure.com",
+            "azureedge.net",
+            "azurewebsites.net",
+            "onmicrosoft.com",
+            "windows.net",
+            "microsoftonline.com",
+            "office.net",
+            "microsoft365.com",
         ],
-        brand_keywords: &["microsoft", "outlook", "hotmail", "office365",
-                          "office-365", "sharepoint", "onedrive", "skype",
-                          "xbox", "azure", "windows"],
+        brand_keywords: &[
+            "microsoft",
+            "outlook",
+            "hotmail",
+            "office365",
+            "office-365",
+            "sharepoint",
+            "onedrive",
+            "skype",
+            "xbox",
+            "azure",
+            "windows",
+        ],
     },
     BrandEntry {
         name: "Apple",
         official_domains: &[
-            "apple.com", "icloud.com", "me.com", "mac.com",
-            "apple-cloud.com", "appstore.com", "itunes.com",
+            "apple.com",
+            "icloud.com",
+            "me.com",
+            "mac.com",
+            "apple-cloud.com",
+            "appstore.com",
+            "itunes.com",
         ],
         brand_keywords: &["apple", "icloud", "itunes", "appstore"],
     },
     BrandEntry {
         name: "Amazon",
         official_domains: &[
-            "amazon.com", "amazon.co.uk", "amazon.de", "amazon.fr",
-            "amazon.co.jp", "amazon.ca", "amazon.in", "amazon.com.au",
-            "aws.amazon.com", "amazonaws.com", "amazonpay.com",
-            "audible.com", "primevideo.com", "amzn.in", "amzn.to",
+            "amazon.com",
+            "amazon.co.uk",
+            "amazon.de",
+            "amazon.fr",
+            "amazon.co.jp",
+            "amazon.ca",
+            "amazon.in",
+            "amazon.com.au",
+            "aws.amazon.com",
+            "amazonaws.com",
+            "amazonpay.com",
+            "audible.com",
+            "primevideo.com",
+            "amzn.in",
+            "amzn.to",
         ],
-        brand_keywords: &["amazon", "aws", "amazonpay", "amazon-pay",
-                          "primevideo", "prime-video", "audible"],
+        brand_keywords: &[
+            "amazon",
+            "aws",
+            "amazonpay",
+            "amazon-pay",
+            "primevideo",
+            "prime-video",
+            "audible",
+        ],
     },
     BrandEntry {
         name: "Meta / Facebook",
         official_domains: &[
-            "facebook.com", "fb.com", "messenger.com", "instagram.com",
-            "whatsapp.com", "meta.com", "fbcdn.net",
+            "facebook.com",
+            "fb.com",
+            "messenger.com",
+            "instagram.com",
+            "whatsapp.com",
+            "meta.com",
+            "fbcdn.net",
         ],
-        brand_keywords: &["facebook", "messenger", "instagram",
-                          "whatsapp"],
+        brand_keywords: &["facebook", "messenger", "instagram", "whatsapp"],
     },
     BrandEntry {
         name: "Twitter / X",
         official_domains: &["twitter.com", "x.com", "t.co"],
         brand_keywords: &["twitter"],
     },
-
     BrandEntry {
         name: "LinkedIn",
         official_domains: &["linkedin.com", "linkedin-learning.com"],
@@ -189,7 +258,6 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
         official_domains: &["github.com", "github.io"],
         brand_keywords: &["github", "git-hub"],
     },
-
     // ── E-commerce / Retail ───────────────────────────────────────────
     BrandEntry {
         name: "eBay",
@@ -211,7 +279,6 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
         official_domains: &["flipkart.com"],
         brand_keywords: &["flipkart"],
     },
-
     // ── Government / Services ─────────────────────────────────────────
     BrandEntry {
         name: "IRS",
@@ -291,10 +358,7 @@ pub struct BrandCheckResult {
 /// # Returns
 ///
 /// A `BrandCheckResult` with detection details.
-pub fn check_brand_impersonation(
-    host: &str,
-    registrable_domain: Option<&str>,
-) -> BrandCheckResult {
+pub fn check_brand_impersonation(host: &str, registrable_domain: Option<&str>) -> BrandCheckResult {
     let keyword_map = build_keyword_to_brand_map();
 
     let host_lower = host.to_lowercase();
@@ -460,33 +524,82 @@ pub fn are_path_keywords_expected(
     // attacks, embedded credentials, etc.
     let universal_paths: &[&str] = &[
         // Authentication & account management
-        "login", "signin", "sign-in", "log-in",
-        "logout", "signout", "sign-out", "log-out",
-        "register", "signup", "sign-up",
-        "account", "accounts", "my-account", "myaccount",
-        "profile", "settings", "preferences",
-        "password", "forgot-password", "reset-password", "change-password",
-        "auth", "authenticate", "authorize", "oauth", "oauth2",
-        "callback", "redirect", "return",
-        "session", "sessions",
-        "token", "tokens",
-        "code", "codes",
-        "link", "links",
-        "reset", "resets",
-        "recover", "recovery",
-        "unlock", "unlock-account",
-        "invite", "invitation",
+        "login",
+        "signin",
+        "sign-in",
+        "log-in",
+        "logout",
+        "signout",
+        "sign-out",
+        "log-out",
+        "register",
+        "signup",
+        "sign-up",
+        "account",
+        "accounts",
+        "my-account",
+        "myaccount",
+        "profile",
+        "settings",
+        "preferences",
+        "password",
+        "forgot-password",
+        "reset-password",
+        "change-password",
+        "auth",
+        "authenticate",
+        "authorize",
+        "oauth",
+        "oauth2",
+        "callback",
+        "redirect",
+        "return",
+        "session",
+        "sessions",
+        "token",
+        "tokens",
+        "code",
+        "codes",
+        "link",
+        "links",
+        "reset",
+        "resets",
+        "recover",
+        "recovery",
+        "unlock",
+        "unlock-account",
+        "invite",
+        "invitation",
         // Content & information
-        "support", "help", "contact", "faq",
-        "terms", "privacy", "security",
-        "about", "blog", "news",
-        "docs", "documentation",
-        "status", "health", "ping",
-        "search", "explore", "discover",
-        "api", "v1", "v2", "v3",
+        "support",
+        "help",
+        "contact",
+        "faq",
+        "terms",
+        "privacy",
+        "security",
+        "about",
+        "blog",
+        "news",
+        "docs",
+        "documentation",
+        "status",
+        "health",
+        "ping",
+        "search",
+        "explore",
+        "discover",
+        "api",
+        "v1",
+        "v2",
+        "v3",
         // Downloads & updates
-        "download", "downloads", "install",
-        "update", "upgrade", "renew",
+        "download",
+        "downloads",
+        "install",
+        "update",
+        "upgrade",
+        "renew",
     ];
 
     // ── Tier 2: Context-dependent paths ──────────────────────────────────
@@ -496,24 +609,86 @@ pub fn are_path_keywords_expected(
     //
     // Check if the host contains keywords that align with the path keywords
     // E.g., host has "bank" and path has "checkout" → expected
-    let financial_keywords = ["bank", "banking", "pay", "payment", "transfer",
-                              "account", "finance", "financial", "credit", "card",
-                              "wallet", "invest", "trade", "stock", "crypto",
-                              "checkout", "shop", "store", "buy", "purchase",
-                              "market", "marketplace", "bid", "auction"];
+    let financial_keywords = [
+        "bank",
+        "banking",
+        "pay",
+        "payment",
+        "transfer",
+        "account",
+        "finance",
+        "financial",
+        "credit",
+        "card",
+        "wallet",
+        "invest",
+        "trade",
+        "stock",
+        "crypto",
+        "checkout",
+        "shop",
+        "store",
+        "buy",
+        "purchase",
+        "market",
+        "marketplace",
+        "bid",
+        "auction",
+    ];
 
-    let security_keywords = ["secure", "security", "auth", "login", "signin",
-                             "account", "identity", "protect", "privacy",
-                             "verify", "validation", "credential", "password",
-                             "token", "session", "access", "sso", "saml",
-                             "oauth", "2fa", "mfa", "otp"];
+    let security_keywords = [
+        "secure",
+        "security",
+        "auth",
+        "login",
+        "signin",
+        "account",
+        "identity",
+        "protect",
+        "privacy",
+        "verify",
+        "validation",
+        "credential",
+        "password",
+        "token",
+        "session",
+        "access",
+        "sso",
+        "saml",
+        "oauth",
+        "2fa",
+        "mfa",
+        "otp",
+    ];
 
-    let tech_keywords = ["cloud", "app", "application", "platform", "service",
-                         "api", "dev", "developer", "code", "git", "repo",
-                         "docs", "documentation", "status", "health",
-                         "console", "dashboard", "admin", "manage",
-                         "update", "upgrade", "download", "install",
-                         "support", "help", "contact"];
+    let tech_keywords = [
+        "cloud",
+        "app",
+        "application",
+        "platform",
+        "service",
+        "api",
+        "dev",
+        "developer",
+        "code",
+        "git",
+        "repo",
+        "docs",
+        "documentation",
+        "status",
+        "health",
+        "console",
+        "dashboard",
+        "admin",
+        "manage",
+        "update",
+        "upgrade",
+        "download",
+        "install",
+        "support",
+        "help",
+        "contact",
+    ];
 
     // Check if the domain is a known brand domain
     let domain_map = build_official_domain_set();
@@ -535,7 +710,11 @@ pub fn are_path_keywords_expected(
 
         // Tier 2: Context-dependent paths
         // Checkout/payment on financial or e-commerce domains → expected
-        if kw_lower == "checkout" || kw_lower == "payment" || kw_lower == "pay" || kw_lower == "cart" {
+        if kw_lower == "checkout"
+            || kw_lower == "payment"
+            || kw_lower == "pay"
+            || kw_lower == "cart"
+        {
             if is_financial || is_known_brand {
                 return true;
             }
@@ -549,7 +728,11 @@ pub fn are_path_keywords_expected(
         }
 
         // Order/purchase on e-commerce domains → expected
-        if kw_lower == "order" || kw_lower == "orders" || kw_lower == "purchase" || kw_lower == "receipt" {
+        if kw_lower == "order"
+            || kw_lower == "orders"
+            || kw_lower == "purchase"
+            || kw_lower == "receipt"
+        {
             if is_financial || is_known_brand {
                 return true;
             }
@@ -571,7 +754,6 @@ pub fn are_path_keywords_expected(
     // These are genuine suspicious keywords that should trigger warnings.
     false
 }
-
 
 /// Check if the host contains brand keywords that align with the registrable domain.
 ///
@@ -667,32 +849,39 @@ mod tests {
     #[test]
     fn test_paypal_on_official_domain_is_safe() {
         let result = check_brand_impersonation("www.paypal.com", Some("paypal.com"));
-        assert!(!result.is_impersonation, "paypal.com should not be impersonation");
+        assert!(
+            !result.is_impersonation,
+            "paypal.com should not be impersonation"
+        );
     }
 
     #[test]
     fn test_paypal_on_attacker_domain_is_impersonation() {
-        let result = check_brand_impersonation(
-            "paypal-login.attacker.test",
-            Some("attacker.test"),
+        let result = check_brand_impersonation("paypal-login.attacker.test", Some("attacker.test"));
+        assert!(
+            result.is_impersonation,
+            "paypal on attacker.test should be impersonation"
         );
-        assert!(result.is_impersonation, "paypal on attacker.test should be impersonation");
         assert_eq!(result.impersonated_brand, Some("PayPal".to_string()));
     }
 
     #[test]
     fn test_google_on_official_domain_is_safe() {
         let result = check_brand_impersonation("accounts.google.com", Some("google.com"));
-        assert!(!result.is_impersonation, "google.com should not be impersonation");
+        assert!(
+            !result.is_impersonation,
+            "google.com should not be impersonation"
+        );
     }
 
     #[test]
     fn test_google_on_attacker_domain_is_impersonation() {
-        let result = check_brand_impersonation(
-            "google-login-page.attacker.test",
-            Some("attacker.test"),
+        let result =
+            check_brand_impersonation("google-login-page.attacker.test", Some("attacker.test"));
+        assert!(
+            result.is_impersonation,
+            "google on attacker.test should be impersonation"
         );
-        assert!(result.is_impersonation, "google on attacker.test should be impersonation");
         assert_eq!(result.impersonated_brand, Some("Google".to_string()));
     }
 
@@ -704,10 +893,8 @@ mod tests {
 
     #[test]
     fn test_apple_id_verify_on_attacker_domain() {
-        let result = check_brand_impersonation(
-            "apple-id-verify.attacker.test",
-            Some("attacker.test"),
-        );
+        let result =
+            check_brand_impersonation("apple-id-verify.attacker.test", Some("attacker.test"));
         assert!(result.is_impersonation);
         assert_eq!(result.impersonated_brand, Some("Apple".to_string()));
     }
@@ -720,10 +907,7 @@ mod tests {
 
     #[test]
     fn test_amazon_on_attacker_domain() {
-        let result = check_brand_impersonation(
-            "amazon-login.attacker.test",
-            Some("attacker.test"),
-        );
+        let result = check_brand_impersonation("amazon-login.attacker.test", Some("attacker.test"));
         assert!(result.is_impersonation);
         assert_eq!(result.impersonated_brand, Some("Amazon".to_string()));
     }
@@ -737,8 +921,12 @@ mod tests {
 
     #[test]
     fn test_microsoft_on_official_domain() {
-        let result = check_brand_impersonation("login.microsoftonline.com", Some("microsoftonline.com"));
-        assert!(!result.is_impersonation, "microsoftonline.com should be safe");
+        let result =
+            check_brand_impersonation("login.microsoftonline.com", Some("microsoftonline.com"));
+        assert!(
+            !result.is_impersonation,
+            "microsoftonline.com should be safe"
+        );
     }
 
     #[test]
@@ -773,9 +961,11 @@ mod tests {
             Some("attacker.test"),
             &["login".to_string()],
         );
-        assert!(result, "login is a universal path and should be expected on any domain");
+        assert!(
+            result,
+            "login is a universal path and should be expected on any domain"
+        );
     }
-
 
     #[test]
     fn test_verify_on_security_domain_is_expected() {
@@ -841,11 +1031,7 @@ mod tests {
 
     #[test]
     fn test_no_host_keywords_is_aligned() {
-        let result = are_host_keywords_aligned(
-            "example.com",
-            Some("example.com"),
-            &[],
-        );
+        let result = are_host_keywords_aligned("example.com", Some("example.com"), &[]);
         assert!(result, "no keywords should be considered aligned");
     }
 
@@ -886,12 +1072,7 @@ mod tests {
 
     #[test]
     fn test_clean_url_no_keywords_is_expected() {
-        let result = is_expected_behavior(
-            "example.com",
-            Some("example.com"),
-            &[],
-            &[],
-        );
+        let result = is_expected_behavior("example.com", Some("example.com"), &[], &[]);
         assert!(result, "clean URL should be expected behavior");
     }
 }
