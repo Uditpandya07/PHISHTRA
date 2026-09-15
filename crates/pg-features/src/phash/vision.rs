@@ -4,10 +4,10 @@
 //! list of legitimate brand login page hashes (e.g. PayPal, Google) to identify
 //! high-fidelity visual spoofing/impersonation.
 
-use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use img_hash::{HasherConfig, HashAlg, ImageHash};
+use base64::Engine;
 use img_hash::image::load_from_memory;
+use img_hash::{HashAlg, HasherConfig, ImageHash};
 
 /// Structure representing a pre-compiled legitimate brand signature.
 pub struct BrandSignature {
@@ -39,7 +39,7 @@ fn hex_to_bytes(hex: &str) -> Vec<u8> {
         .step_by(2)
         .filter_map(|i| {
             if i + 2 <= hex.len() {
-                u8::from_str_radix(&hex[i..i+2], 16).ok()
+                u8::from_str_radix(&hex[i..i + 2], 16).ok()
             } else {
                 None
             }
@@ -51,7 +51,10 @@ fn hex_to_bytes(hex: &str) -> Vec<u8> {
 /// visually matches any known legitimate brand signatures.
 ///
 /// Returns the matched brand name if the distance is below the threshold (e.g., <= 10).
-pub fn detect_visual_spoofing(base64_screenshot: &str, distance_threshold: u32) -> Option<&'static str> {
+pub fn detect_visual_spoofing(
+    base64_screenshot: &str,
+    distance_threshold: u32,
+) -> Option<&'static str> {
     // 1. Decode base64 bytes
     // Strip header prefix if present (e.g. "data:image/png;base64,")
     let clean_base64 = if let Some(idx) = base64_screenshot.find("base64,") {
