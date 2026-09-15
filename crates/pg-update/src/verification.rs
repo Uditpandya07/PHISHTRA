@@ -119,7 +119,11 @@ pub fn verify_pack(pack: &Pack, public_key: &[u8; 32]) -> Result<VerificationRep
 
     match verifying_key.verify(&canonical_bytes, &signature) {
         Ok(_) => {
-            report.add_step("signature_verify", true, Some("Ed25519 signature is valid".to_string()));
+            report.add_step(
+                "signature_verify",
+                true,
+                Some("Ed25519 signature is valid".to_string()),
+            );
         }
         Err(e) => {
             report.verified = false;
@@ -134,7 +138,11 @@ pub fn verify_pack(pack: &Pack, public_key: &[u8; 32]) -> Result<VerificationRep
 
     // Step 6: Verify checksums if resources are listed
     if pack.manifest.checksums.is_empty() {
-        report.add_step("checksum_verification", true, Some("No resources to checksum".to_string()));
+        report.add_step(
+            "checksum_verification",
+            true,
+            Some("No resources to checksum".to_string()),
+        );
     } else {
         for checksum in &pack.manifest.checksums {
             // In a full implementation, we would extract the resource from raw_data
@@ -150,10 +158,7 @@ pub fn verify_pack(pack: &Pack, public_key: &[u8; 32]) -> Result<VerificationRep
 
 /// Verify a pack's signature using the provided public key bytes.
 /// Convenience wrapper that returns `true` if all checks pass.
-pub fn verify_pack_signature(
-    pack: &Pack,
-    public_key: &[u8; 32],
-) -> Result<bool, PackError> {
+pub fn verify_pack_signature(pack: &Pack, public_key: &[u8; 32]) -> Result<bool, PackError> {
     let report = verify_pack(pack, public_key)?;
     Ok(report.verified)
 }
@@ -227,7 +232,11 @@ mod tests {
         let (public_key, signing_key) = generate_test_keypair();
         let pack = make_test_pack(&public_key, &signing_key);
         let report = verify_pack(&pack, &public_key).expect("should verify");
-        assert!(report.verified, "Valid pack should verify: {:?}", report.steps);
+        assert!(
+            report.verified,
+            "Valid pack should verify: {:?}",
+            report.steps
+        );
     }
 
     #[test]
@@ -317,13 +326,12 @@ mod tests {
         let signature = signing_key.sign(data);
         let sig_bytes: [u8; 64] = signature.to_bytes();
 
-        let result = verify_raw_signature(data, &sig_bytes, &public_key)
-            .expect("should verify");
+        let result = verify_raw_signature(data, &sig_bytes, &public_key).expect("should verify");
         assert!(result, "Raw signature should verify");
 
         let wrong_data = b"goodbye world";
-        let result = verify_raw_signature(wrong_data, &sig_bytes, &public_key)
-            .expect("should not panic");
+        let result =
+            verify_raw_signature(wrong_data, &sig_bytes, &public_key).expect("should not panic");
         assert!(!result, "Wrong data should not verify");
     }
 }
