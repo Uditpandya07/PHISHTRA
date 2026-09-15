@@ -79,14 +79,14 @@
 //! Platform consumers should migrate to the recommended replacement before
 //! the next major version bump.
 
-
 // Public modules
 pub mod context;
 pub mod errors;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod graph;
 pub mod models;
-pub mod scanner;
 pub mod sandbox;
+pub mod scanner;
 pub mod security;
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -103,20 +103,13 @@ pub use scanner::Scanner;
 pub use errors::ScanError;
 
 // Scan context types (re-exported from pg-core::context for convenience)
-pub use context::{ScanContext, ContextFeatures};
+pub use context::{ContextFeatures, ScanContext};
 
 // Policy decision types (re-exported so platform consumers don't need
 // a direct dependency on pg-policy)
 pub use pg_policy::decision::{
-    RiskDecision,
-    RiskLevel,
-    RiskAction,
-    OverrideRequirement,
-    DecisionReason,
-    RiskSignal,
-    SignalSource,
-    ReasonCategory,
-    ConfirmationType,
+    ConfirmationType, DecisionReason, OverrideRequirement, ReasonCategory, RiskAction,
+    RiskDecision, RiskLevel, RiskSignal, SignalSource,
 };
 
 /// The version of the stabilized `pg-core` public API.
@@ -137,7 +130,6 @@ pub const PG_CORE_API_VERSION: &str = "1.0.0";
 pub fn crate_name() -> &'static str {
     "pg-core"
 }
-
 
 #[cfg(test)]
 mod tests {
