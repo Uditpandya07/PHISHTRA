@@ -138,7 +138,6 @@ impl fmt::Debug for NormalizedUrl {
     }
 }
 
-
 /// Structured domain information derived from a URL's host component.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DomainInfo {
