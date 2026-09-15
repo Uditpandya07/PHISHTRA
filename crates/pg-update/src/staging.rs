@@ -32,8 +32,13 @@ pub fn stage_pack(
     public_key: &[u8; 32],
 ) -> Result<StagedPack, PackError> {
     // Step 1: Read the pack file
-    let raw_data = fs::read(source)
-        .map_err(|e| PackError::IoError(format!("Failed to read pack file '{}': {}", source.display(), e)))?;
+    let raw_data = fs::read(source).map_err(|e| {
+        PackError::IoError(format!(
+            "Failed to read pack file '{}': {}",
+            source.display(),
+            e
+        ))
+    })?;
 
     if raw_data.is_empty() {
         return Err(PackError::IncompleteData("Pack file is empty".to_string()));
@@ -42,8 +47,9 @@ pub fn stage_pack(
     // Step 2: Parse manifest from the raw data
     // The pack format is assumed to be: JSON manifest \n newline-separated binary data
     // For simplicity in V1, we treat the entire file as a JSON manifest.
-    let manifest: SignedManifest = serde_json::from_slice(&raw_data)
-        .map_err(|e| PackError::DeserializationError(format!("Failed to parse pack manifest: {}", e)))?;
+    let manifest: SignedManifest = serde_json::from_slice(&raw_data).map_err(|e| {
+        PackError::DeserializationError(format!("Failed to parse pack manifest: {}", e))
+    })?;
 
     // Step 3: Build a Pack struct
     let pack_id = format!("pack-{}", generate_id());
@@ -72,8 +78,13 @@ pub fn stage_pack(
     check_compatibility(&pack, app_version, core_version)?;
 
     // Step 6: Ensure staging directory exists
-    fs::create_dir_all(stage_dir)
-        .map_err(|e| PackError::StagingFailed(format!("Failed to create staging directory '{}': {}", stage_dir.display(), e)))?;
+    fs::create_dir_all(stage_dir).map_err(|e| {
+        PackError::StagingFailed(format!(
+            "Failed to create staging directory '{}': {}",
+            stage_dir.display(),
+            e
+        ))
+    })?;
 
     // Step 7: Copy pack to staging directory (atomic)
     let staged_filename = format!("{}.pack", pack.pack_id);
@@ -116,15 +127,21 @@ fn generate_id() -> String {
 /// Read and parse a pack from a given path without staging.
 /// This is a lightweight loader used by `load_pack()`.
 pub fn load_pack_from_path(path: &Path) -> Result<Pack, PackError> {
-    let raw_data = fs::read(path)
-        .map_err(|e| PackError::IoError(format!("Failed to read pack file '{}': {}", path.display(), e)))?;
+    let raw_data = fs::read(path).map_err(|e| {
+        PackError::IoError(format!(
+            "Failed to read pack file '{}': {}",
+            path.display(),
+            e
+        ))
+    })?;
 
     if raw_data.is_empty() {
         return Err(PackError::IncompleteData("Pack file is empty".to_string()));
     }
 
-    let manifest: SignedManifest = serde_json::from_slice(&raw_data)
-        .map_err(|e| PackError::DeserializationError(format!("Failed to parse pack manifest: {}", e)))?;
+    let manifest: SignedManifest = serde_json::from_slice(&raw_data).map_err(|e| {
+        PackError::DeserializationError(format!("Failed to parse pack manifest: {}", e))
+    })?;
 
     let pack_id = format!("pack-{}", generate_id());
 
@@ -144,8 +161,8 @@ pub fn load_pack_from_path(path: &Path) -> Result<Pack, PackError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
     use crate::manifest::{CompatibilityRange, ResourceChecksum};
+    use std::path::PathBuf;
 
     fn create_signed_pack_file(dir: &Path) -> PathBuf {
         use ed25519_dalek::Signer;
@@ -234,13 +251,7 @@ mod tests {
         let json = serde_json::to_vec(&manifest).unwrap();
         fs::write(&pack_path, &json).unwrap();
 
-        let result = stage_pack(
-            &pack_path,
-            &stage_dir,
-            "1.0.0",
-            "1.0.0",
-            &public_key,
-        );
+        let result = stage_pack(&pack_path, &stage_dir, "1.0.0", "1.0.0", &public_key);
         assert!(result.is_ok(), "Staging should succeed: {:?}", result.err());
 
         let staged = result.unwrap();
@@ -255,11 +266,7 @@ mod tests {
         let stage_dir = dir.path().join("staging");
 
         let result = stage_pack(
-            &pack_path,
-            &stage_dir,
-            "1.0.0",
-            "1.0.0",
-            &[0u8; 32], // wrong key
+            &pack_path, &stage_dir, "1.0.0", "1.0.0", &[0u8; 32], // wrong key
         );
         assert!(result.is_err());
     }
@@ -274,13 +281,7 @@ mod tests {
         let signing_key = ed25519_dalek::SigningKey::generate(&mut csprng);
         let public_key = signing_key.verifying_key().to_bytes();
 
-        let result = stage_pack(
-            &empty_path,
-            &stage_dir,
-            "1.0.0",
-            "1.0.0",
-            &public_key,
-        );
+        let result = stage_pack(&empty_path, &stage_dir, "1.0.0", "1.0.0", &public_key);
         assert!(result.is_err());
     }
 }
