@@ -47,9 +47,9 @@ pub fn analyze_tls_metadata(metadata: &TlsMetadata) -> TlsFeatures {
 
     // 2. Suspicious issuer check.
     let issuer_lower = metadata.issuer.to_lowercase();
-    if issuer_lower.is_empty() 
-        || issuer_lower.contains("self-signed") 
-        || issuer_lower.contains("localhost") 
+    if issuer_lower.is_empty()
+        || issuer_lower.contains("self-signed")
+        || issuer_lower.contains("localhost")
         || issuer_lower.contains("untrusted")
     {
         is_suspicious_issuer = true;
