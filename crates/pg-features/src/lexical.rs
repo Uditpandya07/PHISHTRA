@@ -35,16 +35,9 @@ pub fn extract_lexical_features(url: &NormalizedUrl) -> LexicalFeatures {
     };
 
     // Path segment analysis
-    let path_segments: Vec<&str> = path
-        .split('/')
-        .filter(|s| !s.is_empty())
-        .collect();
+    let path_segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
     let path_segment_count = path_segments.len();
-    let max_path_segment_length = path_segments
-        .iter()
-        .map(|s| s.len())
-        .max()
-        .unwrap_or(0);
+    let max_path_segment_length = path_segments.iter().map(|s| s.len()).max().unwrap_or(0);
 
     // Query parameter count
     let query_param_count = if query.is_empty() {
@@ -57,7 +50,9 @@ pub fn extract_lexical_features(url: &NormalizedUrl) -> LexicalFeatures {
     let digit_count = original.chars().filter(|c| c.is_ascii_digit()).count();
     let symbol_count = original
         .chars()
-        .filter(|c| !c.is_alphanumeric() && !c.is_whitespace() && *c != '/' && *c != ':' && *c != '.')
+        .filter(|c| {
+            !c.is_alphanumeric() && !c.is_whitespace() && *c != '/' && *c != ':' && *c != '.'
+        })
         .count();
 
     // Approximate entropy of the path component
