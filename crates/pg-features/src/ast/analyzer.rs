@@ -5,8 +5,8 @@
 
 use serde::{Deserialize, Serialize};
 use swc_common::{sync::Lrc, FileName, SourceMap};
+use swc_ecma_ast::{Callee, Expr, Lit, MemberProp, Stmt, VarDeclOrExpr};
 use swc_ecma_parser::{lexer::Lexer, Parser, StringInput, Syntax};
-use swc_ecma_ast::{Stmt, Expr, MemberProp, Lit, Callee, VarDeclOrExpr};
 
 /// Local risk decision returned by AST analysis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
