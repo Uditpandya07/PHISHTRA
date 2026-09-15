@@ -19,7 +19,7 @@ pub fn compute_dom_similarity(incoming: &str, target: &str) -> f64 {
     }
 
     let distance = strsim::damerau_levenshtein(incoming, target);
-    
+
     // Calculate normalized similarity: 1.0 - (distance / max_len)
     let similarity = 1.0 - (distance as f64 / max_len as f64);
     similarity.max(0.0)
