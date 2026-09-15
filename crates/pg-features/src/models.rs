@@ -338,7 +338,6 @@ pub struct HomographFeatures {
     pub visually_similar_brands: Vec<String>,
 }
 
-
 impl Default for HomographFeatures {
     fn default() -> Self {
         Self {
@@ -358,7 +357,6 @@ impl Default for HomographFeatures {
         }
     }
 }
-
 
 /// Contextual features from the scan source.
 ///
