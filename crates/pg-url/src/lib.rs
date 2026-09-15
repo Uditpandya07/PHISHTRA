@@ -29,10 +29,10 @@ pub mod redirect;
 
 // Re-export core types for convenience
 pub use errors::UrlParseError;
+pub use idn::{display_safe_domain, is_potential_homograph, process_idn, IdnResult};
 pub use models::{DomainInfo, NormalizedUrl, ParsedUrl, RedirectCandidate};
 pub use normalize::normalize_url;
 pub use parser::parse_url;
-pub use idn::{process_idn, IdnResult, is_potential_homograph, display_safe_domain};
 
 /// The current version of the pg-url crate API.
 pub const API_VERSION: &str = "0.1.0";
@@ -62,12 +62,7 @@ pub fn redact_url(url: &str) -> String {
             if let Some(colon_idx) = auth_part.find(':') {
                 // We have user:pass
                 let user = &auth_part[..colon_idx];
-                return format!(
-                    "{}://{}:<redacted>@{}",
-                    &url[..p],
-                    user,
-                    &url[a + 1..]
-                );
+                return format!("{}://{}:<redacted>@{}", &url[..p], user, &url[a + 1..]);
             }
             url.to_string()
         }
