@@ -96,8 +96,7 @@ mod integration_tests {
         };
         let checksums = vec![ResourceChecksum {
             path: "rules.json".to_string(),
-            sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                .to_string(),
+            sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855".to_string(),
         }];
         let mut manifest = SignedManifest::new(
             PackType::RulePack,
@@ -131,10 +130,8 @@ mod integration_tests {
         let dir = tempfile::tempdir().unwrap();
 
         // 1. Create a signed pack (v1)
-        let (pack_path, public_key) = create_signed_test_pack(
-            &dir.path().to_path_buf(),
-            "lifecycle-test-v1",
-        );
+        let (pack_path, public_key) =
+            create_signed_test_pack(&dir.path().to_path_buf(), "lifecycle-test-v1");
 
         // 2. Load the pack
         let pack = load_pack(&pack_path).expect("Should load pack");
@@ -143,20 +140,19 @@ mod integration_tests {
 
         // 3. Verify the pack
         let report = verify_pack(&pack, &public_key).expect("Should verify");
-        assert!(report.verified, "Pack should pass verification: {:?}", report.steps);
+        assert!(
+            report.verified,
+            "Pack should pass verification: {:?}",
+            report.steps
+        );
 
         // 4. Check compatibility
         assert!(check_compatibility(&pack, "1.0.0", "1.0.0").is_ok());
 
         // 5. Stage the pack
         let stage_dir = dir.path().join("staging");
-        let staged = stage_pack(
-            &pack_path,
-            &stage_dir,
-            "1.0.0",
-            "1.0.0",
-            &public_key,
-        ).expect("Should stage");
+        let staged = stage_pack(&pack_path, &stage_dir, "1.0.0", "1.0.0", &public_key)
+            .expect("Should stage");
         assert!(staged.pack.is_verified());
 
         // 6. Activate the pack
@@ -167,8 +163,8 @@ mod integration_tests {
         assert!(!active.metadata.rollback_available);
 
         // 7. Verify activation
-        let activation_report = verify_activation(&active_dir, &PackType::RulePack)
-            .expect("Should verify activation");
+        let activation_report =
+            verify_activation(&active_dir, &PackType::RulePack).expect("Should verify activation");
         assert!(activation_report.verified);
 
         // 8. Generate a second key pair for v2 and create v2 pack
@@ -182,15 +178,13 @@ mod integration_tests {
         );
 
         // Stage and activate v2 using v2's own public key
-        let staged2 = stage_pack(
-            &pack_path2,
-            &stage_dir,
-            "1.0.0",
-            "1.0.0",
-            &v2_public_key,
-        ).expect("Should stage v2");
+        let staged2 = stage_pack(&pack_path2, &stage_dir, "1.0.0", "1.0.0", &v2_public_key)
+            .expect("Should stage v2");
         let active2 = activate_pack(staged2, &active_dir).expect("Should activate v2");
-        assert!(active2.metadata.rollback_available, "Rollback should be available");
+        assert!(
+            active2.metadata.rollback_available,
+            "Rollback should be available"
+        );
 
         // 9. Rollback — rollback_pack removes the rollback file after using it,
         //    so rollback_available() should return false after a successful rollback.
@@ -202,7 +196,8 @@ mod integration_tests {
             &active_dir,
             &rollback_dir,
             &public_key, // v1 was signed with this key, so use original key to verify rollback
-        ).expect("Should rollback");
+        )
+        .expect("Should rollback");
         assert!(rolled_back.pack.is_verified());
 
         // After rollback, the rollback file was consumed and removed, so no rollback is available
@@ -226,10 +221,8 @@ mod integration_tests {
     #[test]
     fn test_verify_corrupted_pack_fails() {
         let dir = tempfile::tempdir().unwrap();
-        let (pack_path, public_key) = create_signed_test_pack(
-            &dir.path().to_path_buf(),
-            "corrupt-test",
-        );
+        let (pack_path, public_key) =
+            create_signed_test_pack(&dir.path().to_path_buf(), "corrupt-test");
 
         // Corrupt the pack file after loading
         let mut pack = load_pack(&pack_path).expect("Should load");
