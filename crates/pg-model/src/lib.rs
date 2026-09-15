@@ -108,10 +108,7 @@ pub trait ModelScoreProvider: std::fmt::Debug {
     /// * `Ok(Some(ModelScore))` — A valid model score.
     /// * `Ok(None)` — No model score available (rules-only fallback).
     /// * `Err(ModelError)` — An error occurred during scoring.
-    fn score_url_features(
-        &self,
-        features: &UrlFeatures,
-    ) -> Result<Option<ModelScore>, ModelError>;
+    fn score_url_features(&self, features: &UrlFeatures) -> Result<Option<ModelScore>, ModelError>;
 }
 
 /// The V1 default model provider that returns no score.
@@ -143,10 +140,7 @@ impl HeuristicLexicalModelProvider {
 }
 
 impl ModelScoreProvider for HeuristicLexicalModelProvider {
-    fn score_url_features(
-        &self,
-        features: &UrlFeatures,
-    ) -> Result<Option<ModelScore>, ModelError> {
+    fn score_url_features(&self, features: &UrlFeatures) -> Result<Option<ModelScore>, ModelError> {
         let mut risk_points = 0.0_f64;
         let mut confidence = 0.85_f64;
 
@@ -176,21 +170,21 @@ impl ModelScoreProvider for HeuristicLexicalModelProvider {
         }
 
         // Tree 3: Query Parameter Credential Signals
-        if features.tokens.has_token_in_query || features.lexical.query_param_count > 0 {
+        if features.tokens.has_token_in_query {
             risk_points += 0.20;
         }
 
         // Tree 4: Structural & Lexical Obfuscation Signals
-        if features.lexical.path_segment_count >= 2 {
+        if features.lexical.path_segment_count >= 3 {
             risk_points += 0.15;
         }
-        if features.lexical.url_length > 40 {
+        if features.lexical.url_length > 60 {
             risk_points += 0.15;
         }
-        if features.lexical.digit_count > 2 || features.domain.digit_ratio > 0.15 {
+        if features.lexical.digit_count > 4 || features.domain.digit_ratio > 0.25 {
             risk_points += 0.15;
         }
-        if features.domain.subdomain_count >= 1 || features.tokens.suspicious_host_token_count > 0 {
+        if features.domain.subdomain_count >= 2 || features.tokens.suspicious_host_token_count > 0 {
             risk_points += 0.15;
         }
         if features.domain.has_excessive_hyphens || features.domain.hyphen_ratio > 0.10 {
@@ -232,11 +226,8 @@ mod tests {
     #[test]
     fn test_no_model_score_provider_returns_none() {
         let provider = NoModelScoreProvider;
-        let features = extract_from_raw(
-            "https://example.com",
-            Some(ScanContext::BrowserClick),
-        )
-        .expect("should parse valid URL");
+        let features = extract_from_raw("https://example.com", Some(ScanContext::BrowserClick))
+            .expect("should parse valid URL");
 
         let result = provider.score_url_features(&features);
         assert!(result.is_ok(), "NoModelScoreProvider should not error");
