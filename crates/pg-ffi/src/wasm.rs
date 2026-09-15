@@ -128,7 +128,7 @@ pub fn load_pack(pack_json: &str) -> Result<(), JsValue> {
             let mut rule_matcher = pg_rules::RuleMatcher::new();
             rule_matcher.activate(ruleset);
             let scanner = Scanner::new(config, policy, Some(rule_matcher), NoModelScoreProvider);
-            
+
             unsafe {
                 SCANNER = Some(scanner);
             }
@@ -171,7 +171,7 @@ pub fn load_rules_json(rules_json: &str) -> Result<(), JsValue> {
             let mut rule_matcher = pg_rules::RuleMatcher::new();
             rule_matcher.activate(ruleset);
             let scanner = Scanner::new(config, policy, Some(rule_matcher), NoModelScoreProvider);
-            
+
             unsafe {
                 SCANNER = Some(scanner);
             }
@@ -186,7 +186,6 @@ pub fn load_rules_json(rules_json: &str) -> Result<(), JsValue> {
         }
     }
 }
-
 
 /// Scan a URL and return the result as a JSON string.
 ///
@@ -233,7 +232,8 @@ pub fn scan_url(input: &str, context: u8) -> JsValue {
     let result = match scanner {
         Some(s) => {
             let ctx = numeric_context_to_enum(context);
-            s.scan_url(input, ctx).map_err(|e| scan_error_to_js_string(&e))
+            s.scan_url(input, ctx)
+                .map_err(|e| scan_error_to_js_string(&e))
         }
         None => Err("scanner not initialised".to_string()),
     };
@@ -424,7 +424,10 @@ mod tests {
     fn test_numeric_context_mapping() {
         assert_eq!(numeric_context_to_enum(0), Some(ScanContext::Background));
         assert_eq!(numeric_context_to_enum(1), Some(ScanContext::BrowserClick));
-        assert_eq!(numeric_context_to_enum(2), Some(ScanContext::ClipboardPaste));
+        assert_eq!(
+            numeric_context_to_enum(2),
+            Some(ScanContext::ClipboardPaste)
+        );
         assert_eq!(numeric_context_to_enum(3), Some(ScanContext::QrCode));
         assert_eq!(numeric_context_to_enum(4), Some(ScanContext::Notification));
         assert_eq!(numeric_context_to_enum(5), Some(ScanContext::Sms));
