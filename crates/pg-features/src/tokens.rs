@@ -20,103 +20,223 @@ use std::collections::BTreeSet;
 
 /// Security/login-related keywords commonly found in phishing URLs.
 const SECURITY_KEYWORDS: &[&str] = &[
-    "login", "log-in", "signin", "sign-in", "signin",
-    "secure", "security", "secured",
-    "verify", "verification", "verify-account",
-    "authenticate", "authentication", "auth",
-    "authorize", "authorization",
-    "validate", "validation",
-    "credential", "credentials",
-    "protect", "protection", "protected",
-    "privacy", "private",
-    "ssl", "tls", "encrypt", "encrypted", "encryption",
-    "certificate", "cert",
-    "twofactor", "2fa", "mfa", "otp",
-    "2step", "two-step",
-    "identity", "identify",
-    "access", "access-control",
-    "unlock", "unlock-account",
-    "sso", "single-sign-on",
-    "saml", "oauth",
-    "session", "sessions",
+    "login",
+    "log-in",
+    "signin",
+    "sign-in",
+    "signin",
+    "secure",
+    "security",
+    "secured",
+    "verify",
+    "verification",
+    "verify-account",
+    "authenticate",
+    "authentication",
+    "auth",
+    "authorize",
+    "authorization",
+    "validate",
+    "validation",
+    "credential",
+    "credentials",
+    "protect",
+    "protection",
+    "protected",
+    "privacy",
+    "private",
+    "ssl",
+    "tls",
+    "encrypt",
+    "encrypted",
+    "encryption",
+    "certificate",
+    "cert",
+    "twofactor",
+    "2fa",
+    "mfa",
+    "otp",
+    "2step",
+    "two-step",
+    "identity",
+    "identify",
+    "access",
+    "access-control",
+    "unlock",
+    "unlock-account",
+    "sso",
+    "single-sign-on",
+    "saml",
+    "oauth",
+    "session",
+    "sessions",
 ];
 
 /// Financial/banking keywords commonly targeted by phishers.
 const FINANCIAL_KEYWORDS: &[&str] = &[
-    "bank", "banking", "bankof",
-    "paypal", "pay-pal", "paypal",
-    "payment", "payments",
-    "transfer", "wire-transfer",
-    "transaction", "transactions",
-    "account", "accounts",
-    "card", "credit", "credit-card", "debit-card",
-    "visa", "mastercard", "amex", "american-express",
-    "wallet", "digital-wallet",
-    "invoice", "billing", "bill",
-    "deposit", "withdraw", "withdrawal",
-    "refund", "reimbursement",
-    "balance", "statement",
-    "finance", "financial",
-    "loan", "mortgage",
-    "insurance", "claim",
-    "tax", "taxes", "tax-refund",
-    "investment", "invest",
-    "stock", "trade", "trading",
-    "crypto", "bitcoin", "ethereum", "blockchain",
-    "checkout", "check-out",
-    "purchase", "buy",
-    "pay", "paid",
-    "debit", "credit",
-    "reward", "cashback", "cash-back",
+    "bank",
+    "banking",
+    "bankof",
+    "paypal",
+    "pay-pal",
+    "paypal",
+    "payment",
+    "payments",
+    "transfer",
+    "wire-transfer",
+    "transaction",
+    "transactions",
+    "account",
+    "accounts",
+    "card",
+    "credit",
+    "credit-card",
+    "debit-card",
+    "visa",
+    "mastercard",
+    "amex",
+    "american-express",
+    "wallet",
+    "digital-wallet",
+    "invoice",
+    "billing",
+    "bill",
+    "deposit",
+    "withdraw",
+    "withdrawal",
+    "refund",
+    "reimbursement",
+    "balance",
+    "statement",
+    "finance",
+    "financial",
+    "loan",
+    "mortgage",
+    "insurance",
+    "claim",
+    "tax",
+    "taxes",
+    "tax-refund",
+    "investment",
+    "invest",
+    "stock",
+    "trade",
+    "trading",
+    "crypto",
+    "bitcoin",
+    "ethereum",
+    "blockchain",
+    "checkout",
+    "check-out",
+    "purchase",
+    "buy",
+    "pay",
+    "paid",
+    "debit",
+    "credit",
+    "reward",
+    "cashback",
+    "cash-back",
 ];
 
 /// Urgency/alert keywords that create pressure to act quickly.
 const URGENCY_KEYWORDS: &[&str] = &[
-    "urgent", "urgent-action",
-    "alert", "alert",
-    "suspend", "suspended", "suspension",
-    "terminate", "termination",
-    "deactivate", "deactivation", "deactivated",
-    "restrict", "restricted", "restriction",
-    "block", "blocked",
-    "freeze", "frozen",
-    "expire", "expired", "expiration", "expiry",
-    "limited", "limitation",
-    "warning", "warn",
-    "notice", "notification",
-    "update", "updates", "upgrade",
-    "renew", "renewal",
-    "confirm", "confirmation",
-    "action-required", "actionrequired", "action_required",
-    "immediate", "immediately",
-    "critical", "important",
-    "attention", "attn",
+    "urgent",
+    "urgent-action",
+    "alert",
+    "alert",
+    "suspend",
+    "suspended",
+    "suspension",
+    "terminate",
+    "termination",
+    "deactivate",
+    "deactivation",
+    "deactivated",
+    "restrict",
+    "restricted",
+    "restriction",
+    "block",
+    "blocked",
+    "freeze",
+    "frozen",
+    "expire",
+    "expired",
+    "expiration",
+    "expiry",
+    "limited",
+    "limitation",
+    "warning",
+    "warn",
+    "notice",
+    "notification",
+    "update",
+    "updates",
+    "upgrade",
+    "renew",
+    "renewal",
+    "confirm",
+    "confirmation",
+    "action-required",
+    "actionrequired",
+    "action_required",
+    "immediate",
+    "immediately",
+    "critical",
+    "important",
+    "attention",
+    "attn",
     "overdue",
-    "lock", "locked",
-    "compromise", "compromised", "breach",
-    "unusual-activity", "unusualactivity",
-    "security-alert", "securityalert",
-    "review", "review-required",
+    "lock",
+    "locked",
+    "compromise",
+    "compromised",
+    "breach",
+    "unusual-activity",
+    "unusualactivity",
+    "security-alert",
+    "securityalert",
+    "review",
+    "review-required",
 ];
 
 /// Credential/sensitive data keywords.
 const CREDENTIAL_KEYWORDS: &[&str] = &[
-    "password", "passwd", "pwd",
-    "passcode", "pass-code",
-    "pin", "secret",
-    "token", "access-token", "api-key",
-    "apikey", "api_key",
-    "secret-key", "secretkey",
-    "private-key", "privatekey",
-    "credential", "credentials",
-    "ssn", "social-security",
-    "dob", "date-of-birth",
-    "otp", "one-time-password", "one-time-pin",
-    "security-code", "securitycode",
-    "cvv", "cvc",
-    "account-number", "accountnumber",
-    "routing-number", "routingnumber",
-    "personal-info", "personalinfo",
+    "password",
+    "passwd",
+    "pwd",
+    "passcode",
+    "pass-code",
+    "pin",
+    "secret",
+    "token",
+    "access-token",
+    "api-key",
+    "apikey",
+    "api_key",
+    "secret-key",
+    "secretkey",
+    "private-key",
+    "privatekey",
+    "credential",
+    "credentials",
+    "ssn",
+    "social-security",
+    "dob",
+    "date-of-birth",
+    "otp",
+    "one-time-password",
+    "one-time-pin",
+    "security-code",
+    "securitycode",
+    "cvv",
+    "cvc",
+    "account-number",
+    "accountnumber",
+    "routing-number",
+    "routingnumber",
+    "personal-info",
+    "personalinfo",
 ];
 
 // ---------------------------------------------------------------------------
@@ -255,7 +375,8 @@ fn find_keywords_in_path(path: &str, keywords: &[&str]) -> Vec<String> {
 pub fn extract_token_features(url: &NormalizedUrl) -> TokenFeatures {
     let host_lower = normalize_leetspeak(&url.normalized_host.to_lowercase());
     let path_lower = normalize_leetspeak(&url.normalized_path.to_lowercase());
-    let query_lower = normalize_leetspeak(&url.normalized_query.as_deref().unwrap_or("").to_lowercase());
+    let query_lower =
+        normalize_leetspeak(&url.normalized_query.as_deref().unwrap_or("").to_lowercase());
 
     // Host keywords
     let security_keywords_host = find_matching_keywords(&host_lower, SECURITY_KEYWORDS);
@@ -299,13 +420,11 @@ pub fn extract_token_features(url: &NormalizedUrl) -> TokenFeatures {
     };
 
     // Counts
-    let suspicious_host_token_count = security_keywords_host.len()
-        + financial_keywords_host.len()
-        + urgency_keywords_host.len();
+    let suspicious_host_token_count =
+        security_keywords_host.len() + financial_keywords_host.len() + urgency_keywords_host.len();
 
-    let suspicious_path_token_count = security_keywords_path.len()
-        + financial_keywords_path.len()
-        + urgency_keywords_path.len();
+    let suspicious_path_token_count =
+        security_keywords_path.len() + financial_keywords_path.len() + urgency_keywords_path.len();
 
     let suspicious_query_token_count = suspicious_query_tokens.len();
 
@@ -347,18 +466,12 @@ pub fn extract_token_features(url: &NormalizedUrl) -> TokenFeatures {
     let brand_check = brands::check_brand_impersonation(&host_lower, registrable_domain);
 
     // Check if path keywords are expected for this domain type
-    let has_expected_path_keywords = brands::are_path_keywords_expected(
-        &host_lower,
-        registrable_domain,
-        &all_path_keywords,
-    );
+    let has_expected_path_keywords =
+        brands::are_path_keywords_expected(&host_lower, registrable_domain, &all_path_keywords);
 
     // Check if host keywords align with the registrable domain
-    let has_domain_aligned_keywords = brands::are_host_keywords_aligned(
-        &host_lower,
-        registrable_domain,
-        &all_host_keywords,
-    );
+    let has_domain_aligned_keywords =
+        brands::are_host_keywords_aligned(&host_lower, registrable_domain, &all_host_keywords);
 
     // Check if overall behavior is expected (legitimate)
     let is_expected_behavior = brands::is_expected_behavior(
@@ -432,8 +545,12 @@ mod tests {
         let url = normalize("https://l0gin-p4ypal.evilland.com/verify");
         let features = extract_token_features(&url);
         assert!(
-            features.security_keywords_host.contains(&"login".to_string())
-            || features.security_keywords_host.contains(&"log-in".to_string())
+            features
+                .security_keywords_host
+                .contains(&"login".to_string())
+                || features
+                    .security_keywords_host
+                    .contains(&"log-in".to_string())
         );
     }
 
@@ -526,8 +643,12 @@ mod tests {
         let url = normalize("https://example.com/banking/account/verify");
         let features = extract_token_features(&url);
         assert!(
-            features.financial_keywords_path.contains(&"banking".to_string())
-            || features.financial_keywords_path.contains(&"bank".to_string())
+            features
+                .financial_keywords_path
+                .contains(&"banking".to_string())
+                || features
+                    .financial_keywords_path
+                    .contains(&"bank".to_string())
         );
         assert!(features.has_verify_in_path);
     }
@@ -537,19 +658,35 @@ mod tests {
         let url = normalize("https://secure-paypal-login.attacker.test/verify");
         let features = extract_token_features(&url);
         assert!(
-            features.financial_keywords_host.contains(&"paypal".to_string())
-            || features.financial_keywords_host.contains(&"pay".to_string())
+            features
+                .financial_keywords_host
+                .contains(&"paypal".to_string())
+                || features
+                    .financial_keywords_host
+                    .contains(&"pay".to_string())
         );
-        assert!(features.security_keywords_host.contains(&"secure".to_string())
-            || features.security_keywords_host.contains(&"login".to_string()));
+        assert!(
+            features
+                .security_keywords_host
+                .contains(&"secure".to_string())
+                || features
+                    .security_keywords_host
+                    .contains(&"login".to_string())
+        );
     }
 
     #[test]
     fn test_urgency_keywords() {
         let url = normalize("https://example.com/urgent/action-required");
         let features = extract_token_features(&url);
-        assert!(features.urgency_keywords_path.contains(&"urgent".to_string())
-            || features.urgency_keywords_path.contains(&"action-required".to_string()));
+        assert!(
+            features
+                .urgency_keywords_path
+                .contains(&"urgent".to_string())
+                || features
+                    .urgency_keywords_path
+                    .contains(&"action-required".to_string())
+        );
     }
 
     #[test]
@@ -678,8 +815,14 @@ mod tests {
         // Note: avoid @ in hostname as URL parsers interpret it as credentials
         let url = normalize("https://p4ypal-secure.com/login");
         let features = extract_token_features(&url);
-        assert!(features.financial_keywords_host.contains(&"paypal".to_string())
-            || features.financial_keywords_host.contains(&"pay".to_string()));
+        assert!(
+            features
+                .financial_keywords_host
+                .contains(&"paypal".to_string())
+                || features
+                    .financial_keywords_host
+                    .contains(&"pay".to_string())
+        );
     }
 
     #[test]
@@ -712,7 +855,11 @@ mod tests {
         let long_host = format!("{}-secure-{}", "a".repeat(200), "b".repeat(200));
         let url = normalize(&format!("https://{}/login", long_host));
         let features = extract_token_features(&url);
-        assert!(features.suspicious_host_token_count > 0
-            || features.security_keywords_host.contains(&"secure".to_string()));
+        assert!(
+            features.suspicious_host_token_count > 0
+                || features
+                    .security_keywords_host
+                    .contains(&"secure".to_string())
+        );
     }
 }
