@@ -6,7 +6,7 @@
 
 use crate::models::RedirectFeatures;
 use pg_url::models::NormalizedUrl;
-use pg_url::redirect::{extract_redirect_candidates, is_known_shortener, has_suspicious_redirect};
+use pg_url::redirect::{extract_redirect_candidates, has_suspicious_redirect, is_known_shortener};
 
 /// Extract redirect and shortener features from a normalized URL.
 ///
@@ -21,10 +21,8 @@ pub fn extract_redirect_features(url: &NormalizedUrl) -> RedirectFeatures {
     let redirect_param_count = candidates.len();
 
     // Collect unique redirect parameter names
-    let mut redirect_param_names: Vec<String> = candidates
-        .iter()
-        .map(|c| c.param_name.clone())
-        .collect();
+    let mut redirect_param_names: Vec<String> =
+        candidates.iter().map(|c| c.param_name.clone()).collect();
     redirect_param_names.sort();
     redirect_param_names.dedup();
 
@@ -99,7 +97,9 @@ mod tests {
     #[test]
     fn test_suspicious_redirect_mismatch() {
         // Source host is "phish.example.com" and redirecting to "evil.com"
-        let url = normalize("https://secure-login.evil.com/auth?redirect=https://phish-target.com/capture");
+        let url = normalize(
+            "https://secure-login.evil.com/auth?redirect=https://phish-target.com/capture",
+        );
         let features = extract_redirect_features(&url);
         // This has redirect params but the source/target check is about
         // whether redirect param domain differs from the page domain
@@ -138,10 +138,16 @@ mod tests {
 
     #[test]
     fn test_redirect_param_names_detected() {
-        let url = normalize("https://example.com/auth?continue=https://app.com&redirect_uri=https://backup.com");
+        let url = normalize(
+            "https://example.com/auth?continue=https://app.com&redirect_uri=https://backup.com",
+        );
         let features = extract_redirect_features(&url);
-        assert!(features.redirect_param_names.contains(&"continue".to_string()));
-        assert!(features.redirect_param_names.contains(&"redirect_uri".to_string()));
+        assert!(features
+            .redirect_param_names
+            .contains(&"continue".to_string()));
+        assert!(features
+            .redirect_param_names
+            .contains(&"redirect_uri".to_string()));
     }
 
     #[test]
