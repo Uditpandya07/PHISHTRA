@@ -21,8 +21,8 @@
 //! - No sensitive query parameter values are leaked in debug output.
 //! - All extraction is deterministic and local-only.
 
-pub mod brands;
 pub mod ast;
+pub mod brands;
 pub mod context;
 pub mod dom;
 pub mod domain;
@@ -30,17 +30,17 @@ pub mod homograph;
 pub mod leet_normalizer;
 pub mod lexical;
 pub mod math;
-pub mod nlp;
-pub mod tls;
-pub mod phash;
 pub mod models;
+pub mod nlp;
+pub mod phash;
 pub mod redirect;
 pub mod security;
+pub mod tls;
 pub mod tokens;
 
-use models::{UrlFeatures, ScanContext};
-use pg_url::normalize_url;
+use models::{ScanContext, UrlFeatures};
 use pg_url::models::NormalizedUrl;
+use pg_url::normalize_url;
 
 /// Extract all features from a normalized URL.
 ///
@@ -91,7 +91,10 @@ pub fn extract_features(url: &NormalizedUrl, context: Option<ScanContext>) -> Ur
 /// # Errors
 ///
 /// Returns `pg_url::errors::UrlParseError` if the URL cannot be parsed.
-pub fn extract_from_raw(input: &str, context: Option<ScanContext>) -> Result<UrlFeatures, pg_url::errors::UrlParseError> {
+pub fn extract_from_raw(
+    input: &str,
+    context: Option<ScanContext>,
+) -> Result<UrlFeatures, pg_url::errors::UrlParseError> {
     let url = normalize_url(input)?;
     Ok(extract_features(&url, context))
 }
@@ -115,7 +118,10 @@ mod tests {
         let url = normalize_url("https://example.com/login").unwrap();
         let features = extract_features(&url, Some(ScanContext::BrowserClick));
 
-        assert_eq!(features.domain.registrable_domain, Some("example.com".to_string()));
+        assert_eq!(
+            features.domain.registrable_domain,
+            Some("example.com".to_string())
+        );
         assert!(features.tokens.has_login_in_path);
         assert!(features.security.is_https);
         assert!(!features.security.has_credentials);
@@ -126,12 +132,20 @@ mod tests {
 
     #[test]
     fn test_extract_from_raw() {
-        let features = extract_from_raw("https://secure-bank.com/verify", Some(ScanContext::BrowserNavigation))
-            .expect("should parse and extract");
+        let features = extract_from_raw(
+            "https://secure-bank.com/verify",
+            Some(ScanContext::BrowserNavigation),
+        )
+        .expect("should parse and extract");
 
-        assert_eq!(features.domain.registrable_domain, Some("secure-bank.com".to_string()));
+        assert_eq!(
+            features.domain.registrable_domain,
+            Some("secure-bank.com".to_string())
+        );
         assert!(features.security.is_https);
-        assert!(features.tokens.has_verify_in_path || features.tokens.suspicious_path_token_count > 0);
+        assert!(
+            features.tokens.has_verify_in_path || features.tokens.suspicious_path_token_count > 0
+        );
     }
 
     #[test]
@@ -139,15 +153,25 @@ mod tests {
         let features = extract_from_raw(
             "https://secure-paypal-login.attacker.test/verify/password?token=abc123",
             Some(ScanContext::BrowserClick),
-        ).expect("should parse");
+        )
+        .expect("should parse");
 
         // Should detect multiple phishing signals
-        assert!(features.tokens.suspicious_host_token_count > 0,
-            "host should have suspicious tokens: {:?}", features.tokens.financial_keywords_host);
-        assert!(features.tokens.suspicious_path_token_count > 0,
-            "path should have suspicious tokens: {:?}", features.tokens.security_keywords_path);
+        assert!(
+            features.tokens.suspicious_host_token_count > 0,
+            "host should have suspicious tokens: {:?}",
+            features.tokens.financial_keywords_host
+        );
+        assert!(
+            features.tokens.suspicious_path_token_count > 0,
+            "path should have suspicious tokens: {:?}",
+            features.tokens.security_keywords_path
+        );
         assert!(features.tokens.has_token_in_query);
-        assert_eq!(features.domain.registrable_domain, Some("attacker.test".to_string()));
+        assert_eq!(
+            features.domain.registrable_domain,
+            Some("attacker.test".to_string())
+        );
     }
 
     #[test]
@@ -155,7 +179,8 @@ mod tests {
         let features = extract_from_raw(
             "https://www.google.com/search?q=rust+programming&sourceid=chrome",
             Some(ScanContext::BrowserClick),
-        ).expect("should parse");
+        )
+        .expect("should parse");
 
         // Legitimate URL should have minimal suspicious signals
         assert_eq!(features.tokens.suspicious_host_token_count, 0);
@@ -188,15 +213,17 @@ mod tests {
     fn test_extract_no_network_guarantee() {
         // Feature extraction must not perform any network calls.
         // This test verifies the function returns without external dependencies.
-        let features = extract_from_raw("https://example.com/path", None)
-            .expect("should parse");
+        let features = extract_from_raw("https://example.com/path", None).expect("should parse");
         assert!(features.security.is_https);
     }
 
     #[test]
     fn test_serialization_roundtrip() {
-        let features = extract_from_raw("https://example.com/login?token=abc", Some(ScanContext::QrCode))
-            .expect("should parse");
+        let features = extract_from_raw(
+            "https://example.com/login?token=abc",
+            Some(ScanContext::QrCode),
+        )
+        .expect("should parse");
 
         // Verify serialization to JSON is stable
         let json = serde_json::to_string(&features).expect("should serialize");
