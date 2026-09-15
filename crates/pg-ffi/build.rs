@@ -16,8 +16,8 @@ fn main() {
     // Only generate the header when the `ffi-header` feature is active.
     #[cfg(feature = "ffi-header")]
     {
-        let crate_dir = std::env::var("CARGO_MANIFEST_DIR")
-            .expect("CARGO_MANIFEST_DIR should be set by Cargo");
+        let crate_dir =
+            std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR should be set by Cargo");
 
         let config = cbindgen::Config {
             language: cbindgen::Language::C,
