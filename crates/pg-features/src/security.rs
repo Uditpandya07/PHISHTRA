@@ -9,16 +9,9 @@ use pg_url::models::NormalizedUrl;
 
 /// Common file download extensions that indicate a direct file download.
 const DOWNLOAD_EXTENSIONS: &[&str] = &[
-    ".exe", ".msi", ".bat", ".cmd", ".scr", ".ps1",
-    ".zip", ".rar", ".7z", ".tar", ".gz",
-    ".apk", ".ipa", ".xapk",
-    ".doc", ".docm", ".xls", ".xlsm", ".ppt", ".pptm",
-    ".pdf",
-    ".jar",
-    ".dmg", ".pkg",
-    ".iso",
-    ".vbs", ".js", ".wsf",
-    ".bin", ".sh",
+    ".exe", ".msi", ".bat", ".cmd", ".scr", ".ps1", ".zip", ".rar", ".7z", ".tar", ".gz", ".apk",
+    ".ipa", ".xapk", ".doc", ".docm", ".xls", ".xlsm", ".ppt", ".pptm", ".pdf", ".jar", ".dmg",
+    ".pkg", ".iso", ".vbs", ".js", ".wsf", ".bin", ".sh",
 ];
 
 /// Unusual ports that deviate from standard HTTP/HTTPS and common service ports.
@@ -26,15 +19,15 @@ const DOWNLOAD_EXTENSIONS: &[&str] = &[
 /// or service-specific ports used in phishing are flagged.
 const UNUSUAL_PORTS: &[u16] = &[
     // Commonly seen in phishing/suspicious URLs
-    25,   // SMTP
-    110,  // POP3
-    143,  // IMAP
-    4433, // Non-standard HTTPS
-    4443, // Non-standard HTTPS
-    8081, // Common alternative HTTP
-    8443, // Common alternative HTTPS
-    8888, // Common alternative HTTP
-    9090, // Common alternative HTTP
+    25,    // SMTP
+    110,   // POP3
+    143,   // IMAP
+    4433,  // Non-standard HTTPS
+    4443,  // Non-standard HTTPS
+    8081,  // Common alternative HTTP
+    8443,  // Common alternative HTTPS
+    8888,  // Common alternative HTTP
+    9090,  // Common alternative HTTP
     10000, // Common admin panel port
     31337, // Elite port (hacker culture)
 ];
@@ -60,19 +53,18 @@ pub fn extract_security_features(url: &NormalizedUrl) -> SecurityPostureFeatures
             // Standard ports are not unusual
             (_, 80) if !is_https => false,
             (_, 443) if is_https => false,
-            _ => UNUSUAL_PORTS.contains(&p) || (p > 1024 && p != 8080 && p != 3000 && p != 5000 && p != 8000),
+            _ => {
+                UNUSUAL_PORTS.contains(&p)
+                    || (p > 1024 && p != 8080 && p != 3000 && p != 5000 && p != 8000)
+            }
         }
     });
 
     let unusual_port = if has_unusual_port { url.port } else { None };
 
     // Detect intranet-like names (single label with no dots, not localhost, not IP)
-    let is_intranet_like = {
-        !host.is_empty()
-            && !host.contains('.')
-            && !is_localhost
-            && !is_ip_literal_host
-    };
+    let is_intranet_like =
+        { !host.is_empty() && !host.contains('.') && !is_localhost && !is_ip_literal_host };
 
     // Detect file download paths
     let is_file_download_like = DOWNLOAD_EXTENSIONS.iter().any(|ext| {
@@ -82,14 +74,13 @@ pub fn extract_security_features(url: &NormalizedUrl) -> SecurityPostureFeatures
     });
 
     // Detect insecure form (HTTP for what looks like a sensitive page)
-    let is_insecure_form = !is_https && (
-        url.normalized_path.to_lowercase().contains("login")
+    let is_insecure_form = !is_https
+        && (url.normalized_path.to_lowercase().contains("login")
             || url.normalized_path.to_lowercase().contains("signin")
             || url.normalized_path.to_lowercase().contains("payment")
             || url.normalized_path.to_lowercase().contains("checkout")
             || url.normalized_path.to_lowercase().contains("account")
-            || url.normalized_path.to_lowercase().contains("password")
-    );
+            || url.normalized_path.to_lowercase().contains("password"));
 
     SecurityPostureFeatures {
         is_https,
