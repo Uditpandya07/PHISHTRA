@@ -150,7 +150,10 @@ mod tests {
         let explanation = generate_explanation(&features, Some(&rule_matches));
 
         // Should have multiple explanation entries
-        assert!(!explanation.entries.is_empty(), "phishing URL should generate entries");
+        assert!(
+            !explanation.entries.is_empty(),
+            "phishing URL should generate entries"
+        );
 
         // Max severity should be High or Critical
         assert!(
@@ -189,11 +192,8 @@ mod tests {
 
     #[test]
     fn test_explain_ip_literal() {
-        let features = extract_from_raw(
-            "http://192.168.1.1/admin",
-            Some(ScanContext::Background),
-        )
-        .expect("should parse");
+        let features = extract_from_raw("http://192.168.1.1/admin", Some(ScanContext::Background))
+            .expect("should parse");
 
         let rule_matches = evaluate(&features);
         let explanation = generate_explanation(&features, Some(&rule_matches));
@@ -219,11 +219,8 @@ mod tests {
 
     #[test]
     fn test_explain_shortener() {
-        let features = extract_from_raw(
-            "https://bit.ly/abc123",
-            Some(ScanContext::Sms),
-        )
-        .expect("should parse");
+        let features = extract_from_raw("https://bit.ly/abc123", Some(ScanContext::Sms))
+            .expect("should parse");
 
         let rule_matches = evaluate(&features);
         let explanation = generate_explanation(&features, Some(&rule_matches));
@@ -243,17 +240,17 @@ mod tests {
 
     #[test]
     fn test_explain_without_rule_matches() {
-        let features = extract_from_raw(
-            "http://192.168.1.1/admin",
-            Some(ScanContext::Background),
-        )
-        .expect("should parse");
+        let features = extract_from_raw("http://192.168.1.1/admin", Some(ScanContext::Background))
+            .expect("should parse");
 
         // Generate explanation WITHOUT rule matches (only feature signals)
         let explanation = generate_explanation(&features, None);
 
         // Should still generate entries from features alone
-        assert!(!explanation.entries.is_empty(), "features alone should generate entries");
+        assert!(
+            !explanation.entries.is_empty(),
+            "features alone should generate entries"
+        );
 
         let reason_codes: Vec<&str> = explanation
             .entries
@@ -293,11 +290,9 @@ mod tests {
 
     #[test]
     fn test_explain_safe_url_no_entries() {
-        let features = extract_from_raw(
-            "https://example.com",
-            Some(ScanContext::BrowserNavigation),
-        )
-        .expect("should parse");
+        let features =
+            extract_from_raw("https://example.com", Some(ScanContext::BrowserNavigation))
+                .expect("should parse");
 
         let explanation = generate_explanation(&features, None);
 
