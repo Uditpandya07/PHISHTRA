@@ -163,12 +163,10 @@ pub extern "C" fn pg_scan_url(input: *const c_char, context: u8) -> *mut c_char 
     drop(scanner_guard);
 
     match result {
-        Ok(scan_result) => {
-            match serde_json::to_string(&scan_result) {
-                Ok(json) => string_to_ptr(&json),
-                Err(e) => error_string_to_ptr(&format!("Serialisation failed: {}", e), "Internal"),
-            }
-        }
+        Ok(scan_result) => match serde_json::to_string(&scan_result) {
+            Ok(json) => string_to_ptr(&json),
+            Err(e) => error_string_to_ptr(&format!("Serialisation failed: {}", e), "Internal"),
+        },
         Err(err) => {
             let (msg, err_type) = scan_error_to_c_strings(&err);
             error_string_to_ptr(&msg, &err_type)
@@ -340,9 +338,7 @@ fn scan_error_to_c_strings(err: &ScanError) -> (String, String) {
     match err {
         ScanError::InputInvalid(msg) => (format!("invalid input: {}", msg), "InputInvalid".into()),
         ScanError::UrlParse(msg) => (format!("URL parse error: {}", msg), "UrlParse".into()),
-        ScanError::RuleEngine(msg) => {
-            (format!("rule engine error: {}", msg), "RuleEngine".into())
-        }
+        ScanError::RuleEngine(msg) => (format!("rule engine error: {}", msg), "RuleEngine".into()),
         ScanError::ModelScore(msg) => {
             (format!("model scoring error: {}", msg), "ModelScore".into())
         }
@@ -366,10 +362,7 @@ fn string_to_ptr(s: &str) -> *mut c_char {
 
 /// Create a JSON error string and return it as a C-owned pointer.
 fn error_string_to_ptr(message: &str, error_type: &str) -> *mut c_char {
-    let error_json = format!(
-        r#"{{"error":"{}","error_type":"{}"}}"#,
-        message, error_type
-    );
+    let error_json = format!(r#"{{"error":"{}","error_type":"{}"}}"#, message, error_type);
     string_to_ptr(&error_json)
 }
 
@@ -380,8 +373,8 @@ fn error_string_to_ptr(message: &str, error_type: &str) -> *mut c_char {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::ffi::CString;
     use serde_json;
+    use std::ffi::CString;
 
     #[test]
     fn test_pg_init_scanner() {
@@ -456,20 +449,14 @@ mod tests {
         assert!(!result_str.is_empty(), "Batch result should not be empty");
 
         // Verify it parses as a BatchScanResult
-        let parsed: serde_json::Value = serde_json::from_str(result_str)
-            .expect("Batch result should be valid JSON");
+        let parsed: serde_json::Value =
+            serde_json::from_str(result_str).expect("Batch result should be valid JSON");
         assert!(
             parsed.get("results").is_some(),
             "Batch result should contain 'results' field"
         );
-        assert_eq!(
-            parsed["success_count"], 3,
-            "All 3 URLs should succeed"
-        );
-        assert_eq!(
-            parsed["error_count"], 0,
-            "Should have 0 errors"
-        );
+        assert_eq!(parsed["success_count"], 3, "All 3 URLs should succeed");
+        assert_eq!(parsed["error_count"], 0, "Should have 0 errors");
         assert!(
             parsed["total_duration_ms"].as_u64().unwrap_or(0) > 0,
             "total_duration_ms should be > 0"
@@ -482,7 +469,8 @@ mod tests {
             assert!(item["ok"].as_bool().unwrap(), "Entry {} should be ok", i);
             assert!(
                 item["result"].is_object(),
-                "Entry {} should have a result object", i
+                "Entry {} should have a result object",
+                i
             );
         }
 
@@ -500,9 +488,13 @@ mod tests {
         assert!(!ptr.is_null(), "Batch result pointer should not be null");
 
         let result_str = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap();
-        let parsed: serde_json::Value = serde_json::from_str(result_str)
-            .expect("Batch result should be valid JSON");
-        assert_eq!(parsed["results"].as_array().unwrap().len(), 0, "Empty batch should have zero results");
+        let parsed: serde_json::Value =
+            serde_json::from_str(result_str).expect("Batch result should be valid JSON");
+        assert_eq!(
+            parsed["results"].as_array().unwrap().len(),
+            0,
+            "Empty batch should have zero results"
+        );
         assert_eq!(parsed["success_count"], 0);
         assert_eq!(parsed["error_count"], 0);
         assert_eq!(parsed["total_duration_ms"], 0);
@@ -525,8 +517,8 @@ mod tests {
         assert!(!ptr.is_null(), "Batch result pointer should not be null");
 
         let result_str = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap();
-        let parsed: serde_json::Value = serde_json::from_str(result_str)
-            .expect("Batch result should be valid JSON");
+        let parsed: serde_json::Value =
+            serde_json::from_str(result_str).expect("Batch result should be valid JSON");
 
         assert_eq!(parsed["success_count"], 3, "All 3 should succeed");
         assert_eq!(parsed["error_count"], 0);
@@ -534,12 +526,16 @@ mod tests {
         let results = parsed["results"].as_array().unwrap();
         // First: example.com — safe
         assert!(results[0]["ok"].as_bool().unwrap());
-        let risk0 = results[0]["result"]["decision"]["risk_level"].as_str().unwrap();
+        let risk0 = results[0]["result"]["decision"]["risk_level"]
+            .as_str()
+            .unwrap();
         assert_eq!(risk0, "Safe", "example.com should be safe");
 
         // Second: phishing — should be Medium or higher
         assert!(results[1]["ok"].as_bool().unwrap());
-        let risk1 = results[1]["result"]["decision"]["risk_level"].as_str().unwrap();
+        let risk1 = results[1]["result"]["decision"]["risk_level"]
+            .as_str()
+            .unwrap();
         assert!(
             risk1 == "Medium" || risk1 == "High" || risk1 == "Critical",
             "Phishing URL should be Medium+, got: {}",
@@ -548,7 +544,9 @@ mod tests {
 
         // Third: github.com — safe
         assert!(results[2]["ok"].as_bool().unwrap());
-        let risk2 = results[2]["result"]["decision"]["risk_level"].as_str().unwrap();
+        let risk2 = results[2]["result"]["decision"]["risk_level"]
+            .as_str()
+            .unwrap();
         assert_eq!(risk2, "Safe", "github.com should be safe");
 
         pg_free_string(ptr);
@@ -569,8 +567,8 @@ mod tests {
         assert!(!ptr.is_null(), "Batch result pointer should not be null");
 
         let result_str = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap();
-        let parsed: serde_json::Value = serde_json::from_str(result_str)
-            .expect("Batch result should be valid JSON");
+        let parsed: serde_json::Value =
+            serde_json::from_str(result_str).expect("Batch result should be valid JSON");
 
         assert_eq!(parsed["success_count"], 2, "2 URLs should succeed");
         assert_eq!(parsed["error_count"], 1, "1 URL should fail");
@@ -579,8 +577,14 @@ mod tests {
         // First: ok
         assert!(parsed["results"][0]["ok"].as_bool().unwrap());
         // Second: error (empty URL)
-        assert!(!parsed["results"][1]["ok"].as_bool().unwrap(), "Empty URL should fail");
-        assert!(parsed["results"][1]["error"].is_string(), "Should have error message");
+        assert!(
+            !parsed["results"][1]["ok"].as_bool().unwrap(),
+            "Empty URL should fail"
+        );
+        assert!(
+            parsed["results"][1]["error"].is_string(),
+            "Should have error message"
+        );
         // Third: ok (unaffected by second entry's failure)
         assert!(parsed["results"][2]["ok"].as_bool().unwrap());
 
@@ -610,7 +614,10 @@ mod tests {
 
         let result_str = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap();
         assert!(result_str.contains("error"), "Should contain error field");
-        assert!(result_str.contains("Invalid batch JSON"), "Should mention invalid JSON");
+        assert!(
+            result_str.contains("Invalid batch JSON"),
+            "Should mention invalid JSON"
+        );
 
         pg_free_string(ptr);
     }
@@ -630,13 +637,15 @@ mod tests {
         assert!(!ptr.is_null(), "Batch result pointer should not be null");
 
         let result_str = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap();
-        let parsed: serde_json::Value = serde_json::from_str(result_str)
-            .expect("Batch result should be valid JSON");
+        let parsed: serde_json::Value =
+            serde_json::from_str(result_str).expect("Batch result should be valid JSON");
 
         let results = parsed["results"].as_array().unwrap();
         // Verify order is preserved
         for (i, expected_host) in ["a.com", "b.com", "c.com"].iter().enumerate() {
-            let host = results[i]["result"]["normalized_url"]["normalized_host"].as_str().unwrap();
+            let host = results[i]["result"]["normalized_url"]["normalized_host"]
+                .as_str()
+                .unwrap();
             assert_eq!(
                 host, *expected_host,
                 "Entry {} should have host {}",
@@ -673,7 +682,10 @@ mod tests {
     fn test_numeric_context_mapping() {
         assert_eq!(numeric_context_to_enum(0), Some(ScanContext::Background));
         assert_eq!(numeric_context_to_enum(1), Some(ScanContext::BrowserClick));
-        assert_eq!(numeric_context_to_enum(2), Some(ScanContext::ClipboardPaste));
+        assert_eq!(
+            numeric_context_to_enum(2),
+            Some(ScanContext::ClipboardPaste)
+        );
         assert_eq!(numeric_context_to_enum(3), Some(ScanContext::QrCode));
         assert_eq!(numeric_context_to_enum(4), Some(ScanContext::Notification));
         assert_eq!(numeric_context_to_enum(5), Some(ScanContext::Sms));
