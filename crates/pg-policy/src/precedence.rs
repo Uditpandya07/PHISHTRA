@@ -77,7 +77,12 @@ impl PrecedenceEngine {
             b.precedence
                 .cmp(&a.precedence)
                 .then_with(|| b.match_result.severity.cmp(&a.match_result.severity))
-                .then_with(|| a.match_result.confidence.partial_cmp(&b.match_result.confidence).unwrap_or(std::cmp::Ordering::Equal))
+                .then_with(|| {
+                    a.match_result
+                        .confidence
+                        .partial_cmp(&b.match_result.confidence)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
         });
 
         // Determine the highest severity among all entries,
@@ -107,7 +112,6 @@ impl PrecedenceEngine {
             })
             .max();
 
-
         // Determine if any entry is blocking (considering override rules)
         let is_blocking = self.is_any_blocking(&entries);
 
@@ -130,16 +134,12 @@ impl PrecedenceEngine {
                     self.config.precedence.suspicious_pattern_priority
                 }
             }
-            RuleCategory::BrandImpersonation => {
-                self.config.precedence.brand_impersonation_priority
-            }
+            RuleCategory::BrandImpersonation => self.config.precedence.brand_impersonation_priority,
             RuleCategory::MalwareDownload => {
                 // Malware download gets the same priority as critical block
                 self.config.precedence.critical_block_priority
             }
-            RuleCategory::SuspiciousPattern => {
-                self.config.precedence.suspicious_pattern_priority
-            }
+            RuleCategory::SuspiciousPattern => self.config.precedence.suspicious_pattern_priority,
             RuleCategory::Shortener | RuleCategory::Redirector => {
                 self.config.precedence.medium_warning_priority
             }
@@ -182,9 +182,9 @@ impl PrecedenceEngine {
         }
 
         // Check for user blocklist entries (highest precedence)
-        let has_user_block = entries.iter().any(|e| {
-            e.match_result.rule_category == RuleCategory::UserBlock
-        });
+        let has_user_block = entries
+            .iter()
+            .any(|e| e.match_result.rule_category == RuleCategory::UserBlock);
 
         if has_user_block {
             return true;
@@ -242,15 +242,35 @@ mod tests {
         category: RuleCategory,
         reason_code: &str,
     ) -> MatchResult {
-        MatchResult::new(name, severity, confidence, reason_code, "test-pack", category, name)
+        MatchResult::new(
+            name,
+            severity,
+            confidence,
+            reason_code,
+            "test-pack",
+            category,
+            name,
+        )
     }
 
     #[test]
     fn test_user_blocklist_highest_precedence() {
         let engine = PrecedenceEngine::new(PolicyConfig::default());
         let matches = vec![
-            make_match("user_allow", Severity::Safe, 1.0, RuleCategory::UserAllow, "user_allowlist_match"),
-            make_match("user_block", Severity::High, 1.0, RuleCategory::UserBlock, "exact_domain_block"),
+            make_match(
+                "user_allow",
+                Severity::Safe,
+                1.0,
+                RuleCategory::UserAllow,
+                "user_allowlist_match",
+            ),
+            make_match(
+                "user_block",
+                Severity::High,
+                1.0,
+                RuleCategory::UserBlock,
+                "exact_domain_block",
+            ),
         ];
 
         let (entries, highest, blocking) = engine.evaluate(matches).expect("should evaluate");
@@ -265,8 +285,20 @@ mod tests {
     fn test_critical_block_overrides_user_allow() {
         let engine = PrecedenceEngine::new(PolicyConfig::default());
         let matches = vec![
-            make_match("user_allow", Severity::Safe, 1.0, RuleCategory::UserAllow, "user_allowlist_match"),
-            make_match("critical_block", Severity::Critical, 1.0, RuleCategory::OfficialBlock, "exact_domain_block"),
+            make_match(
+                "user_allow",
+                Severity::Safe,
+                1.0,
+                RuleCategory::UserAllow,
+                "user_allowlist_match",
+            ),
+            make_match(
+                "critical_block",
+                Severity::Critical,
+                1.0,
+                RuleCategory::OfficialBlock,
+                "exact_domain_block",
+            ),
         ];
 
         let (entries, highest, blocking) = engine.evaluate(matches).expect("should evaluate");
@@ -280,13 +312,24 @@ mod tests {
         assert_eq!(entries[1].match_result.rule_name, "critical_block");
     }
 
-
     #[test]
     fn test_brand_impersonation_precedence() {
         let engine = PrecedenceEngine::new(PolicyConfig::default());
         let matches = vec![
-            make_match("suspicious_pattern", Severity::Medium, 0.6, RuleCategory::SuspiciousPattern, "suspicious_pattern"),
-            make_match("brand_imp", Severity::High, 0.85, RuleCategory::BrandImpersonation, "brand_impersonation"),
+            make_match(
+                "suspicious_pattern",
+                Severity::Medium,
+                0.6,
+                RuleCategory::SuspiciousPattern,
+                "suspicious_pattern",
+            ),
+            make_match(
+                "brand_imp",
+                Severity::High,
+                0.85,
+                RuleCategory::BrandImpersonation,
+                "brand_impersonation",
+            ),
         ];
 
         let (entries, highest, blocking) = engine.evaluate(matches).expect("should evaluate");
@@ -299,9 +342,13 @@ mod tests {
     #[test]
     fn test_shortener_lowest_blocking() {
         let engine = PrecedenceEngine::new(PolicyConfig::default());
-        let matches = vec![
-            make_match("shortener", Severity::Medium, 0.5, RuleCategory::Shortener, "shortener"),
-        ];
+        let matches = vec![make_match(
+            "shortener",
+            Severity::Medium,
+            0.5,
+            RuleCategory::Shortener,
+            "shortener",
+        )];
 
         let (_entries, highest, blocking) = engine.evaluate(matches).expect("should evaluate");
         assert!(!blocking, "Shortener alone should not be blocking");
@@ -313,8 +360,20 @@ mod tests {
     fn test_malware_download_high_precedence() {
         let engine = PrecedenceEngine::new(PolicyConfig::default());
         let matches = vec![
-            make_match("shortener", Severity::Medium, 0.5, RuleCategory::Shortener, "shortener"),
-            make_match("malware", Severity::Critical, 0.95, RuleCategory::MalwareDownload, "malware_download"),
+            make_match(
+                "shortener",
+                Severity::Medium,
+                0.5,
+                RuleCategory::Shortener,
+                "shortener",
+            ),
+            make_match(
+                "malware",
+                Severity::Critical,
+                0.95,
+                RuleCategory::MalwareDownload,
+                "malware_download",
+            ),
         ];
 
         let (entries, highest, blocking) = engine.evaluate(matches).expect("should evaluate");
@@ -335,7 +394,13 @@ mod tests {
     #[test]
     fn test_entry_to_reason() {
         let engine = PrecedenceEngine::new(PolicyConfig::default());
-        let m = make_match("test_rule", Severity::High, 0.85, RuleCategory::BrandImpersonation, "brand_impersonation");
+        let m = make_match(
+            "test_rule",
+            Severity::High,
+            0.85,
+            RuleCategory::BrandImpersonation,
+            "brand_impersonation",
+        );
         let entry = PrecedenceEntry {
             match_result: m,
             precedence: 100,
@@ -352,8 +417,20 @@ mod tests {
     fn test_precedence_sorting_by_severity_tiebreaker() {
         let engine = PrecedenceEngine::new(PolicyConfig::default());
         let matches = vec![
-            make_match("medium_rule", Severity::Medium, 0.5, RuleCategory::SuspiciousPattern, "suspicious"),
-            make_match("high_rule", Severity::High, 0.8, RuleCategory::SuspiciousPattern, "suspicious_high"),
+            make_match(
+                "medium_rule",
+                Severity::Medium,
+                0.5,
+                RuleCategory::SuspiciousPattern,
+                "suspicious",
+            ),
+            make_match(
+                "high_rule",
+                Severity::High,
+                0.8,
+                RuleCategory::SuspiciousPattern,
+                "suspicious_high",
+            ),
         ];
 
         let (entries, _highest, _blocking) = engine.evaluate(matches).expect("should evaluate");
