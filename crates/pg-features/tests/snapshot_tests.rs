@@ -93,19 +93,25 @@ mod tests {
                 Err(e) => serde_json::to_string_pretty(&serde_json::json!({
                     "url": entry.url,
                     "error": format!("{}", e),
-                })).expect("should serialize error"),
+                }))
+                .expect("should serialize error"),
             };
 
             // If snapshot doesn't exist, create it
             if !snapshot_file.exists() {
                 fs::write(&snapshot_file, &actual_json).expect("should write snapshot");
-                println!("  [CREATED] {} — snapshot written to {}", entry.name, snapshot_file.display());
+                println!(
+                    "  [CREATED] {} — snapshot written to {}",
+                    entry.name,
+                    snapshot_file.display()
+                );
                 all_ok = false;
                 continue;
             }
 
             // Compare JSON semantically (parse both, compare values)
-            let expected_content = fs::read_to_string(&snapshot_file).expect("should read snapshot");
+            let expected_content =
+                fs::read_to_string(&snapshot_file).expect("should read snapshot");
             let actual_value: serde_json::Value =
                 serde_json::from_str(&actual_json).expect("should parse actual");
             let expected_value: serde_json::Value =
@@ -116,12 +122,18 @@ mod tests {
             } else {
                 // Regenerate with current output
                 fs::write(&snapshot_file, &actual_json).expect("should overwrite snapshot");
-                println!("  [UPDATED] {} — snapshot regenerated (was out of date)", entry.name);
+                println!(
+                    "  [UPDATED] {} — snapshot regenerated (was out of date)",
+                    entry.name
+                );
                 all_ok = false;
             }
         }
 
-        assert!(all_ok, "Some snapshots were created or updated. Re-run tests to confirm.");
+        assert!(
+            all_ok,
+            "Some snapshots were created or updated. Re-run tests to confirm."
+        );
     }
 
     #[test]
