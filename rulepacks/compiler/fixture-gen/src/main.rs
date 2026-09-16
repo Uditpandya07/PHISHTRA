@@ -111,11 +111,13 @@ fn main() {
         vec![
             ResourceChecksum {
                 path: "rules.json".to_string(),
-                sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855".to_string(),
+                sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                    .to_string(),
             },
             ResourceChecksum {
                 path: "brands.json".to_string(),
-                sha256: "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a".to_string(),
+                sha256: "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a"
+                    .to_string(),
             },
         ]
     }
@@ -142,12 +144,8 @@ fn main() {
 
         // Also write public key reference
         let pubkey_path = valid_dir.join("sample-rules.pubkey.txt");
-        fs::write(&pubkey_path, hex::encode(primary_public_key) + "\n")
-            .expect("write pubkey");
-        println!(
-            "  Wrote: {} (public key reference)",
-            pubkey_path.display()
-        );
+        fs::write(&pubkey_path, hex::encode(primary_public_key) + "\n").expect("write pubkey");
+        println!("  Wrote: {} (public key reference)", pubkey_path.display());
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -272,8 +270,7 @@ fn main() {
         sign_manifest(&mut manifest, &primary_signing_key);
         let raw = serde_json::to_vec(&manifest).expect("serialize");
         let truncated: Vec<u8> = raw[..raw.len().saturating_sub(64)].to_vec();
-        fs::write(&invalid_dir.join("truncated.pack"), &truncated)
-            .expect("write truncated pack");
+        fs::write(&invalid_dir.join("truncated.pack"), &truncated).expect("write truncated pack");
         println!(
             "  Wrote: {} (truncated, {} of {} bytes)",
             invalid_dir.join("truncated.pack").display(),
