@@ -68,9 +68,7 @@ pub fn extract_redirect_candidates(
 
     for (key, value) in query_pairs {
         // Check if this key matches a known redirect parameter name
-        let is_redirect_param = REDIRECT_PARAMS
-            .iter()
-            .any(|&p| p.eq_ignore_ascii_case(key));
+        let is_redirect_param = REDIRECT_PARAMS.iter().any(|&p| p.eq_ignore_ascii_case(key));
 
         if !is_redirect_param {
             continue;
@@ -163,10 +161,7 @@ pub fn is_known_shortener(host: &str) -> bool {
 ///
 /// * `source_host` - The host of the URL containing the redirect parameter.
 /// * `candidates` - The redirect candidates extracted from the URL.
-pub fn has_suspicious_redirect(
-    source_host: &str,
-    candidates: &[RedirectCandidate],
-) -> bool {
+pub fn has_suspicious_redirect(source_host: &str, candidates: &[RedirectCandidate]) -> bool {
     let source_lower = source_host.to_lowercase();
 
     for candidate in candidates {
@@ -215,7 +210,10 @@ mod tests {
                 Some("https://evil.test/trap".to_string()),
             ),
             ("next".to_string(), Some("/relative/path".to_string())),
-            ("u".to_string(), Some("https://phish.test/steal".to_string())),
+            (
+                "u".to_string(),
+                Some("https://phish.test/steal".to_string()),
+            ),
         ];
         let candidates = extract_redirect_candidates(&pairs);
         assert_eq!(candidates.len(), 3);
@@ -274,10 +272,7 @@ mod tests {
             target_registrable_domain: Some("same.example.com".to_string()),
         }];
 
-        assert!(!has_suspicious_redirect(
-            "same.example.com",
-            &candidates
-        ));
+        assert!(!has_suspicious_redirect("same.example.com", &candidates));
     }
 
     #[test]
