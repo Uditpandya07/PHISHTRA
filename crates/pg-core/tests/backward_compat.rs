@@ -48,8 +48,7 @@ fn test_scan_result_json_schema_stable() {
         .expect("scan_url should succeed for valid URL");
 
     // Serialise to JSON for schema inspection
-    let json = serde_json::to_value(&result)
-        .expect("ScanResult should serialise to JSON");
+    let json = serde_json::to_value(&result).expect("ScanResult should serialise to JSON");
 
     // Top-level fields
     assert!(
@@ -74,10 +73,7 @@ fn test_scan_result_json_schema_stable() {
     );
 
     // Check types of top-level fields
-    assert!(
-        json["decision"].is_object(),
-        "'decision' must be an object"
-    );
+    assert!(json["decision"].is_object(), "'decision' must be an object");
     assert!(
         json["normalized_url"].is_object(),
         "'normalized_url' must be an object"
@@ -105,8 +101,8 @@ fn test_risk_decision_json_schema_stable() {
         .scan_url("https://example.com", Some(ScanContext::BrowserClick))
         .expect("scan_url should succeed");
 
-    let json = serde_json::to_value(&result.decision)
-        .expect("RiskDecision should serialise to JSON");
+    let json =
+        serde_json::to_value(&result.decision).expect("RiskDecision should serialise to JSON");
 
     // Required fields (must always be present)
     let required_fields = [
@@ -129,12 +125,24 @@ fn test_risk_decision_json_schema_stable() {
     }
 
     // Check field types
-    assert!(json["risk_level"].is_string(), "'risk_level' must be a string");
+    assert!(
+        json["risk_level"].is_string(),
+        "'risk_level' must be a string"
+    );
     assert!(json["action"].is_string(), "'action' must be a string");
-    assert!(json["numeric_score"].is_number(), "'numeric_score' must be a number");
+    assert!(
+        json["numeric_score"].is_number(),
+        "'numeric_score' must be a number"
+    );
     assert!(json["reasons"].is_array(), "'reasons' must be an array");
-    assert!(json["matched_signals"].is_array(), "'matched_signals' must be an array");
-    assert!(json["policy_version"].is_string(), "'policy_version' must be a string");
+    assert!(
+        json["matched_signals"].is_array(),
+        "'matched_signals' must be an array"
+    );
+    assert!(
+        json["policy_version"].is_string(),
+        "'policy_version' must be a string"
+    );
 
     // override_requirement is optional (may be null or absent)
     if let Some(ovr) = json.get("override_requirement") {
@@ -182,7 +190,8 @@ fn test_known_safe_url_produces_safe_decision() {
     assert!(
         result.is_safe(),
         "Known safe URL (example.com) should be safe, got {:?} (score: {})",
-        result.decision.risk_level, result.decision.numeric_score
+        result.decision.risk_level,
+        result.decision.numeric_score
     );
 }
 
@@ -202,7 +211,8 @@ fn test_suspicious_url_produces_warning() {
     assert!(
         result.shows_warning(),
         "Suspicious URL should produce a warning decision, got {:?} (score: {})",
-        result.decision.risk_level, result.decision.numeric_score
+        result.decision.risk_level,
+        result.decision.numeric_score
     );
 }
 
