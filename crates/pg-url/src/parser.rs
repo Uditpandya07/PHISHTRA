@@ -205,6 +205,9 @@ mod tests {
         // FTP scheme should be rejected
         let result = parse_url("ftp://files.example.test/readme.txt");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), UrlParseError::UnsupportedScheme(_)));
+        assert!(matches!(
+            result.unwrap_err(),
+            UrlParseError::UnsupportedScheme(_)
+        ));
     }
 }
