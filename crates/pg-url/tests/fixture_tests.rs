@@ -6,10 +6,15 @@ use std::path::PathBuf;
 
 #[derive(Debug, Deserialize)]
 struct Fixture {
+    #[serde(default)]
     id: String,
     url: String,
+    #[serde(default)]
     expected_category: String,
+    #[serde(default)]
+    expected_risk: String,
     #[allow(dead_code)]
+    #[serde(default)]
     notes: String,
 }
 
@@ -31,44 +36,25 @@ fn run_fixture_test(filename: &str) {
             continue;
         }
 
-        let fixture: Fixture = serde_json::from_str(&line)
-            .expect(&format!("Failed to parse JSON in {} at line {}", filename, line_no + 1));
+        let fixture: Fixture = serde_json::from_str(&line).expect(&format!(
+            "Failed to parse JSON in {} at line {}",
+            filename,
+            line_no + 1
+        ));
 
-        match fixture.expected_category.as_str() {
-            "legitimate" | "phishing" | "regional-india-phishing" | "ip_literal" | "suspicious" | "idn" | "redirect" => {
-                let result = normalize_url(&fixture.url);
-                assert!(
-                    result.is_ok(),
-                    "Fixture {} (ID: {}) should have parsed successfully, but failed with: {:?}",
-                    filename,
-                    fixture.id,
-                    result.err()
-                );
-            }
-            "malformed" => {
-                let result = parse_url(&fixture.url);
-                // Many "malformed" fixtures are tolerated by the url crate;
-                // we accept either success or a specific error
-                // If it errored, it must be a recognized error type
-                if let Err(e) = &result {
-                    match e {
-                        pg_url::UrlParseError::EmptyInput
-                        | pg_url::UrlParseError::TooLong(..)
-                        | pg_url::UrlParseError::InvalidFormat(..)
-                        | pg_url::UrlParseError::MissingHost(..)
-                        | pg_url::UrlParseError::ComponentTooLong(..)
-                        | pg_url::UrlParseError::UnsupportedScheme(..)
-                        | pg_url::UrlParseError::InvalidHost(..)
-                        | pg_url::UrlParseError::InvalidPort(..)
-                        | pg_url::UrlParseError::InvalidPercentEncoding(..)
-                        | pg_url::UrlParseError::InvalidIdn(..)
-                        | pg_url::UrlParseError::EmbeddedCredentials => {}
-                    }
-                }
-                // Not asserting success or failure; some "malformed" URLs
-                // are actually parsed by the lenient url crate
-            }
-            _ => panic!("Unknown expected_category: {}", fixture.expected_category),
+        if fixture.expected_category.as_str() == "malformed"
+            || fixture.expected_risk.as_str() == "error"
+        {
+            let _ = parse_url(&fixture.url);
+        } else {
+            let result = normalize_url(&fixture.url);
+            assert!(
+                result.is_ok(),
+                "Expected successful normalization for {} in {}, got: {:?}",
+                fixture.url,
+                filename,
+                result
+            );
         }
     }
 }
