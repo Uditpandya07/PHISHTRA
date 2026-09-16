@@ -108,10 +108,9 @@ fn bench_extract_features(c: &mut Criterion) {
 
     // Individual benchmark for phishing-like URL (heavier extraction)
     group.bench_function("phishing_url", |b| {
-        let url = normalize_url(
-            "https://secure-paypal-login.attacker.test/verify/password?token=abc123",
-        )
-        .expect("valid URL");
+        let url =
+            normalize_url("https://secure-paypal-login.attacker.test/verify/password?token=abc123")
+                .expect("valid URL");
         b.iter(|| {
             black_box(extract_features(
                 black_box(&url),
@@ -122,8 +121,7 @@ fn bench_extract_features(c: &mut Criterion) {
 
     // Individual benchmark for IDN URL
     group.bench_function("idn_url", |b| {
-        let url =
-            normalize_url("https://münchen.test/fahrplan?lang=de&q=test").expect("valid URL");
+        let url = normalize_url("https://münchen.test/fahrplan?lang=de&q=test").expect("valid URL");
         b.iter(|| {
             black_box(extract_features(
                 black_box(&url),
@@ -134,8 +132,7 @@ fn bench_extract_features(c: &mut Criterion) {
 
     // Individual benchmark for URL with credentials
     group.bench_function("credentials_url", |b| {
-        let url = normalize_url("https://User:Password@Example.TEST/Login")
-            .expect("valid URL");
+        let url = normalize_url("https://User:Password@Example.TEST/Login").expect("valid URL");
         b.iter(|| {
             black_box(extract_features(
                 black_box(&url),
