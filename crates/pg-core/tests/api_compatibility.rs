@@ -190,10 +190,15 @@ fn scan_result_serialization_field_names() {
         .expect("scan_url should succeed");
 
     let json = serde_json::to_value(&result).expect("ScanResult must serialize to JSON");
-    let obj = json.as_object().expect("ScanResult must serialize as JSON object");
+    let obj = json
+        .as_object()
+        .expect("ScanResult must serialize as JSON object");
 
     // Verify expected top-level field names exist
-    assert!(obj.contains_key("decision"), "ScanResult must have 'decision' field");
+    assert!(
+        obj.contains_key("decision"),
+        "ScanResult must have 'decision' field"
+    );
     assert!(
         obj.contains_key("normalized_url"),
         "ScanResult must have 'normalized_url' field"
@@ -282,8 +287,8 @@ fn risk_decision_serialization_roundtrip() {
 /// Verify that `Scanner` is accessible from the crate root.
 #[test]
 fn scanner_type_accessible_from_root() {
-    use pg_core::Scanner;
     use pg_core::models::ScannerConfig;
+    use pg_core::Scanner;
     use pg_model::NoModelScoreProvider;
     use pg_policy::{PolicyConfig, PolicyEngine};
 
