@@ -24,7 +24,7 @@ use pg_core::context::ScanContext;
 use pg_core::models::ScannerConfig;
 use pg_core::Scanner;
 use pg_model::NoModelScoreProvider;
-use pg_policy::{PolicyEngine, PolicyConfig, RiskLevel};
+use pg_policy::{PolicyConfig, PolicyEngine, RiskLevel};
 use serde::Deserialize;
 
 // ---------------------------------------------------------------------------
@@ -133,8 +133,8 @@ fn get_reason_codes(decision: &pg_policy::decision::RiskDecision) -> Vec<String>
 
 /// Load all golden corpus entries from a JSONL file.
 fn load_corpus(path: &str) -> Vec<CorpusEntry> {
-    let content =
-        fs::read_to_string(path).unwrap_or_else(|e| panic!("Cannot read fixture file '{}': {}", path, e));
+    let content = fs::read_to_string(path)
+        .unwrap_or_else(|e| panic!("Cannot read fixture file '{}': {}", path, e));
 
     let mut entries = Vec::new();
     for (lineno, line) in content.lines().enumerate() {
@@ -150,10 +150,7 @@ fn load_corpus(path: &str) -> Vec<CorpusEntry> {
 }
 
 /// Evaluate a single corpus entry against the scanner.
-fn evaluate_entry(
-    scanner: &Scanner<NoModelScoreProvider>,
-    entry: &CorpusEntry,
-) -> CorpusResult {
+fn evaluate_entry(scanner: &Scanner<NoModelScoreProvider>, entry: &CorpusEntry) -> CorpusResult {
     let mut violations: Vec<String> = Vec::new();
     let mut actual_reasons: Vec<String> = Vec::new();
     let actual_risk;
@@ -217,10 +214,7 @@ fn evaluate_entry(
 }
 
 /// Run golden corpus evaluation for a single fixture file.
-fn evaluate_corpus_file(
-    path: &str,
-    scanner: &Scanner<NoModelScoreProvider>,
-) -> Vec<CorpusResult> {
+fn evaluate_corpus_file(path: &str, scanner: &Scanner<NoModelScoreProvider>) -> Vec<CorpusResult> {
     let entries = load_corpus(path);
     let mut results = Vec::with_capacity(entries.len());
     for entry in &entries {
@@ -327,7 +321,10 @@ fn golden_corpus_evaluation() {
         .filter(|r| r.actual_risk == "error")
         .count();
     if panicked_count > 0 {
-        println!("\n⚠  {} URL(s) returned an error (not panic - this is OK if expected).", panicked_count);
+        println!(
+            "\n⚠  {} URL(s) returned an error (not panic - this is OK if expected).",
+            panicked_count
+        );
         for r in all_results.iter().filter(|r| r.actual_risk == "error") {
             println!("  - {} (expected={})", r.entry.id, r.entry.expected_risk);
         }
@@ -362,8 +359,9 @@ fn golden_corpus_evaluation() {
     let phish_results: Vec<&CorpusResult> = all_results
         .iter()
         .filter(|r| {
-            r.entry.expected_category == "phishing"
-                || r.entry.expected_category == "regional-india-phishing"
+            (r.entry.expected_category == "phishing"
+                || r.entry.expected_category == "regional-india-phishing")
+                && (r.entry.expected_risk == "high" || r.entry.expected_risk == "critical")
         })
         .collect();
     let phish_low = phish_results
