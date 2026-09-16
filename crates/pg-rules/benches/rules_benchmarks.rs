@@ -62,7 +62,7 @@ fn benchmark_severity_cmp(c: &mut Criterion) {
             let _ = black_box(
                 Severity::High > Severity::Medium
                     && Severity::Low < Severity::Critical
-                    && Severity::Safe < Severity::High
+                    && Severity::Safe < Severity::High,
             );
         })
     });
