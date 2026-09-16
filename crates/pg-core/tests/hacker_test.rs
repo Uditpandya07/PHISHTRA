@@ -1,6 +1,6 @@
-use pg_core::{Scanner, ScannerConfig, ScanContext};
-use pg_policy::{PolicyEngine, PolicyConfig, RiskLevel};
+use pg_core::{ScanContext, Scanner, ScannerConfig};
 use pg_model::NoModelScoreProvider;
+use pg_policy::{PolicyConfig, PolicyEngine, RiskLevel};
 
 #[test]
 fn test_advanced_phishing_urls() {
@@ -13,7 +13,7 @@ fn test_advanced_phishing_urls() {
 
     let phishing_urls = vec![
         // Homoglyphs (Cyrillic 'a', etc.)
-        "https://www.pаypal.com/login", 
+        "https://www.pаypal.com/login",
         "https://аpple.com/secure",
         // Typosquatting & Missing dots
         "https://www.netflix-login.com/account",
@@ -39,7 +39,7 @@ fn test_advanced_phishing_urls() {
 
     println!("\n=== Phishtra Master Engine Hacker-Level Test ===\n");
     println!("Testing {} Advanced Phishing URLs...", phishing_urls.len());
-    
+
     let mut true_positives = 0;
     let mut false_negatives = 0;
 
@@ -49,7 +49,7 @@ fn test_advanced_phishing_urls() {
                 let risk = result.decision.risk_level;
                 let score = result.decision.numeric_score;
                 let is_phish = risk == RiskLevel::High || risk == RiskLevel::Critical;
-                
+
                 if is_phish {
                     true_positives += 1;
                 } else {
@@ -57,9 +57,21 @@ fn test_advanced_phishing_urls() {
                 }
 
                 println!("[-] URL: {}", url);
-                println!("    Score: {:.2}% | Level: {:?} | Detected: {}", score * 100.0, risk, if is_phish { "✅ YES" } else { "❌ NO (False Negative)" });
+                println!(
+                    "    Score: {:.2}% | Level: {:?} | Detected: {}",
+                    score * 100.0,
+                    risk,
+                    if is_phish {
+                        "✅ YES"
+                    } else {
+                        "❌ NO (False Negative)"
+                    }
+                );
                 for reason in result.decision.reasons {
-                    println!("    - Reason: {} ({:?})", reason.description, reason.severity);
+                    println!(
+                        "    - Reason: {} ({:?})",
+                        reason.description, reason.severity
+                    );
                 }
                 println!();
             }
@@ -76,7 +88,7 @@ fn test_advanced_phishing_urls() {
     }
 
     println!("Testing {} Benign URLs...", benign_urls.len());
-    
+
     let mut true_negatives = 0;
     let mut false_positives = 0;
 
@@ -86,7 +98,7 @@ fn test_advanced_phishing_urls() {
                 let risk = result.decision.risk_level;
                 let score = result.decision.numeric_score;
                 let is_phish = risk == RiskLevel::High || risk == RiskLevel::Critical;
-                
+
                 if !is_phish {
                     true_negatives += 1;
                 } else {
@@ -94,7 +106,12 @@ fn test_advanced_phishing_urls() {
                 }
 
                 println!("[-] URL: {}", url);
-                println!("    Score: {:.2}% | Level: {:?} | False Positive: {}", score * 100.0, risk, if is_phish { "❌ YES" } else { "✅ NO" });
+                println!(
+                    "    Score: {:.2}% | Level: {:?} | False Positive: {}",
+                    score * 100.0,
+                    risk,
+                    if is_phish { "❌ YES" } else { "✅ NO" }
+                );
                 println!();
             }
             Err(e) => {
@@ -114,9 +131,12 @@ fn test_advanced_phishing_urls() {
     println!("Total Benign Tested: {}", benign_urls.len());
     println!("Safe (True Negatives): {}", true_negatives);
     println!("Flagged (False Positives): {}", false_positives);
-    
+
     let total = phishing_urls.len() + benign_urls.len();
     let correct = true_positives + true_negatives;
-    println!("\nEngine Accuracy: {:.2}%", (correct as f64 / total as f64) * 100.0);
+    println!(
+        "\nEngine Accuracy: {:.2}%",
+        (correct as f64 / total as f64) * 100.0
+    );
     println!("================================================\n");
 }
