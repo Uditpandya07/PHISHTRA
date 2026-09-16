@@ -16,16 +16,13 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
-use criterion::{
-    black_box, criterion_group, criterion_main,
-    BenchmarkId, Criterion, SamplingMode,
-};
+use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, SamplingMode};
 
 use pg_core::context::ScanContext;
 use pg_core::models::ScannerConfig;
 use pg_core::Scanner;
 use pg_model::NoModelScoreProvider;
-use pg_policy::{PolicyEngine, PolicyConfig};
+use pg_policy::{PolicyConfig, PolicyEngine};
 use serde::Deserialize;
 
 // ---------------------------------------------------------------------------
@@ -107,19 +104,13 @@ fn bench_full_scan(c: &mut Criterion) {
 
     // Benchmark over the entire corpus
     let corpus_size = urls.len();
-    group.bench_function(
-        BenchmarkId::new("corpus", corpus_size),
-        |b| {
-            b.iter(|| {
-                for (_, url) in &urls {
-                    let _ = black_box(scanner.scan_url(
-                        url,
-                        Some(ScanContext::BrowserClick),
-                    ));
-                }
-            });
-        },
-    );
+    group.bench_function(BenchmarkId::new("corpus", corpus_size), |b| {
+        b.iter(|| {
+            for (_, url) in &urls {
+                let _ = black_box(scanner.scan_url(url, Some(ScanContext::BrowserClick)));
+            }
+        });
+    });
 
     group.finish();
 }
@@ -147,10 +138,7 @@ fn bench_scan_by_category(c: &mut Criterion) {
         let bench_id = BenchmarkId::new(id, url.len());
         group.bench_with_input(bench_id, url, |b, url| {
             b.iter(|| {
-                let _ = black_box(scanner.scan_url(
-                    url,
-                    Some(ScanContext::BrowserClick),
-                ));
+                let _ = black_box(scanner.scan_url(url, Some(ScanContext::BrowserClick)));
             });
         });
     }
@@ -182,19 +170,13 @@ fn bench_scan_throughput(c: &mut Criterion) {
     group.warm_up_time(Duration::from_secs(3));
 
     let corpus_size = urls.len();
-    group.bench_function(
-        BenchmarkId::new("urls_per_sec", corpus_size),
-        |b| {
-            b.iter(|| {
-                for (_, url) in &urls {
-                    let _ = black_box(scanner.scan_url(
-                        url,
-                        Some(ScanContext::BrowserClick),
-                    ));
-                }
-            });
-        },
-    );
+    group.bench_function(BenchmarkId::new("urls_per_sec", corpus_size), |b| {
+        b.iter(|| {
+            for (_, url) in &urls {
+                let _ = black_box(scanner.scan_url(url, Some(ScanContext::BrowserClick)));
+            }
+        });
+    });
 
     group.finish();
 }
@@ -223,18 +205,11 @@ fn bench_safe_url_path(c: &mut Criterion) {
     group.measurement_time(Duration::from_secs(10));
 
     for url in &safe_urls {
-        group.bench_with_input(
-            BenchmarkId::new("safe", url.len()),
-            url,
-            |b, url| {
-                b.iter(|| {
-                    let _ = black_box(scanner.scan_url(
-                        url,
-                        Some(ScanContext::BrowserClick),
-                    ));
-                });
-            },
-        );
+        group.bench_with_input(BenchmarkId::new("safe", url.len()), url, |b, url| {
+            b.iter(|| {
+                let _ = black_box(scanner.scan_url(url, Some(ScanContext::BrowserClick)));
+            });
+        });
     }
 
     group.finish();
@@ -259,18 +234,11 @@ fn bench_phishing_url_path(c: &mut Criterion) {
     group.measurement_time(Duration::from_secs(10));
 
     for url in &phish_urls {
-        group.bench_with_input(
-            BenchmarkId::new("phishing", url.len()),
-            url,
-            |b, url| {
-                b.iter(|| {
-                    let _ = black_box(scanner.scan_url(
-                        url,
-                        Some(ScanContext::BrowserClick),
-                    ));
-                });
-            },
-        );
+        group.bench_with_input(BenchmarkId::new("phishing", url.len()), url, |b, url| {
+            b.iter(|| {
+                let _ = black_box(scanner.scan_url(url, Some(ScanContext::BrowserClick)));
+            });
+        });
     }
 
     group.finish();
@@ -296,18 +264,11 @@ fn bench_malformed_url_path(c: &mut Criterion) {
     group.measurement_time(Duration::from_secs(10));
 
     for url in &malformed_urls {
-        group.bench_with_input(
-            BenchmarkId::new("malformed", url.len()),
-            url,
-            |b, url| {
-                b.iter(|| {
-                    let _ = black_box(scanner.scan_url(
-                        url,
-                        Some(ScanContext::BrowserClick),
-                    ));
-                });
-            },
-        );
+        group.bench_with_input(BenchmarkId::new("malformed", url.len()), url, |b, url| {
+            b.iter(|| {
+                let _ = black_box(scanner.scan_url(url, Some(ScanContext::BrowserClick)));
+            });
+        });
     }
 
     group.finish();
