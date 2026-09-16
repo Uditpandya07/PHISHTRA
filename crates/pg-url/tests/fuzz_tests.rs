@@ -32,11 +32,15 @@ fn arbitrary_url_input() -> impl Strategy<Value = String> {
         Just(":"),
     ]);
 
-    let path = prop::option::of(prop::string::string_regex("[/a-zA-Z0-9\\-._~%!$&'()*+,;=:@]{0,50}").unwrap());
+    let path = prop::option::of(
+        prop::string::string_regex("[/a-zA-Z0-9\\-._~%!$&'()*+,;=:@]{0,50}").unwrap(),
+    );
 
-    let query = prop::option::of(prop::string::string_regex("[?&a-zA-Z0-9\\-._~%={}]{0,30}").unwrap());
+    let query =
+        prop::option::of(prop::string::string_regex("[?&a-zA-Z0-9\\-._~%={}]{0,30}").unwrap());
 
-    let fragment = prop::option::of(prop::string::string_regex("[#a-zA-Z0-9\\-._~%]{0,20}").unwrap());
+    let fragment =
+        prop::option::of(prop::string::string_regex("[#a-zA-Z0-9\\-._~%]{0,20}").unwrap());
 
     // Combine into a URL-like string
     (scheme, host, port, path, query, fragment).prop_map(
@@ -65,7 +69,8 @@ fn arbitrary_url_input() -> impl Strategy<Value = String> {
 
 /// Strategy that generates completely arbitrary byte strings (the worst case).
 fn arbitrary_random_string() -> impl Strategy<Value = String> {
-    prop::collection::vec(proptest::char::any(), 0..256).prop_map(|chars| chars.into_iter().collect())
+    prop::collection::vec(proptest::char::any(), 0..256)
+        .prop_map(|chars| chars.into_iter().collect())
 }
 
 proptest! {
