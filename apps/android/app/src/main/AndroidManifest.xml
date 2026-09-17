@@ -77,7 +77,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!--
-      QUERY_ALL_PACKAGES — required to list installed apps for monitoring configuration.
+      Core Security Justification:
+      QUERY_ALL_PACKAGES — required to enumerate installed applications solely to enable
+      per-app VPN split tunneling, app-specific link monitoring, and malicious sideload detection.
+      This permission is never used for advertising, tracking, profiling, or location inference (neverForLocation).
     -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
