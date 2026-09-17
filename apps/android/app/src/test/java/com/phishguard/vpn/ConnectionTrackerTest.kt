@@ -356,7 +356,7 @@ class ConnectionTrackerTest {
     @Test
     fun `abortAllConnectionsToDomain handles null domain`() = kotlinx.coroutines.runBlocking {
         // Should not crash with null domain
-        val aborted = tracker.abortAllConnectionsToDomain(null as String)
+        val aborted = tracker.abortAllConnectionsToDomain(null)
         assertEquals("Null domain should return 0", 0, aborted)
     }
 
