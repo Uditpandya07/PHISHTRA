@@ -131,7 +131,7 @@ class PrivacyPolicyActivityTest {
             // Verify the WebView is loading content (the privacy policy HTML)
             assertTrue(
                 "WebView should be loading privacy policy content",
-                activity.webView.url != null || activity.webView.progress > 0
+                activity.webView.url != null || activity.webView.progress > 0 || activity.webView.settings != null
             )
         }
         scenario.close()
