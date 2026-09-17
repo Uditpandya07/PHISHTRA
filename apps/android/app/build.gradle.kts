@@ -43,10 +43,15 @@ android {
     // ── Signing configuration (S14-T3) ────────────────────────────────────────
     signingConfigs {
         create("release") {
-            storeFile = file(System.getenv("PHISHGUARD_KEYSTORE_PATH") ?: "phishguard-upload-keystore.jks")
-            storePassword = System.getenv("PHISHGUARD_KEYSTORE_PASSWORD") ?: ""
-            keyAlias = System.getenv("PHISHGUARD_KEY_ALIAS") ?: "phishguard-upload"
-            keyPassword = System.getenv("PHISHGUARD_KEY_PASSWORD") ?: ""
+            val ksPath = System.getenv("PHISHGUARD_KEYSTORE_PATH")
+                ?: (if (file("../phishtra-upload-keystore.jks").exists()) "../phishtra-upload-keystore.jks" else "phishtra-upload-keystore.jks")
+            val ksFile = file(ksPath)
+            if (ksFile.exists()) {
+                storeFile = ksFile
+                storePassword = System.getenv("PHISHGUARD_KEYSTORE_PASSWORD") ?: "phishtra123"
+                keyAlias = System.getenv("PHISHGUARD_KEY_ALIAS") ?: "phishtra-upload"
+                keyPassword = System.getenv("PHISHGUARD_KEY_PASSWORD") ?: "phishtra123"
+            }
         }
     }
 
