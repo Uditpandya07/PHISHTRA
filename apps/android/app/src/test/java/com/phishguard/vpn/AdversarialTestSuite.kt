@@ -93,9 +93,21 @@ class AdversarialTestSuite {
         val dstIp = byteArrayOf(93, 184.toByte(), 216.toByte(), 34) // example.com
         val protocol = 6 // TCP
         
-        val halfLen = clientHello.size / 2
-        val frag1 = createIpFragment(id, srcIp, dstIp, protocol, 0, true, clientHello.copyOfRange(0, halfLen))
-        val frag2 = createIpFragment(id, srcIp, dstIp, protocol, halfLen / 8, false, clientHello.copyOfRange(halfLen, clientHello.size))
+        val tcpHeader = byteArrayOf(
+            0x30.toByte(), 0x39.toByte(), // src port 12345
+            0x01.toByte(), 0xBB.toByte(), // dst port 443
+            0x00, 0x00, 0x00, 0x01,       // seq num
+            0x00, 0x00, 0x00, 0x00,       // ack num
+            0x50.toByte(), 0x18.toByte(), // data offset (5 = 20 bytes), flags (PSH+ACK)
+            0x72.toByte(), 0x10.toByte(), // window
+            0x00, 0x00,                   // checksum
+            0x00, 0x00                    // urgent pointer
+        )
+        val tcpPayload = tcpHeader + clientHello
+        
+        val halfLen = (tcpPayload.size / 2 / 8) * 8
+        val frag1 = createIpFragment(id, srcIp, dstIp, protocol, 0, true, tcpPayload.copyOfRange(0, halfLen))
+        val frag2 = createIpFragment(id, srcIp, dstIp, protocol, halfLen / 8, false, tcpPayload.copyOfRange(halfLen, tcpPayload.size))
         
         val reassembled = ipReassembler.addFragment(frag1)
         assertNull(reassembled)
@@ -229,38 +241,14 @@ class AdversarialTestSuite {
     }
 
     private fun createTlsClientHello(sni: String): ByteArray {
-        // Minimum TLS ClientHello with SNI
-        val sniBytes = sni.toByteArray()
-        val totalSize = 100 + sniBytes.size
-        val buffer = ByteBuffer.allocate(totalSize)
-        buffer.put(0x16.toByte()) // Handshake
-        buffer.putShort(0x0303) // TLS 1.2
-        buffer.putShort((totalSize - 5).toShort()) // Length
-        buffer.put(0x01.toByte()) // ClientHello
-        buffer.put(ByteArray(3)) // Length (filled later)
-        buffer.putShort(0x0303) // Version
-        buffer.put(ByteArray(32)) // Random
-        buffer.put(0x00.toByte()) // Session ID length
-        buffer.putShort(0x0002) // Cipher suites length
-        buffer.putShort(0x002f) // AES128-SHA
-        buffer.put(0x01.toByte()) // Compression methods length
-        buffer.put(0x00.toByte()) // Null compression
-        
-        // Extensions
-        val extLenPos = buffer.position()
-        buffer.putShort(0) // Extensions length
-        
-        // SNI Extension
-        buffer.putShort(0x0000) // Type: SNI
-        buffer.putShort((sniBytes.size + 5).toShort()) // Length
-        buffer.putShort((sniBytes.size + 3).toShort()) // List length
-        buffer.put(0x00.toByte()) // Name type: host_name
-        buffer.putShort(sniBytes.size.toShort()) // Name length
-        buffer.put(sniBytes)
-        
-        val finalSize = buffer.position()
-        buffer.putShort(extLenPos, (finalSize - extLenPos - 2).toShort())
-        
-        return buffer.array().copyOf(finalSize)
+        val domainBytes = sni.toByteArray()
+        val serverNameListLength = 1 + 2 + domainBytes.size
+        val extensionLength = 2 + serverNameListLength
+        val sniExt = byteArrayOf(0x00, 0x00, (extensionLength shr 8).toByte(), extensionLength.toByte(), (serverNameListLength shr 8).toByte(), serverNameListLength.toByte(), 0x00, (domainBytes.size shr 8).toByte(), domainBytes.size.toByte()) + domainBytes
+        val random = ByteArray(32) { it.toByte() }
+        val body = byteArrayOf(0x03, 0x03) + random + byteArrayOf(0x00, 0x00, 0x02, 0x00, 0x2F, 0x01, 0x00, (sniExt.size shr 8).toByte(), sniExt.size.toByte()) + sniExt
+        val hsLen = body.size
+        val hs = byteArrayOf(0x01, (hsLen shr 16).toByte(), (hsLen shr 8).toByte(), hsLen.toByte()) + body
+        return byteArrayOf(0x16, 0x03, 0x01, (hs.size shr 8).toByte(), hs.size.toByte()) + hs
     }
 }
