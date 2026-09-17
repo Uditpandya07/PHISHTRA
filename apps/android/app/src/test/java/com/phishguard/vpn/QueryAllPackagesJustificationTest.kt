@@ -45,7 +45,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun queryAllPackages_permissionIsDeclared() = kotlinx.coroutines.runBlocking {
+    fun queryAllPackages_permissionIsDeclared() {
         // Verify that QUERY_ALL_PACKAGES permission is declared in the manifest
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val permission = android.Manifest.permission.QUERY_ALL_PACKAGES
@@ -58,7 +58,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun queryAllPackages_justificationDocumentExists() = kotlinx.coroutines.runBlocking {
+    fun queryAllPackages_justificationDocumentExists() {
         // Verify that the QUERY_ALL_PACKAGES_JUSTIFICATION.md document exists
         val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
@@ -76,7 +76,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun queryAllPackages_justificationDocumentHasRequiredSections() = kotlinx.coroutines.runBlocking {
+    fun queryAllPackages_justificationDocumentHasRequiredSections() {
         // Verify that the justification document contains all required sections
         val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
@@ -121,7 +121,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun queryAllPackages_justificationDocumentMentionsNeverForLocation() = kotlinx.coroutines.runBlocking {
+    fun queryAllPackages_justificationDocumentMentionsNeverForLocation() {
         // Verify that the justification document mentions neverForLocation flag
         val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
@@ -136,7 +136,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun queryAllPackages_justificationDocumentMentionsPrivacySafeguards() = kotlinx.coroutines.runBlocking {
+    fun queryAllPackages_justificationDocumentMentionsPrivacySafeguards() {
         // Verify that the justification document mentions privacy safeguards
         val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
@@ -159,7 +159,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun targetSdk_isSetToCorrectVersion() = kotlinx.coroutines.runBlocking {
+    fun targetSdk_isSetToCorrectVersion() {
         // Verify that the target SDK is set to 35 (Android 15)
         // This is verified by checking the build configuration
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -175,7 +175,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun compileSdk_isAtLeastTargetSdk() = kotlinx.coroutines.runBlocking {
+    fun compileSdk_isAtLeastTargetSdk() {
         // Verify that compileSdk is at least targetSdk
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val appInfo = context.packageManager.getApplicationInfo(
@@ -191,7 +191,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun minSdk_isAtLeast26() = kotlinx.coroutines.runBlocking {
+    fun minSdk_isAtLeast26() {
         // Verify that minSdk is at least 26 (Android 8.0)
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val appInfo = context.packageManager.getApplicationInfo(
@@ -205,7 +205,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun phishGuardApp_hasVisibilityJustification() = kotlinx.coroutines.runBlocking {
+    fun phishGuardApp_hasVisibilityJustification() {
         // Verify that PhishGuardApp.kt contains the visibility justification
         val projectDir = getProjectRoot().absolutePath
         val appFile = File(
@@ -237,7 +237,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun androidManifest_hasQueryAllPackagesWithNeverForLocation() = kotlinx.coroutines.runBlocking {
+    fun androidManifest_hasQueryAllPackagesWithNeverForLocation() {
         // Verify that AndroidManifest.xml has QUERY_ALL_PACKAGES with neverForLocation
         val projectDir = getProjectRoot().absolutePath
         val manifestFile = File(
@@ -261,7 +261,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun buildGradle_hasCorrectSdkVersions() = kotlinx.coroutines.runBlocking {
+    fun buildGradle_hasCorrectSdkVersions() {
         // Verify that build.gradle.kts has correct SDK versions
         val projectDir = getProjectRoot().absolutePath
         val buildFile = File(
@@ -285,7 +285,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun buildGradle_hasNoDeprecatedConfigurations() = kotlinx.coroutines.runBlocking {
+    fun buildGradle_hasNoDeprecatedConfigurations() {
         // Verify that build.gradle.kts has no deprecated configurations
         val projectDir = getProjectRoot().absolutePath
         val buildFile = File(
@@ -296,12 +296,12 @@ class QueryAllPackagesJustificationTest {
         // Check that deprecated configurations are not present
         assertFalse(
             "build.gradle.kts should not use deprecated 'compile' configuration",
-            content.contains("implementation(") || !content.contains("compile ")
+            content.lines().any { it.trim().startsWith("compile ") || it.trim().startsWith("compile(") }
         )
     }
 
     @Test
-    fun manifest_hasToolsTargetApi35() = kotlinx.coroutines.runBlocking {
+    fun manifest_hasToolsTargetApi35() {
         // Verify that AndroidManifest.xml has tools:targetApi="35"
         val projectDir = getProjectRoot().absolutePath
         val manifestFile = File(
@@ -316,7 +316,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun queryAllPackages_justificationDocumentHasRelatedFiles() = kotlinx.coroutines.runBlocking {
+    fun queryAllPackages_justificationDocumentHasRelatedFiles() {
         // Verify that the justification document lists related files
         val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
@@ -343,7 +343,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun queryAllPackages_justificationDocumentHasDate() = kotlinx.coroutines.runBlocking {
+    fun queryAllPackages_justificationDocumentHasDate() {
         // Verify that the justification document has a date
         val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
@@ -358,7 +358,7 @@ class QueryAllPackagesJustificationTest {
     }
 
     @Test
-    fun queryAllPackages_justificationDocumentHasAppName() = kotlinx.coroutines.runBlocking {
+    fun queryAllPackages_justificationDocumentHasAppName() {
         // Verify that the justification document mentions the app name
         val projectDir = getProjectRoot().absolutePath
         val justificationFile = File(
