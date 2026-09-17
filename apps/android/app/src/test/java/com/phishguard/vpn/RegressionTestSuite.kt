@@ -177,8 +177,8 @@ class RegressionTestSuite {
     @Test
     fun regression_P5_FragmentReassembly() = kotlinx.coroutines.runBlocking {
         val reassembler = packetForwarder.getIpReassembler()
-        val data1 = "FIRSTHALF".toByteArray()
-        val data2 = "SECONDHALF".toByteArray()
+        val data1 = "FIRST_8B".toByteArray()
+        val data2 = "SECOND_8".toByteArray()
         val frag1 = buildIpPacket(id = 0x1234, flagsAndOffset = 0x2000, payload = data1)
         val frag2 = buildIpPacket(id = 0x1234, flagsAndOffset = 0x0001, payload = data2)
         assertNull("P5: First fragment should not complete reassembly", reassembler.addFragment(frag1))
@@ -413,8 +413,8 @@ class RegressionTestSuite {
     // ══════════════════════════════════════════════════════════════════════════════
 
     @Test
-    fun regression_P15_AllPrioritiesCovered() = kotlinx.coroutines.runBlocking {
-        val testMethods = this::class.java.methods
+    fun regression_P15_AllPrioritiesCovered() {
+        val testMethods = RegressionTestSuite::class.java.methods
             .filter { it.name.startsWith("regression_") }
             .map { it.name }
         for (i in 1..15) {
@@ -625,7 +625,7 @@ class RegressionTestSuite {
     }
 
     private fun buildSniExtension(domainBytes: ByteArray): ByteArray {
-        val serverNameListLength = 2 + 1 + 2 + domainBytes.size
+        val serverNameListLength = 1 + 2 + domainBytes.size
         val extensionLength = 2 + serverNameListLength
         return byteArrayOf(0x00, 0x00,
             (extensionLength shr 8).toByte(), extensionLength.toByte(),
@@ -673,12 +673,17 @@ class RegressionTestSuite {
         }
         offset += 4
         if (offset + 12 > response.size) return null
-        offset += 2
+        if (response[offset].toInt() and 0xC0 == 0xC0) {
+            offset += 2
+        } else {
+            while (offset < response.size && response[offset].toInt() != 0) {
+                offset += 1 + (response[offset].toInt() and 0xFF)
+            }
+            offset++
+        }
+        if (offset + 10 > response.size) return null
         val type = ((response[offset].toInt() and 0xFF) shl 8) or (response[offset + 1].toInt() and 0xFF)
-        offset += 6
-        if (offset + 4 > response.size) return null
-        offset += 4
-        if (offset + 2 > response.size) return null
+        offset += 8
         val dataLength = ((response[offset].toInt() and 0xFF) shl 8) or (response[offset + 1].toInt() and 0xFF)
         offset += 2
         if (offset + dataLength > response.size) return null
@@ -712,7 +717,7 @@ class RegressionTestSuite {
     private fun createEchClientHello(domain: String): ByteArray {
         val domainBytes = domain.toByteArray()
         val sniExt = buildSniExtension(domainBytes)
-        val echExt = byteArrayOf(0x00, 0xFE.toByte(), 0x00, 0x05, 0x00, 0x03, 0x01, 0x00, 0x01)
+        val echExt = byteArrayOf(0xFE.toByte(), 0x0D, 0x00, 0x05, 0x00, 0x03, 0x01, 0x00, 0x01)
         val extensions = sniExt + echExt
         val clientHelloBody = buildClientHelloBody(0x0303, extensions)
         val handshakeLength = clientHelloBody.size
