@@ -280,8 +280,9 @@ class BrowserCompatibilityTest {
             flags = 0x10, // ACK
             payload = tlsClientHello
         )
+        // Use a non-DoH IP (93.184.216.34 = example.com) to avoid DoH endpoint blocking
         val ipPacket = buildIpPacketWithDest(6, tcpPacket,
-            byteArrayOf(104.toByte(), 17.toByte(), 25.toByte(), 90.toByte()))
+            byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34.toByte()))
 
         val action = packetForwarder.inspectPacket(ipPacket) { false }
 
@@ -680,7 +681,7 @@ class BrowserCompatibilityTest {
     }
 
     private fun buildSniExtension(domainBytes: ByteArray): ByteArray {
-        val serverNameListLength = 2 + 1 + 2 + domainBytes.size
+        val serverNameListLength = 1 + 2 + domainBytes.size
         val extensionLength = 2 + serverNameListLength
         return byteArrayOf(
             0x00, 0x00,
