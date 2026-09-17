@@ -114,7 +114,7 @@ class TlsSniParserTest {
             0x16, // Content type: Handshake
             0x03, 0x03, // TLS 1.2
             0x00, 0x05 // Length: 5 bytes
-        )
+        ) + ByteArray(5)
 
         assertFalse("Complete TLS record should not be detected as partial", 
             TlsSniParser.hasPartialTlsRecord(completeRecord))
@@ -562,8 +562,8 @@ class TlsSniParserTest {
      * Build the SNI extension bytes.
      */
     private fun buildSniExtension(domainBytes: ByteArray): ByteArray {
-        val serverNameListLength = 2 + 1 + 2 + domainBytes.size // length + type + nameLen + name
-        val extensionLength = 2 + serverNameListLength // type + list
+        val serverNameListLength = 1 + 2 + domainBytes.size // type + nameLen + name
+        val extensionLength = 2 + serverNameListLength // listLen + list
 
         return byteArrayOf(
             0x00, 0x00, // Type: server_name (0x0000)
