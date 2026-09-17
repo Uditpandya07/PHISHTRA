@@ -38,7 +38,7 @@ class LicenseClientTest {
         context = ApplicationProvider.getApplicationContext()
         client = TestLicenseClient(context)
         // Clear prefs before each test
-        context.getSharedPreferences("phishguard_license", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("Phishtra_license", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
     @Test
@@ -52,7 +52,7 @@ class LicenseClientTest {
         assertTrue(result.message.contains("Offline mode"))
 
         // Check preference state
-        val prefs = context.getSharedPreferences("phishguard_license", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("Phishtra_license", Context.MODE_PRIVATE)
         assertTrue(prefs.getBoolean(LicensePrefsKeys.TRIAL_STARTED, false))
         assertTrue(prefs.getLong(LicensePrefsKeys.TRIAL_START_TIMESTAMP, 0L) > 0L)
         assertNotNull(prefs.getString(LicensePrefsKeys.TRIAL_START_SIG, null))
@@ -81,7 +81,7 @@ class LicenseClientTest {
         assertEquals(LicenseState.TrialActive, initial.state)
 
         // Artificially modify the timestamp without updating signature (tampering)
-        val prefs = context.getSharedPreferences("phishguard_license", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("Phishtra_license", Context.MODE_PRIVATE)
         prefs.edit().putLong(LicensePrefsKeys.TRIAL_START_TIMESTAMP, 1000L).apply()
 
         // Check state - should fail verification and return TrialExpired
@@ -103,14 +103,14 @@ class LicenseClientTest {
         assertEquals(25, result.daysRemaining)
         assertFalse(result.message.contains("Offline mode"))
 
-        val prefs = context.getSharedPreferences("phishguard_license", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("Phishtra_license", Context.MODE_PRIVATE)
         assertEquals(mockToken, prefs.getString(LicensePrefsKeys.TRIAL_TOKEN, null))
         assertTrue(prefs.getBoolean(LicensePrefsKeys.TRIAL_STARTED, false))
     }
 
     @Test
     fun `test server trial validation success`() = runBlocking {
-        val prefs = context.getSharedPreferences("phishguard_license", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("Phishtra_license", Context.MODE_PRIVATE)
         prefs.edit().putString(LicensePrefsKeys.TRIAL_TOKEN, "existing-token").apply()
 
         client.mockResponse = JSONObject().apply {
@@ -126,7 +126,7 @@ class LicenseClientTest {
 
     @Test
     fun `test server trial validation expired`() = runBlocking {
-        val prefs = context.getSharedPreferences("phishguard_license", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("Phishtra_license", Context.MODE_PRIVATE)
         prefs.edit().putString(LicensePrefsKeys.TRIAL_TOKEN, "existing-token").apply()
 
         client.mockResponse = JSONObject().apply {
