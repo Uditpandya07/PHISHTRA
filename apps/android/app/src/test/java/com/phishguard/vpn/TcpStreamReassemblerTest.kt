@@ -413,13 +413,19 @@ class TcpStreamReassemblerTest {
     fun `test max reassembly size is respected`() = kotlinx.coroutines.runBlocking {
         val conn = createConnection()
         
-        // Add data that exceeds the max reassembly size
-        val largeData = ByteArray(TcpStreamReassembler.MAX_REASSEMBLY_SIZE + 100)
-        for (i in largeData.indices) {
-            largeData[i] = (i % 256).toByte()
+        // Fill the buffer to max size first
+        val fillData = ByteArray(TcpStreamReassembler.MAX_REASSEMBLY_SIZE)
+        for (i in fillData.indices) {
+            fillData[i] = (i % 256).toByte()
         }
+        reassembler.addData(conn, 1000L, fillData)
 
-        reassembler.addData(conn, 1000L, largeData)
+        // Now add extra data that would exceed the max
+        val extraData = ByteArray(100)
+        for (i in extraData.indices) {
+            extraData[i] = 0xFF.toByte()
+        }
+        reassembler.addData(conn, 1000L + fillData.size, extraData)
 
         // The reassembled data should not exceed the max size
         assertTrue("Reassembled data should not exceed max size",
