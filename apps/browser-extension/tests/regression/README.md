@@ -84,7 +84,7 @@ The regression test suite runs in CI via `.github/workflows/cross-browser-tests.
 
 ## Validation Checklist
 
-All items in the [Sprint 5 Validation Checklist](docs/final_extension.md#11-validation-checklist) must pass:
+All items in the [Sprint 5 Validation Checklist](../../../../docs/final_extension.md#11-validation-checklist) must pass:
 
 - [ ] 5.1: Works on Chrome
 - [ ] 5.2: Works on Firefox
