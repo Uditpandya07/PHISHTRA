@@ -17,11 +17,16 @@ import PrivacyPolicy from './pages/PrivacyPolicy';
 import Terms from './pages/Terms';
 import SmoothScrollProvider from './components/animations/SmoothScrollProvider';
 
+import DemoReel from './pages/DemoReel';
+
 export default function App() {
   return (
     <SmoothScrollProvider>
       <BrowserRouter>
         <Routes>
+          {/* Demo Reel Direct Route */}
+          <Route path="/demo-reel" element={<DemoReel />} />
+
           {/* Public Routes */}
           <Route path="/" element={<PublicLayout />}>
             <Route index element={<Landing />} />
