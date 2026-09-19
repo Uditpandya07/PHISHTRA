@@ -232,8 +232,8 @@ class VpnPipelineIntegrationTest {
     @Test
     fun testIpFragmentReassemblyPipeline() = kotlinx.coroutines.runBlocking {
         val reassembler = packetForwarder.getIpReassembler()
-        val data1 = "FIRSTHALF".toByteArray() // 9 bytes
-        val data2 = "SECONDHALF".toByteArray() // 10 bytes
+        val data1 = "FIRST_8B".toByteArray() // 8 bytes
+        val data2 = "SECOND_8".toByteArray() // 8 bytes
 
         // Fragment 0: offset=0, MF=1
         val frag1 = buildIpPacket(id = 0x1234, flagsAndOffset = 0x2000, payload = data1)
@@ -753,16 +753,21 @@ class VpnPipelineIntegrationTest {
         }
         offset += 4
         if (offset + 12 > response.size) return null
-        offset += 2
+        if (response[offset].toInt() and 0xC0 == 0xC0) {
+            offset += 2
+        } else {
+            while (offset < response.size && response[offset].toInt() != 0) {
+                offset += 1 + (response[offset].toInt() and 0xFF)
+            }
+            offset++
+        }
+        if (offset + 10 > response.size) return null
         val type = ((response[offset].toInt() and 0xFF) shl 8) or
                 (response[offset + 1].toInt() and 0xFF)
-        offset += 6
-        if (offset + 4 > response.size) return null
-        offset += 4
-        if (offset + 2 > response.size) return null
+        offset += 8 // skip type (2) + class (2) + TTL (4)
         val dataLength = ((response[offset].toInt() and 0xFF) shl 8) or
                 (response[offset + 1].toInt() and 0xFF)
-        offset += 2
+        offset += 2 // skip dataLength
         if (offset + dataLength > response.size) return null
         return if (type == 1 && dataLength == 4) {
             "${response[offset].toInt() and 0xFF}.${response[offset + 1].toInt() and 0xFF}." +
