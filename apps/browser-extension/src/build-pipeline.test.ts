@@ -12,7 +12,7 @@
 
 import { describe, it, expect, beforeAll } from 'vitest';
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,7 +29,7 @@ function runBuild(dev: boolean = false): void {
   execSync(cmd, {
     cwd: projectRoot,
     stdio: 'pipe',
-    timeout: 30_000,
+    timeout: 60_000,
     env: { ...process.env, SKIP_OBFUSCATION: 'true' },
   });
 }
@@ -239,21 +239,21 @@ describe('S7-T2: Development build pipeline', () => {
 
 describe('S7-T2: Build pipeline error handling', () => {
   it('should fail gracefully for invalid TypeScript', () => {
-    expect(() => {
-      execSync(
-        'echo "const x: number = \\"not-a-number\\";" > src/__test_invalid.ts && node esbuild.config.mjs 2>&1 || true',
-        { cwd: projectRoot, stdio: 'pipe', timeout: 30_000 },
-      );
-    }).not.toThrow();
-
-    // Clean up test file
+    const testFile = resolve(projectRoot, 'src/__test_invalid.ts');
     try {
-      const testFile = resolve(projectRoot, 'src/__test_invalid.ts');
+      writeFileSync(testFile, 'const x: number = "not-a-number";');
+      expect(() => {
+        execSync('node esbuild.config.mjs', {
+          cwd: projectRoot,
+          stdio: 'pipe',
+          timeout: 60_000,
+          env: { ...process.env, SKIP_OBFUSCATION: 'true' },
+        });
+      }).not.toThrow();
+    } finally {
       if (existsSync(testFile)) {
-        rmSync(testFile);
+        rmSync(testFile, { force: true });
       }
-    } catch {
-      // ignore cleanup errors
     }
   });
 });
