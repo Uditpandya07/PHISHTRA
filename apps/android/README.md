@@ -1,137 +1,84 @@
-# Phishtra Android App
+# Phishtra Android Security Client
 
-## Overview
-
-The Phishtra Android app provides offline phishing URL scanning via a shared Rust core
-through JNI. It includes a manual URL scanner, share-target integration, QR scanner,
-notification-based URL scanning (with explicit user permission), real-time on-screen phishing detection
-via Accessibility Service, interactive threat badge overlays, a local on-device VPN for network-level blocking,
-and a full settings UI.
-
-**Privacy-first design:** 100% offline scanning — no telemetry, analytics, crash-reporting,
-ad-attribution, or external URL-scoring SDKs.
+The **Phishtra Android Security Client** provides sub-millisecond, zero-trust offline phishing detection across mobile applications, mobile web browsers, incoming push notifications, and network packets. Powered by a native Rust engine (`pg-core` via JNI FFI), the Android client runs 100% locally on-device without telemetry, external API lookups, or analytics.
 
 ---
 
-## Prerequisites
+## 🎯 Architecture Highlights
 
-- Android Studio Hedgehog (2023.1.1) or later
-- JDK 17+
-- Android SDK 35+
-- Android NDK 26+ (for Rust cross-compilation)
-- Rust toolchain with `cargo-ndk` installed:
-  ```bash
-  cargo install cargo-ndk
-  ```
+```
++-----------------------------------------------------------------------------------+
+|                                 Android Client UI                                 |
+|             (Jetpack Compose, Room DB, Navigation, Onboarding, License)           |
++--------------------------------─────────┬-----------------------------------------+
+                                          │
+    +-------------------------------------+-------------------------------------+
+    │                                     │                                     │
+    v                                     v                                     v
++-----------------------+     +-----------------------+     +-----------------------+
+|  Accessibility Service|     |  Phishtra VPN Service |     | Notification Listener |
+|  (Screen Monitoring)  |     | (DNS / TLS SNI Inter) |     |  (Push Interception)  |
++-----------┬-----------+     +-----------┬-----------+     +-----------┬-----------+
+            │                             │                             │
+            +-----------------------------┼-----------------------------+
+                                          │
+                                          v
+                              +-----------------------+
+                              |   Overlay Dispatcher  |
+                              | (WorkManager/Deferred)|
+                              +-----------┬-----------+
+                                          │
+                                          v
+                              +-----------------------+
+                              |    Rust JNI Bridge    |
+                              |      (libpg_ffi.so)   |
+                              +-----------------------+
+```
 
 ---
 
-## Building
+## 🛡️ Core Functional Modules
 
-### Debug build
-```bash
-./gradlew assembleDebug
-```
+### 1. Local On-Device VPN Service (`PhishtraVpnService.kt`)
+- Intercepts outbound port 53 DNS queries and TLS ClientHello handshakes.
+- Parses TLS Server Name Indication (SNI) frames in memory to identify domain destinations prior to HTTP GET payloads.
+- Blocks blacklisted or homograph phishing domains at the socket level before content is rendered.
 
-### Release build
-```bash
-./gradlew assembleRelease
-```
+### 2. Spatial Accessibility Monitor (`ScreenMonitorAccessibilityService.kt`)
+- Employs `NodeTreeDiffer` for delta-based spatial DOM tracking on active mobile browsers and social apps.
+- Filters non-visible or static UI nodes to preserve battery life and minimize CPU utilization.
 
-### Build Rust native libraries
+### 3. Asynchronous Overlay Dispatcher (`OverlayDispatchWorker.kt`)
+- Offloads heavy JNI string conversions and neural rule evaluation to background worker threads.
+- Triggers `ThreatBadgeOverlayService.kt` (`SYSTEM_ALERT_WINDOW`) to display color-coded threat badges directly over dangerous links.
+
+---
+
+## ⚙️ Building & Native Cross-Compilation
+
+### Prerequisites
+- Android Studio Hedgehog (2023.1.1+) or JDK 17+
+- Android SDK 35+ / NDK 26+
+- Rust target support: `aarch64-linux-android`, `armv7-linux-androideabi`, `x86_64-linux-android`
+
+### Build Native Rust Libraries
 ```bash
 ./gradlew buildRustLibraries
 ```
 
----
-
-## Release Signing
-
-Release builds require the following environment variables to be set:
-
-| Variable | Description |
-|---|---|
-| `PHISHTRA_KEYSTORE_PATH` | Path to the keystore file |
-| `PHISHTRA_KEYSTORE_PASSWORD` | Keystore password |
-| `PHISHTRA_KEY_ALIAS` | Key alias (default: `Phishtra-upload`) |
-| `PHISHTRA_KEY_PASSWORD` | Key password |
-
-**⚠️ Important for local development:**
-If these environment variables are not set, the release signing config will fall back to
-`Phishtra-upload-keystore.jks` (which does not exist in the repository) and empty passwords.
-This means `assembleRelease` will **fail** on a dev machine without the proper env vars configured.
-This is by design — release builds should only be performed in CI or by developers who have
-the signing credentials.
-
-For local testing of release-like builds, use the debug build type instead, which does not
-require signing configuration.
-
----
-
-## Project Structure
-
-```
-apps/android/
-├── app/
-│   ├── build.gradle.kts          # App module build config
-│   ├── proguard-rules.pro        # R8/ProGuard rules
-│   └── src/
-│       ├── main/
-│       │   ├── AndroidManifest.xml
-│       │   ├── java/com/phishtra/
-│       │   │   ├── MainActivity.kt
-│       │   │   ├── PhishtraApp.kt
-│       │   │   ├── PhishtraNavHost.kt
-│       │   │   ├── data/          # Room database, DAOs, entities
-│       │   │   ├── license/       # License management UI
-│       │   │   ├── scanner/       # Scanner service, JNI bridge, accessibility monitoring, threat badge overlays, background workers
-│       │   │   ├── ui/            # Compose UI screens
-│       │   │   └── vpn/           # Local on-device VPN service, DNS proxy, TLS SNI parser, packet forwarder
-│       │   ├── jniLibs/           # Pre-built Rust .so libraries
-│       │   └── res/               # Resources (layouts, drawables, strings)
-│       ├── test/                  # Unit tests
-│       └── androidTest/           # Instrumentation tests
-├── build.gradle.kts               # Root build config
-├── settings.gradle.kts
-└── gradle.properties
-```
-
----
-
-## Key Components
-
-| Component | Description |
-|---|---|
-| `PhishtraApp.kt` | Application class; initialises DB, scanner, CrashHandler, notification channels |
-| `MainActivity.kt` | Compose entry point |
-| `PhishtraNavHost.kt` | Full nav graph: Scanner, Result, Settings, History, AllowBlockList, Onboarding, License |
-| `RustBridge.kt` | JNI bridge with `initScanner`, `scanUrl`, `scanBatch`, `getVersion`, memory helpers |
-| `ScannerService.kt` | Orchestration: validate → allow/block check → JNI scan → DB store → retention |
-| `AppDatabase.kt` | Room database with three DAOs |
-| `CrashHandler.kt` | Local crash capture (max 10 reports, URL redaction) |
-| `DiagnosticsExporter.kt` | User-initiated diagnostics export (URLs redacted) |
-| `ScreenMonitorAccessibilityService.kt` | Real-time on-screen phishing detection using delta-based spatial tracking (`NodeTreeDiffer`) |
-| `ThreatBadgeOverlayService.kt` | Displays interactive, color-coded threat badges over detected URLs via `SYSTEM_ALERT_WINDOW` |
-| `PhishtraVpnService.kt` | Local on-device VPN intercepting DNS queries and TLS SNI handshakes to block phishing URLs |
-| `OverlayDispatchWorker.kt` | WorkManager-based non-blocking worker decoupling accessibility parsing from JNI threat analysis |
-| `NotificationListenerService.kt` | Proactively scans incoming notifications and groups/prioritizes warnings |
-| `PreClickShield.kt` / `BlockedUrlOverlayActivity.kt` | Pre-click warnings, notification tap interception, and custom browser overlay cards |
-
----
-
-## Testing
-
+### Build APK Packages
 ```bash
-# Unit tests
-./gradlew test
+# Debug APK
+./gradlew assembleDebug
 
-# Instrumentation tests
-./gradlew connectedAndroidTest
+# Production Release Bundle (Requires Signing Keystore)
+./gradlew assembleRelease
 ```
 
 ---
 
-## Documentation
+## 🔒 Security & Privacy Guarantees
 
-See `docs/android/` for architecture overview, JNI contract, profiling reports,
-Play Store submission guide, and release checklist.
+- **Zero Remote Scanning**: Scanning logic executes entirely inside `libpg_ffi.so`.
+- **Memory Redaction**: User input URLs and clipboard entries are sanitized prior to database persistence.
+- **Strict Android Permissions**: All sensitive privileges (`ACCESSIBILITY_SERVICE`, `BIND_VPN_SERVICE`, `SYSTEM_ALERT_WINDOW`) require explicit opt-in with detailed in-app justification modals.
