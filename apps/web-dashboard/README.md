@@ -1,32 +1,51 @@
-# Phishtra Web Dashboard
+# Phishtra Executive Web Dashboard & Threat Lab Showcase
 
-## Overview
-This application serves as the public marketing showcase and web dashboard for Phishtra. It features a complex, responsive single-page application (SPA) built with React, Vite, and Three.js (via `@react-three/fiber`) for rich 3D elements and animations.
+The **Phishtra Web Dashboard** is a high-performance, responsive web showcase and administrative telemetry interface. Built with React 19, TypeScript, Vite, Framer Motion, and `@react-three/fiber`, the dashboard demonstrates Phishtra's detection capabilities through interactive threat labs, 3D viewport scenes, and simulated attack cockpits.
 
-## Tech Stack
-- **Framework:** React 19 + TypeScript
-- **Build Tool:** Vite
-- **3D Engine:** Three.js + `@react-three/fiber` + `@react-three/drei`
-- **Animations:** GSAP, Framer Motion
-- **State Management:** Zustand
+---
 
-## Running Locally
+## 🎨 Architectural & Visual Highlights
 
-To run the development server:
+- **GPU-Accelerated 3D Visualizations**: Uses Three.js and `@react-three/fiber` for rendering dynamic `CyberShield3DHero`, radar console sweeps, and interactive particle fields.
+- **Lenis Smooth Scroll & Particle Throttling**: Employs requestAnimationFrame hardware-aligned smooth scrolling (`lerp: 0.1`) and canvas rendering loops throttled for 60 FPS fluidity.
+- **Interactive Threat Cockpits**:
+  - `CyberRadarConsole.tsx`: Real-time streaming threat feed with automated classification tags.
+  - `PhishtraCockpitMockup.tsx`: Interactive URL detonator and live heuristics inspector.
+  - `DemoReel.tsx`: Interactive video showcase covering Android, browser, and enterprise email threat scenarios.
+  - `RealEmailApp.tsx`: Mock enterprise inbox showcasing pre-click url warning cards and header analysis.
 
-```bash
-npm install
-npm run dev
+---
+
+## 🛠️ Key Component Breakdown
+
+```
+apps/web-dashboard/src/
+├── components/
+│   ├── animations/         # Magnetic interactions, Page transitions, Particle overlays
+│   ├── landing/            # BackgroundAtmosphere, StickyPillars, ThreatMarqueeManifesto
+│   └── scenes/v3/          # CyberShield3DHero, CyberRadarConsole, PhishtraCockpitMockup
+├── layouts/                # PublicLayout, Header navigation, Glassmorphism navbar
+├── pages/                  # DashboardOverview, DemoReel, RealEmailApp, AndroidMailDemo
+├── store/                  # Zustand state stores (auth, threat feeds, modal states)
+└── styles/                 # Custom CSS variables, Aurora background shaders, glass utilities
 ```
 
-The application will be available at `http://localhost:5173`.
+---
 
-## Building for Production
+## 🚀 Development & Build Workflow
 
-To create a static production build:
+```powershell
+# Install node dependencies
+npm install
 
-```bash
+# Start development server with HMR
+npm run dev
+
+# Run ESLint & TypeScript validation
+npm run lint
+
+# Build optimized production bundle
 npm run build
 ```
 
-The output will be generated in the `dist` directory, which can be served by any static file server.
+The production output will be generated in `dist/` ready for static deployment.
