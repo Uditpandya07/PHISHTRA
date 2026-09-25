@@ -168,3 +168,11 @@ on official domains. Scope patterns with `match_on` and combine with domain chec
 ### Too many keywords
 For brand impersonation, include common typosquatting variants but avoid overly short
 keywords that match unrelated domains. Example: "ic" is too short for "icici".
+
+---
+
+## Zero-Copy Memory Safety Guidelines
+
+- **Pre-compiled Regex Buffers**: All regular expression rules must compile to deterministic finite automata (DFA) without stack overflow risks.
+- **Maximum Match Time Budget**: Individual pattern matches must complete in under 50 microseconds per URL component.
+
