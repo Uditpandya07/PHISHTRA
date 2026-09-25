@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Mail,
@@ -16,6 +16,33 @@ export default function RealEmailApp() {
   const [selectedEmailId, setSelectedEmailId] = useState<string>('e1');
   const [showPhishtraDialog, setShowPhishtraDialog] = useState<boolean>(false);
   const [isBlockedPage, setIsBlockedPage] = useState<boolean>(false);
+
+  const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+  const isAutoplay = searchParams.get('autoplay') === 'true';
+
+  useEffect(() => {
+    if (!isAutoplay) return;
+
+    let timers: any[] = [];
+    setSelectedEmailId('e1');
+    setShowPhishtraDialog(false);
+    setIsBlockedPage(false);
+
+    // Step 1: Open Phishtra Threat Analysis Modal
+    timers.push(setTimeout(() => {
+      setShowPhishtraDialog(true);
+    }, 2500));
+
+    // Step 2: Trigger Navigation Block
+    timers.push(setTimeout(() => {
+      setShowPhishtraDialog(false);
+      setIsBlockedPage(true);
+    }, 6000));
+
+    return () => {
+      timers.forEach(t => clearTimeout(t));
+    };
+  }, [isAutoplay]);
 
   // Email database
   const emails = [
