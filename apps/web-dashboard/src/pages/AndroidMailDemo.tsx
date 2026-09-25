@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Mail,
@@ -15,6 +15,58 @@ export default function AndroidMailDemo() {
   const [screenState, setScreenState] = useState<'homescreen' | 'inbox' | 'email_detail' | 'blocked_warning'>('homescreen');
   const [showNotification, setShowNotification] = useState<boolean>(true);
   const [showPhishtraToast, setShowPhishtraToast] = useState<boolean>(false);
+  const [tapPosition, setTapPosition] = useState<{ x: number; y: number } | null>(null);
+
+  const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+  const isClean = searchParams.get('clean') === 'true';
+  const isAutoplay = searchParams.get('autoplay') === 'true';
+
+  useEffect(() => {
+    if (!isAutoplay) return;
+
+    let timers: any[] = [];
+
+    // Step 1: Homescreen with notification popup
+    setScreenState('homescreen');
+    setShowNotification(true);
+    setShowPhishtraToast(false);
+    setTapPosition(null);
+
+    // Step 2: Tap notification -> Gmail Inbox
+    timers.push(setTimeout(() => {
+      setTapPosition({ x: 195, y: 160 });
+    }, 2200));
+
+    timers.push(setTimeout(() => {
+      setTapPosition(null);
+      setScreenState('inbox');
+    }, 2700));
+
+    // Step 3: Tap email -> Email Detail
+    timers.push(setTimeout(() => {
+      setTapPosition({ x: 195, y: 120 });
+    }, 5000));
+
+    timers.push(setTimeout(() => {
+      setTapPosition(null);
+      setScreenState('email_detail');
+      setShowPhishtraToast(true);
+    }, 5500));
+
+    // Step 4: Tap phishing link -> Blocked Warning
+    timers.push(setTimeout(() => {
+      setTapPosition({ x: 195, y: 340 });
+    }, 8500));
+
+    timers.push(setTimeout(() => {
+      setTapPosition(null);
+      setScreenState('blocked_warning');
+    }, 9000));
+
+    return () => {
+      timers.forEach(t => clearTimeout(t));
+    };
+  }, [isAutoplay]);
 
   // Email database matching real Gmail UI
   const emailList = [
@@ -76,47 +128,74 @@ export default function AndroidMailDemo() {
   ];
 
   return (
-    <div style={{ minHeight: '100vh', background: '#02040a', color: '#f8fafc', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', fontFamily: 'var(--font-sans)', position: 'relative' }}>
+    <div style={{ minHeight: '100vh', background: isClean ? '#000000' : '#02040a', color: '#f8fafc', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: isClean ? '0' : '24px', fontFamily: 'var(--font-sans)', position: 'relative', overflow: 'hidden' }}>
 
-      {/* Top Header Bar for Demo Controls */}
-      <header style={{ position: 'fixed', top: 0, left: 0, right: 0, background: '#070c14', borderBottom: '1px solid #121c2c', padding: '12px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', zIndex: 100 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <img src="/phishtra-android-icon.png" alt="Android Phishtra Icon" style={{ width: '28px', height: '28px', objectFit: 'contain' }} />
-          <span style={{ fontWeight: 800, fontSize: '16px', color: '#00f0ff' }}>
-            ANDROID MOBILE GMAIL & PHISHTRA REAL SCENARIO DEMO
-          </span>
-        </div>
+      {/* Top Header Bar for Demo Controls (Hidden in Clean Mode) */}
+      {!isClean && (
+        <header style={{ position: 'fixed', top: 0, left: 0, right: 0, background: '#070c14', borderBottom: '1px solid #121c2c', padding: '12px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', zIndex: 100 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <img src="/phishtra-android-icon.png" alt="Android Phishtra Icon" style={{ width: '28px', height: '28px', objectFit: 'contain' }} />
+            <span style={{ fontWeight: 800, fontSize: '16px', color: '#00f0ff' }}>
+              ANDROID MOBILE GMAIL & PHISHTRA REAL SCENARIO DEMO
+            </span>
+          </div>
 
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button
-            onClick={() => { setScreenState('homescreen'); setShowNotification(true); setShowPhishtraToast(false); }}
-            style={{ padding: '6px 14px', borderRadius: '8px', fontSize: '12px', border: screenState === 'homescreen' ? '1px solid #00f0ff' : '1px solid #121c2c', background: screenState === 'homescreen' ? '#00f0ff' : '#02040a', color: screenState === 'homescreen' ? '#02040a' : '#94a3b8', fontWeight: 700, cursor: 'pointer' }}
-          >
-            1. Mobile Home Screen
-          </button>
-          <button
-            onClick={() => { setScreenState('inbox'); setShowPhishtraToast(false); }}
-            style={{ padding: '6px 14px', borderRadius: '8px', fontSize: '12px', border: screenState === 'inbox' ? '1px solid #00f0ff' : '1px solid #121c2c', background: screenState === 'inbox' ? '#00f0ff' : '#02040a', color: screenState === 'inbox' ? '#02040a' : '#94a3b8', fontWeight: 700, cursor: 'pointer' }}
-          >
-            2. Android Gmail Inbox
-          </button>
-          <button
-            onClick={() => { setScreenState('email_detail'); setShowPhishtraToast(true); }}
-            style={{ padding: '6px 14px', borderRadius: '8px', fontSize: '12px', border: screenState === 'email_detail' ? '1px solid #00f0ff' : '1px solid #121c2c', background: screenState === 'email_detail' ? '#00f0ff' : '#02040a', color: screenState === 'email_detail' ? '#02040a' : '#94a3b8', fontWeight: 700, cursor: 'pointer' }}
-          >
-            3. Open Email & Phishtra Badge
-          </button>
-          <button
-            onClick={() => { setScreenState('blocked_warning'); }}
-            style={{ padding: '6px 14px', borderRadius: '8px', fontSize: '12px', border: screenState === 'blocked_warning' ? '1px solid #ef4444' : '1px solid #121c2c', background: screenState === 'blocked_warning' ? '#ef4444' : '#02040a', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
-          >
-            4. Phishtra Navigation Blocked
-          </button>
-        </div>
-      </header>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              onClick={() => { setScreenState('homescreen'); setShowNotification(true); setShowPhishtraToast(false); }}
+              style={{ padding: '6px 14px', borderRadius: '8px', fontSize: '12px', border: screenState === 'homescreen' ? '1px solid #00f0ff' : '1px solid #121c2c', background: screenState === 'homescreen' ? '#00f0ff' : '#02040a', color: screenState === 'homescreen' ? '#02040a' : '#94a3b8', fontWeight: 700, cursor: 'pointer' }}
+            >
+              1. Mobile Home Screen
+            </button>
+            <button
+              onClick={() => { setScreenState('inbox'); setShowPhishtraToast(false); }}
+              style={{ padding: '6px 14px', borderRadius: '8px', fontSize: '12px', border: screenState === 'inbox' ? '1px solid #00f0ff' : '1px solid #121c2c', background: screenState === 'inbox' ? '#00f0ff' : '#02040a', color: screenState === 'inbox' ? '#02040a' : '#94a3b8', fontWeight: 700, cursor: 'pointer' }}
+            >
+              2. Android Gmail Inbox
+            </button>
+            <button
+              onClick={() => { setScreenState('email_detail'); setShowPhishtraToast(true); }}
+              style={{ padding: '6px 14px', borderRadius: '8px', fontSize: '12px', border: screenState === 'email_detail' ? '1px solid #00f0ff' : '1px solid #121c2c', background: screenState === 'email_detail' ? '#00f0ff' : '#02040a', color: screenState === 'email_detail' ? '#02040a' : '#94a3b8', fontWeight: 700, cursor: 'pointer' }}
+            >
+              3. Open Email & Phishtra Badge
+            </button>
+            <button
+              onClick={() => { setScreenState('blocked_warning'); }}
+              style={{ padding: '6px 14px', borderRadius: '8px', fontSize: '12px', border: screenState === 'blocked_warning' ? '1px solid #ef4444' : '1px solid #121c2c', background: screenState === 'blocked_warning' ? '#ef4444' : '#02040a', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+            >
+              4. Phishtra Navigation Blocked
+            </button>
+          </div>
+        </header>
+      )}
 
       {/* Main Container: REAL ANDROID SMARTPHONE FRAME */}
-      <div style={{ marginTop: '70px', width: '390px', height: '780px', background: '#070c14', borderRadius: '48px', border: '10px solid #1e293b', boxShadow: '0 30px 80px rgba(0,0,0,0.9), 0 0 40px rgba(0,240,255,0.15)', position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ marginTop: isClean ? '0' : '70px', width: '390px', height: '780px', background: '#070c14', borderRadius: '48px', border: '10px solid #1e293b', boxShadow: '0 30px 80px rgba(0,0,0,0.9), 0 0 40px rgba(0,240,255,0.15)', position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+
+        {/* Touch Tap Indicator */}
+        <AnimatePresence>
+          {tapPosition && (
+            <motion.div
+              initial={{ scale: 0.2, opacity: 0.9 }}
+              animate={{ scale: 1.4, opacity: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.5 }}
+              style={{
+                position: 'absolute',
+                left: tapPosition.x,
+                top: tapPosition.y,
+                width: '40px',
+                height: '40px',
+                borderRadius: '50%',
+                background: 'rgba(0, 240, 255, 0.6)',
+                border: '2px solid #ffffff',
+                pointerEvents: 'none',
+                zIndex: 9999,
+                transform: 'translate(-50%, -50%)',
+              }}
+            />
+          )}
+        </AnimatePresence>
 
         {/* Android Camera Notch & Speaker */}
         <div style={{ position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)', width: '120px', height: '24px', background: '#1e293b', borderBottomLeftRadius: '16px', borderBottomRightRadius: '16px', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
