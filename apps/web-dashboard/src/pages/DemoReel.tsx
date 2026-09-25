@@ -1,9 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ShieldAlert,
-  Zap,
-  Mail,
   Play,
   Pause,
   RotateCcw,
@@ -14,7 +11,6 @@ export default function DemoReel() {
   const [activeAct, setActiveAct] = useState<number>(1);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
-  const [selectedProductTab, setSelectedProductTab] = useState<'extension' | 'mobile' | 'dashboard'>('extension');
 
   const TOTAL_DURATION = 120; // 2 minutes reel
 
@@ -29,11 +25,12 @@ export default function DemoReel() {
           }
           const next = prev + 1;
           // Sync active act based on time
-          if (next < 35) setActiveAct(1);
-          else if (next < 65) setActiveAct(2);
-          else if (next < 80) setActiveAct(3);
-          else if (next < 110) setActiveAct(4);
-          else setActiveAct(5);
+          if (next < 25) setActiveAct(1);
+          else if (next < 50) setActiveAct(2);
+          else if (next < 70) setActiveAct(3);
+          else if (next < 85) setActiveAct(4);
+          else if (next < 110) setActiveAct(5);
+          else setActiveAct(6);
           return next;
         });
       }, 1000);
@@ -50,48 +47,56 @@ export default function DemoReel() {
   const jumpToAct = (act: number) => {
     setActiveAct(act);
     if (act === 1) setElapsedSeconds(0);
-    if (act === 2) setElapsedSeconds(35);
-    if (act === 3) setElapsedSeconds(65);
-    if (act === 4) setElapsedSeconds(80);
-    if (act === 5) setElapsedSeconds(110);
+    if (act === 2) setElapsedSeconds(25);
+    if (act === 3) setElapsedSeconds(50);
+    if (act === 4) setElapsedSeconds(70);
+    if (act === 5) setElapsedSeconds(85);
+    if (act === 6) setElapsedSeconds(110);
     setIsPlaying(true);
   };
 
   return (
-    <div className="relative min-h-screen bg-slate-950 text-slate-100 overflow-hidden font-sans selection:bg-cyan-500 selection:text-black">
+    <div style={{ minHeight: '100vh', background: '#02040a', color: '#f8fafc', position: 'relative', overflowX: 'hidden', fontFamily: 'var(--font-sans)' }}>
       {/* Background Ambient Glowing Gradients */}
-      <div className="absolute top-0 left-1/4 w-[600px] h-[600px] bg-cyan-500/10 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute bottom-0 right-1/4 w-[600px] h-[600px] bg-indigo-500/10 rounded-full blur-[140px] pointer-events-none" />
+      <div style={{ position: 'absolute', top: 0, left: '25%', width: '600px', height: '600px', background: 'rgba(0, 240, 255, 0.08)', borderRadius: '50%', filter: 'blur(140px)', pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', bottom: 0, right: '25%', width: '600px', height: '600px', background: 'rgba(121, 40, 202, 0.08)', borderRadius: '50%', filter: 'blur(140px)', pointerEvents: 'none' }} />
 
       {/* Top Header / Control Bar */}
-      <header className="fixed top-0 left-0 right-0 z-50 backdrop-blur-md bg-slate-950/80 border-b border-slate-800/60 px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <img src="/phishtra-icon-only.png" alt="Phishtra Logo" className="w-8 h-8 object-contain" />
-          <span className="font-bold text-lg bg-gradient-to-r from-cyan-400 via-teal-300 to-indigo-400 bg-clip-text text-transparent">
-            PHISHTRA DEMO REEL
+      <header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100, background: 'rgba(7, 12, 20, 0.88)', backdropFilter: 'blur(16px)', borderBottom: '1px solid #121c2c', padding: '12px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <img src="/phishtra-icon-only.png" alt="Phishtra Logo" style={{ width: '32px', height: '32px', objectFit: 'contain' }} />
+          <span style={{ fontWeight: 800, fontSize: '18px', background: 'linear-gradient(90deg, #00f0ff, #7928ca)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+            PHISHTRA MASTER CINEMATIC DEMO REEL
           </span>
-          <span className="px-2 py-0.5 text-xs font-mono rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-            4K 60FPS Showcase
+          <span style={{ padding: '2px 8px', fontSize: '11px', fontFamily: 'var(--font-mono)', borderRadius: '4px', background: 'rgba(0, 240, 255, 0.15)', color: '#00f0ff', border: '1px solid rgba(0, 240, 255, 0.3)' }}>
+            Real Screenrecordings & MP4 Edition
           </span>
         </div>
 
         {/* Act Selector Navigation */}
-        <div className="hidden md:flex items-center space-x-1 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#070c14', padding: '4px', borderRadius: '12px', border: '1px solid #121c2c' }}>
           {[
-            { id: 1, label: '1. Email Hook' },
-            { id: 2, label: '2. Multi-Channel Counter' },
-            { id: 3, label: '3. Brand Reveal' },
-            { id: 4, label: '4. Product Suite' },
-            { id: 5, label: '5. Outro & CTA' },
+            { id: 1, label: '1. Mobile Opening' },
+            { id: 2, label: '2. Real Detection' },
+            { id: 3, label: '3. Multi-Channel' },
+            { id: 4, label: '4. Brand Reveal' },
+            { id: 5, label: '5. Real App Suite' },
+            { id: 6, label: '6. Outro & CTA' },
           ].map((act) => (
             <button
               key={act.id}
               onClick={() => jumpToAct(act.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${
-                activeAct === act.id
-                  ? 'bg-cyan-500 text-slate-950 font-bold shadow-lg shadow-cyan-500/20'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-              }`}
+              style={{
+                padding: '6px 12px',
+                fontSize: '12px',
+                fontWeight: activeAct === act.id ? 700 : 500,
+                borderRadius: '8px',
+                cursor: 'pointer',
+                border: activeAct === act.id ? '1px solid #00f0ff' : '1px solid transparent',
+                background: activeAct === act.id ? '#00f0ff' : 'transparent',
+                color: activeAct === act.id ? '#02040a' : '#94a3b8',
+                transition: 'all 0.2s ease',
+              }}
             >
               {act.label}
             </button>
@@ -99,51 +104,50 @@ export default function DemoReel() {
         </div>
 
         {/* Playback Controls & Progress Indicator */}
-        <div className="flex items-center space-x-4">
-          <div className="text-xs font-mono text-slate-400">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: '#94a3b8' }}>
             {Math.floor(elapsedSeconds / 60)}:
             {(elapsedSeconds % 60).toString().padStart(2, '0')} / 2:00
           </div>
           <button
             onClick={() => setIsPlaying(!isPlaying)}
-            className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 transition"
+            style={{ padding: '8px', borderRadius: '8px', background: '#0f172a', border: '1px solid #1e293b', color: '#00f0ff', cursor: 'pointer' }}
             title={isPlaying ? 'Pause' : 'Play'}
           >
-            {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+            {isPlaying ? <Pause style={{ width: '16px', height: '16px' }} /> : <Play style={{ width: '16px', height: '16px' }} />}
           </button>
           <button
             onClick={handleRestart}
-            className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+            style={{ padding: '8px', borderRadius: '8px', background: '#0f172a', border: '1px solid #1e293b', color: '#94a3b8', cursor: 'pointer' }}
             title="Restart Reel"
           >
-            <RotateCcw className="w-4 h-4" />
+            <RotateCcw style={{ width: '16px', height: '16px' }} />
           </button>
         </div>
       </header>
 
       {/* Main Reel Viewport Container */}
-      <main className="pt-20 pb-16 min-h-screen flex items-center justify-center px-4">
+      <main style={{ paddingTop: '95px', paddingBottom: '60px', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', paddingLeft: '16px', paddingRight: '16px' }}>
         <AnimatePresence mode="wait">
-          {activeAct === 1 && <Act1RealExecutionHook key="act1" elapsed={elapsedSeconds} />}
-          {activeAct === 2 && <Act2MultiChannelCounter key="act2" elapsed={elapsedSeconds - 35} />}
-          {activeAct === 3 && <Act3BrandReveal key="act3" />}
-          {activeAct === 4 && (
-            <Act4ProductShowcase
-              key="act4"
-              selectedTab={selectedProductTab}
-              setSelectedTab={setSelectedProductTab}
-            />
-          )}
-          {activeAct === 5 && <Act5OutroCTA key="act5" onRestart={handleRestart} />}
+          {activeAct === 1 && <Act1RealMobileVideo key="act1" />}
+          {activeAct === 2 && <Act2RealDetectionVideo key="act2" />}
+          {activeAct === 3 && <Act3MultiChannelCounter key="act3" elapsed={elapsedSeconds - 50} />}
+          {activeAct === 4 && <Act4BrandReveal key="act4" />}
+          {activeAct === 5 && <Act5RealAppSuiteVideo key="act5" />}
+          {activeAct === 6 && <Act6OutroCTA key="act6" onRestart={handleRestart} />}
         </AnimatePresence>
       </main>
 
       {/* Bottom Timeline Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-slate-950/90 border-t border-slate-800/80 px-6 py-2">
-        <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+      <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 100, background: 'rgba(2, 4, 10, 0.95)', borderTop: '1px solid #121c2c', padding: '8px 24px' }}>
+        <div style={{ width: '100%', background: '#0f172a', height: '6px', borderRadius: '999px', overflow: 'hidden' }}>
           <div
-            className="bg-gradient-to-r from-cyan-400 via-teal-400 to-indigo-500 h-full transition-all duration-300"
-            style={{ width: `${(elapsedSeconds / TOTAL_DURATION) * 100}%` }}
+            style={{
+              background: 'linear-gradient(90deg, #00f0ff, #7928ca)',
+              height: '100%',
+              transition: 'width 0.3s linear',
+              width: `${(elapsedSeconds / TOTAL_DURATION) * 100}%`,
+            }}
           />
         </div>
       </div>
@@ -152,226 +156,113 @@ export default function DemoReel() {
 }
 
 /* =========================================================================
-   ACT 1: REAL SCENARIO EXECUTION (THE EMAIL HOOK & PHISHTRA THREAT BADGE)
+   ACT 1: REAL ANDROID MOBILE PHONE OPENING VIDEO
    ========================================================================= */
-function Act1RealExecutionHook({ elapsed }: { elapsed: number }) {
-  // Sub-step triggers
-  const showNotification = elapsed >= 3;
-  const showEmailOpen = elapsed >= 7;
-  const showBadgeAndAlert = elapsed >= 14;
-  const showModal = elapsed >= 22;
-
+function Act1RealMobileVideo() {
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.96 }}
+      initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.96 }}
-      className="w-full max-w-5xl bg-slate-900/90 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl backdrop-blur-xl relative overflow-hidden"
+      exit={{ opacity: 0, scale: 0.95 }}
+      style={{
+        width: '100%',
+        maxWidth: '960px',
+        background: 'rgba(7, 12, 20, 0.92)',
+        border: '1px solid #1c2a3e',
+        borderRadius: '24px',
+        padding: '28px',
+        boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+        backdropFilter: 'blur(20px)',
+        textAlign: 'center',
+      }}
     >
-      <div className="flex items-center justify-between pb-6 border-b border-slate-800/80 mb-6">
-        <div className="flex items-center space-x-3">
-          <span className="flex h-3 w-3 relative">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-cyan-500"></span>
-          </span>
-          <span className="text-xs font-mono uppercase tracking-widest text-cyan-400 font-bold">
-            ACT 1: REAL SCENARIO EXECUTION
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '16px', borderBottom: '1px solid #121c2c', marginBottom: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <img src="/phishtra-android-icon.png" alt="Android Icon" style={{ width: '24px', height: '24px', objectFit: 'contain' }} />
+          <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', letterSpacing: '2px', color: '#00f0ff', fontWeight: 700 }}>
+            ACT 1: REAL MOBILE PHONE HOME SCREEN & NOTIFICATION TAP
           </span>
         </div>
-        <div className="text-xs text-slate-400 font-mono">100% Reality • Offline Protection Engine</div>
+        <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#10b981', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '4px 8px', borderRadius: '4px' }}>
+          Live Android Recording
+        </div>
       </div>
 
-      {/* Simulated Desktop Laptop / Mobile Frame */}
-      <div className="relative rounded-2xl bg-slate-950 border border-slate-800 min-h-[460px] p-6 flex flex-col justify-between overflow-hidden shadow-inner">
-        {/* Top OS App Bar */}
-        <div className="flex items-center justify-between border-b border-slate-800/80 pb-3 mb-4">
-          <div className="flex items-center space-x-2">
-            <div className="w-3 h-3 rounded-full bg-rose-500/80" />
-            <div className="w-3 h-3 rounded-full bg-amber-500/80" />
-            <div className="w-3 h-3 rounded-full bg-emerald-500/80" />
-            <span className="ml-2 text-xs font-mono text-slate-400 flex items-center gap-1.5">
-              <Mail className="w-3.5 h-3.5 text-slate-400" /> Inbox — Bank Security Alert
-            </span>
-          </div>
-          <div className="flex items-center space-x-2">
-            <img src="/phishtra-icon-only.png" alt="Phishtra Icon" className="w-4 h-4 object-contain" />
-            <span className="text-xs font-mono text-cyan-400">Phishtra Guard Active</span>
-          </div>
-        </div>
-
-        {/* Incoming Push Notification Overlay */}
-        <AnimatePresence>
-          {showNotification && !showEmailOpen && (
-            <motion.div
-              initial={{ y: -50, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: -50, opacity: 0 }}
-              className="absolute top-16 right-6 z-30 max-w-sm bg-slate-900/95 border border-cyan-500/40 rounded-2xl p-4 shadow-2xl backdrop-blur-xl flex items-start space-x-3"
-            >
-              <div className="p-2.5 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-400 mt-0.5">
-                <Mail className="w-5 h-5" />
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-200">Mail App</span>
-                  <span className="text-[10px] text-slate-500">Just now</span>
-                </div>
-                <p className="text-xs font-medium text-slate-100 mt-0.5">
-                  Security Alert: Immediate Action Required on your Account
-                </p>
-                <p className="text-[11px] text-slate-400 mt-1">From: support@sec-bank-verification.com</p>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Email Client Content Window */}
-        <div className="flex-1 flex flex-col justify-start space-y-4 pt-2">
-          {!showEmailOpen ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-slate-500">
-              <Mail className="w-12 h-12 mb-3 text-slate-700 animate-pulse" />
-              <p className="text-sm font-mono">Incoming email notification received...</p>
-              <p className="text-xs text-slate-600 mt-1">Opening email client view</p>
-            </div>
-          ) : (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
-              <div className="border-b border-slate-800/80 pb-3">
-                <h3 className="text-base font-semibold text-slate-100">
-                  Urgent: Verify Your Account Credentials & Security Status
-                </h3>
-                <div className="flex items-center justify-between text-xs text-slate-400 mt-1">
-                  <span>From: <strong className="text-slate-300">Bank Security Center</strong> &lt;service@paypaI-verify.com&gt;</span>
-                  <span>Today, 10:42 AM</span>
-                </div>
-              </div>
-
-              <div className="text-xs text-slate-300 leading-relaxed space-y-3">
-                <p>Dear Valued Customer,</p>
-                <p>
-                  We detected an unverified login attempt from an unknown device in a foreign region. To ensure your account remains safe and unlocked, please verify your details immediately:
-                </p>
-
-                {/* THE LINK WITH DYNAMIC PHISHTRA BADGE */}
-                <div className="my-4 p-4 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                  <div className="flex items-center space-x-2 flex-wrap gap-y-2">
-                    <span className="text-slate-400 font-mono">Target Link:</span>
-                    <a
-                      href="#"
-                      onClick={(e) => e.preventDefault()}
-                      className="text-cyan-400 underline font-mono text-xs hover:text-cyan-300"
-                    >
-                      https://paypaI-security-verify-account.com/login
-                    </a>
-
-                    {/* DYNAMIC PHISHTRA THREAT BADGE */}
-                    {showBadgeAndAlert && (
-                      <motion.span
-                        initial={{ scale: 0, opacity: 0 }}
-                        animate={{ scale: 1, opacity: 1 }}
-                        className="inline-flex items-center space-x-1.5 bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-lg shadow-rose-500/10"
-                      >
-                        <img src="/phishtra-icon-only.png" alt="Phishtra" className="w-3.5 h-3.5" />
-                        <span>⚠️ PHISHTRA: Homograph Phishing Spoof</span>
-                      </motion.span>
-                    )}
-                  </div>
-                </div>
-
-                <p className="text-slate-500 text-[11px]">
-                  Note: If you do not verify within 24 hours, account access will be temporarily limited.
-                </p>
-              </div>
-            </motion.div>
-          )}
-        </div>
-
-        {/* PHISHTRA FLOATING SHIELD ALERT BANNER */}
-        <AnimatePresence>
-          {showBadgeAndAlert && (
-            <motion.div
-              initial={{ y: 50, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 50, opacity: 0 }}
-              className="mt-4 bg-gradient-to-r from-rose-950/90 via-slate-900 to-slate-900 border border-rose-500/50 rounded-xl p-4 flex items-center justify-between"
-            >
-              <div className="flex items-center space-x-3">
-                <div className="p-2 bg-rose-500/20 rounded-lg text-rose-400">
-                  <img src="/phishtra-icon-only.png" alt="Phishtra Logo" className="w-6 h-6 object-contain" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-rose-300 flex items-center gap-1.5">
-                    <ShieldAlert className="w-4 h-4 text-rose-400" /> PHISHTRA OFFLINE PROTECTION INTERCEPTED THREAT
-                  </h4>
-                  <p className="text-[11px] text-slate-300 mt-0.5">
-                    Credential harvesting site detected locally in 0.8ms. No data sent to the cloud.
-                  </p>
-                </div>
-              </div>
-              <span className="text-[10px] font-mono bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2 py-1 rounded">
-                VERDICT: BLOCKED
-              </span>
-            </motion.div>
-          )}
-        </AnimatePresence>
+      {/* Embedded Real MP4 Video Player */}
+      <div style={{ position: 'relative', width: '100%', height: '440px', borderRadius: '16px', overflow: 'hidden', background: '#02040a', border: '1px solid #121c2c' }}>
+        <video
+          src="/demo-act1-android.mp4"
+          autoPlay
+          loop
+          muted
+          playsInline
+          style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+        />
       </div>
-
-      {/* EXPLANATION MODAL POPUP WINDOW */}
-      <AnimatePresence>
-        {showModal && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            className="absolute inset-x-8 bottom-8 z-40 bg-slate-900/98 border border-cyan-500/50 rounded-2xl p-6 shadow-2xl backdrop-blur-2xl flex flex-col space-y-4"
-          >
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center space-x-2">
-                <img src="/phishtra-icon-only.png" alt="Phishtra Logo" className="w-5 h-5" />
-                <h3 className="text-sm font-bold text-cyan-300">Phishtra Threat Analysis Window</h3>
-              </div>
-              <span className="text-xs font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded">
-                100% Offline Inspection
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-              <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
-                <div className="text-slate-400 font-mono text-[10px] uppercase">Threat Category</div>
-                <div className="text-rose-400 font-bold mt-1 text-sm">Homograph & Brand Spoof</div>
-                <p className="text-slate-400 mt-1 text-[11px]">Substituted Latin letters with Cyrillic lookalikes.</p>
-              </div>
-
-              <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
-                <div className="text-slate-400 font-mono text-[10px] uppercase">Execution Speed</div>
-                <div className="text-cyan-400 font-bold mt-1 text-sm">0.82 Milliseconds</div>
-                <p className="text-slate-400 mt-1 text-[11px]">On-device WebAssembly binary rule check.</p>
-              </div>
-
-              <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
-                <div className="text-slate-400 font-mono text-[10px] uppercase">Privacy Boundary</div>
-                <div className="text-emerald-400 font-bold mt-1 text-sm">0 Packets Uploaded</div>
-                <p className="text-slate-400 mt-1 text-[11px]">Browsing history never leaves your device.</p>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </motion.div>
   );
 }
 
 /* =========================================================================
-   ACT 2: CINEMATIC MULTI-CHANNEL COUNTER & ACCELERATION MONTAGE
+   ACT 2: REAL PHISHTRA LINK SHIELD DETECTION & WARNING BLOCK VIDEO
    ========================================================================= */
-function Act2MultiChannelCounter({ elapsed }: { elapsed: number }) {
-  // Speed multiplier based on elapsed time inside Act 2
-  const count = Math.min(254890, Math.floor(100 + elapsed * 8400));
-  const isHighSpeed = elapsed > 15;
+function Act2RealDetectionVideo() {
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.95 }}
+      style={{
+        width: '100%',
+        maxWidth: '960px',
+        background: 'rgba(7, 12, 20, 0.92)',
+        border: '1px solid #1c2a3e',
+        borderRadius: '24px',
+        padding: '28px',
+        boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+        backdropFilter: 'blur(20px)',
+        textAlign: 'center',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '16px', borderBottom: '1px solid #121c2c', marginBottom: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <img src="/phishtra-icon-only.png" alt="Phishtra Icon" style={{ width: '24px', height: '24px', objectFit: 'contain' }} />
+          <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', letterSpacing: '2px', color: '#f87171', fontWeight: 700 }}>
+            ACT 2: REAL LINK SHIELD BADGE & NAVIGATION BLOCK
+          </span>
+        </div>
+        <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#ef4444', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '4px 8px', borderRadius: '4px' }}>
+          Live Engine Interception
+        </div>
+      </div>
+
+      {/* Embedded Real MP4 Video Player */}
+      <div style={{ position: 'relative', width: '100%', height: '440px', borderRadius: '16px', overflow: 'hidden', background: '#02040a', border: '1px solid #121c2c' }}>
+        <video
+          src="/demo-act2-detection.mp4"
+          autoPlay
+          loop
+          muted
+          playsInline
+          style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+        />
+      </div>
+    </motion.div>
+  );
+}
+
+/* =========================================================================
+   ACT 3: ACCELERATING MULTI-CHANNEL COUNTER MONTAGE
+   ========================================================================= */
+function Act3MultiChannelCounter({ elapsed }: { elapsed: number }) {
+  const count = Math.min(254890, Math.floor(100 + Math.max(0, elapsed) * 8400));
+  const isHighSpeed = elapsed > 10;
 
   const channels = [
-    { title: 'Banking & UPI Gateway', url: 'sbi-rewards-login-verify.net', brand: 'SBI / HDFC', status: 'BLOCKED' },
-    { title: 'WhatsApp / SMS Link Scam', url: 'wa-claim-gift-card2026.org', brand: 'WhatsApp', status: 'BLOCKED' },
-    { title: 'E-Commerce Flash Sale', url: 'amazon-prime-fest-deals.xyz', brand: 'Amazon', status: 'BLOCKED' },
-    { title: 'Social Media Credential Trap', url: 'instagram-blue-badge-auth.co', brand: 'Instagram', status: 'BLOCKED' },
+    { title: 'Banking & UPI Gateway', url: 'sbi-rewards-login-verify.net', brand: 'SBI / HDFC' },
+    { title: 'WhatsApp / SMS Link Scam', url: 'wa-claim-gift-card2026.org', brand: 'WhatsApp' },
+    { title: 'E-Commerce Flash Sale', url: 'amazon-prime-fest-deals.xyz', brand: 'Amazon' },
+    { title: 'Social Media Credential Trap', url: 'instagram-blue-badge-auth.co', brand: 'Instagram' },
   ];
 
   return (
@@ -379,64 +270,72 @@ function Act2MultiChannelCounter({ elapsed }: { elapsed: number }) {
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
-      className="w-full max-w-5xl bg-slate-900/90 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl backdrop-blur-xl relative overflow-hidden"
+      style={{
+        width: '100%',
+        maxWidth: '960px',
+        background: 'rgba(7, 12, 20, 0.92)',
+        border: '1px solid #1c2a3e',
+        borderRadius: '24px',
+        padding: '28px',
+        boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+        backdropFilter: 'blur(20px)',
+      }}
     >
-      <div className="flex items-center justify-between pb-6 border-b border-slate-800/80 mb-6">
-        <div className="flex items-center space-x-3">
-          <img src="/phishtra-icon-only.png" alt="Phishtra Logo" className="w-5 h-5 object-contain" />
-          <span className="text-xs font-mono uppercase tracking-widest text-cyan-400 font-bold">
-            ACT 2: ACCELERATING MULTI-CHANNEL COUNTER
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '16px', borderBottom: '1px solid #121c2c', marginBottom: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <img src="/phishtra-icon-only.png" alt="Phishtra Logo" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
+          <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', letterSpacing: '2px', color: '#00f0ff', fontWeight: 700 }}>
+            ACT 3: ACCELERATING MULTI-CHANNEL COUNTER
           </span>
         </div>
-        <div className="text-xs font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-1 rounded">
+        <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#10b981', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '4px 8px', borderRadius: '4px' }}>
           Real-Time Threat Scan Acceleration
         </div>
       </div>
 
-      {/* Main Counter Display */}
-      <div className="text-center py-6">
-        <div className="text-xs font-mono text-slate-400 uppercase tracking-widest">
+      <div style={{ textAlign: 'center', padding: '24px 0' }}>
+        <div style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '2px' }}>
           Cumulative Offline Threat Inspections
         </div>
-        <div className="text-5xl sm:text-7xl font-extrabold font-mono my-2 bg-gradient-to-r from-cyan-400 via-teal-300 to-indigo-400 bg-clip-text text-transparent tracking-tight">
+        <div style={{ fontSize: '56px', fontWeight: 900, fontFamily: 'var(--font-mono)', margin: '8px 0', background: 'linear-gradient(90deg, #00f0ff, #7928ca)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
           {count.toLocaleString()}+
         </div>
-        <div className="text-xs text-slate-400 font-mono">Scanned on-device with 0ms Cloud Latency</div>
+        <div style={{ fontSize: '12px', color: '#64748b', fontFamily: 'var(--font-mono)' }}>Scanned on-device with 0ms Cloud Latency</div>
       </div>
 
-      {/* Multi-Channel Floating Windows Montage */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px', marginTop: '16px' }}>
         {channels.map((chan, idx) => (
           <motion.div
             key={chan.title}
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: idx * 0.15 }}
-            className={`p-4 rounded-2xl border transition-all duration-300 ${
-              isHighSpeed
-                ? 'bg-slate-950/90 border-emerald-500/40 shadow-lg shadow-emerald-500/10'
-                : 'bg-slate-950/70 border-slate-800'
-            }`}
+            style={{
+              padding: '16px',
+              borderRadius: '16px',
+              border: isHighSpeed ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid #121c2c',
+              background: '#02040a',
+              transition: 'all 0.3s ease',
+            }}
           >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-slate-200">{chan.title}</span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: '#f1f5f9' }}>{chan.title}</span>
               <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold ${
-                  isHighSpeed
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                    : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                }`}
+                style={{
+                  fontSize: '10px',
+                  fontFamily: 'var(--font-mono)',
+                  padding: '2px 8px',
+                  borderRadius: '4px',
+                  fontWeight: 700,
+                  background: isHighSpeed ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)',
+                  color: isHighSpeed ? '#6ee7b7' : '#fca5a5',
+                  border: isHighSpeed ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid rgba(239, 68, 68, 0.3)',
+                }}
               >
                 {isHighSpeed ? 'PROTECTED BY PHISHTRA' : 'THREAT BLOCKED'}
               </span>
             </div>
-            <p className="text-xs font-mono text-cyan-400 truncate">{chan.url}</p>
-            <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-800/80 text-[11px] text-slate-400">
-              <span>Target Brand: {chan.brand}</span>
-              <span className="flex items-center gap-1 text-slate-300">
-                <img src="/phishtra-icon-only.png" alt="Phishtra" className="w-3 h-3" /> 0.7ms Check
-              </span>
-            </div>
+            <p style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: '#00f0ff' }}>{chan.url}</p>
           </motion.div>
         ))}
       </div>
@@ -445,35 +344,34 @@ function Act2MultiChannelCounter({ elapsed }: { elapsed: number }) {
 }
 
 /* =========================================================================
-   ACT 3: BRAND REVEAL & 3D LOGO SHOWCASE
+   ACT 4: BRAND REVEAL & 3D LOGO PORTAL
    ========================================================================= */
-function Act3BrandReveal() {
+function Act4BrandReveal() {
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.9 }}
-      className="w-full max-w-4xl text-center flex flex-col items-center justify-center p-8 relative"
+      style={{ width: '100%', maxWidth: '800px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '32px' }}
     >
-      {/* 3D Portal Video / Animated Logo */}
-      <div className="relative w-64 h-64 md:w-80 md:h-80 my-4 flex items-center justify-center">
+      <div style={{ width: '260px', height: '260px', margin: '16px 0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <video
           src="/hero-portal-3d.mp4"
           autoPlay
           loop
           muted
           playsInline
-          className="w-full h-full object-contain rounded-3xl drop-shadow-[0_0_50px_rgba(6,182,212,0.4)]"
+          style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '24px' }}
         />
       </div>
 
-      <img src="/phishtra-logo-wordmark.png" alt="Phishtra Wordmark" className="h-14 md:h-20 object-contain my-4" />
+      <img src="/phishtra-logo-wordmark.png" alt="Phishtra Wordmark" style={{ height: '54px', maxWidth: '320px', objectFit: 'contain', margin: '16px auto' }} />
 
-      <h2 className="text-xl md:text-3xl font-extrabold text-slate-100 max-w-2xl leading-tight">
+      <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#f8fafc', maxWidth: '640px', lineHeight: '1.4' }}>
         The Offline-First, Zero-Data-Leakage Anti-Phishing Protection Engine
       </h2>
 
-      <p className="text-sm text-slate-400 mt-3 max-w-lg font-mono">
+      <p style={{ fontSize: '13px', color: '#94a3b8', marginTop: '12px', maxWidth: '500px', fontFamily: 'var(--font-mono)' }}>
         Inspecting URLs locally on your device with Rust WebAssembly & ML before your browser or app loads them.
       </p>
     </motion.div>
@@ -481,167 +379,129 @@ function Act3BrandReveal() {
 }
 
 /* =========================================================================
-   ACT 4: PRODUCT SUITE SHOWCASE (EXTENSION, MOBILE APP, WEB DASHBOARD)
+   ACT 5: REAL APPLICATION & EXTENSION SUITE VIDEO
    ========================================================================= */
-function Act4ProductShowcase({
-  selectedTab,
-  setSelectedTab,
-}: {
-  selectedTab: 'extension' | 'mobile' | 'dashboard';
-  setSelectedTab: (t: 'extension' | 'mobile' | 'dashboard') => void;
-}) {
+function Act5RealAppSuiteVideo() {
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
-      className="w-full max-w-5xl bg-slate-900/90 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl backdrop-blur-xl"
+      style={{
+        width: '100%',
+        maxWidth: '960px',
+        background: 'rgba(7, 12, 20, 0.92)',
+        border: '1px solid #1c2a3e',
+        borderRadius: '24px',
+        padding: '28px',
+        boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+        backdropFilter: 'blur(20px)',
+        textAlign: 'center',
+      }}
     >
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-6 border-b border-slate-800 mb-6 gap-4">
-        <div className="flex items-center space-x-3">
-          <img src="/phishtra-icon-only.png" alt="Phishtra Logo" className="w-6 h-6 object-contain" />
-          <span className="text-xs font-mono uppercase tracking-widest text-cyan-400 font-bold">
-            ACT 4: PHISHTRA PRODUCT SUITE SHOWCASE
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '16px', borderBottom: '1px solid #121c2c', marginBottom: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <img src="/phishtra-icon-only.png" alt="Phishtra Logo" style={{ width: '24px', height: '24px', objectFit: 'contain' }} />
+          <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', letterSpacing: '2px', color: '#00f0ff', fontWeight: 700 }}>
+            ACT 5: REAL CHROME EXTENSION POPUP, SETTINGS & DIAGNOSTICS HUB
           </span>
         </div>
-
-        {/* Tab Switcher */}
-        <div className="flex items-center space-x-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
-          {[
-            { id: 'extension', label: 'Browser Extension (MV3)' },
-            { id: 'mobile', label: 'Android / iOS App' },
-            { id: 'dashboard', label: 'Web Dashboard' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setSelectedTab(tab.id as any)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                selectedTab === tab.id
-                  ? 'bg-cyan-500 text-slate-950 font-bold shadow-md shadow-cyan-500/20'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#00f0ff', background: 'rgba(0, 240, 255, 0.1)', border: '1px solid rgba(0, 240, 255, 0.3)', padding: '4px 8px', borderRadius: '4px' }}>
+          Real Application Suite
         </div>
       </div>
 
-      {/* Tab Content Display */}
-      <div className="min-h-[380px] flex items-center justify-center">
-        {selectedTab === 'extension' && (
-          <div className="w-full max-w-md bg-slate-950 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center space-x-2.5">
-                <img src="/phishtra-icon-only.png" alt="Phishtra" className="w-6 h-6 object-contain" />
-                <span className="text-sm font-bold text-slate-100">Phishtra Browser Guard</span>
-              </div>
-              <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded">
-                Active & Protecting
-              </span>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-between">
-                <span className="text-slate-400">Offline Engine Status</span>
-                <span className="text-cyan-400 font-mono font-bold flex items-center gap-1">
-                  <Zap className="w-3.5 h-3.5" /> Rust WASM v2.4
-                </span>
-              </div>
-              <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-between">
-                <span className="text-slate-400">Threat Rulepack Version</span>
-                <span className="text-slate-200 font-mono">2026.09.18-Signed</span>
-              </div>
-              <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-between">
-                <span className="text-slate-400">Cloud URL Tracking</span>
-                <span className="text-emerald-400 font-mono font-bold">DISABLED (0 Packets)</span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {selectedTab === 'mobile' && (
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
-            <div className="w-64 bg-slate-950 border-4 border-slate-800 rounded-[36px] p-4 shadow-2xl relative overflow-hidden">
-              <div className="w-20 h-4 bg-slate-800 rounded-full mx-auto mb-4" />
-              <div className="flex flex-col items-center text-center space-y-3 py-4">
-                <img src="/phishtra-android-icon.png" alt="Android Icon" className="w-14 h-14 object-contain" />
-                <h4 className="text-sm font-bold text-slate-100">Phishtra Mobile Shield</h4>
-                <p className="text-[11px] text-slate-400">Intersects SMS, WhatsApp, and browser link clicks on Android & iOS.</p>
-                <div className="w-full bg-slate-900 p-3 rounded-xl border border-slate-800 text-left text-[11px] font-mono text-cyan-400">
-                  🛡️ Background Link Guard: Active
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {selectedTab === 'dashboard' && (
-          <div className="w-full bg-slate-950 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-4 text-xs">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <span className="font-bold text-slate-200 text-sm">Phishtra Security Command Hub</span>
-              <span className="font-mono text-slate-400">`npm run dev` Web App</span>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="p-3 bg-slate-900 rounded-xl border border-slate-800">
-                <div className="text-slate-400 text-[10px]">Local Rules Loaded</div>
-                <div className="text-cyan-400 font-bold text-base mt-1">148,920</div>
-              </div>
-              <div className="p-3 bg-slate-900 rounded-xl border border-slate-800">
-                <div className="text-slate-400 text-[10px]">Avg Scan Latency</div>
-                <div className="text-emerald-400 font-bold text-base mt-1">0.74 ms</div>
-              </div>
-              <div className="p-3 bg-slate-900 rounded-xl border border-slate-800">
-                <div className="text-slate-400 text-[10px]">Privacy Telemetry</div>
-                <div className="text-indigo-400 font-bold text-base mt-1">0 Cloud Queries</div>
-              </div>
-            </div>
-          </div>
-        )}
+      {/* Embedded Real MP4 Video Player */}
+      <div style={{ position: 'relative', width: '100%', height: '440px', borderRadius: '16px', overflow: 'hidden', background: '#02040a', border: '1px solid #121c2c' }}>
+        <video
+          src="/demo-act5-realapps.mp4"
+          autoPlay
+          loop
+          muted
+          playsInline
+          style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+        />
       </div>
     </motion.div>
   );
 }
 
 /* =========================================================================
-   ACT 5: OUTRO & CALL TO ACTION
+   ACT 6: OUTRO & CALL TO ACTION
    ========================================================================= */
-function Act5OutroCTA({ onRestart }: { onRestart: () => void }) {
+function Act6OutroCTA({ onRestart }: { onRestart: () => void }) {
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
-      className="w-full max-w-4xl text-center space-y-6 bg-slate-900/90 border border-slate-800 rounded-3xl p-8 md:p-12 shadow-2xl backdrop-blur-xl"
+      style={{
+        width: '100%',
+        maxWidth: '800px',
+        textAlign: 'center',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: '20px',
+        background: 'rgba(7, 12, 20, 0.92)',
+        border: '1px solid #1c2a3e',
+        borderRadius: '24px',
+        padding: '36px',
+        boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+        backdropFilter: 'blur(20px)',
+      }}
     >
-      <img src="/phishtra-logo-full.png" alt="Phishtra Full Logo" className="h-20 mx-auto object-contain" />
+      <img src="/phishtra-logo-full.png" alt="Phishtra Full Logo" style={{ height: '70px', maxWidth: '280px', objectFit: 'contain', margin: '0 auto' }} />
 
-      <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-100">
+      <h2 style={{ fontSize: '28px', fontWeight: 800, color: '#f8fafc' }}>
         Protect Your Digital World with Phishtra
       </h2>
 
-      <p className="text-sm text-slate-300 max-w-md mx-auto">
+      <p style={{ fontSize: '14px', color: '#cbd5e1', maxWidth: '460px', margin: '0 auto' }}>
         Available across Chrome, Edge, Android, iOS, and Desktop. Zero-tracking. Instant local protection.
       </p>
 
-      {/* Platform Availability Grid */}
-      <div className="flex flex-wrap items-center justify-center gap-3 py-4">
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '12px', margin: '12px 0' }}>
         {['Chrome Web Store', 'Edge Add-ons', 'Android APK', 'iOS App Store', 'Windows Desktop'].map((platform) => (
           <span
             key={platform}
-            className="px-4 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-cyan-300 flex items-center gap-2"
+            style={{
+              padding: '8px 16px',
+              borderRadius: '12px',
+              background: '#02040a',
+              border: '1px solid #121c2c',
+              fontSize: '12px',
+              fontWeight: 600,
+              color: '#00f0ff',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}
           >
-            <CheckCircle2 className="w-4 h-4 text-cyan-400" /> {platform}
+            <CheckCircle2 style={{ width: '16px', height: '16px', color: '#00f0ff' }} /> {platform}
           </span>
         ))}
       </div>
 
-      <div className="flex items-center justify-center gap-4 pt-4">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px', marginTop: '12px' }}>
         <button
           onClick={onRestart}
-          className="px-6 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-cyan-500/25 flex items-center gap-2"
+          style={{
+            padding: '12px 24px',
+            borderRadius: '12px',
+            background: '#00f0ff',
+            color: '#02040a',
+            fontWeight: 700,
+            fontSize: '14px',
+            border: 'none',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            boxShadow: '0 0 20px rgba(0, 240, 255, 0.3)',
+          }}
         >
-          <RotateCcw className="w-4 h-4" /> Replay Demo Reel
+          <RotateCcw style={{ width: '16px', height: '16px' }} /> Replay Master Demo Reel
         </button>
       </div>
     </motion.div>
