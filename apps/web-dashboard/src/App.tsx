@@ -18,12 +18,18 @@ import Terms from './pages/Terms';
 import SmoothScrollProvider from './components/animations/SmoothScrollProvider';
 
 import DemoReel from './pages/DemoReel';
+import RealEmailApp from './pages/RealEmailApp';
+import AndroidMailDemo from './pages/AndroidMailDemo';
 
 export default function App() {
   return (
     <SmoothScrollProvider>
       <BrowserRouter>
         <Routes>
+          {/* Android Mobile Phone Email Demo Route */}
+          <Route path="/android-mail-demo" element={<AndroidMailDemo />} />
+          {/* Real Email App Direct Route */}
+          <Route path="/real-email-app" element={<RealEmailApp />} />
           {/* Demo Reel Direct Route */}
           <Route path="/demo-reel" element={<DemoReel />} />
 
