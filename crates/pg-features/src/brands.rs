@@ -370,7 +370,7 @@ pub fn check_brand_impersonation(host: &str, registrable_domain: Option<&str>) -
     let mut impersonated_brand: Option<String> = None;
     let mut expected_domain: Option<String> = None;
 
-    for (keyword, entry) in &keyword_map {
+    for (_keyword, entry) in &keyword_map {
         // 1. Check official domain exact or suffix match
         let is_official_domain = entry.official_domains.iter().any(|d| {
             let d_lower = d.to_lowercase();

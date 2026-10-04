@@ -319,6 +319,7 @@ impl LeetNormalizer {
     /// This is sufficient for most common TLDs, though multi-part TLDs
     /// (e.g., `.co.uk`) are not handled — the Levenshtein comparison is
     /// resilient enough to handle the extra label noise.
+    #[allow(dead_code)]
     fn extract_registrable_part<'a>(&self, host: &'a str) -> &'a str {
         let labels: Vec<&str> = host.split('.').collect();
         if labels.len() <= 2 {

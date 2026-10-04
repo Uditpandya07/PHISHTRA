@@ -339,33 +339,64 @@ impl RuleMatcher {
                 continue;
             }
 
-            // 3. Typosquatting Check: Levenshtein Distance on Registrable Domain
-            if let (Some(rd), Some(max_dist)) = (registrable, brand.max_levenshtein_distance) {
-                let rd_name = rd.split('.').next().unwrap_or(rd);
+            // 3. Typosquatting & Visual Confusable Check across all host labels
+            let max_dist = brand.max_levenshtein_distance.unwrap_or(2);
+            for label in host_lower.split('.') {
+                if label == "www" || label == "com" || label == "net" || label == "org" || label == "test" || label == "example" || label.len() <= 3 {
+                    continue;
+                }
 
-                // Don't calculate typosquatting on short 3-letter SLDs like 'app', 'dev', 'mil', 'in'
-                if rd_name.len() > 3 {
-                    let dist = pg_features::math::distance::compute_damerau_levenshtein(
-                        rd_name,
-                        &brand_lower,
+                // A. Direct confusable substitution check
+                let normalized = label
+                    .replace("rn", "m")
+                    .replace("vv", "w")
+                    .replace('0', "o")
+                    .replace('1', "l")
+                    .replace('i', "l")
+                    .replace("cl", "d")
+                    .replace("ii", "fl");
+
+                if (normalized == brand_lower || normalized.contains(&brand_lower)) && !brand_lower.contains(&normalized) {
+                    results.push(
+                        MatchResult::new(
+                            &format!("visual_confusable_{}", brand_lower),
+                            brand.severity,
+                            0.98,
+                            "visual_confusable",
+                            &compiled.pack_id,
+                            RuleCategory::BrandImpersonation,
+                            &format!(
+                                "Visual confusable substitution detected: '{}' mimics '{}'",
+                                label, brand.brand
+                            ),
+                        )
+                        .with_matched_field("host"),
                     );
-                    if dist > 0 && dist <= max_dist {
-                        results.push(
-                            MatchResult::new(
-                                &format!("typosquatting_{}", brand_lower),
-                                brand.severity,
-                                0.95,
-                                "typosquatting",
-                                &compiled.pack_id,
-                                RuleCategory::BrandImpersonation,
-                                &format!(
-                                    "Typosquatting detected: '{}' resembles '{}' (dist {})",
-                                    rd_name, brand.brand, dist
-                                ),
-                            )
-                            .with_matched_field("registrable_domain"),
-                        );
-                    }
+                    break;
+                }
+
+                // B. Damerau-Levenshtein edit-distance check
+                let dist = pg_features::math::distance::compute_damerau_levenshtein(
+                    label,
+                    &brand_lower,
+                );
+                if dist > 0 && dist <= max_dist {
+                    results.push(
+                        MatchResult::new(
+                            &format!("typosquatting_{}", brand_lower),
+                            brand.severity,
+                            0.95,
+                            "typosquatting",
+                            &compiled.pack_id,
+                            RuleCategory::BrandImpersonation,
+                            &format!(
+                                "Typosquatting detected: '{}' resembles '{}' (dist {})",
+                                label, brand.brand, dist
+                            ),
+                        )
+                        .with_matched_field("host"),
+                    );
+                    break;
                 }
             }
         }
@@ -437,7 +468,6 @@ impl RuleMatcher {
             || path_lower.contains("banking");
 
         if has_sensitive_path {
-            let path_depth = features.lexical.path_segment_count;
             let has_query_credentials = url.normalized_query.as_ref().map_or(false, |q| {
                 q.contains("email=")
                     || q.contains("user=")
@@ -445,6 +475,37 @@ impl RuleMatcher {
                     || q.contains("id=")
                     || q.contains("redirect=")
             });
+
+            // Known free hosting, disposable tunnels, and dynamic DNS frequently abused for phishing
+            let is_disposable_or_tunnel = host_lower.ends_with(".duckdns.org")
+                || host_lower.ends_with(".ngrok-free.app")
+                || host_lower.ends_with(".ngrok.io")
+                || host_lower.ends_with(".000webhostapp.com")
+                || host_lower.ends_with(".loca.lt")
+                || host_lower.ends_with(".serveo.net")
+                || host_lower.ends_with(".firebaseapp.com")
+                || host_lower.ends_with(".web.app")
+                || host_lower.ends_with(".glitch.me")
+                || host_lower.ends_with(".surge.sh")
+                || host_lower.ends_with(".pages.dev")
+                || host_lower.ends_with(".workers.dev");
+
+            // Suspicious phishing-heavy TLDs
+            let is_suspicious_tld = host_lower.ends_with(".top")
+                || host_lower.ends_with(".xyz")
+                || host_lower.ends_with(".surf")
+                || host_lower.ends_with(".click")
+                || host_lower.ends_with(".monster")
+                || host_lower.ends_with(".cfd")
+                || host_lower.ends_with(".buzz")
+                || host_lower.ends_with(".cam")
+                || host_lower.ends_with(".sbs")
+                || host_lower.ends_with(".rest")
+                || host_lower.ends_with(".tk")
+                || host_lower.ends_with(".ml")
+                || host_lower.ends_with(".ga")
+                || host_lower.ends_with(".cf")
+                || host_lower.ends_with(".gq");
 
             let is_known_cdn = host_lower.ends_with(".fbcdn.net")
                 || host_lower.ends_with(".akadns.net")
@@ -457,10 +518,10 @@ impl RuleMatcher {
                 || host_lower.ends_with(".ip6.arpa");
 
             if !is_known_cdn
-                && (path_depth >= 1
-                    || has_query_credentials
-                    || features.domain.subdomain_count >= 1
-                    || features.domain.has_excessive_hyphens)
+                && (is_disposable_or_tunnel
+                    || (is_suspicious_tld && (has_query_credentials || features.domain.has_excessive_hyphens))
+                    || (features.domain.subdomain_count >= 2 && features.domain.has_excessive_hyphens)
+                    || (has_query_credentials && features.domain.has_excessive_hyphens))
             {
                 results.push(MatchResult::new(
                     "untrusted_host_phishing_heuristic",
@@ -469,7 +530,7 @@ impl RuleMatcher {
                     "suspicious_pattern",
                     &compiled.pack_id,
                     RuleCategory::SuspiciousPattern,
-                    "Phishing Heuristic: Sensitive credential harvesting path on unverified domain",
+                    "Phishing Heuristic: Sensitive credential harvesting path on unverified disposable/tunnel host or deceptive subdomain",
                 ).with_matched_field("host"));
             }
         }

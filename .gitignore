@@ -109,6 +109,7 @@ ci/scripts/*.bat
 *.sublime-project
 
 # UI Captures and Temporary Artifacts
+*.pdf
 *.png
 *.xml
 *.txt

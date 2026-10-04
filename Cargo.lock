@@ -3177,6 +3177,7 @@ name = "pg-policy"
 version = "0.1.0"
 dependencies = [
  "pg-features",
+ "pg-model",
  "pg-rules",
  "serde",
  "serde_json",
