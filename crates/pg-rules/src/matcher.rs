@@ -276,7 +276,7 @@ impl RuleMatcher {
 
             // 1. Check if it's an official domain or legitimate country TLD
             let is_country_tld = (rd_first_label == brand_lower)
-                && (brand_lower == "google" || brand_lower == "amazon" || brand_lower == "ebay" || brand_lower == "apple" || brand_lower == "microsoft" || brand_lower == "visa" || brand_lower == "walmart" || brand_lower == "shopee" || brand_lower == "alibaba" || brand_lower == "aliexpress" || brand_lower == "airbnb" || brand_lower == "telegram");
+                && (brand_lower == "google" || brand_lower == "amazon" || brand_lower == "ebay" || brand_lower == "apple" || brand_lower == "microsoft" || brand_lower == "visa" || brand_lower == "walmart" || brand_lower == "shopee" || brand_lower == "alibaba" || brand_lower == "aliexpress" || brand_lower == "airbnb" || brand_lower == "telegram" || brand_lower == "yahoo");
 
             let is_official = is_country_tld || brand.official_domains.iter().any(|official| {
                 let off_lower = official.to_lowercase();
@@ -351,8 +351,20 @@ impl RuleMatcher {
                 continue;
             }
 
-            // 3. Typosquatting & Visual Confusable Check across all host labels
-            let max_dist = brand.max_levenshtein_distance.unwrap_or(2);
+            // 3. Typosquatting & Visual Confusable Check on SLD (Registrable Domain)
+            // Short brands (<= 5 chars like "apple") must strictly use max distance 1 to avoid English word collisions ("maple", "ample")
+            let default_max_dist = if brand_lower.len() <= 5 { 1 } else { 2 };
+            let max_dist = brand
+                .max_levenshtein_distance
+                .map(|d| if brand_lower.len() <= 5 { d.min(1) } else { d })
+                .unwrap_or(default_max_dist);
+
+            // Identify SLD (Second-Level Domain) of the registrable domain
+            let sld = registrable
+                .as_deref()
+                .and_then(|rd| rd.split('.').next())
+                .unwrap_or("");
+
             let labels: Vec<&str> = host_lower.split('.').collect();
             let label_count = labels.len();
             for (idx, label) in labels.iter().enumerate() {
@@ -367,7 +379,7 @@ impl RuleMatcher {
                     continue;
                 }
 
-                // Whitelist known legitimate dictionary/tech apex domains
+                // Whitelist known legitimate dictionary/tech words that are distance 1-2 from brands
                 let is_known_benign = *label == "moodle"
                     || *label == "doodle"
                     || *label == "zedge"
@@ -384,8 +396,26 @@ impl RuleMatcher {
                     || *label == "applvn"
                     || *label == "goldapple"
                     || *label == "avple"
-                    || *label == "behance";
+                    || *label == "behance"
+                    || *label == "apply"
+                    || *label == "maple"
+                    || *label == "apps"
+                    || *label == "ample"
+                    || *label == "applet"
+                    || *label == "appleton"
+                    || *label == "table"
+                    || *label == "cable";
                 if is_known_benign {
+                    continue;
+                }
+
+                // Only check typosquatting/confusable on SLD or user subdomains if label is NOT a generic functional subdomain
+                let is_sld = !sld.is_empty() && *label == sld;
+                let is_generic_sub = !is_sld && matches!(
+                    *label,
+                    "apps" | "apply" | "mail" | "docs" | "blog" | "shop" | "store" | "cloud" | "dev" | "api" | "auth" | "help" | "info"
+                );
+                if is_generic_sub {
                     continue;
                 }
 
@@ -418,30 +448,32 @@ impl RuleMatcher {
                     break;
                 }
 
-                // B. Damerau-Levenshtein edit-distance check
-                let dist = pg_features::math::distance::compute_damerau_levenshtein(
-                    label,
-                    &brand_lower,
-                );
-                // On apex domains, require dist == 1 or presence of hyphens/digits/subdomains
-                let is_suspicious_structure = label.contains('-') || label.chars().any(|c| c.is_ascii_digit()) || url.domain_info.subdomain_count > 0;
-                if dist > 0 && dist <= max_dist && (dist == 1 || is_suspicious_structure) {
-                    results.push(
-                        MatchResult::new(
-                            &format!("typosquatting_{}", brand_lower),
-                            brand.severity,
-                            0.95,
-                            "typosquatting",
-                            &compiled.pack_id,
-                            RuleCategory::BrandImpersonation,
-                            &format!(
-                                "Typosquatting detected: '{}' resembles '{}' (dist {})",
-                                label, brand.brand, dist
-                            ),
-                        )
-                        .with_matched_field("host"),
+                // B. Damerau-Levenshtein edit-distance check strictly on the registered domain SLD
+                // Subdomains of arbitrary domains (e.g. apps.example.com, apply.university.edu) do not typosquat via edit distance
+                if is_sld {
+                    let dist = pg_features::math::distance::compute_damerau_levenshtein(
+                        label,
+                        &brand_lower,
                     );
-                    break;
+                    let is_suspicious_structure = label.contains('-') || label.chars().any(|c| c.is_ascii_digit());
+                    if dist > 0 && dist <= max_dist && (dist == 1 || is_suspicious_structure) {
+                        results.push(
+                            MatchResult::new(
+                                &format!("typosquatting_{}", brand_lower),
+                                brand.severity,
+                                0.95,
+                                "typosquatting",
+                                &compiled.pack_id,
+                                RuleCategory::BrandImpersonation,
+                                &format!(
+                                    "Typosquatting detected: '{}' resembles '{}' (dist {})",
+                                    label, brand.brand, dist
+                                ),
+                            )
+                            .with_matched_field("host"),
+                        );
+                        break;
+                    }
                 }
             }
         }
@@ -524,20 +556,23 @@ impl RuleMatcher {
             );
         }
 
-        // 3. Compromised CMS Phishing Path Detection (/wp-admin/, /wp-content/ with html/drive/login)
+        // 3. Compromised CMS Phishing Path Detection (/wp-admin/, /wp-content/ with html phishing payloads)
         let is_cms_path = path_lower.contains("/wp-admin/")
             || path_lower.contains("/wp-content/")
             || path_lower.contains("/wp-includes/");
         if is_cms_path {
-            let has_cms_payload = path_lower.ends_with(".html")
-                || path_lower.ends_with(".htm")
-                || path_lower.contains("drive")
-                || path_lower.contains("login")
-                || path_lower.contains("account")
-                || path_lower.contains("doc")
-                || path_lower.contains("view")
-                || path_lower.contains("index");
-            if has_cms_payload {
+            let has_html_payload = path_lower.ends_with(".html") || path_lower.ends_with(".htm");
+            let has_cms_auth_phish = (path_lower.contains("/login")
+                || path_lower.contains("/signin")
+                || path_lower.contains("/verify")
+                || path_lower.contains("googledrive")
+                || path_lower.contains("onedrive"))
+                && (has_html_payload || path_lower.ends_with(".php"));
+            if has_cms_auth_phish
+                || (has_html_payload
+                    && (path_lower.contains("/wp-content/uploads/")
+                        || path_lower.contains("/wp-includes/")))
+            {
                 results.push(
                     MatchResult::new(
                         "compromised_cms_phishing",
@@ -554,10 +589,21 @@ impl RuleMatcher {
         }
 
         // 4. Double Domain / ccTLD Subdomain Hijacking (e.g. roblox.com.ss, paypal.com.attacker.com)
-        if url.domain_info.subdomain_count > 0 {
+        // Skip official brand / known enterprise CDN CNAME infrastructure (e.g. apple.com.akamaized.net)
+        if url.domain_info.subdomain_count > 0
+            && !pg_features::brands::is_official_brand_domain(host, registrable)
+        {
             if let Some(ref rd) = url.domain_info.registrable_domain {
-                let sub = host_lower.trim_end_matches(rd).trim_end_matches('.');
-                if sub.ends_with(".com") || sub.ends_with(".net") || sub.ends_with(".org") || sub.contains(".com.") || sub.contains(".net.") {
+                let sub = host_lower
+                    .strip_suffix(rd)
+                    .unwrap_or(&host_lower)
+                    .trim_end_matches('.');
+                if sub.ends_with(".com")
+                    || sub.ends_with(".net")
+                    || sub.ends_with(".org")
+                    || sub.contains(".com.")
+                    || sub.contains(".net.")
+                {
                     results.push(
                         MatchResult::new(
                             "double_domain_spoofing",
@@ -632,22 +678,14 @@ impl RuleMatcher {
                     || q.contains("redirect=")
             });
 
-            // Known free hosting, disposable tunnels, and dynamic DNS frequently abused for phishing
+            // Ephemeral tunnels and high-abuse dynamic DNS (production SaaS like Vercel/Pages are handled accurately by check_free_hosting_abuse)
             let is_disposable_or_tunnel = host_lower.ends_with(".duckdns.org")
                 || host_lower.ends_with(".ngrok-free.app")
                 || host_lower.ends_with(".ngrok.io")
                 || host_lower.ends_with(".000webhostapp.com")
                 || host_lower.ends_with(".loca.lt")
                 || host_lower.ends_with(".serveo.net")
-                || host_lower.ends_with(".firebaseapp.com")
-                || host_lower.ends_with(".web.app")
-                || host_lower.ends_with(".glitch.me")
-                || host_lower.ends_with(".surge.sh")
-                || host_lower.ends_with(".pages.dev")
-                || host_lower.ends_with(".workers.dev")
-                || host_lower.ends_with(".vercel.app")
-                || host_lower.ends_with(".weebly.com")
-                || host_lower.ends_with(".wixsite.com");
+                || host_lower.ends_with(".wcomhost.com");
 
             let is_known_cdn = host_lower.ends_with(".fbcdn.net")
                 || host_lower.ends_with(".akadns.net")
@@ -657,7 +695,8 @@ impl RuleMatcher {
                 || host_lower.ends_with(".azurewebsites.net")
                 || host_lower.ends_with(".onmicrosoft.com")
                 || host_lower.ends_with(".in-addr.arpa")
-                || host_lower.ends_with(".ip6.arpa");
+                || host_lower.ends_with(".ip6.arpa")
+                || pg_features::brands::is_official_brand_domain(host, registrable);
 
             if !is_known_cdn
                 && (is_disposable_or_tunnel
@@ -675,6 +714,170 @@ impl RuleMatcher {
                     "Phishing Heuristic: Sensitive credential harvesting path on unverified disposable/tunnel host or deceptive subdomain",
                 ).with_matched_field("host"));
             }
+        }
+
+        // 6. Embedded External Domain in Path or Query (e.g. /www.santanderbanco.es/, /mb/pg_www.wellsfargo.com, www-roblox-com)
+        let is_non_archive = !host_lower.ends_with("archive.org")
+            && !host_lower.ends_with("googleusercontent.com")
+            && !host_lower.ends_with("google.com");
+        if is_non_archive && !pg_features::brands::is_official_brand_domain(host, registrable) {
+            let query_lower = url.normalized_query.as_deref().unwrap_or("").to_lowercase();
+            let full_path_query = format!("{}?{}", path_lower, query_lower);
+
+            let has_embedded_domain = (full_path_query.contains("www.")
+                || full_path_query.contains("www1.")
+                || full_path_query.contains("secure.")
+                || full_path_query.contains("/directing/")
+                || full_path_query.contains("www-"))
+                && (full_path_query.contains(".com")
+                    || full_path_query.contains(".net")
+                    || full_path_query.contains(".org")
+                    || full_path_query.contains(".es")
+                    || full_path_query.contains(".ca")
+                    || full_path_query.contains(".co.uk")
+                    || full_path_query.contains("-com")
+                    || full_path_query.contains("-net"));
+
+            if has_embedded_domain {
+                results.push(
+                    MatchResult::new(
+                        "embedded_domain_in_path",
+                        Severity::High,
+                        0.92,
+                        "suspicious_pattern",
+                        &compiled.pack_id,
+                        RuleCategory::SuspiciousPattern,
+                        "Phishing Heuristic: Path/query embeds an external target website domain to disguise phishing pages",
+                    )
+                    .with_matched_field("path"),
+                );
+            }
+        }
+
+        // 7. Numeric/Digit-Heavy Registrable Domain with Banking or PHP Phishing Kit Paths (e.g. 000025123.com/banks/cibc, 01etr7ns-f3r.me)
+        if let Some(rd) = registrable {
+            let sld = rd.split('.').next().unwrap_or("");
+            let digit_count = sld.chars().filter(|c| c.is_ascii_digit()).count();
+            let is_numeric_or_disposable = (sld.starts_with('0') && sld.chars().nth(1).map_or(false, |c| c.is_ascii_digit()))
+                || (sld.len() >= 5 && digit_count == sld.len())
+                || (sld.len() >= 5 && digit_count >= 2 && (digit_count as f64 / sld.len() as f64) >= 0.25)
+                || url.normalized_host.split('.').any(|lbl| lbl.len() >= 8 && lbl.chars().all(|c| c.is_ascii_digit()));
+
+            if is_numeric_or_disposable {
+                let has_kit_path = path_lower.contains("/banks/")
+                    || path_lower.contains("/finance/")
+                    || path_lower.contains("/directing/")
+                    || path_lower.contains("/moncompte/")
+                    || path_lower.contains("moncompte")
+                    || path_lower.ends_with(".php")
+                    || path_lower.contains("customer_center")
+                    || path_lower.contains("myaccount")
+                    || path_lower.contains("servizio_assistenza")
+                    || path_lower.contains("/w/")
+                    || path_lower.contains("clientsignin")
+                    || path_lower.contains("cra/")
+                    || path_lower.contains("/details.php")
+                    || has_sensitive_path;
+                if has_kit_path {
+                    results.push(
+                        MatchResult::new(
+                            "numeric_domain_phishing_kit",
+                            Severity::High,
+                            0.90,
+                            "suspicious_pattern",
+                            &compiled.pack_id,
+                            RuleCategory::SuspiciousPattern,
+                            "Phishing Heuristic: Numeric or zero-prefixed disposable domain serving financial or credential kit paths",
+                        )
+                        .with_matched_field("host"),
+                    );
+                }
+            }
+        }
+
+        // 8. Obfuscated 32-char Hex MD5 / 40-char SHA1 Directory with Phishing Script
+        let has_hex_session_dir = path_lower
+            .split('/')
+            .any(|seg| (seg.len() == 32 || seg.len() == 40) && seg.chars().all(|c| c.is_ascii_hexdigit()));
+
+        if has_hex_session_dir {
+            let has_phish_file = path_lower.ends_with(".php")
+                || path_lower.ends_with(".html")
+                || path_lower.ends_with(".htm")
+                || path_lower.contains("firma")
+                || path_lower.contains("codigo")
+                || path_lower.contains("sms")
+                || path_lower.contains("cuenta")
+                || path_lower.contains("login")
+                || path_lower.contains("signin")
+                || path_lower.contains("inner_pag")
+                || path_lower.contains("moncompte")
+                || path_lower.contains("/mobilefree/");
+
+            if has_phish_file {
+                results.push(
+                    MatchResult::new(
+                        "hex_dir_php_phish_kit",
+                        Severity::High,
+                        0.90,
+                        "suspicious_pattern",
+                        &compiled.pack_id,
+                        RuleCategory::SuspiciousPattern,
+                        "Phishing Heuristic: Obfuscated 32/40-char hex session directory serving credential handler",
+                    )
+                    .with_matched_field("path"),
+                );
+            }
+        }
+
+        // 9. Public Cloud Object Storage Bucket Phishing Kit (e.g. AWS S3, Tencent COS, Azure Blob with onedrive.html)
+        let is_cloud_storage = host_lower.contains(".s3.")
+            || host_lower.contains(".s3-")
+            || host_lower.contains(".myqcloud.com")
+            || host_lower.contains(".blob.core.windows.net")
+            || host_lower.contains(".storage.googleapis.com");
+
+        if is_cloud_storage {
+            let has_storage_phish = path_lower.contains("onedrive")
+                || path_lower.contains("office365")
+                || path_lower.contains("sharepoint")
+                || path_lower.contains("login.html")
+                || path_lower.contains("signin.html")
+                || path_lower.contains("document.html")
+                || path_lower.contains("docusign");
+
+            if has_storage_phish {
+                results.push(
+                    MatchResult::new(
+                        "cloud_storage_phish_kit",
+                        Severity::High,
+                        0.92,
+                        "suspicious_pattern",
+                        &compiled.pack_id,
+                        RuleCategory::SuspiciousPattern,
+                        "Phishing Heuristic: Public cloud storage bucket hosting credential harvesting landing page",
+                    )
+                    .with_matched_field("path"),
+                );
+            }
+        }
+
+        // 10. Multi-digit Subdomain Bulk Tracking Campaign (e.g. 02402300601394318587048.jamb2022.co/?0263...=base64)
+        if url.normalized_host.split('.').any(|lbl| lbl.len() >= 12 && lbl.chars().all(|c| c.is_ascii_digit()))
+            && url.normalized_query.as_ref().map_or(false, |q| q.len() >= 15 && q.contains('='))
+        {
+            results.push(
+                MatchResult::new(
+                    "numeric_tracking_phish_campaign",
+                    Severity::High,
+                    0.90,
+                    "suspicious_pattern",
+                    &compiled.pack_id,
+                    RuleCategory::SuspiciousPattern,
+                    "Phishing Heuristic: Automated bulk campaign link with serialized numeric tracking identifier",
+                )
+                .with_matched_field("host"),
+            );
         }
     }
 
