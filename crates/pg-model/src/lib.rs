@@ -161,39 +161,43 @@ impl ModelScoreProvider for HeuristicLexicalModelProvider {
         }
 
         // Tree 2: Credential Harvesting & Suspicious Path Tokens
-        let has_phish_path = features.tokens.has_login_in_path
-            || features.tokens.has_verify_in_path
-            || features.tokens.has_update_in_path
-            || features.tokens.has_password_in_path
-            || features.tokens.suspicious_path_token_count > 0;
+        // Only penalize credential path keywords when URL behavior is NOT expected for the domain
+        if !features.tokens.is_expected_behavior {
+            let has_phish_path = features.tokens.has_password_in_path
+                || (features.tokens.has_login_in_path
+                    && (features.tokens.suspicious_host_token_count > 0
+                        || features.tokens.has_brand_domain_mismatch
+                        || features.domain.is_unusual_tld))
+                || (features.tokens.has_verify_in_path
+                    && (features.tokens.has_brand_domain_mismatch
+                        || features.domain.is_unusual_tld))
+                || features.tokens.suspicious_path_token_count >= 2;
 
-        if has_phish_path {
-            risk_points += 0.35;
+            if has_phish_path {
+                risk_points += 0.35;
+            }
         }
 
         // Tree 3: Query Parameter Credential Signals
-        if features.tokens.has_token_in_query {
+        if !features.tokens.is_expected_behavior && features.tokens.has_token_in_query {
             risk_points += 0.20;
         }
 
         // Tree 4: Structural & Lexical Obfuscation Signals
-        if features.lexical.path_segment_count >= 3 {
-            risk_points += 0.15;
-        }
-        if !features.homograph.has_punycode && features.lexical.url_length > 60 {
-            risk_points += 0.15;
-        }
-        if !features.homograph.has_punycode && (features.lexical.digit_count > 4 || features.domain.digit_ratio > 0.25) {
-            risk_points += 0.15;
-        }
-        if features.domain.subdomain_count >= 2 || features.tokens.suspicious_host_token_count > 0 {
-            risk_points += 0.15;
-        }
-        if features.domain.has_excessive_hyphens || features.domain.hyphen_ratio > 0.10 {
-            risk_points += 0.20;
-        }
-        if features.domain.is_unusual_tld {
-            risk_points += 0.25;
+        // Avoid false positives on long legitimate paths/IDs (e.g. StackOverflow, GitHub, Microsoft CDN)
+        if !features.tokens.is_expected_behavior || features.tokens.has_brand_domain_mismatch {
+            if !features.homograph.has_punycode && features.domain.digit_ratio > 0.30 {
+                risk_points += 0.25;
+            }
+            if features.domain.has_excessive_hyphens || features.domain.hyphen_ratio > 0.15 {
+                risk_points += 0.20;
+            }
+            if features.domain.is_unusual_tld {
+                risk_points += 0.25;
+            }
+            if features.domain.subdomain_count >= 3 && features.tokens.suspicious_host_token_count > 0 {
+                risk_points += 0.15;
+            }
         }
         if features.security.has_unusual_port {
             risk_points += 0.40;
