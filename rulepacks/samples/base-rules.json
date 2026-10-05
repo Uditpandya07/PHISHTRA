@@ -172,9 +172,10 @@
         "apple-cloudkit.com",
         "apple-mapkit.com",
         "appleinsider.com",
-        "aaplimg.com"
+        "aaplimg.com",
+        "mzstatic.com"
       ],
-      "max_levenshtein_distance": 2
+      "max_levenshtein_distance": 1
     },
     {
       "id": "brand-netflix",
