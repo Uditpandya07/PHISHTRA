@@ -152,6 +152,44 @@ pub fn is_known_shortener(host: &str) -> bool {
         .any(|d| host_lower == *d || host_lower.ends_with(&format!(".{}", d)))
 }
 
+/// Known authoritative platforms that routinely use outbound redirect wrappers or link tracking.
+const OUTBOUND_REDIRECTOR_DOMAINS: &[&str] = &[
+    "linkedin.com",
+    "lnkd.in",
+    "google.com",
+    "youtube.com",
+    "youtu.be",
+    "facebook.com",
+    "fb.me",
+    "instagram.com",
+    "twitter.com",
+    "x.com",
+    "t.co",
+    "slack.com",
+    "slack-redir.net",
+    "zoom.us",
+    "zoom.com",
+    "microsoft.com",
+    "live.com",
+    "office.com",
+    "apple.com",
+    "github.com",
+    "reddit.com",
+    "steamcommunity.com",
+    "vk.com",
+    "pinterest.com",
+    "yahoo.com",
+    "bing.com",
+];
+
+/// Check if a host is a known outbound link redirector or platform interstitial.
+pub fn is_known_outbound_redirector(host: &str) -> bool {
+    let host_lower = host.to_lowercase();
+    OUTBOUND_REDIRECTOR_DOMAINS
+        .iter()
+        .any(|d| host_lower == *d || host_lower.ends_with(&format!(".{}", d)))
+}
+
 /// Check if a URL has redirect parameters that point to a different domain.
 ///
 /// This is a signal for potential phishing where a redirect parameter
@@ -163,16 +201,35 @@ pub fn is_known_shortener(host: &str) -> bool {
 /// * `candidates` - The redirect candidates extracted from the URL.
 pub fn has_suspicious_redirect(source_host: &str, candidates: &[RedirectCandidate]) -> bool {
     let source_lower = source_host.to_lowercase();
+    if is_known_outbound_redirector(&source_lower) || is_known_shortener(&source_lower) {
+        return false;
+    }
+
+    let source_domain = extract_domain_info(&source_lower);
 
     for candidate in candidates {
         if let Some(target_host) = &candidate.target_host {
             let target_lower = target_host.to_lowercase();
-            // If redirect target is a completely different domain, flag as suspicious
-            if target_lower != source_lower
-                && !target_lower.ends_with(&format!(".{}", source_lower))
-            {
-                return true;
+            if target_lower == source_lower || target_lower.ends_with(&format!(".{}", source_lower)) {
+                continue;
             }
+
+            // If both share the same registrable domain (e.g. accounts.example.com -> app.example.com), it is a safe internal redirect
+            if let Some(ref s_rd) = source_domain.registrable_domain {
+                if let Some(ref t_rd) = candidate.target_registrable_domain {
+                    if s_rd.eq_ignore_ascii_case(t_rd) {
+                        continue;
+                    }
+                    // Check known domain aliases (e.g. zoom.us <-> zoom.com, google.com <-> google.co.in)
+                    let s_base = s_rd.split('.').next().unwrap_or("");
+                    let t_base = t_rd.split('.').next().unwrap_or("");
+                    if !s_base.is_empty() && s_base == t_base && (s_base == "zoom" || s_base == "google" || s_base == "yahoo" || s_base == "amazon" || s_base == "apple" || s_base == "microsoft") {
+                        continue;
+                    }
+                }
+            }
+
+            return true;
         }
     }
 
