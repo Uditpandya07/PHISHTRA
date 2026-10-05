@@ -157,11 +157,14 @@ impl PolicyEngine {
             ));
         }
         if features.security.is_file_download_like {
+            let is_high_risk_archive = features.tokens.suspicious_host_token_count > 0
+                || features.tokens.suspicious_path_token_count > 0
+                || features.tokens.has_login_in_path;
             signals.push(self.scoring.create_signal(
                 decision::SignalSource::Security,
                 "file_download_like",
-                0.35,
-                false,
+                if is_high_risk_archive { 0.85 } else { 0.35 },
+                is_high_risk_archive,
                 None,
                 "URL path suggests a file download",
             ));
@@ -215,11 +218,12 @@ impl PolicyEngine {
 
             // Suspicious host tokens
             if features.tokens.suspicious_host_token_count > 0 {
+                let is_correlated = features.tokens.suspicious_path_token_count > 0;
                 signals.push(self.scoring.create_signal(
                     decision::SignalSource::Token,
                     "suspicious_host_tokens",
-                    0.5,
-                    false,
+                    if is_correlated { 0.80 } else { 0.5 },
+                    is_correlated,
                     None,
                     "Host contains suspicious keywords",
                 ));
@@ -263,14 +267,27 @@ impl PolicyEngine {
             ));
         }
         if features.redirect.has_suspicious_redirect_mismatch {
-            signals.push(self.scoring.create_signal(
-                decision::SignalSource::Redirect,
-                "suspicious_redirect_mismatch",
-                0.75,
-                true,
-                None,
-                "URL contains a redirect parameter pointing to a different domain",
-            ));
+            let rd = features.domain.registrable_domain.as_deref().unwrap_or("");
+            let is_official = !rd.is_empty()
+                && pg_features::brands::is_official_brand_domain(rd, Some(rd));
+
+            if !is_official {
+                let is_correlated_attack = features.tokens.suspicious_host_token_count > 0
+                    || features.tokens.suspicious_path_token_count > 0
+                    || features.tokens.has_brand_domain_mismatch
+                    || features.tokens.has_login_in_path
+                    || features.domain.is_unusual_tld
+                    || features.security.is_file_download_like;
+
+                signals.push(self.scoring.create_signal(
+                    decision::SignalSource::Redirect,
+                    "suspicious_redirect_mismatch",
+                    if is_correlated_attack { 0.70 } else { 0.20 },
+                    is_correlated_attack,
+                    None,
+                    "URL contains a redirect parameter pointing to a different domain",
+                ));
+            }
         }
 
         // Homograph signals: only flag high confidence when there are mixed scripts or confusable characters
