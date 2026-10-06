@@ -2,7 +2,7 @@
   "pack_id": "phishtra-rules-v1-builtin-flat",
   "version": "1.0.0",
   "schema_version": "1.0.0",
-  "description": "Built-in Phishtra detection rules (flat JSON)",
+  "description": "Built-in Phishtra detection rules with multi-brand typosquatting & confusable protection",
   "rules": [
     {
       "id": "block-test-phish",
@@ -17,20 +17,77 @@
       "type": "brand_impersonation",
       "category": "brand_impersonation",
       "severity": "high",
-      "description": "Detect PayPal brand impersonation",
+      "description": "Detect PayPal brand impersonation and typosquatting",
       "brand_name": "PayPal",
       "keywords": ["paypal", "pay-pal", "paypall", "paypai", "paypa1"],
-      "official_domains": ["paypal.com", "paypal.me", "paypal-mktg.com"]
+      "official_domains": ["paypal.com", "paypal.me", "paypal-mktg.com"],
+      "max_levenshtein_distance": 2
     },
     {
       "id": "brand-google",
       "type": "brand_impersonation",
       "category": "brand_impersonation",
       "severity": "high",
-      "description": "Detect Google brand impersonation",
+      "description": "Detect Google brand impersonation and typosquatting",
       "brand_name": "Google",
-      "keywords": ["google", "g00gle", "googie", "go0gle"],
-      "official_domains": ["google.com", "googleapis.com", "google-analytics.com", "googletagmanager.com"]
+      "keywords": ["google", "g00gle", "googie", "go0gle", "gooogle", "gogle", "googel"],
+      "official_domains": ["google.com", "googleapis.com", "google-analytics.com", "googletagmanager.com"],
+      "max_levenshtein_distance": 2
+    },
+    {
+      "id": "brand-microsoft",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Microsoft brand impersonation and typosquatting",
+      "brand_name": "Microsoft",
+      "keywords": ["microsoft", "rnicrosoft", "ms", "office365", "outlook", "m365"],
+      "official_domains": ["microsoft.com", "office.com", "office365.com", "live.com", "outlook.com"],
+      "max_levenshtein_distance": 2
+    },
+    {
+      "id": "brand-apple",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Apple brand impersonation and typosquatting",
+      "brand_name": "Apple",
+      "keywords": ["apple", "appie", "icloud"],
+      "official_domains": ["apple.com", "icloud.com"],
+      "max_levenshtein_distance": 2
+    },
+    {
+      "id": "brand-amazon",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Amazon brand impersonation and typosquatting",
+      "brand_name": "Amazon",
+      "keywords": ["amazon", "amazn", "amzaon"],
+      "official_domains": ["amazon.com", "aws.amazon.com"],
+      "max_levenshtein_distance": 2
+    },
+    {
+      "id": "brand-netflix",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Netflix brand impersonation and typosquatting",
+      "brand_name": "Netflix",
+      "keywords": ["netflix", "netfiix"],
+      "official_domains": ["netflix.com"],
+      "max_levenshtein_distance": 2
+    },
+    {
+      "id": "brand-yahoo",
+      "type": "brand_impersonation",
+      "category": "brand_impersonation",
+      "severity": "high",
+      "description": "Detect Yahoo brand impersonation and typosquatting",
+      "brand_name": "Yahoo",
+      "keywords": ["yahoo", "yah00"],
+      "official_domains": ["yahoo.com"],
+      "max_levenshtein_distance": 2
     },
     {
       "id": "brand-facebook",
@@ -40,25 +97,16 @@
       "description": "Detect Facebook brand impersonation",
       "brand_name": "Facebook",
       "keywords": ["facebook", "face-book", "faceb00k", "fb"],
-      "official_domains": ["facebook.com", "fb.com", "messenger.com"]
+      "official_domains": ["facebook.com", "fb.com", "messenger.com"],
+      "max_levenshtein_distance": 2
     },
     {
-      "id": "brand-microsoft",
-      "type": "brand_impersonation",
-      "category": "brand_impersonation",
-      "severity": "high",
-      "description": "Detect Microsoft brand impersonation",
-      "brand_name": "Microsoft",
-      "keywords": ["microsoft", "ms", "office365", "outlook", "m365"],
-      "official_domains": ["microsoft.com", "office.com", "office365.com", "live.com", "outlook.com"]
-    },
-    {
-      "id": "suspicious-login-path",
+      "id": "phishing-script-path",
       "type": "pattern",
       "category": "suspicious_pattern",
       "severity": "medium",
-      "description": "Path contains common login/verify/secure keywords",
-      "pattern": "(login|signin|verify|authenticate|secure|account|update|confirm|password)",
+      "description": "Path contains script-based login or verification landing pages",
+      "pattern": "\\/(login|signin|verify|authenticate|account|update|confirm).*\\.(php|asp|aspx|cgi|shtml)",
       "match_on": "path"
     },
     {
@@ -66,8 +114,8 @@
       "type": "pattern",
       "category": "suspicious_pattern",
       "severity": "medium",
-      "description": "Path contains urgency or scare-tactic keywords",
-      "pattern": "(urgent|suspended|limited|restricted|unusual|unauthorized|securityalert)",
+      "description": "Path contains urgency or scare-tactic security alert keywords",
+      "pattern": "\\/(urgent|account-suspended|limited-access|unusual-activity|unauthorized-access|security-alert)",
       "match_on": "path"
     },
     {
