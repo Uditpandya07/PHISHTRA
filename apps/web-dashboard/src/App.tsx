@@ -20,12 +20,15 @@ import SmoothScrollProvider from './components/animations/SmoothScrollProvider';
 import DemoReel from './pages/DemoReel';
 import RealEmailApp from './pages/RealEmailApp';
 import AndroidMailDemo from './pages/AndroidMailDemo';
+import YoutubePromo from './pages/YoutubePromo';
 
 export default function App() {
   return (
     <SmoothScrollProvider>
       <BrowserRouter>
         <Routes>
+          {/* YouTube Brand Promo Route */}
+          <Route path="/youtube-promo" element={<YoutubePromo />} />
           {/* Android Mobile Phone Email Demo Route */}
           <Route path="/android-mail-demo" element={<AndroidMailDemo />} />
           {/* Real Email App Direct Route */}
