@@ -462,8 +462,23 @@ pub fn extract_token_features(url: &NormalizedUrl) -> TokenFeatures {
 
     let registrable_domain = url.domain_info.registrable_domain.as_deref();
 
-    // Check brand impersonation
-    let brand_check = brands::check_brand_impersonation(&host_lower, registrable_domain);
+    // Check brand impersonation across host, path, and query
+    let brand_check = brands::check_url_brand_impersonation(
+        &host_lower,
+        registrable_domain,
+        &path_lower,
+        url.normalized_query.as_deref(),
+    );
+
+    // Check free hosting / SaaS subdomain abuse
+    let is_free_hosting_abuse = brands::check_free_hosting_abuse(
+        &host_lower,
+        registrable_domain,
+        &path_lower,
+        url.normalized_query.as_deref(),
+    );
+
+    let has_brand_or_saas_mismatch = brand_check.is_impersonation || is_free_hosting_abuse;
 
     // Check if path keywords are expected for this domain type
     let has_expected_path_keywords =
@@ -474,12 +489,16 @@ pub fn extract_token_features(url: &NormalizedUrl) -> TokenFeatures {
         brands::are_host_keywords_aligned(&host_lower, registrable_domain, &all_host_keywords);
 
     // Check if overall behavior is expected (legitimate)
-    let is_expected_behavior = brands::is_expected_behavior(
-        &host_lower,
-        registrable_domain,
-        &all_host_keywords,
-        &all_path_keywords,
-    );
+    let is_expected_behavior = if has_brand_or_saas_mismatch {
+        false
+    } else {
+        brands::is_expected_behavior(
+            &host_lower,
+            registrable_domain,
+            &all_host_keywords,
+            &all_path_keywords,
+        )
+    };
 
     TokenFeatures {
         security_keywords_host,
@@ -499,8 +518,12 @@ pub fn extract_token_features(url: &NormalizedUrl) -> TokenFeatures {
         has_token_in_query,
         has_expected_path_keywords,
         has_domain_aligned_keywords,
-        has_brand_domain_mismatch: brand_check.is_impersonation,
-        mismatched_brand_count: brand_check.mismatched_brands.len(),
+        has_brand_domain_mismatch: has_brand_or_saas_mismatch,
+        mismatched_brand_count: if is_free_hosting_abuse {
+            brand_check.mismatched_brands.len().max(1)
+        } else {
+            brand_check.mismatched_brands.len()
+        },
         is_expected_behavior,
     }
 }
