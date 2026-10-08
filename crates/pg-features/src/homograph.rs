@@ -177,7 +177,7 @@ pub fn extract_homograph_features(url: &NormalizedUrl) -> HomographFeatures {
         unicode_form: idn_result.unicode_form,
         punycode_label_count,
         scripts_found,
-        suspicious_obfuscation: has_leet_obfuscation || potential_homograph,
+        suspicious_obfuscation: has_leet_obfuscation,
         leet_normalized_host: leet_normalized,
         visually_similar_brands,
     }
