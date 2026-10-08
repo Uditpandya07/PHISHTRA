@@ -175,14 +175,14 @@ impl PolicyEngine {
         // When behavior is expected, we suppress low-confidence token signals
         // to reduce false positives on legitimate URLs.
 
-        // Brand impersonation keyword in token is a medium signal unless confirmed by typosquatting/obfuscation rules
+        // Brand impersonation keyword in token is a high-confidence signal
         if features.tokens.has_brand_domain_mismatch {
             signals.push(
                 self.scoring.create_signal(
                     decision::SignalSource::Token,
                     "brand_impersonation_keyword",
-                    0.45,
-                    false,
+                    0.85,
+                    true,
                     Some(
                         features
                             .domain
@@ -273,15 +273,24 @@ impl PolicyEngine {
             ));
         }
 
-        // Homograph signals
-        if features.homograph.is_potential_homograph {
+        // Homograph signals: only flag high confidence when there are mixed scripts or confusable characters
+        if features.homograph.has_mixed_scripts || features.homograph.has_confusable_characters {
             signals.push(self.scoring.create_signal(
                 decision::SignalSource::Homograph,
                 "homograph_attack",
-                0.8,
+                0.85,
                 true,
                 Some(features.homograph.ascii_form.clone()),
                 "Domain uses mixed scripts or confusable characters",
+            ));
+        } else if features.homograph.has_punycode {
+            signals.push(self.scoring.create_signal(
+                decision::SignalSource::Homograph,
+                "idn_punycode_domain",
+                0.15,
+                false,
+                Some(features.homograph.ascii_form.clone()),
+                "Domain uses internationalized punycode encoding",
             ));
         }
 
