@@ -92,7 +92,7 @@ impl PrecedenceEngine {
         // This prevents false positives where a legitimate domain's login page
         // (e.g., facebook.com/login) triggers a pattern rule but should not
         // elevate the risk level above what the scoring engine determines.
-        let highest_severity = entries
+        let mut highest_severity = entries
             .iter()
             .filter(|e| {
                 matches!(
@@ -112,8 +112,14 @@ impl PrecedenceEngine {
             })
             .max();
 
-        // Determine if any entry is blocking (considering override rules)
-        let is_blocking = self.is_any_blocking(&entries);
+        let mut is_blocking = self.is_any_blocking(&entries);
+
+        // Spec ladder: a user allow suppresses every block except Critical
+        // official/malware rules and an explicit user block.
+        if self.user_allow_overrides(&entries) {
+            highest_severity = None;
+            is_blocking = false;
+        }
 
         Ok((entries, highest_severity, is_blocking))
     }
@@ -227,6 +233,32 @@ impl PrecedenceEngine {
         }
 
         reason
+    }
+
+    /// True when a user allowlist match should suppress block decisions.
+    ///
+    /// Not suppressed by: a user blocklist match, or a *Critical*
+    /// OfficialBlock / MalwareDownload match.
+    fn user_allow_overrides(&self, entries: &[PrecedenceEntry]) -> bool {
+        let has_user_allow = entries
+            .iter()
+            .any(|e| e.match_result.rule_category == RuleCategory::UserAllow);
+        if !has_user_allow {
+            return false;
+        }
+
+        let has_user_block = entries
+            .iter()
+            .any(|e| e.match_result.rule_category == RuleCategory::UserBlock);
+
+        let has_critical_block = entries.iter().any(|e| {
+            matches!(
+                e.match_result.rule_category,
+                RuleCategory::OfficialBlock | RuleCategory::MalwareDownload
+            ) && e.match_result.severity == Severity::Critical
+        });
+
+        !has_user_block && !has_critical_block
     }
 }
 
@@ -437,5 +469,104 @@ mod tests {
         // Same precedence category, so severity should sort high > medium
         assert_eq!(entries[0].match_result.rule_name, "high_rule");
         assert_eq!(entries[1].match_result.rule_name, "medium_rule");
+    }
+
+    #[test]
+    fn test_user_allow_overrides_high_official_block() {
+        let engine = PrecedenceEngine::new(PolicyConfig::default());
+        let matches = vec![
+            make_match(
+                "user_allow",
+                Severity::Safe,
+                1.0,
+                RuleCategory::UserAllow,
+                "user_allowlist_match",
+            ),
+            make_match(
+                "high_block",
+                Severity::High,
+                0.9,
+                RuleCategory::OfficialBlock,
+                "exact_domain_block",
+            ),
+        ];
+
+        let (_entries, highest, blocking) = engine.evaluate(matches).expect("should evaluate");
+        assert!(!blocking, "user allow must beat a non-critical official block");
+        assert_eq!(highest, None);
+    }
+
+    #[test]
+    fn test_user_allow_overrides_brand_impersonation() {
+        let engine = PrecedenceEngine::new(PolicyConfig::default());
+        let matches = vec![
+            make_match(
+                "user_allow",
+                Severity::Safe,
+                1.0,
+                RuleCategory::UserAllow,
+                "user_allowlist_match",
+            ),
+            make_match(
+                "brand",
+                Severity::High,
+                0.85,
+                RuleCategory::BrandImpersonation,
+                "brand_impersonation",
+            ),
+        ];
+
+        let (_e, highest, blocking) = engine.evaluate(matches).expect("should evaluate");
+        assert!(!blocking);
+        assert_eq!(highest, None);
+    }
+
+    #[test]
+    fn test_user_allow_does_not_override_critical_malware() {
+        let engine = PrecedenceEngine::new(PolicyConfig::default());
+        let matches = vec![
+            make_match(
+                "user_allow",
+                Severity::Safe,
+                1.0,
+                RuleCategory::UserAllow,
+                "user_allowlist_match",
+            ),
+            make_match(
+                "malware",
+                Severity::Critical,
+                1.0,
+                RuleCategory::MalwareDownload,
+                "malware_download",
+            ),
+        ];
+
+        let (_e, highest, blocking) = engine.evaluate(matches).expect("should evaluate");
+        assert!(blocking);
+        assert_eq!(highest, Some(RiskLevel::Critical));
+    }
+
+    #[test]
+    fn test_user_block_beats_user_allow() {
+        let engine = PrecedenceEngine::new(PolicyConfig::default());
+        let matches = vec![
+            make_match(
+                "user_allow",
+                Severity::Safe,
+                1.0,
+                RuleCategory::UserAllow,
+                "user_allowlist_match",
+            ),
+            make_match(
+                "user_block",
+                Severity::High,
+                1.0,
+                RuleCategory::UserBlock,
+                "exact_domain_block",
+            ),
+        ];
+
+        let (_e, _h, blocking) = engine.evaluate(matches).expect("should evaluate");
+        assert!(blocking);
     }
 }
