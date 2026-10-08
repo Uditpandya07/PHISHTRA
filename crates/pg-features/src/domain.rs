@@ -63,10 +63,17 @@ pub fn extract_domain_features(url: &NormalizedUrl) -> DomainFeatures {
         .any(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_digit()));
 
     // Check for excessive hyphens (more than 2 in a single label, or
-    // consecutive hyphens)
+    // consecutive hyphens). For IDN punycode, exclude the standard "xn--" prefix.
     let has_excessive_hyphens = labels
         .iter()
-        .any(|l| l.matches('-').count() > 2 || l.contains("--"));
+        .any(|l| {
+            let stripped = if l.starts_with("xn--") {
+                &l[4..]
+            } else {
+                *l
+            };
+            stripped.matches('-').count() > 2 || stripped.contains("--")
+        });
 
     // Detect brand-like labels (labels that contain known brand patterns or common phishing keywords)
     let brand_like_label_count = labels
