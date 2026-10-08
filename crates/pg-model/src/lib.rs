@@ -149,9 +149,11 @@ impl ModelScoreProvider for HeuristicLexicalModelProvider {
             risk_points += 0.65;
             confidence = 0.95;
         }
-        if features.homograph.is_potential_homograph || features.homograph.has_punycode {
+        if features.homograph.has_mixed_scripts || features.homograph.has_confusable_characters {
             risk_points += 0.65;
             confidence = 0.95;
+        } else if features.homograph.has_punycode {
+            risk_points += 0.05;
         }
         if features.domain.is_ip_literal {
             risk_points += 0.65;
@@ -178,10 +180,10 @@ impl ModelScoreProvider for HeuristicLexicalModelProvider {
         if features.lexical.path_segment_count >= 3 {
             risk_points += 0.15;
         }
-        if features.lexical.url_length > 60 {
+        if !features.homograph.has_punycode && features.lexical.url_length > 60 {
             risk_points += 0.15;
         }
-        if features.lexical.digit_count > 4 || features.domain.digit_ratio > 0.25 {
+        if !features.homograph.has_punycode && (features.lexical.digit_count > 4 || features.domain.digit_ratio > 0.25) {
             risk_points += 0.15;
         }
         if features.domain.subdomain_count >= 2 || features.tokens.suspicious_host_token_count > 0 {
