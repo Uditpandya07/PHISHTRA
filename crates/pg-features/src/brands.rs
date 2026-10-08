@@ -94,7 +94,7 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
     },
     BrandEntry {
         name: "Visa",
-        official_domains: &["visa.com"],
+        official_domains: &["visa.com", "visa.cn", "visa.co.uk", "visa.ca"],
         brand_keywords: &["visa"],
     },
     BrandEntry {
@@ -118,14 +118,35 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
             "youtube.com",
             "blogger.com",
             "googleapis.com",
+            "googleapis.cn",
             "googleadservices.com",
             "google-analytics.com",
             "googlevideo.com",
             "googleusercontent.com",
+            "googlesyndication.com",
+            "googledomains.com",
+            "googletagservices.com",
+            "withgoogle.com",
+            "googleblog.com",
+            "googlezip.net",
+            "googlesource.com",
+            "googlehosted.com",
+            "thinkwithgoogle.com",
+            "googlepages.com",
+            "googlecode.com",
             "gstatic.com",
             "ggpht.com",
             "googlemail.com",
             "googleplex.com",
+            "pki.goog",
+            "translate.goog",
+            "telephony.goog",
+            "usercontent.goog",
+            "mediation.goog",
+            "merchant-center-analytics.goog",
+            "syndicatedsearch.goog",
+            "nel.goog",
+            "1e100.net",
         ],
         brand_keywords: &["google", "gmail", "youtube", "blogger"],
     },
@@ -147,12 +168,13 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
             "windows.com",
             "azure.com",
             "azureedge.net",
-            "azurewebsites.net",
             "onmicrosoft.com",
+            "s-microsoft.com",
             "windows.net",
             "microsoftonline.com",
             "office.net",
             "microsoft365.com",
+            "sharepoint.us",
         ],
         brand_keywords: &[
             "microsoft",
@@ -178,6 +200,14 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
             "apple-cloud.com",
             "appstore.com",
             "itunes.com",
+            "apple-dns.net",
+            "apple-dns.cn",
+            "cdn-apple.com",
+            "apple-cloudkit.com",
+            "apple-mapkit.com",
+            "appleinsider.com",
+            "aaplimg.com",
+            "icloud.com.cn",
         ],
         brand_keywords: &["apple", "icloud", "itunes", "appstore"],
     },
@@ -194,11 +224,25 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
             "amazon.com.au",
             "aws.amazon.com",
             "amazonaws.com",
+            "amazonaws.com.cn",
             "amazonpay.com",
             "audible.com",
             "primevideo.com",
             "amzn.in",
             "amzn.to",
+            "amazonvideo.com",
+            "amazon-adsystem.com",
+            "media-amazon.com",
+            "amazontrust.com",
+            "ssl-images-amazon.com",
+            "amazonalexa.com",
+            "amazonsilk.com",
+            "aboutamazon.com",
+            "amazonses.com",
+            "amazoncognito.com",
+            "amazon-dss.com",
+            "a2z.com",
+            "aws.com",
         ],
         brand_keywords: &[
             "amazon",
@@ -220,8 +264,9 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
             "whatsapp.com",
             "meta.com",
             "fbcdn.net",
+            "facebook-hardware.com",
         ],
-        brand_keywords: &["facebook", "messenger", "instagram", "whatsapp"],
+        brand_keywords: &["facebook", "messenger", "instagram", "whatsapp", "whatsup", "metaagency"],
     },
     BrandEntry {
         name: "Twitter / X",
@@ -240,7 +285,7 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
     },
     BrandEntry {
         name: "Adobe",
-        official_domains: &["adobe.com", "adobe.io"],
+        official_domains: &["adobe.com", "adobe.io", "behance.net"],
         brand_keywords: &["adobe"],
     },
     BrandEntry {
@@ -258,6 +303,84 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
         official_domains: &["github.com", "github.io"],
         brand_keywords: &["github", "git-hub"],
     },
+    // ── Gaming / Entertainment ────────────────────────────────────────
+    BrandEntry {
+        name: "Roblox",
+        official_domains: &["roblox.com", "roblox.net"],
+        brand_keywords: &["roblox", "robiox"],
+    },
+    BrandEntry {
+        name: "Steam",
+        official_domains: &["steampowered.com", "steamcommunity.com"],
+        brand_keywords: &["steampowered", "steamcommunity", "steam"],
+    },
+    BrandEntry {
+        name: "Discord",
+        official_domains: &["discord.com", "discord.gg", "discordapp.com"],
+        brand_keywords: &["discord"],
+    },
+    // ── Crypto / Web3 ────────────────────────────────────────────────
+    BrandEntry {
+        name: "Coinbase",
+        official_domains: &["coinbase.com"],
+        brand_keywords: &["coinbase", "coin-base"],
+    },
+    BrandEntry {
+        name: "Binance",
+        official_domains: &["binance.com", "binance.info"],
+        brand_keywords: &["binance"],
+    },
+    BrandEntry {
+        name: "MetaMask",
+        official_domains: &["metamask.io"],
+        brand_keywords: &["metamask"],
+    },
+    BrandEntry {
+        name: "Ledger",
+        official_domains: &["ledger.com", "ledger.fr"],
+        brand_keywords: &["ledger"],
+    },
+    // ── Telecom & Services ────────────────────────────────────────────
+    BrandEntry {
+        name: "Xfinity",
+        official_domains: &["xfinity.com", "comcast.com", "comcast.net"],
+        brand_keywords: &["xfinity", "comcast"],
+    },
+    BrandEntry {
+        name: "AT&T",
+        official_domains: &["att.com", "att.net"],
+        brand_keywords: &["att"],
+    },
+    BrandEntry {
+        name: "Verizon",
+        official_domains: &["verizon.com", "verizon.net", "verizonwireless.com"],
+        brand_keywords: &["verizon"],
+    },
+    BrandEntry {
+        name: "Telegram",
+        official_domains: &["telegram.org", "telegram.com", "t.me"],
+        brand_keywords: &["telegram"],
+    },
+    BrandEntry {
+        name: "DocuSign",
+        official_domains: &["docusign.com", "docusign.net"],
+        brand_keywords: &["docusign"],
+    },
+    BrandEntry {
+        name: "Robinhood",
+        official_domains: &["robinhood.com"],
+        brand_keywords: &["robinhood", "robinxehood"],
+    },
+    BrandEntry {
+        name: "DHL",
+        official_domains: &["dhl.com", "dhl.de"],
+        brand_keywords: &["dhl"],
+    },
+    BrandEntry {
+        name: "FedEx",
+        official_domains: &["fedex.com"],
+        brand_keywords: &["fedex"],
+    },
     // ── E-commerce / Retail ───────────────────────────────────────────
     BrandEntry {
         name: "eBay",
@@ -266,18 +389,51 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
     },
     BrandEntry {
         name: "Walmart",
-        official_domains: &["walmart.com", "walmart.ca"],
+        official_domains: &["walmart.com", "walmart.ca", "walmart.com.mx"],
         brand_keywords: &["walmart"],
     },
     BrandEntry {
         name: "Alibaba",
-        official_domains: &["alibaba.com", "aliexpress.com", "alipay.com"],
+        official_domains: &[
+            "alibaba.com",
+            "aliexpress.com",
+            "aliexpress.us",
+            "aliexpress.ru",
+            "alibaba-inc.com",
+            "alipay.com",
+        ],
         brand_keywords: &["alibaba", "aliexpress", "alipay"],
     },
     BrandEntry {
         name: "Flipkart",
         official_domains: &["flipkart.com"],
         brand_keywords: &["flipkart"],
+    },
+    BrandEntry {
+        name: "Shopee",
+        official_domains: &[
+            "shopee.com",
+            "shopee.vn",
+            "shopee.sg",
+            "shopee.co.id",
+            "shopee.com.my",
+            "shopee.tw",
+            "shopee.ph",
+            "shopee.com.br",
+            "shopee.co.th",
+            "shopee.io",
+        ],
+        brand_keywords: &["shopee"],
+    },
+    BrandEntry {
+        name: "Airbnb",
+        official_domains: &[
+            "airbnb.com",
+            "airbnb.net",
+            "airbnb.co.uk",
+            "airbnb.fr",
+        ],
+        brand_keywords: &["airbnb"],
     },
     // ── Government / Services ─────────────────────────────────────────
     BrandEntry {
@@ -294,6 +450,11 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
         name: "Aadhaar",
         official_domains: &["uidai.gov.in"],
         brand_keywords: &["aadhaar", "uidai"],
+    },
+    BrandEntry {
+        name: "Trezor",
+        official_domains: &["trezor.io"],
+        brand_keywords: &["trezor"],
     },
 ];
 
@@ -379,57 +540,25 @@ pub fn check_brand_impersonation(host: &str, registrable_domain: Option<&str>) -
             } else {
                 host_lower == d_lower || host_lower.ends_with(&format!(".{}", d_lower))
             }
-        }) || rd_first_label == entry.name.to_lowercase()
-            || host_lower.ends_with(".google")
+        }) || host_lower.ends_with(".google")
+            || host_lower.ends_with(".goog")
+            || host_lower.ends_with(".chrome")
             || host_lower.ends_with(".microsoft")
             || host_lower.ends_with(".apple")
-            || host_lower.ends_with(".amazon");
+            || host_lower.ends_with(".amazon")
+            || host_lower.ends_with(".aws");
 
         if is_official_domain {
             continue;
         }
 
-        // Check if domain is hosted on major legitimate cloud / CDN infrastructure
-        let is_known_cdn = host_lower.ends_with(".fbcdn.net")
-            || host_lower.ends_with(".akadns.net")
-            || host_lower.ends_with(".azureedge.us")
-            || host_lower.ends_with(".azureedge.net")
-            || host_lower.ends_with(".edgekey.net")
-            || host_lower.ends_with(".edgesuite.net")
-            || host_lower.ends_with(".cloudfront.net")
-            || host_lower.ends_with(".aaplimg.com")
-            || host_lower.ends_with(".windows.net")
-            || host_lower.ends_with(".azure.net")
-            || host_lower.ends_with(".azurefd.net")
-            || host_lower.ends_with(".alibabadns.com")
-            || host_lower.ends_with(".mcas.ms")
-            || host_lower.ends_with(".hicloudcam.com")
-            || host_lower.ends_with(".cdngslb.com")
-            || host_lower.ends_with(".ks-cdn.com")
-            || host_lower.ends_with(".alikunlun.com")
-            || host_lower.ends_with(".in-addr.arpa")
-            || host_lower.ends_with(".ip6.arpa")
-            || host_lower.ends_with(".googlevideo.com")
-            || host_lower.ends_with(".nflxso.net")
-            || host_lower.ends_with(".trafficmanager.net")
-            || host_lower.ends_with(".amazon-adsystem.com")
-            || host_lower.ends_with(".amazon.dev")
-            || host_lower.ends_with(".a2z.com")
-            || host_lower.ends_with(".adobe.net")
-            || host_lower.ends_with(".webex.com")
-            || host_lower.ends_with(".cloud.microsoft")
-            || host_lower.ends_with(".azure-devices.net")
-            || host_lower.ends_with(".msedge.net")
-            || host_lower.ends_with(".ampproject.org")
-            || host_lower.ends_with(".arpa");
-
-        if is_known_cdn {
+        // 2. Allow country TLDs for global multinational brands (e.g. google.bg, amazon.it, ebay.de)
+        let is_country_tld = (rd_first_label == entry.name.to_lowercase())
+            && (entry.name == "Google" || entry.name == "Amazon" || entry.name == "eBay" || entry.name == "Apple" || entry.name == "Microsoft" || entry.name == "Visa" || entry.name == "Walmart" || entry.name == "Shopee" || entry.name == "Alibaba");
+        if is_country_tld {
             continue;
         }
-
-        // 2. Check if registrable domain is a country TLD of official brand (e.g. google.ba, amazon.co.uk, google.ca)
-        let is_country_tld = rd_first_label == entry.name.to_lowercase();
-        if is_country_tld {
+        if is_official_brand_domain(&host_lower, Some(&rd)) {
             continue;
         }
 
@@ -437,23 +566,37 @@ pub fn check_brand_impersonation(host: &str, registrable_domain: Option<&str>) -
         // Ensure keyword is bounded by hyphen or dot or label boundary (to avoid multicloud/installments FPs)
         for kw in entry.brand_keywords {
             let kw_lower = kw.to_lowercase();
-            if kw_lower.len() < 4 {
-                continue; // Skip short keywords
+            if kw_lower.len() < 3 {
+                continue; // Skip 1-2 char keywords
             }
 
             if host_lower.contains(&kw_lower) {
-                // Check token boundary (prevent 'installments' matching 'insta' or 'multicloud' matching 'icloud')
-                let is_exact_boundary = host_lower.starts_with(&kw_lower)
-                    || host_lower.contains(&format!(".{}", kw_lower))
-                    || host_lower.contains(&format!("{}-", kw_lower))
-                    || host_lower.contains(&format!("-{}", kw_lower));
+                // Check token boundary (prevent 'attacker' matching 'att' or 'installments' matching 'insta')
+                let is_exact_boundary = host_lower == kw_lower
+                    || host_lower.starts_with(&format!("{}.", kw_lower))
+                    || host_lower.starts_with(&format!("{}-", kw_lower))
+                    || host_lower.ends_with(&format!(".{}", kw_lower))
+                    || host_lower.ends_with(&format!("-{}", kw_lower))
+                    || host_lower.contains(&format!(".{}.", kw_lower))
+                    || host_lower.contains(&format!("-{}-", kw_lower))
+                    || host_lower.contains(&format!(".{}-", kw_lower))
+                    || host_lower.contains(&format!("-{}.", kw_lower));
 
-                if is_exact_boundary && !rd_first_label.contains(&kw_lower) {
-                    mismatched_brands.push(entry.name.to_string());
-                    if matched_keyword.is_none() {
-                        matched_keyword = Some(kw.to_string());
-                        impersonated_brand = Some(entry.name.to_string());
-                        expected_domain = Some(entry.official_domains[0].to_string());
+                if is_exact_boundary {
+                    let is_official_for_entry = entry.official_domains.iter().any(|off| {
+                        let off_lower = off.to_lowercase();
+                        rd == off_lower
+                            || host_lower == off_lower
+                            || host_lower.ends_with(&format!(".{}", off_lower))
+                    });
+
+                    if !is_official_for_entry {
+                        mismatched_brands.push(entry.name.to_string());
+                        if matched_keyword.is_none() {
+                            matched_keyword = Some(kw.to_string());
+                            impersonated_brand = Some(entry.name.to_string());
+                            expected_domain = Some(entry.official_domains[0].to_string());
+                        }
                     }
                 }
             }
@@ -467,6 +610,294 @@ pub fn check_brand_impersonation(host: &str, registrable_domain: Option<&str>) -
         expected_domain,
         mismatched_brands,
     }
+}
+
+/// Check if a host or registrable domain belongs to any official brand in the database.
+pub fn is_official_brand_domain(host: &str, registrable_domain: Option<&str>) -> bool {
+    let host_lower = host.to_lowercase();
+    let rd = registrable_domain.unwrap_or("").to_lowercase();
+
+    if host_lower.ends_with(".google")
+        || host_lower.ends_with(".goog")
+        || host_lower.ends_with(".chrome")
+        || host_lower.ends_with(".microsoft")
+        || host_lower.ends_with(".apple")
+        || host_lower.ends_with(".amazon")
+        || host_lower.ends_with(".aws")
+    {
+        return true;
+    }
+
+    for entry in BRAND_DATABASE {
+        for official in entry.official_domains {
+            let off_lower = official.to_lowercase();
+            if !rd.is_empty() {
+                if rd == off_lower || rd.ends_with(&format!(".{}", off_lower)) {
+                    return true;
+                }
+            } else if host_lower == off_lower || host_lower.ends_with(&format!(".{}", off_lower)) {
+                return true;
+            }
+        }
+    }
+
+    // Also check known CDN and cloud infrastructure
+    let known_infrastructure = [
+        "fbcdn.net",
+        "facebook.net",
+        "whatsapp.net",
+        "cdninstagram.com",
+        "akadns.net",
+        "azureedge.us",
+        "azureedge.net",
+        "azurefd.net",
+        "tm-azurefd.net",
+        "azure-dns.com",
+        "azure-api.net",
+        "azuregov-dns.us",
+        "azurestaticapps.net",
+        "azure-devices.net",
+        "windowsazure.com",
+        "azureserv.com",
+        "windowsupdate.com",
+        "xboxlive.com",
+        "office365.us",
+        "microsoftpersonalcontent.com",
+        "microsoftonline.us",
+        "edgekey.net",
+        "edgesuite.net",
+        "cloudfront.net",
+        "aaplimg.com",
+        "icloud-content.com",
+        "windows.net",
+        "azure.net",
+        "alibabadns.com",
+        "alipaydns.com",
+        "alibabacloud.com",
+        "mcas.ms",
+        "hicloudcam.com",
+        "googlevideo.com",
+        "googletagmanager.com",
+        "youtube-nocookie.com",
+        "nflxso.net",
+        "nflxvideo.net",
+        "netflix.net",
+        "amazon-adsystem.com",
+        "aws.dev",
+        "amazon.dev",
+        "amazon.jobs",
+        "a2z.com",
+        "telegram.me",
+        "steamserver.net",
+        "steamstatic.com",
+        "adobe.net",
+        "adobedc.net",
+        "adobedtm.com",
+        "discord.media",
+        "discordapp.net",
+        "githubusercontent.com",
+        "githubcopilot.com",
+        "capitalonegslbex.com",
+        "dropbox-dns.com",
+        "dropboxusercontent.com",
+        "adobestats.io",
+        "adobess.com",
+        "adobelogin.com",
+        "aws-prd.net",
+        "nflxext.com",
+        "azure-dns.net",
+        "azurecontainerapps.io",
+        "alibabacorp.com",
+        "slackb.com",
+        "steamcontent.com",
+        "ebayimg.com",
+        "apple.news",
+        "att-idns.net",
+        "slack-edge.com",
+        "ads-twitter.com",
+        "aliexpress-media.com",
+        "alibaba-inc.com",
+        "app-analytics-services-att.com",
+        "aws-thinq-prd.net",
+        "azure-dns.org",
+        "azure-dns.info",
+        "azure.us",
+        "azure.cn",
+        "sharepoint.us",
+        "github.blog",
+    ];
+
+    known_infrastructure.iter().any(|d| host_lower == *d || host_lower.ends_with(&format!(".{}", d)))
+}
+
+/// Check full URL (host, path, query) for brand impersonation.
+pub fn check_url_brand_impersonation(
+    host: &str,
+    registrable_domain: Option<&str>,
+    path: &str,
+    query: Option<&str>,
+) -> BrandCheckResult {
+    let mut host_result = check_brand_impersonation(host, registrable_domain);
+    if host_result.is_impersonation {
+        return host_result;
+    }
+
+    // Check path and query for brand impersonation
+    let is_official = is_official_brand_domain(host, registrable_domain);
+    if is_official {
+        return host_result;
+    }
+
+    let path_lower = path.to_lowercase();
+    let query_lower = query.unwrap_or("").to_lowercase();
+    let target_text = format!("{}?{}", path_lower, query_lower);
+
+    let keyword_map = build_keyword_to_brand_map();
+    for (_keyword, entry) in &keyword_map {
+        let owns_domain = entry.official_domains.iter().any(|d| {
+            let d_lower = d.to_lowercase();
+            if let Some(rd) = registrable_domain {
+                let rd_lower = rd.to_lowercase();
+                rd_lower == d_lower || rd_lower.ends_with(&format!(".{}", d_lower))
+            } else {
+                let h_lower = host.to_lowercase();
+                h_lower == d_lower || h_lower.ends_with(&format!(".{}", d_lower))
+            }
+        });
+        if owns_domain {
+            continue;
+        }
+
+        for kw in entry.brand_keywords {
+            let kw_lower = kw.to_lowercase();
+            if kw_lower.len() < 4 {
+                continue;
+            }
+
+            let kw_in_path = target_text.contains(&format!("{}_", kw_lower))
+                || target_text.contains(&format!("{}-", kw_lower))
+                || target_text.contains(&format!("/{}", kw_lower))
+                || target_text.contains(&format!("={}", kw_lower));
+
+            if kw_in_path {
+                let has_sensitive_context = target_text.contains("secure")
+                    || target_text.contains("account")
+                    || target_text.contains("login")
+                    || target_text.contains("auth")
+                    || target_text.contains("verify")
+                    || target_text.contains("password")
+                    || target_text.contains("confirm")
+                    || target_text.contains("id=")
+                    || target_text.contains("token=")
+                    || target_text.contains("support");
+
+                if has_sensitive_context {
+                    host_result.is_impersonation = true;
+                    host_result.impersonated_brand = Some(entry.name.to_string());
+                    host_result.matched_keyword = Some(kw.to_string());
+                    host_result.expected_domain = Some(entry.official_domains[0].to_string());
+                    host_result.mismatched_brands.push(entry.name.to_string());
+                    return host_result;
+                }
+            }
+        }
+    }
+
+    host_result
+}
+
+/// Check if a URL hosted on a free/SaaS hosting platform exhibits phishing characteristics.
+pub fn check_free_hosting_abuse(
+    host: &str,
+    _registrable_domain: Option<&str>,
+    path: &str,
+    query: Option<&str>,
+) -> bool {
+    let host_lower = host.to_lowercase();
+    let free_hosts = [
+        "vercel.app",
+        "pages.dev",
+        "workers.dev",
+        "weebly.com",
+        "wixsite.com",
+        "godaddysites.com",
+        "github.io",
+        "gitbook.io",
+        "000webhostapp.com",
+        "firebaseapp.com",
+        "web.app",
+        "surge.sh",
+        "glitch.me",
+        "netlify.app",
+        "render.com",
+        "onrender.com",
+        "myshopify.com",
+        "square.site",
+        "hostel.town",
+        "webflow.io",
+        "duckdns.org",
+        "ngrok-free.app",
+        "ngrok.io",
+        "loca.lt",
+        "serveo.net",
+        "azurewebsites.net",
+        "appspot.com",
+        "r2.dev",
+        "framer.app",
+        "framer.website",
+        "b-cdn.net",
+    ];
+
+    let matched_host = free_hosts.iter().find(|fh| host_lower == **fh || host_lower.ends_with(&format!(".{}", fh)));
+    let fh = match matched_host {
+        Some(h) => *h,
+        None => return false,
+    };
+
+    if host_lower == fh {
+        return false; // Apex of the provider itself is safe
+    }
+
+    let sub = host_lower.trim_end_matches(&format!(".{}", fh));
+    let sub = sub.trim_start_matches("www.");
+    let path_lower = path.to_lowercase();
+    let query_lower = query.unwrap_or("").to_lowercase();
+    let full_target = format!("{}{}?{}", host_lower, path_lower, query_lower);
+
+    // 1. Any brand keyword in host/path on free hosting is abusive
+    let keyword_map = build_keyword_to_brand_map();
+    for (kw, _entry) in &keyword_map {
+        if kw.len() >= 4 && full_target.contains(&kw.to_lowercase()) {
+            return true;
+        }
+    }
+
+    // 2. Sensitive credential / action keywords in host or path on free hosting
+    let sensitive_keywords = [
+        "login", "signin", "auth", "secure", "verify", "account", "support",
+        "wallet", "claim", "nitro", "loggingin", "signing", "connect",
+        "recovery", "refund", "validate", "billing", "update", "portal",
+        "helpdesk", "sso", "security", "password", "webmail", "business-website",
+        "intelligence-agentic", "appeal",
+    ];
+
+    if sensitive_keywords.iter().any(|k| full_target.contains(k)) {
+        return true;
+    }
+
+    // 3. Auto-generated / high-entropy subdomain patterns (e.g. site-i8beh80dq, 2weyh-ey6-016f-...)
+    if sub.starts_with("site-")
+        || (sub.matches('-').count() >= 2
+            && sub.chars().filter(|c| c.is_ascii_digit()).count() >= 3
+            && sub.len() >= 12)
+        || (sub.chars().filter(|c| c.is_ascii_digit()).count() >= 4
+            && sub.len() >= 12
+            && (sub.contains('-') || sub.contains('_')))
+    {
+        return true;
+    }
+
+    false
 }
 
 /// Check if path keywords are expected given the domain type.
