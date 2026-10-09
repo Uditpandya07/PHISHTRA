@@ -71,7 +71,8 @@ function checkTool(tool, installHint) {
 async function buildWasm() {
   const targetWasm = resolve(WASM_OUT_DIR, 'pg_core_bg.wasm');
   const targetGlue = resolve(WASM_OUT_DIR, 'pg_core.js');
-  if (existsSync(targetWasm) && existsSync(targetGlue)) {
+  const isForce = process.argv.includes('--force') || process.env.FORCE_BUILD === 'true';
+  if (!isForce && existsSync(targetWasm) && existsSync(targetGlue)) {
     p('Precompiled WASM artifacts found in wasm/. Skipping build.');
     return;
   }

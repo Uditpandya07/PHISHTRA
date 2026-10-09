@@ -36,7 +36,7 @@ const isDev = args.includes('--dev');
 const buildChrome = args.includes('--chrome') || !args.some(a => a.startsWith('--') && a !== '--dev' && a !== '--no-obfuscate');
 const buildEdge = args.includes('--edge') || !args.some(a => a.startsWith('--') && a !== '--dev' && a !== '--no-obfuscate');
 const buildSafari = args.includes('--safari') || !args.some(a => a.startsWith('--') && a !== '--dev' && a !== '--no-obfuscate');
-const skipObfuscation = args.includes('--no-obfuscate');
+const skipObfuscation = args.includes('--no-obfuscate') || process.env.ENABLE_OBFUSCATION !== 'true';
 
 // ── Build-time environment variables ────────────────────────────────────────
 
@@ -144,7 +144,14 @@ async function copyStaticAssets(distDir, browser) {
   console.log(`  ✓ ${browser}: dist/warning/warning.html`);
 
   // 2. Copy CSS files
-  const cssFiles = ['popup/license-ui.css', 'popup/popup-scanner.css', 'settings/settings.css'];
+  const cssFiles = [
+    'popup/license-ui.css',
+    'popup/popup-scanner.css',
+    'settings/settings.css',
+    'shared/theme.css',
+    'onboarding/onboarding.css',
+    'warning/warning.css',
+  ];
   for (const file of cssFiles) {
     const src = resolve(srcDir, file);
     const dest = resolve(distDir, file);
@@ -207,7 +214,24 @@ async function copyStaticAssets(distDir, browser) {
       }
     }
   } catch {
-    console.log(`  ~ ${browser}: No icons found (assets/icons/ is empty or missing)`);
+    console.log(`  ~ ${browser}: No icons found`);
+  }
+
+  // 6.5. Copy illustrations
+  const illustSrcDir = resolve(EXTENSION_DIR, 'assets/illustrations');
+  const illustDestDir = resolve(distDir, 'assets/illustrations');
+  try {
+    const illustFiles = await readdir(illustSrcDir);
+    const pngFiles = illustFiles.filter(f => f.endsWith('.png') || f.endsWith('.svg'));
+    if (pngFiles.length > 0) {
+      await mkdir(illustDestDir, { recursive: true });
+      for (const f of pngFiles) {
+        await copyFile(resolve(illustSrcDir, f), resolve(illustDestDir, f));
+        console.log(`  ✓ ${browser}: dist/assets/illustrations/${f}`);
+      }
+    }
+  } catch {
+    console.log(`  ~ ${browser}: No illustrations found`);
   }
 
   // 7. Safari-specific: Create background page HTML (Safari uses page, not SW)

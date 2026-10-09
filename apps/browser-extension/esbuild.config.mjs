@@ -291,7 +291,9 @@ async function main() {
     // Run javascript-obfuscator on all built JS files in dist/.
     // This is a post-build step that obfuscates the output for code protection.
     // The obfuscation script handles reserved names for Chrome APIs and WASM interop.
-    if (!isDev && process.env.SKIP_OBFUSCATION !== 'true') {
+    // Chrome Web Store Developer Policy bans obfuscated JS.
+    // Core binary is already compiled WASM. JS obfuscation is opt-in via ENABLE_OBFUSCATION=true.
+    if (!isDev && process.env.ENABLE_OBFUSCATION === 'true') {
       console.log('\n\u{1F510} Starting obfuscation phase...\n');
       const { execSync } = await import('node:child_process');
       try {
@@ -305,7 +307,7 @@ async function main() {
         process.exit(1);
       }
     } else {
-      console.log('\n\u{1F4A1} Dev build — skipping obfuscation\n');
+      console.log('\n\u{1F4A1} Store-compliant build — code obfuscation disabled (WASM core binary protected)\n');
     }
   }
 }
