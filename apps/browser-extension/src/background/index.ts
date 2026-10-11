@@ -286,8 +286,16 @@ async function handleBatchScan(
   const result = await ScannerService.getInstance().scanBatch(entries);
 
   // Send LINK_SHIELD_RESULTS to content script tab
-  const senderTabId = _sender.tab?.id;
-  if (senderTabId === undefined || senderTabId <= 0 || result.results.length === 0) {
+  let targetTabId = _sender.tab?.id ?? req.payloads?.[0]?.tabId;
+  if (!targetTabId || targetTabId <= 0) {
+    try {
+      const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      targetTabId = activeTab?.id;
+    } catch {
+      // ignore
+    }
+  }
+  if (!targetTabId || targetTabId <= 0 || result.results.length === 0) {
     return;
   }
 
@@ -462,7 +470,7 @@ async function handleBatchScan(
     const linkShieldResults: LinkShieldResultsMessage = {
       type: SCAN_MESSAGE_TYPES.LINK_SHIELD_RESULTS,
       version: '1.0',
-      tabId: senderTabId,
+      tabId: targetTabId,
       results: chunk,
       // P10 Task 10.1: Include chunk metadata for progress tracking
       // and out-of-order delivery detection on the content script side.
@@ -473,7 +481,7 @@ async function handleBatchScan(
     // Send this chunk to the content script
     // Catch errors silently — the tab may have been closed mid-stream
     try {
-      await chrome.tabs.sendMessage(senderTabId, linkShieldResults);
+      await chrome.tabs.sendMessage(targetTabId, linkShieldResults);
     } catch {
       // Tab closed or content script context invalidated mid-stream.
       // Stop sending remaining chunks — the tab is gone.
@@ -485,13 +493,13 @@ async function handleBatchScan(
     // Only send notifications on the first chunk to avoid spamming the user
     // with multiple notifications for the same batch scan.
     if (chunkIndex === 0) {
-      sendProactiveAlertIfNeeded(senderTabId, chunk);
+      sendProactiveAlertIfNeeded(targetTabId, chunk);
     }
 
     // ── Proactive Alert: Update toolbar badge with threat count ──────
     // browser_content_read.md §5.2: Add Toolbar Badge Counter for Proactive Threats
     // Update the badge incrementally as each chunk arrives.
-    updateTabThreatBadge(senderTabId, chunk);
+    updateTabThreatBadge(targetTabId, chunk);
 
     // Delay between chunks to allow the content script to process
     // the results before the next chunk arrives.
@@ -589,9 +597,10 @@ function updateTabThreatBadge(
   tabId: number,
   results: LinkShieldResultsMessage['results'],
 ): void {
-  const threats = results.filter(
-    r => r.riskLevel === 'High' || r.riskLevel === 'Critical',
-  );
+  const threats = results.filter(r => {
+    const level = (r.riskLevel || '').toLowerCase();
+    return level === 'medium' || level === 'high' || level === 'critical';
+  });
 
   if (threats.length > 0) {
     const currentTotal = tabThreatCounts.get(tabId) ?? 0;
