@@ -266,53 +266,65 @@ impl RuleMatcher {
         let rd_lower = registrable.as_deref().unwrap_or("").to_lowercase();
         let rd_first_label = rd_lower.split('.').next().unwrap_or("");
 
+        // 0. Check against unified official brand database (instantly whitelist genuine brand infrastructure)
+        if pg_features::brands::is_official_brand_domain(host, registrable.as_deref()) {
+            return; // 100% safe, official brand domain or verified CDN infrastructure
+        }
+
         for brand in &compiled.brand_entries {
             let brand_lower = brand.brand.to_lowercase();
 
-            // 1. Check if it's an official domain or official country TLD (e.g. google.ba, amazon.co.uk)
-            let is_official = brand.official_domains.iter().any(|official| {
+            // 1. Check if it's an official domain or legitimate country TLD
+            let is_country_tld = (rd_first_label == brand_lower)
+                && (brand_lower == "google" || brand_lower == "amazon" || brand_lower == "ebay" || brand_lower == "apple" || brand_lower == "microsoft" || brand_lower == "visa" || brand_lower == "walmart" || brand_lower == "shopee" || brand_lower == "alibaba" || brand_lower == "aliexpress" || brand_lower == "airbnb" || brand_lower == "telegram");
+
+            let is_official = is_country_tld || brand.official_domains.iter().any(|official| {
                 let off_lower = official.to_lowercase();
                 host_lower == off_lower
                     || host_lower.ends_with(&format!(".{}", off_lower))
                     || rd_lower == off_lower
-            }) || rd_first_label == brand_lower
-                || host_lower.ends_with(".microsoft")
+            }) || host_lower.ends_with(".microsoft")
                 || host_lower.ends_with(".apple")
-                || host_lower.ends_with(".amazon");
+                || host_lower.ends_with(".amazon")
+                || host_lower.ends_with(".aws")
+                || host_lower.ends_with(".google")
+                || host_lower.ends_with(".goog");
 
             if is_official {
                 continue; // 100% safe, skip impersonation checks
             }
 
-            // Check if domain is hosted on major legitimate cloud / CDN infrastructure
-            let is_known_cdn = host_lower.ends_with(".fbcdn.net")
-                || host_lower.ends_with(".akadns.net")
-                || host_lower.ends_with(".azureedge.us")
-                || host_lower.ends_with(".azureedge.net")
-                || host_lower.ends_with(".edgekey.net")
-                || host_lower.ends_with(".edgesuite.net")
-                || host_lower.ends_with(".cloudfront.net")
-                || host_lower.ends_with(".aaplimg.com")
-                || host_lower.ends_with(".windows.net")
-                || host_lower.ends_with(".azure.net")
-                || host_lower.ends_with(".azurefd.net")
-                || host_lower.ends_with(".alibabadns.com")
-                || host_lower.ends_with(".mcas.ms")
-                || host_lower.ends_with(".hicloudcam.com");
-
-            if is_known_cdn {
+            if pg_features::brands::is_official_brand_domain(host, registrable.as_deref()) {
                 continue;
             }
 
             // 2. Subdomain Hijack Check: Keyword in host but not on official domain
-            // Only check keywords > 3 chars
             let mut hijacked = false;
             let mut matched_keyword = String::new();
             for kw in &brand.keywords {
                 let kw_lower = kw.to_lowercase();
-                if kw_lower.len() > 3 && host_lower.contains(&kw_lower) {
-                    // Check if keyword is part of a common word or official sub-service
-                    if !rd_first_label.contains(&kw_lower) {
+                if kw_lower.len() < 3 {
+                    continue;
+                }
+                let is_exact_boundary = host_lower == kw_lower
+                    || host_lower.starts_with(&format!("{}.", kw_lower))
+                    || host_lower.starts_with(&format!("{}-", kw_lower))
+                    || host_lower.ends_with(&format!(".{}", kw_lower))
+                    || host_lower.ends_with(&format!("-{}", kw_lower))
+                    || host_lower.contains(&format!(".{}.", kw_lower))
+                    || host_lower.contains(&format!("-{}-", kw_lower))
+                    || host_lower.contains(&format!(".{}-", kw_lower))
+                    || host_lower.contains(&format!("-{}.", kw_lower));
+
+                if is_exact_boundary {
+                    let is_official_for_brand = brand.official_domains.iter().any(|off| {
+                        let off_lower = off.to_lowercase();
+                        rd_lower == off_lower
+                            || host_lower == off_lower
+                            || host_lower.ends_with(&format!(".{}", off_lower))
+                    });
+
+                    if !is_official_for_brand {
                         hijacked = true;
                         matched_keyword = kw_lower;
                         break;
@@ -341,8 +353,39 @@ impl RuleMatcher {
 
             // 3. Typosquatting & Visual Confusable Check across all host labels
             let max_dist = brand.max_levenshtein_distance.unwrap_or(2);
-            for label in host_lower.split('.') {
-                if label == "www" || label == "com" || label == "net" || label == "org" || label == "test" || label == "example" || label.len() <= 3 {
+            let labels: Vec<&str> = host_lower.split('.').collect();
+            let label_count = labels.len();
+            for (idx, label) in labels.iter().enumerate() {
+                // Skip TLD (last label) and common multi-part TLD second-to-last label (e.g. co.uk, com.mx)
+                if idx == label_count - 1 {
+                    continue;
+                }
+                if idx == label_count - 2 && (*label == "com" || *label == "co" || *label == "net" || *label == "org" || *label == "gov" || *label == "edu") {
+                    continue;
+                }
+                if *label == "www" || *label == "test" || *label == "example" || label.len() <= 3 {
+                    continue;
+                }
+
+                // Whitelist known legitimate dictionary/tech apex domains
+                let is_known_benign = *label == "moodle"
+                    || *label == "doodle"
+                    || *label == "zedge"
+                    || *label == "ficbook"
+                    || *label == "jooble"
+                    || *label == "gofile"
+                    || *label == "lever"
+                    || *label == "appier"
+                    || *label == "appiersig"
+                    || *label == "paheal"
+                    || *label == "larazon"
+                    || *label == "tranche"
+                    || *label == "ayhal"
+                    || *label == "applvn"
+                    || *label == "goldapple"
+                    || *label == "avple"
+                    || *label == "behance";
+                if is_known_benign {
                     continue;
                 }
 
@@ -352,11 +395,11 @@ impl RuleMatcher {
                     .replace("vv", "w")
                     .replace('0', "o")
                     .replace('1', "l")
-                    .replace('i', "l")
                     .replace("cl", "d")
                     .replace("ii", "fl");
 
-                if (normalized == brand_lower || normalized.contains(&brand_lower)) && !brand_lower.contains(&normalized) {
+                // Only trigger if an actual substitution occurred and exactly matches brand
+                if normalized != *label && normalized == brand_lower {
                     results.push(
                         MatchResult::new(
                             &format!("visual_confusable_{}", brand_lower),
@@ -380,7 +423,9 @@ impl RuleMatcher {
                     label,
                     &brand_lower,
                 );
-                if dist > 0 && dist <= max_dist {
+                // On apex domains, require dist == 1 or presence of hyphens/digits/subdomains
+                let is_suspicious_structure = label.contains('-') || label.chars().any(|c| c.is_ascii_digit()) || url.domain_info.subdomain_count > 0;
+                if dist > 0 && dist <= max_dist && (dist == 1 || is_suspicious_structure) {
                     results.push(
                         MatchResult::new(
                             &format!("typosquatting_{}", brand_lower),
@@ -401,9 +446,13 @@ impl RuleMatcher {
             }
         }
 
-        // 4. Integrated 50+ Brand Database Check from pg-features
-        let feature_brand_check =
-            pg_features::brands::check_brand_impersonation(host, registrable.as_deref());
+        // 4. Integrated 50+ Brand Database Check from pg-features (covering host, path, query)
+        let feature_brand_check = pg_features::brands::check_url_brand_impersonation(
+            host,
+            registrable.as_deref(),
+            &url.normalized_path,
+            url.normalized_query.as_deref(),
+        );
         if feature_brand_check.is_impersonation {
             let brand_name = feature_brand_check
                 .impersonated_brand
@@ -416,7 +465,7 @@ impl RuleMatcher {
                     "brand_impersonation",
                     &compiled.pack_id,
                     RuleCategory::BrandImpersonation,
-                    &format!("Domain impersonates known brand '{}'", brand_name),
+                    &format!("Domain/path impersonates known brand '{}'", brand_name),
                 )
                 .with_matched_field("host"),
             );
@@ -452,7 +501,80 @@ impl RuleMatcher {
             return;
         }
 
-        // 2. Sensitive Credential / Phishing Path Detection
+        let registrable = url.domain_info.registrable_domain.as_deref();
+
+        // 2. Free Hosting / SaaS Platform Abuse Detection
+        if pg_features::brands::check_free_hosting_abuse(
+            host,
+            registrable,
+            path,
+            url.normalized_query.as_deref(),
+        ) {
+            results.push(
+                MatchResult::new(
+                    "free_hosting_abuse_heuristic",
+                    Severity::High,
+                    0.92,
+                    "suspicious_pattern",
+                    &compiled.pack_id,
+                    RuleCategory::SuspiciousPattern,
+                    "Phishing Heuristic: Suspicious credential harvesting or brand misuse hosted on free SaaS provider",
+                )
+                .with_matched_field("host"),
+            );
+        }
+
+        // 3. Compromised CMS Phishing Path Detection (/wp-admin/, /wp-content/ with html/drive/login)
+        let is_cms_path = path_lower.contains("/wp-admin/")
+            || path_lower.contains("/wp-content/")
+            || path_lower.contains("/wp-includes/");
+        if is_cms_path {
+            let has_cms_payload = path_lower.ends_with(".html")
+                || path_lower.ends_with(".htm")
+                || path_lower.contains("drive")
+                || path_lower.contains("login")
+                || path_lower.contains("account")
+                || path_lower.contains("doc")
+                || path_lower.contains("view")
+                || path_lower.contains("index");
+            if has_cms_payload {
+                results.push(
+                    MatchResult::new(
+                        "compromised_cms_phishing",
+                        Severity::High,
+                        0.92,
+                        "suspicious_pattern",
+                        &compiled.pack_id,
+                        RuleCategory::SuspiciousPattern,
+                        "Phishing Heuristic: Phishing payload or credential harvester hosted inside compromised CMS directory",
+                    )
+                    .with_matched_field("path"),
+                );
+            }
+        }
+
+        // 4. Double Domain / ccTLD Subdomain Hijacking (e.g. roblox.com.ss, paypal.com.attacker.com)
+        if url.domain_info.subdomain_count > 0 {
+            if let Some(ref rd) = url.domain_info.registrable_domain {
+                let sub = host_lower.trim_end_matches(rd).trim_end_matches('.');
+                if sub.ends_with(".com") || sub.ends_with(".net") || sub.ends_with(".org") || sub.contains(".com.") || sub.contains(".net.") {
+                    results.push(
+                        MatchResult::new(
+                            "double_domain_spoofing",
+                            Severity::High,
+                            0.95,
+                            "suspicious_pattern",
+                            &compiled.pack_id,
+                            RuleCategory::SuspiciousPattern,
+                            "Phishing Heuristic: Subdomain embeds a fake top-level domain (.com) to deceive users",
+                        )
+                        .with_matched_field("host"),
+                    );
+                }
+            }
+        }
+
+        // 5. Sensitive Credential / Phishing Path Detection
         let has_sensitive_path = path_lower.contains("login")
             || path_lower.contains("signin")
             || path_lower.contains("verify")
@@ -463,9 +585,43 @@ impl RuleMatcher {
             || path_lower.contains("confirm")
             || path_lower.contains("password")
             || path_lower.contains("webmail")
-            || path_lower.contains("wp-content")
-            || path_lower.contains("wp-includes")
             || path_lower.contains("banking");
+
+        // Suspicious phishing-heavy TLDs
+        let is_suspicious_tld = host_lower.ends_with(".top")
+            || host_lower.ends_with(".xyz")
+            || host_lower.ends_with(".surf")
+            || host_lower.ends_with(".click")
+            || host_lower.ends_with(".monster")
+            || host_lower.ends_with(".cfd")
+            || host_lower.ends_with(".buzz")
+            || host_lower.ends_with(".cam")
+            || host_lower.ends_with(".sbs")
+            || host_lower.ends_with(".rest")
+            || host_lower.ends_with(".tk")
+            || host_lower.ends_with(".ml")
+            || host_lower.ends_with(".ga")
+            || host_lower.ends_with(".cf")
+            || host_lower.ends_with(".gq")
+            || host_lower.ends_with(".rw")
+            || host_lower.ends_with(".cc")
+            || host_lower.ends_with(".ly")
+            || host_lower.ends_with(".kg");
+
+        if is_suspicious_tld && (has_sensitive_path || features.tokens.has_brand_domain_mismatch) {
+            results.push(
+                MatchResult::new(
+                    "high_abuse_tld_phishing",
+                    Severity::High,
+                    0.92,
+                    "suspicious_pattern",
+                    &compiled.pack_id,
+                    RuleCategory::SuspiciousPattern,
+                    "Phishing Heuristic: High-abuse TLD coupled with credential or brand mismatch",
+                )
+                .with_matched_field("host"),
+            );
+        }
 
         if has_sensitive_path {
             let has_query_credentials = url.normalized_query.as_ref().map_or(false, |q| {
@@ -488,24 +644,10 @@ impl RuleMatcher {
                 || host_lower.ends_with(".glitch.me")
                 || host_lower.ends_with(".surge.sh")
                 || host_lower.ends_with(".pages.dev")
-                || host_lower.ends_with(".workers.dev");
-
-            // Suspicious phishing-heavy TLDs
-            let is_suspicious_tld = host_lower.ends_with(".top")
-                || host_lower.ends_with(".xyz")
-                || host_lower.ends_with(".surf")
-                || host_lower.ends_with(".click")
-                || host_lower.ends_with(".monster")
-                || host_lower.ends_with(".cfd")
-                || host_lower.ends_with(".buzz")
-                || host_lower.ends_with(".cam")
-                || host_lower.ends_with(".sbs")
-                || host_lower.ends_with(".rest")
-                || host_lower.ends_with(".tk")
-                || host_lower.ends_with(".ml")
-                || host_lower.ends_with(".ga")
-                || host_lower.ends_with(".cf")
-                || host_lower.ends_with(".gq");
+                || host_lower.ends_with(".workers.dev")
+                || host_lower.ends_with(".vercel.app")
+                || host_lower.ends_with(".weebly.com")
+                || host_lower.ends_with(".wixsite.com");
 
             let is_known_cdn = host_lower.ends_with(".fbcdn.net")
                 || host_lower.ends_with(".akadns.net")
