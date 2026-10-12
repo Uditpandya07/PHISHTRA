@@ -15,6 +15,7 @@ pg-rules = { path = "../pg-rules" }
 pg-policy = { path = "../pg-policy" }
 pg-explain = { path = "../pg-explain" }
 pg-model = { path = "../pg-model" }
+regex = "1"
 serde = { version = "1", features = ["derive"] }
 web-time = { workspace = true }
 swc_common = "23.0.1"
