@@ -68,7 +68,7 @@
       "description": "Detect PayPal brand impersonation: non-official domain using PayPal keywords",
       "brand_name": "PayPal",
       "keywords": ["paypal", "pay-pal", "paypall", "paypai", "paypa1"],
-      "official_domains": ["paypal.com", "paypal.me", "paypal-mktg.com"],
+      "official_domains": ["paypal.com", "paypal.me", "paypal-mktg.com", "paypalobjects.com"],
       "max_levenshtein_distance": 2
     },
     {
@@ -79,7 +79,28 @@
       "description": "Detect Google brand impersonation: non-official domain using Google keywords",
       "brand_name": "Google",
       "keywords": ["google", "g00gle", "googie", "go0gle", "gooogle"],
-      "official_domains": ["google.com", "googleapis.com", "google-analytics.com", "googletagmanager.com"],
+      "official_domains": [
+        "google.com",
+        "googleapis.com",
+        "google-analytics.com",
+        "googletagmanager.com",
+        "googlevideo.com",
+        "googleusercontent.com",
+        "googlesyndication.com",
+        "googledomains.com",
+        "googletagservices.com",
+        "withgoogle.com",
+        "googleblog.com",
+        "googleadservices.com",
+        "googlezip.net",
+        "googlesource.com",
+        "googlehosted.com",
+        "thinkwithgoogle.com",
+        "googlepages.com",
+        "googlecode.com",
+        "googlemail.com",
+        "googleapis.cn"
+      ],
       "max_levenshtein_distance": 2
     },
     {
@@ -90,7 +111,7 @@
       "description": "Detect Facebook brand impersonation",
       "brand_name": "Facebook",
       "keywords": ["facebook", "face-book", "faceb00k", "fb"],
-      "official_domains": ["facebook.com", "fb.com", "messenger.com"],
+      "official_domains": ["facebook.com", "fb.com", "messenger.com", "facebook-hardware.com"],
       "max_levenshtein_distance": 2
     },
     {
@@ -101,7 +122,7 @@
       "description": "Detect Microsoft brand impersonation",
       "brand_name": "Microsoft",
       "keywords": ["microsoft", "ms", "office365", "outlook", "m365"],
-      "official_domains": ["microsoft.com", "office.com", "office365.com", "live.com", "outlook.com"],
+      "official_domains": ["microsoft.com", "office.com", "office365.com", "live.com", "outlook.com", "onmicrosoft.com", "s-microsoft.com"],
       "max_levenshtein_distance": 2
     },
     {
@@ -112,7 +133,26 @@
       "description": "Detect Amazon brand impersonation",
       "brand_name": "Amazon",
       "keywords": ["amazon", "amzn", "aws", "prime"],
-      "official_domains": ["amazon.com", "aws.amazon.com", "amazonaws.com"],
+      "official_domains": [
+        "amazon.com",
+        "aws.amazon.com",
+        "aws.com",
+        "amazonaws.com",
+        "amazonaws.com.cn",
+        "amazonvideo.com",
+        "amazon-adsystem.com",
+        "media-amazon.com",
+        "amazontrust.com",
+        "amzn.to",
+        "ssl-images-amazon.com",
+        "amazonalexa.com",
+        "amazonsilk.com",
+        "aboutamazon.com",
+        "amazonses.com",
+        "amazoncognito.com",
+        "amazon-dss.com",
+        "a2z.com"
+      ],
       "max_levenshtein_distance": 2
     },
     {
@@ -123,7 +163,17 @@
       "description": "Detect Apple brand impersonation",
       "brand_name": "Apple",
       "keywords": ["apple", "icloud", "appstore", "itunes"],
-      "official_domains": ["apple.com", "icloud.com"],
+      "official_domains": [
+        "apple.com",
+        "icloud.com",
+        "apple-dns.net",
+        "apple-dns.cn",
+        "cdn-apple.com",
+        "apple-cloudkit.com",
+        "apple-mapkit.com",
+        "appleinsider.com",
+        "aaplimg.com"
+      ],
       "max_levenshtein_distance": 2
     },
     {
@@ -144,7 +194,7 @@
       "severity": "high",
       "description": "Detect Instagram brand impersonation",
       "brand_name": "Instagram",
-      "keywords": ["instagram", "insta", "instgram"],
+      "keywords": ["instagram", "instgram"],
       "official_domains": ["instagram.com"],
       "max_levenshtein_distance": 2
     },
@@ -155,7 +205,7 @@
       "severity": "high",
       "description": "Detect WhatsApp brand impersonation",
       "brand_name": "WhatsApp",
-      "keywords": ["whatsapp", "whats-app", "wa"],
+      "keywords": ["whatsapp", "whats-app"],
       "official_domains": ["whatsapp.com"],
       "max_levenshtein_distance": 2
     },
@@ -321,7 +371,7 @@
       "description": "Detect Roblox brand impersonation",
       "brand_name": "Roblox",
       "keywords": ["roblox", "robiox", "r0blox"],
-      "official_domains": ["roblox.com"]
+      "official_domains": ["roblox.com", "roblox.net"]
     },
     {
       "id": "free-hosting-abuse-regex",
