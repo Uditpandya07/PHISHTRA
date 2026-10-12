@@ -18,6 +18,9 @@
 //! - **Panic-free**: All errors are returned through `ScanError`.
 //! - **No telemetry**: No analytics or crash-reporting in the scan path.
 
+use std::collections::HashSet;
+use std::sync::OnceLock;
+use regex::Regex;
 use web_time::Instant;
 
 use pg_features::extract_features;
@@ -32,6 +35,7 @@ use pg_url::parse_url;
 use crate::errors::ScanError;
 use crate::models::{
     BatchScanInput, BatchScanItemResult, BatchScanResult, ScanResult, ScannerConfig,
+    TextScanResult, KEYWORD_CLUSTER_THRESHOLD, MAX_TEXT_BYTES, MAX_URLS_PER_TEXT,
 };
 
 /// The top-level scanner that orchestrates the detection pipeline.
@@ -246,9 +250,141 @@ impl<M: ModelScoreProvider> Scanner<M> {
             error_count,
         }
     }
+
+    /// Scan free text for URLs and credential-harvest keyword patterns.
+    ///
+    /// Extracts distinct http(s) URLs, scans each through the full pipeline,
+    /// and returns the highest-risk decision. URLs whose parsed host is
+    /// localhost are skipped (by host, not by substring).
+    ///
+    /// Input is capped at `MAX_TEXT_BYTES` and `MAX_URLS_PER_TEXT`.
+    ///
+    /// # Privacy
+    ///
+    /// Same guarantees as `scan_url()`: local only, no network, no telemetry.
+    pub fn scan_text(&self, text: &str, context: Option<ScanContext>) -> TextScanResult {
+        let (text, truncated) = truncate_on_boundary(text, MAX_TEXT_BYTES);
+        let urls = extract_urls(text);
+        let urls_found = urls.len();
+        let mut urls_scanned = 0usize;
+        let mut best: Option<(String, ScanResult)> = None;
+
+        for url in urls.into_iter().take(MAX_URLS_PER_TEXT) {
+            let result = match self.scan_url(&url, context.clone()) {
+                Ok(r) => r,
+                Err(_) => continue,
+            };
+            if result.normalized_url.domain_info.is_localhost {
+                continue;
+            }
+            urls_scanned += 1;
+
+            let is_better = match &best {
+                None => true,
+                Some((_, current)) => {
+                    let new_key = (
+                        result.decision.risk_level,
+                        result.decision.numeric_score,
+                    );
+                    let cur_key = (
+                        current.decision.risk_level,
+                        current.decision.numeric_score,
+                    );
+                    new_key
+                        .0
+                        .cmp(&cur_key.0)
+                        .then(
+                            new_key
+                                .1
+                                .partial_cmp(&cur_key.1)
+                                .unwrap_or(std::cmp::Ordering::Equal),
+                        ) == std::cmp::Ordering::Greater
+                }
+            };
+            if is_better {
+                best = Some((url, result));
+            }
+        }
+
+        let lower = text.to_lowercase();
+        let keyword_hits = PHISHING_KEYWORDS
+            .iter()
+            .filter(|k| lower.contains(*k))
+            .count();
+        let keyword_cluster = urls_found > 0 && keyword_hits >= KEYWORD_CLUSTER_THRESHOLD;
+
+        let (highest_url, highest) = match best {
+            Some((u, r)) => (Some(u), Some(r)),
+            None => (None, None),
+        };
+
+        TextScanResult {
+            urls_found,
+            urls_scanned,
+            highest_url,
+            highest,
+            keyword_hits,
+            keyword_cluster,
+            truncated,
+        }
+    }
 }
 
 // ── Internal helpers ─────────────────────────────────────────────────────────
+
+/// Keywords whose co-occurrence with a link indicates a credential-harvest page.
+const PHISHING_KEYWORDS: [&str; 10] = [
+    "login",
+    "verify your account",
+    "update your password",
+    "bank",
+    "paypal",
+    "secure server",
+    "account suspended",
+    "click here to verify",
+    "urgent action required",
+    "credential",
+];
+
+/// Lazily compiled URL extractor. `regex` guarantees linear-time matching,
+/// so adversarial input cannot cause backtracking blowups.
+fn url_regex() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"(?i)https?://[^\s<>"'`]+"#).ok())
+        .as_ref()
+}
+
+/// Extract distinct http(s) URLs in order of first appearance.
+fn extract_urls(text: &str) -> Vec<String> {
+    let re = match url_regex() {
+        Some(re) => re,
+        None => return Vec::new(),
+    };
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut out: Vec<String> = Vec::new();
+
+    for m in re.find_iter(text) {
+        let url = m
+            .as_str()
+            .trim_end_matches(|c: char| matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}'));
+        if url.len() > "https://".len() && seen.insert(url.to_string()) {
+            out.push(url.to_string());
+        }
+    }
+    out
+}
+
+/// Truncate to at most `max` bytes without splitting a UTF-8 character.
+fn truncate_on_boundary(text: &str, max: usize) -> (&str, bool) {
+    if text.len() <= max {
+        return (text, false);
+    }
+    let mut end = max;
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    (&text[..end], true)
+}
 
 /// Convert a numeric context value (from WASM/FFI) to a `ScanContext` enum.
 fn numeric_context_to_enum(value: u8) -> Option<ScanContext> {
@@ -763,5 +899,81 @@ mod tests {
         // by proving it completes without error (identity-based, not network-dependent)
         let result = scanner.scan_batch(&batch);
         assert_eq!(result.success_count, 2);
+    }
+
+    // ── scan_text tests ────────────────────────────────────────────────────
+
+    #[test]
+    fn test_scan_text_finds_and_scores_url() {
+        let scanner = make_default_scanner();
+        let r = scanner.scan_text(
+            "see https://secure-paypal-login.attacker.test/verify/password now",
+            Some(ScanContext::ClipboardPaste),
+        );
+        assert_eq!(r.urls_found, 1);
+        assert_eq!(r.urls_scanned, 1);
+        let top = r.highest.expect("should have a highest result");
+        assert!(top.decision.risk_level >= RiskLevel::Medium);
+        assert_eq!(
+            r.highest_url.as_deref(),
+            Some("https://secure-paypal-login.attacker.test/verify/password")
+        );
+    }
+
+    #[test]
+    fn test_scan_text_skips_real_localhost() {
+        let scanner = make_default_scanner();
+        let r = scanner.scan_text("http://localhost:3000/app", None);
+        assert_eq!(r.urls_found, 1);
+        assert_eq!(r.urls_scanned, 0);
+        assert!(r.highest.is_none());
+    }
+
+    #[test]
+    fn test_scan_text_localhost_substring_is_not_a_bypass() {
+        let scanner = make_default_scanner();
+        let r = scanner.scan_text("https://evil.test/?redirect=localhost", None);
+        assert_eq!(r.urls_scanned, 1, "host is evil.test, must be scanned");
+    }
+
+    #[test]
+    fn test_scan_text_keyword_cluster_requires_link() {
+        let scanner = make_default_scanner();
+        let with_link = scanner.scan_text(
+            "Account suspended: verify your account here https://example.com",
+            None,
+        );
+        assert!(with_link.keyword_cluster);
+        assert!(with_link.is_threat());
+
+        let no_link = scanner.scan_text("Account suspended: verify your account", None);
+        assert!(!no_link.keyword_cluster);
+    }
+
+    #[test]
+    fn test_scan_text_dedupes_and_trims_punctuation() {
+        let scanner = make_default_scanner();
+        let r = scanner.scan_text(
+            "https://example.com/a, https://example.com/a. (https://example.com/a)",
+            None,
+        );
+        assert_eq!(r.urls_found, 1);
+    }
+
+    #[test]
+    fn test_scan_text_truncates_oversized_input() {
+        let scanner = make_default_scanner();
+        let big = "é".repeat(crate::models::MAX_TEXT_BYTES); // 2 bytes per char
+        let r = scanner.scan_text(&big, None);
+        assert!(r.truncated);
+        assert_eq!(r.urls_found, 0);
+    }
+
+    #[test]
+    fn test_scan_text_empty_is_clean() {
+        let scanner = make_default_scanner();
+        let r = scanner.scan_text("", None);
+        assert!(!r.is_threat());
+        assert_eq!(r.urls_found, 0);
     }
 }
