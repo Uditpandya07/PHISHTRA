@@ -244,8 +244,8 @@ fn category_from_str(s: &str) -> RuleCategory {
 
 /// Compile multiple JSON rule pack strings into a combined `RuleSet`.
 ///
-/// Rules are merged in order so that later packs can override earlier ones.
-/// This is useful for composing a base pack with a regional pack.
+/// The first pack seeds the set (pack_id, version, category); every
+/// subsequent pack is merged into the same `CompiledRules`.
 pub fn compile_multiple(json_packs: &[&str]) -> Result<RuleSet, RuleError> {
     if json_packs.is_empty() {
         return Err(RuleError::InvalidRuleSet(
@@ -255,29 +255,18 @@ pub fn compile_multiple(json_packs: &[&str]) -> Result<RuleSet, RuleError> {
 
     let mut combined: Option<RuleSet> = None;
 
-    for json in json_packs {
+    for (index, json) in json_packs.iter().enumerate() {
         let pack = validate_rule_pack(json)?;
-        let compiled = match combined {
-            Some(ref mut existing) => {
-                // Merge into existing compiled rules
-                for rule in &pack.rules {
-                    compile_single_rule(rule, &mut existing.compiled_rules)?;
-                }
-                return Ok(RuleSet {
-                    pack_id: existing.pack_id.clone(),
-                    version: existing.version.clone(),
-                    compiled_rules: CompiledRules::new(
-                        &existing.pack_id,
-                        &existing.version,
-                        existing.compiled_rules.category,
-                    ),
-                    user_list_matcher: existing.user_list_matcher.clone(),
-                    is_active: existing.is_active,
-                });
+        if index == 0 {
+            combined = Some(compile_from_pack(&pack)?);
+        } else {
+            let existing = combined.as_mut().ok_or_else(|| {
+                RuleError::InvalidRuleSet("No packs compiled".to_string())
+            })?;
+            for rule in &pack.rules {
+                compile_single_rule(rule, &mut existing.compiled_rules)?;
             }
-            None => compile_from_pack(&pack)?,
-        };
-        combined = Some(compiled);
+        }
     }
 
     combined.ok_or_else(|| RuleError::InvalidRuleSet("No packs compiled".to_string()))
@@ -625,5 +614,21 @@ mod tests {
         }"#;
         let ruleset = compile_rules(json).expect("should compile");
         assert!(!ruleset.is_active);
+    }
+
+    #[test]
+    fn test_compile_multiple_merges_all_packs() {
+        let a = r#"{"pack_id":"a","version":"1.0.0","schema_version":"1.0.0","rules":[
+            {"id":"r1","type":"exact_domain","category":"official_block","severity":"critical","description":"x","domain":"evil1.com"}]}"#;
+        let b = r#"{"pack_id":"b","version":"1.0.0","schema_version":"1.0.0","rules":[
+            {"id":"r2","type":"exact_domain","category":"official_block","severity":"high","description":"y","domain":"evil2.com"}]}"#;
+        let rs = compile_multiple(&[a, b]).expect("should merge");
+        assert_eq!(rs.pack_id, "a");
+        assert_eq!(rs.compiled_rules.exact_domains.len(), 2);
+    }
+
+    #[test]
+    fn test_compile_multiple_empty_is_error() {
+        assert!(compile_multiple(&[]).is_err());
     }
 }
