@@ -192,6 +192,48 @@ impl Default for ScannerConfig {
     }
 }
 
+// ── Text scanning ───────────────────────────────────────────────────────────
+
+/// Maximum text size scanned by `Scanner::scan_text` (bytes). Excess is dropped.
+pub const MAX_TEXT_BYTES: usize = 1_048_576;
+
+/// Maximum number of distinct URLs scanned from one text blob.
+pub const MAX_URLS_PER_TEXT: usize = 200;
+
+/// Number of phishing keywords that, together with a link, flag the text.
+pub const KEYWORD_CLUSTER_THRESHOLD: usize = 2;
+
+/// Result of scanning free text (files, clipboard) for phishing indicators.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TextScanResult {
+    /// Distinct URLs found in the text (before the per-text cap).
+    pub urls_found: usize,
+    /// URLs actually scanned (localhost targets and parse failures excluded).
+    pub urls_scanned: usize,
+    /// The URL that produced the highest-risk decision, if any.
+    pub highest_url: Option<String>,
+    /// Full scan result for `highest_url`.
+    pub highest: Option<ScanResult>,
+    /// Count of distinct phishing keywords present in the text.
+    pub keyword_hits: usize,
+    /// True when keywords and at least one link co-occur (credential-harvest pattern).
+    pub keyword_cluster: bool,
+    /// True when the input exceeded `MAX_TEXT_BYTES` and was truncated.
+    pub truncated: bool,
+}
+
+impl TextScanResult {
+    /// True if the text should be treated as a threat (High/Critical URL or keyword cluster).
+    pub fn is_threat(&self) -> bool {
+        self.keyword_cluster
+            || self
+                .highest
+                .as_ref()
+                .map(|r| r.decision.risk_level.is_blocking())
+                .unwrap_or(false)
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
