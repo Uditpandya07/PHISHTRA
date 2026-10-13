@@ -91,12 +91,10 @@ const VIEWPORT_MARGIN = '200px 100px';
  * Links in these areas are almost never phishing targets but are expensive to scan.
  */
 const NOISE_EXCLUDE_SELECTORS = [
-  'header',
-  'footer',
-  'nav',
-  '[role="navigation"]',
-  '[role="banner"]',
-  '[role="contentinfo"]',
+  'script',
+  'style',
+  'noscript',
+  'template',
 ];
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -319,9 +317,27 @@ export class DomScanner {
 
     // Handle initial URLs already in the DOM
     const initialAnchors = document.querySelectorAll<HTMLAnchorElement>(ANCHOR_SELECTOR);
+    const discovered: DiscoveredAnchorInfo[] = [];
     for (let i = 0; i < initialAnchors.length; i++) {
       const anchor = initialAnchors[i];
-      if (anchor) this._linkVisibilityObserver?.observe(anchor);
+      if (!anchor) continue;
+      this._linkVisibilityObserver?.observe(anchor);
+
+      if (this._isNoiseExcluded(anchor)) continue;
+      const href = anchor.getAttribute('href');
+      if (!href) continue;
+      const resolved = this._resolveUrl(href, anchor);
+      if (!resolved) continue;
+      if (this._seenUrls.add(resolved)) {
+        discovered.push({
+          url: resolved,
+          sourceElement: anchor,
+          anchorText: anchor.textContent?.trim() || null,
+        });
+      }
+    }
+    if (discovered.length > 0) {
+      this._notifyAnchorCallbacks(discovered);
     }
 
     // RULE-P2: Exactly ONE MutationObserver on document.body
@@ -486,11 +502,38 @@ export class DomScanner {
 
               if (element instanceof HTMLAnchorElement && element.hasAttribute('href')) {
                 this._linkVisibilityObserver?.observe(element);
+                const href = element.getAttribute('href');
+                if (href && !this._isNoiseExcluded(element)) {
+                  const resolved = this._resolveUrl(href, element);
+                  if (resolved && this._seenUrls.add(resolved)) {
+                    this._notifyAnchorCallbacks([{
+                      url: resolved,
+                      sourceElement: element,
+                      anchorText: element.textContent?.trim() || null,
+                    }]);
+                  }
+                }
               } else if (element.querySelectorAll) {
                 const anchors = element.querySelectorAll<HTMLAnchorElement>(ANCHOR_SELECTOR);
+                const mutDiscovered: DiscoveredAnchorInfo[] = [];
                 for (let i = 0; i < anchors.length; i++) {
                   const anchor = anchors[i];
-                  if (anchor) this._linkVisibilityObserver?.observe(anchor);
+                  if (!anchor) continue;
+                  this._linkVisibilityObserver?.observe(anchor);
+                  const href = anchor.getAttribute('href');
+                  if (href && !this._isNoiseExcluded(anchor)) {
+                    const resolved = this._resolveUrl(href, anchor);
+                    if (resolved && this._seenUrls.add(resolved)) {
+                      mutDiscovered.push({
+                        url: resolved,
+                        sourceElement: anchor,
+                        anchorText: anchor.textContent?.trim() || null,
+                      });
+                    }
+                  }
+                }
+                if (mutDiscovered.length > 0) {
+                  this._notifyAnchorCallbacks(mutDiscovered);
                 }
               }
 
