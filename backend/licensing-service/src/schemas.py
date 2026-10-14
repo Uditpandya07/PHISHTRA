@@ -101,6 +101,7 @@ class ActivateLicenseRequest(BaseModel):
     license_key: str = Field(..., min_length=36, max_length=36)
     device_fingerprint: str = Field(..., min_length=1, max_length=512)
     device_name: Optional[str] = Field(None, max_length=256)
+    name: Optional[str] = Field(None, max_length=256, description="User full name or registered email")
 
 
 class RegenerateLicenseRequest(BaseModel):
