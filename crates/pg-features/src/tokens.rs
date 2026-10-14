@@ -478,8 +478,6 @@ pub fn extract_token_features(url: &NormalizedUrl) -> TokenFeatures {
         url.normalized_query.as_deref(),
     );
 
-    let has_brand_or_saas_mismatch = brand_check.is_impersonation || is_free_hosting_abuse;
-
     // Check if path keywords are expected for this domain type
     let has_expected_path_keywords =
         brands::are_path_keywords_expected(&host_lower, registrable_domain, &all_path_keywords);
@@ -489,7 +487,7 @@ pub fn extract_token_features(url: &NormalizedUrl) -> TokenFeatures {
         brands::are_host_keywords_aligned(&host_lower, registrable_domain, &all_host_keywords);
 
     // Check if overall behavior is expected (legitimate)
-    let is_expected_behavior = if has_brand_or_saas_mismatch {
+    let is_expected_behavior = if brand_check.is_impersonation || is_free_hosting_abuse {
         false
     } else {
         brands::is_expected_behavior(
@@ -518,12 +516,8 @@ pub fn extract_token_features(url: &NormalizedUrl) -> TokenFeatures {
         has_token_in_query,
         has_expected_path_keywords,
         has_domain_aligned_keywords,
-        has_brand_domain_mismatch: has_brand_or_saas_mismatch,
-        mismatched_brand_count: if is_free_hosting_abuse {
-            brand_check.mismatched_brands.len().max(1)
-        } else {
-            brand_check.mismatched_brands.len()
-        },
+        has_brand_domain_mismatch: brand_check.is_impersonation,
+        mismatched_brand_count: brand_check.mismatched_brands.len(),
         is_expected_behavior,
     }
 }
