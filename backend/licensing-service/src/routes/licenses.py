@@ -10,13 +10,19 @@ RULE-A1: Admin endpoints require authentication.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+import hashlib
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from pydantic import BaseModel
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import AdminRole, authenticate_admin, require_role
 from src.audit import AuditEvent, record_audit_event
 from src.database import get_session
+from src.models import DeveloperTrialClaim, License, User
 from src.rate_limit import limiter
+from src.routes.users import get_current_user
 
 from src.schemas import (
     ActivateLicenseRequest,
@@ -255,5 +261,96 @@ async def list_licenses(
     _admin = Depends(require_role(AdminRole.ADMIN, AdminRole.SUPPORT, AdminRole.READ_ONLY)),
 ) -> list[LicenseResponse]:
     return await license_service.list_licenses(session, skip=skip, limit=limit, status_filter=status)
+
+
+class DeveloperTrialRequest(BaseModel):
+    accepted_terms: bool
+
+
+@router.post(
+    "/developer-trial",
+    status_code=status.HTTP_200_OK,
+    summary="Claim a limited-time 7-day free developer extension trial",
+)
+@limiter.limit("10/minute")
+async def claim_developer_trial(
+    request: Request,
+    response: Response,
+    req: DeveloperTrialRequest,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Issue a single 7-day developer trial license per IP address and user."""
+    if not req.accepted_terms:
+        raise HTTPException(
+            status_code=400,
+            detail="You must accept the Fair Use & Anti-Reverse-Engineering Terms before downloading.",
+        )
+
+    forwarded = request.headers.get("x-forwarded-for", "")
+    client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+    ua_raw = request.headers.get("user-agent", "")
+    ua_hash = hashlib.sha256(ua_raw.encode("utf-8")).hexdigest()[:32] if ua_raw else None
+
+    existing = await session.execute(
+        select(DeveloperTrialClaim).where(
+            or_(
+                DeveloperTrialClaim.ip_address == client_ip,
+                DeveloperTrialClaim.username == current_user.username,
+            )
+        )
+    )
+    prior_claim = existing.scalar_one_or_none()
+    if prior_claim is not None:
+        raise HTTPException(
+            status_code=403,
+            detail="A 7-day free developer trial has already been claimed from this IP address or account. Creating new accounts for additional free trials is not permitted.",
+        )
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    expires_at = now + timedelta(days=7)
+    license_key = License.generate_license_key()
+
+    lic = License(
+        license_key=license_key,
+        product_tier="browser",
+        status="active",
+        username=current_user.username,
+        expiry_date=expires_at,
+        notes=f"Developer 7-day free trial (IP: {client_ip})",
+    )
+    claim = DeveloperTrialClaim(
+        username=current_user.username,
+        ip_address=client_ip,
+        user_agent_hash=ua_hash,
+        license_key=license_key,
+        accepted_fair_use_terms=True,
+        expires_at=expires_at,
+    )
+    session.add(lic)
+    session.add(claim)
+    await session.commit()
+
+    record_audit_event(
+        AuditEvent.LICENSE_GENERATED,
+        {
+            "license_key": license_key,
+            "product_tier": "browser",
+            "username": current_user.username,
+            "ip_address": client_ip,
+            "trial_days": 7,
+        },
+    )
+
+    return {
+        "success": True,
+        "license_key": license_key,
+        "product_tier": "browser",
+        "days_remaining": 7,
+        "expires_at": expires_at.isoformat() + "Z",
+        "ip_logged": client_ip,
+        "message": "7-day developer trial license issued. Fair use terms recorded.",
+    }
+
 
 
