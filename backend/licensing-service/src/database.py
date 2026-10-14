@@ -40,9 +40,27 @@ async def get_session() -> AsyncSession:  # type: ignore[misc]
 
 
 async def init_db() -> None:
-    """Create all tables. Intended for local development / test setup.
+    """Create all tables and safely migrate missing columns on SQLite."""
+    from sqlalchemy import text
 
-    Production deployments should use Alembic migrations instead.
-    """
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        if engine.dialect.name == "sqlite":
+            res = await conn.execute(text("PRAGMA table_info(users)"))
+            existing_cols = {row[1] for row in res.fetchall()}
+            migrations = {
+                "email": "VARCHAR(256)",
+                "full_name": "VARCHAR(128)",
+                "phone": "VARCHAR(32)",
+                "organization": "VARCHAR(128)",
+                "country": "VARCHAR(64)",
+                "security_question": "VARCHAR(256)",
+                "security_answer_hash": "VARCHAR(256)",
+                "is_verified": "BOOLEAN NOT NULL DEFAULT 0",
+                "accepted_terms": "BOOLEAN NOT NULL DEFAULT 1",
+                "updated_at": "DATETIME",
+            }
+            for col_name, col_type in migrations.items():
+                if col_name not in existing_cols:
+                    await conn.execute(text(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}"))
+            await conn.execute(text("UPDATE users SET email = username WHERE email IS NULL"))
