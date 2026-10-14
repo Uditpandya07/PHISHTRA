@@ -12,7 +12,7 @@
     "is_localhost": false,
     "tld": "test",
     "is_unusual_tld": true,
-    "has_excessive_hyphens": true,
+    "has_excessive_hyphens": false,
     "brand_like_label_count": 0
   },
   "lexical": {
@@ -88,7 +88,7 @@
     "scripts_found": [
       "Latin"
     ],
-    "suspicious_obfuscation": true,
+    "suspicious_obfuscation": false,
     "leet_normalized_host": "xn--mnchen-eya.test",
     "visually_similar_brands": []
   },
