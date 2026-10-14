@@ -176,7 +176,7 @@ const SHADOW_CSS = `
   }
 
   .${LINK_SHIELD_CLASS_PREFIX}shield {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     width: ${BADGE_SIZE_PX}px;
@@ -185,13 +185,14 @@ const SHADOW_CSS = `
     transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     box-sizing: border-box;
     user-select: none;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    border: 1.5px solid rgba(255, 255, 255, 0.75);
     color: #fff;
   }
 
   .${LINK_SHIELD_CLASS_PREFIX}shield:hover {
-    transform: scale(1.15) translateY(-1px);
-    box-shadow: 0 4px 8px rgba(0,0,0,0.25);
+    transform: scale(1.2) translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.4);
   }
 
   .${LINK_SHIELD_CLASS_PREFIX}shield svg {
@@ -280,6 +281,9 @@ export class LinkShield {
   /** Map from resolved URL -> badge wrapper element (`<div>` host). */
   private readonly urlToBadge = new Map<string, HTMLDivElement>();
 
+  /** Map from resolved URL -> set of DOM elements (anchors) referencing this URL. */
+  private readonly urlToElements = new Map<string, Set<Element>>();
+
   /** Map from element (anchor) -> badge wrapper. */
   private readonly elementToBadge = new Map<Element, HTMLDivElement>();
 
@@ -366,6 +370,7 @@ export class LinkShield {
     }
 
     this.urlToBadge.clear();
+    this.urlToElements.clear();
     this.elementToBadge.clear();
     this.resultCache.clear();
     this.badgeCount = 0;
@@ -467,11 +472,13 @@ export class LinkShield {
     // Instead, we just cache the element. When the background script returns a
     // threat result, `applyResultToBadge` will create the badge retroactively.
     
-    // Store the element so we can create the badge later if needed
-    if (!this.elementClickHandler.has(element)) {
-      this.urlToBadge.set(url, null as unknown as HTMLDivElement); // placeholder
-      this.elementClickHandler.set(element, () => {}); // placeholder to mark as seen
+    // Track the element for this URL so when results arrive, we can target it immediately
+    let elSet = this.urlToElements.get(url);
+    if (!elSet) {
+      elSet = new Set<Element>();
+      this.urlToElements.set(url, elSet);
     }
+    elSet.add(element);
 
     // Only create a badge if the risk is explicitly Medium, High, or Critical.
     // Anything else (Pending, Safe, Low, Unknown, Error) does not get a badge.
@@ -503,7 +510,20 @@ export class LinkShield {
 
     // Create the badge host element
     const badgeHost = document.createElement('div');
+    badgeHost.className = 'phishtra-threat-badge';
     badgeHost.style.display = 'inline-flex';
+    badgeHost.style.alignItems = 'center';
+    badgeHost.style.justifyContent = 'center';
+    badgeHost.style.width = `${BADGE_SIZE_PX}px`;
+    badgeHost.style.height = `${BADGE_SIZE_PX}px`;
+    badgeHost.style.minWidth = `${BADGE_SIZE_PX}px`;
+    badgeHost.style.minHeight = `${BADGE_SIZE_PX}px`;
+    badgeHost.style.verticalAlign = 'middle';
+    badgeHost.style.marginLeft = '6px';
+    badgeHost.style.cursor = 'pointer';
+    badgeHost.style.zIndex = '2147483647';
+    badgeHost.style.pointerEvents = 'auto';
+    badgeHost.style.position = 'relative';
 
     // Attach a CLOSED shadow root for full style isolation
     const shadow = badgeHost.attachShadow({ mode: 'closed' });
@@ -688,53 +708,68 @@ export class LinkShield {
    *
    * @param entry - The scan result entry.
    */
+  private getTrackedElements(url: string): Set<Element> {
+    const direct = this.urlToElements.get(url);
+    if (direct && direct.size > 0) return direct;
+    const alt = url.endsWith('/') ? url.slice(0, -1) : url + '/';
+    const altSet = this.urlToElements.get(alt);
+    if (altSet && altSet.size > 0) return altSet;
+    return new Set<Element>();
+  }
+
   private applyResultToBadge(entry: LinkShieldResultEntry): void {
-    const existingBadgeHost = this.urlToBadge.get(entry.url);
+    const existingBadgeHost = this.urlToBadge.get(entry.url) ?? (entry.url.endsWith('/') ? this.urlToBadge.get(entry.url.slice(0, -1)) : this.urlToBadge.get(entry.url + '/'));
+    const elements = this.getTrackedElements(entry.url);
 
     // ── Safe/Low: Remove badge ──────────────────────────────────────────
     // Safe and Low results should not have visible badges.
-    // The badge was created during extraction (Pending state) and is now
-    // removed to eliminate visual noise for safe links.
-    // Uses explicit risk level comparison (Sprint 2 Task 2.3).
+    // Clean up any badge for all elements mapped to this URL.
     if (entry.riskLevel === 'Safe' || entry.riskLevel === 'Low') {
+      if (elements && elements.size > 0) {
+        for (const el of elements) {
+          const host = this.elementToBadge.get(el);
+          if (host) {
+            this.removeBadgeFromDom(el, host);
+          }
+        }
+      }
       if (existingBadgeHost) {
         this.removeBadgeForUrl(entry.url);
       }
       return;
     }
 
-    // ── Unknown/Pending: Keep badge hidden (or visible if already there) ───
+    // ── Unknown/Pending: Keep badge hidden ─────────────────────────────
     if (entry.riskLevel === 'Pending' || entry.riskLevel === 'Unknown') {
       return;
     }
 
     // ── Medium/High/Critical: Update or Create badge ────────────────────
-    // Update the badge colour and tooltip to reflect the threat level.
-    // If the badge doesn't exist yet (because it was Pending), create it!
-    if (existingBadgeHost) {
+    // Directly inject or update badges on all DOM elements for this URL
+    if (elements && elements.size > 0) {
+      for (const el of elements) {
+        if (!document.contains(el)) continue;
+        const host = this.elementToBadge.get(el);
+        if (host) {
+          this.updateBadgeVisuals(host, entry);
+        } else {
+          this.injectBadgeForThreat(el, entry);
+        }
+      }
+    } else if (existingBadgeHost) {
       this.updateBadgeVisuals(existingBadgeHost, entry);
     } else {
-      // Retroactively create the badge for this URL by finding all anchors
-      // We stored the element previously in elementClickHandler, but we need the exact elements for this URL.
-      // Since urlToBadge only stores one host, we can query the DOM for anchors matching this URL!
-      const anchors = Array.from(document.querySelectorAll(`a[href="${entry.url}"]`));
-      if (anchors.length > 0) {
-        for (const anchor of anchors) {
-          this.injectBadgeForThreat(anchor, entry);
-        }
-      } else {
-        // Fallback: the URL might be relative in the DOM, so query all anchors and match resolved URL
-        // (This is a slow path but only runs for THREATS, which are rare)
-        const allAnchors = document.querySelectorAll('a[href]');
-        for (let i = 0; i < allAnchors.length; i++) {
-          const a = allAnchors[i] as HTMLAnchorElement;
-          try {
-            const resolved = new URL(a.getAttribute('href') || '', window.location.href).href;
-            if (resolved === entry.url) {
-              this.injectBadgeForThreat(a, entry);
-            }
-          } catch {}
-        }
+      // Fallback: check DOM anchors matching this URL if not tracked
+      const cleanUrl = entry.url.replace(/\/$/, '');
+      const allAnchors = document.querySelectorAll('a[href]');
+      for (let i = 0; i < allAnchors.length; i++) {
+        const a = allAnchors[i] as HTMLAnchorElement;
+        try {
+          const resolved = (a.href || new URL(a.getAttribute('href') || '', window.location.href).href).replace(/\/$/, '');
+          if (resolved === cleanUrl) {
+            this.injectBadgeForThreat(a, entry);
+          }
+        } catch {}
       }
     }
   }
@@ -750,7 +785,20 @@ export class LinkShield {
     const classSuffix = riskLevelToClassSuffix(entry.riskLevel);
 
     const badgeHost = document.createElement('div');
+    badgeHost.className = 'phishtra-threat-badge';
     badgeHost.style.display = 'inline-flex';
+    badgeHost.style.alignItems = 'center';
+    badgeHost.style.justifyContent = 'center';
+    badgeHost.style.width = `${BADGE_SIZE_PX}px`;
+    badgeHost.style.height = `${BADGE_SIZE_PX}px`;
+    badgeHost.style.minWidth = `${BADGE_SIZE_PX}px`;
+    badgeHost.style.minHeight = `${BADGE_SIZE_PX}px`;
+    badgeHost.style.verticalAlign = 'middle';
+    badgeHost.style.marginLeft = '6px';
+    badgeHost.style.cursor = 'pointer';
+    badgeHost.style.zIndex = '2147483647';
+    badgeHost.style.pointerEvents = 'auto';
+    badgeHost.style.position = 'relative';
     const shadow = badgeHost.attachShadow({ mode: 'closed' });
     this.shadowRootMap.set(badgeHost, shadow);
     this.urlToBadge.set(entry.url, badgeHost);
