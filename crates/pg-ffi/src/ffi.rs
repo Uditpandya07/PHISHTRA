@@ -72,6 +72,7 @@ use pg_core::models::{BatchScanInput, ScannerConfig};
 use pg_core::scanner::Scanner;
 use pg_model::NoModelScoreProvider;
 use pg_policy::{PolicyConfig, PolicyEngine};
+use sha2::{Digest, Sha256};
 
 // ---------------------------------------------------------------------------
 // Global scanner instance (thread-safe)
@@ -299,6 +300,137 @@ pub extern "C" fn pg_version() -> *mut c_char {
     string_to_ptr(pg_core::PG_CORE_API_VERSION)
 }
 
+/// Load a RulePack JSON document (source format, not the signed `.pack`
+/// archive) and rebuild the global scanner with it.
+///
+/// Call after `pg_init_scanner()`; `pg_init_scanner()` resets the scanner
+/// to rules-less defaults.
+///
+/// # Returns
+///
+/// - `0` success
+/// - `-1` mutex poisoned
+/// - `-2` null pointer or invalid UTF-8
+/// - `-3` rule compilation/validation failed
+#[no_mangle]
+pub extern "C" fn pg_load_rules_json(rules_json: *const c_char) -> i32 {
+    if rules_json.is_null() {
+        return -2;
+    }
+    let json = match unsafe { CStr::from_ptr(rules_json) }.to_str() {
+        Ok(s) => s,
+        Err(_) => return -2,
+    };
+    let ruleset = match pg_rules::compile_rules(json) {
+        Ok(r) => r,
+        Err(_) => return -3,
+    };
+    let mut matcher = pg_rules::RuleMatcher::new();
+    matcher.activate(ruleset);
+    let scanner = Scanner::new(
+        ScannerConfig::default(),
+        PolicyEngine::new(PolicyConfig::default()),
+        Some(matcher),
+        NoModelScoreProvider,
+    );
+    match SCANNER.lock() {
+        Ok(mut guard) => {
+            *guard = Some(scanner);
+            0
+        }
+        Err(_) => -1,
+    }
+}
+
+/// Apply a cryptographically signed rule pack update (`.pack` format).
+///
+/// Verifies the Ed25519 signature against `pubkey_hex`, verifies the resource
+/// SHA-256 checksums, compiles the contained rules, and atomically updates the
+/// active scanner instance.
+///
+/// # Parameters
+///
+/// - `pack_bytes`: Pointer to the raw bytes of the `.pack` bundle or JSON envelope.
+/// - `pack_len`: Length of `pack_bytes` in bytes.
+/// - `pubkey_hex`: Null-terminated 64-char hex string of the Ed25519 public key.
+///
+/// # Returns
+///
+/// - `0` on success.
+/// - `-1` if internal mutex lock is poisoned.
+/// - `-2` on null pointer, invalid UTF-8, or invalid public key hex.
+/// - `-3` on rule compilation failure.
+/// - `-4` on signature verification failure.
+/// - `-5` on SHA-256 checksum mismatch.
+#[no_mangle]
+pub extern "C" fn pg_apply_signed_pack(
+    pack_bytes: *const u8,
+    pack_len: usize,
+    pubkey_hex: *const c_char,
+) -> i32 {
+    if pack_bytes.is_null() || pack_len == 0 || pubkey_hex.is_null() {
+        return -2;
+    }
+    let pk_str = match unsafe { CStr::from_ptr(pubkey_hex) }.to_str() {
+        Ok(s) => s,
+        Err(_) => return -2,
+    };
+    let pubkey = match parse_pubkey_hex(pk_str) {
+        Ok(k) => k,
+        Err(code) => return code,
+    };
+    let bytes = unsafe { std::slice::from_raw_parts(pack_bytes, pack_len) };
+    unpack_and_activate(bytes, &pubkey)
+}
+
+/// Apply a signed rule update provided as separate manifest JSON and rules JSON.
+///
+/// # Parameters
+///
+/// - `manifest_json`: Null-terminated UTF-8 JSON string containing `SignedManifest`.
+/// - `rules_json`: Null-terminated UTF-8 JSON string containing `RulePack`.
+/// - `pubkey_hex`: Null-terminated 64-char hex string of the Ed25519 public key.
+///
+/// # Returns
+///
+/// - `0` on success.
+/// - `-1` if internal mutex lock is poisoned.
+/// - `-2` on null pointer, invalid UTF-8, or invalid public key hex.
+/// - `-3` on rule compilation failure.
+/// - `-4` on signature verification failure.
+/// - `-5` on SHA-256 checksum mismatch.
+#[no_mangle]
+pub extern "C" fn pg_apply_signed_rules(
+    manifest_json: *const c_char,
+    rules_json: *const c_char,
+    pubkey_hex: *const c_char,
+) -> i32 {
+    if manifest_json.is_null() || rules_json.is_null() || pubkey_hex.is_null() {
+        return -2;
+    }
+    let m_str = match unsafe { CStr::from_ptr(manifest_json) }.to_str() {
+        Ok(s) => s,
+        Err(_) => return -2,
+    };
+    let r_str = match unsafe { CStr::from_ptr(rules_json) }.to_str() {
+        Ok(s) => s,
+        Err(_) => return -2,
+    };
+    let pk_str = match unsafe { CStr::from_ptr(pubkey_hex) }.to_str() {
+        Ok(s) => s,
+        Err(_) => return -2,
+    };
+    let pubkey = match parse_pubkey_hex(pk_str) {
+        Ok(k) => k,
+        Err(code) => return code,
+    };
+    let manifest: pg_update::SignedManifest = match serde_json::from_str(m_str) {
+        Ok(m) => m,
+        Err(_) => return -2,
+    };
+    verify_and_activate(&manifest, r_str, &pubkey)
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
@@ -361,9 +493,161 @@ fn string_to_ptr(s: &str) -> *mut c_char {
 }
 
 /// Create a JSON error string and return it as a C-owned pointer.
+/// Uses serde_json so quotes, backslashes and control chars are escaped.
 fn error_string_to_ptr(message: &str, error_type: &str) -> *mut c_char {
-    let error_json = format!(r#"{{"error":"{}","error_type":"{}"}}"#, message, error_type);
+    let error_json = serde_json::json!({
+        "error": message,
+        "error_type": error_type,
+    })
+    .to_string();
     string_to_ptr(&error_json)
+}
+
+/// Helper: parse 64 hex characters into a 32-byte Ed25519 public key.
+fn parse_pubkey_hex(pubkey_hex: &str) -> Result<[u8; 32], i32> {
+    let trimmed = pubkey_hex.trim();
+    if trimmed.len() != 64 {
+        return Err(-2);
+    }
+    let bytes = hex::decode(trimmed).map_err(|_| -2)?;
+    let mut key = [0u8; 32];
+    key.copy_from_slice(&bytes);
+    Ok(key)
+}
+
+/// Helper: verify manifest signature and rules SHA-256 checksum, compile rules, and activate in SCANNER.
+fn verify_and_activate(
+    manifest: &pg_update::SignedManifest,
+    rules_json: &str,
+    public_key: &[u8; 32],
+) -> i32 {
+    // 1. Verify Ed25519 signature of canonical manifest
+    let canonical = match manifest.canonical_bytes() {
+        Ok(b) => b,
+        Err(_) => return -2,
+    };
+    let sig_hex = match &manifest.signature {
+        Some(s) => s,
+        None => return -4,
+    };
+    let sig_bytes = match hex::decode(sig_hex) {
+        Ok(b) if b.len() == 64 => {
+            let mut arr = [0u8; 64];
+            arr.copy_from_slice(&b);
+            arr
+        }
+        _ => return -4,
+    };
+
+    match pg_update::verify_raw_signature(&canonical, &sig_bytes, public_key) {
+        Ok(true) => {}
+        _ => return -4,
+    }
+
+    // 2. Verify rules checksum against manifest.checksums if non-empty
+    if !manifest.checksums.is_empty() {
+        let mut hasher = Sha256::new();
+        hasher.update(rules_json.as_bytes());
+        let hash_hex = hex::encode(hasher.finalize());
+        let matches_checksum = manifest
+            .checksums
+            .iter()
+            .any(|c| c.sha256.eq_ignore_ascii_case(&hash_hex));
+        if !matches_checksum {
+            return -5;
+        }
+    }
+
+    // 3. Compile rules
+    let ruleset = match pg_rules::compile_rules(rules_json) {
+        Ok(r) => r,
+        Err(_) => return -3,
+    };
+
+    // 4. Activate in scanner
+    let mut matcher = pg_rules::RuleMatcher::new();
+    matcher.activate(ruleset);
+    let scanner = Scanner::new(
+        ScannerConfig::default(),
+        PolicyEngine::new(PolicyConfig::default()),
+        Some(matcher),
+        NoModelScoreProvider,
+    );
+
+    match SCANNER.lock() {
+        Ok(mut guard) => {
+            *guard = Some(scanner);
+            0
+        }
+        Err(_) => -1,
+    }
+}
+
+/// Helper: unpack pack bytes from envelope, combined JSON, or newline-delimited format.
+fn unpack_and_activate(pack_bytes: &[u8], public_key: &[u8; 32]) -> i32 {
+    let s = match std::str::from_utf8(pack_bytes) {
+        Ok(s) => s.trim(),
+        Err(_) => return -2,
+    };
+
+    // Try parsing as JSON Value
+    if let Ok(val) = serde_json::from_str::<serde_json::Value>(s) {
+        // Subcase 1: Envelope {"manifest": ..., "rules": ...} or {"manifest": ..., "rules_json": ...}
+        if val.get("manifest").is_some() && (val.get("rules").is_some() || val.get("rules_json").is_some()) {
+            let manifest: pg_update::SignedManifest = match serde_json::from_value(val["manifest"].clone()) {
+                Ok(m) => m,
+                Err(_) => return -2,
+            };
+            let rules_json = if let Some(rj) = val.get("rules_json").and_then(|r| r.as_str()) {
+                rj.to_string()
+            } else if let Some(r) = val.get("rules").and_then(|r| r.as_str()) {
+                r.to_string()
+            } else {
+                match serde_json::to_string(&val["rules"]) {
+                    Ok(rj) => rj,
+                    Err(_) => return -2,
+                }
+            };
+            return verify_and_activate(&manifest, &rules_json, public_key);
+        }
+
+        // Subcase 2: Combined JSON with manifest fields + "rules" field
+        if val.get("manifest_version").is_some() && val.get("rules").is_some() {
+            let manifest: pg_update::SignedManifest = match serde_json::from_value(val.clone()) {
+                Ok(m) => m,
+                Err(_) => return -2,
+            };
+            let rules_val = &val["rules"];
+            let rules_json = if rules_val.is_array() {
+                serde_json::json!({
+                    "pack_id": val.get("signing_key_id").and_then(|k| k.as_str()).unwrap_or("signed-pack"),
+                    "version": "1.0.0",
+                    "schema_version": "1.0.0",
+                    "rules": rules_val
+                }).to_string()
+            } else if rules_val.is_object() {
+                rules_val.to_string()
+            } else if rules_val.is_string() {
+                rules_val.as_str().unwrap().to_string()
+            } else {
+                return -2;
+            };
+            return verify_and_activate(&manifest, &rules_json, public_key);
+        }
+    }
+
+    // Subcase 3: Delimited by newline (e.g. manifest \n rules)
+    if let Some((first_line, rest)) = s.split_once('\n') {
+        let first = first_line.trim();
+        let second = rest.trim();
+        if let Ok(manifest) = serde_json::from_str::<pg_update::SignedManifest>(first) {
+            if !second.is_empty() {
+                return verify_and_activate(&manifest, second, public_key);
+            }
+        }
+    }
+
+    -2
 }
 
 // ---------------------------------------------------------------------------
@@ -716,5 +1000,125 @@ mod tests {
         assert!(result.contains("TestError"));
 
         pg_free_string(ptr);
+    }
+
+    #[test]
+    fn test_error_string_is_valid_json_with_special_chars() {
+        let ptr = error_string_to_ptr("bad \"quote\" and \\ slash\nnewline", "Internal");
+        let s = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap().to_string();
+        pg_free_string(ptr);
+        let v: serde_json::Value = serde_json::from_str(&s).expect("must be valid JSON");
+        assert_eq!(v["error_type"], "Internal");
+        assert!(v["error"].as_str().unwrap().contains("\"quote\""));
+    }
+
+    #[test]
+    fn test_pg_load_rules_json_blocks_listed_domain() {
+        pg_init_scanner();
+        let rules = CString::new(
+            r#"{"pack_id":"t","version":"1.0.0","schema_version":"1.0.0","rules":[
+                {"id":"b","type":"exact_domain","category":"official_block","severity":"critical","description":"t","domain":"evil-phish.test"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(pg_load_rules_json(rules.as_ptr()), 0);
+
+        let url = CString::new("https://evil-phish.test/").unwrap();
+        let ptr = pg_scan_url(url.as_ptr(), 1);
+        let out = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap().to_string();
+        pg_free_string(ptr);
+
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert!(v["rule_match_count"].as_u64().unwrap() >= 1);
+    }
+
+    #[test]
+    fn test_pg_load_rules_json_rejects_null_and_garbage() {
+        assert_eq!(pg_load_rules_json(std::ptr::null()), -2);
+        let bad = CString::new("not json").unwrap();
+        assert_eq!(pg_load_rules_json(bad.as_ptr()), -3);
+    }
+
+    #[test]
+    fn test_apply_signed_rules_lifecycle() {
+        use ed25519_dalek::{Signer, SigningKey};
+        use pg_update::manifest::{CompatibilityRange, PackType, ResourceChecksum, SignedManifest};
+        use rand::rngs::OsRng;
+        use sha2::{Digest, Sha256};
+
+        // 1. Generate keypair
+        let mut csprng = OsRng;
+        let signing_key = SigningKey::generate(&mut csprng);
+        let pubkey_bytes = signing_key.verifying_key().to_bytes();
+        let pubkey_hex = hex::encode(pubkey_bytes);
+
+        // 2. Prepare rules JSON
+        let rules_json = r#"{"pack_id":"signed-test","version":"1.0.0","schema_version":"1.0.0","rules":[{"id":"s1","type":"exact_domain","category":"official_block","severity":"critical","description":"signed block","domain":"signed-evil.test"}]}"#;
+        let mut hasher = Sha256::new();
+        hasher.update(rules_json.as_bytes());
+        let rules_sha256 = hex::encode(hasher.finalize());
+
+        // 3. Create and sign manifest
+        let compat = CompatibilityRange {
+            min_app_version: "1.0.0".to_string(),
+            max_app_version: None,
+            min_core_version: "1.0.0".to_string(),
+        };
+        let mut manifest = SignedManifest::new(
+            PackType::RulePack,
+            "SecEng".to_string(),
+            "2026-11-07T00:00:00Z".to_string(),
+            compat,
+            vec![ResourceChecksum {
+                path: "rules.json".to_string(),
+                sha256: rules_sha256,
+            }],
+        );
+        let canonical = manifest.canonical_bytes().unwrap();
+        let sig = signing_key.sign(&canonical);
+        manifest.signature = Some(hex::encode(sig.to_bytes()));
+        let manifest_json = serde_json::to_string(&manifest).unwrap();
+
+        // 4. Apply via pg_apply_signed_rules
+        pg_init_scanner();
+        let c_manifest = CString::new(manifest_json.clone()).unwrap();
+        let c_rules = CString::new(rules_json).unwrap();
+        let c_pubkey = CString::new(pubkey_hex.clone()).unwrap();
+
+        let res = pg_apply_signed_rules(c_manifest.as_ptr(), c_rules.as_ptr(), c_pubkey.as_ptr());
+        assert_eq!(res, 0, "pg_apply_signed_rules should succeed");
+
+        // 5. Verify the domain is now blocked
+        let url = CString::new("https://signed-evil.test/").unwrap();
+        let ptr = pg_scan_url(url.as_ptr(), 1);
+        let out = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap().to_string();
+        pg_free_string(ptr);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert!(v["rule_match_count"].as_u64().unwrap() >= 1);
+
+        // 6. Test envelope format via pg_apply_signed_pack
+        let envelope = serde_json::json!({
+            "manifest": serde_json::from_str::<serde_json::Value>(&manifest_json).unwrap(),
+            "rules_json": rules_json,
+        })
+        .to_string();
+        let c_envelope = envelope.as_bytes();
+        let pack_res = pg_apply_signed_pack(c_envelope.as_ptr(), c_envelope.len(), c_pubkey.as_ptr());
+        assert_eq!(pack_res, 0, "pg_apply_signed_pack envelope should succeed");
+
+        // 6b. Test newline-delimited format
+        let delimited = format!("{}\n{}", manifest_json, rules_json);
+        let d_bytes = delimited.as_bytes();
+        let d_res = pg_apply_signed_pack(d_bytes.as_ptr(), d_bytes.len(), c_pubkey.as_ptr());
+        assert_eq!(d_res, 0, "pg_apply_signed_pack delimited should succeed");
+
+        // 7. Test invalid signature rejection
+        let wrong_key_hex = CString::new("0".repeat(64)).unwrap();
+        let wrong_res = pg_apply_signed_rules(c_manifest.as_ptr(), c_rules.as_ptr(), wrong_key_hex.as_ptr());
+        assert_eq!(wrong_res, -4, "Wrong signature should return -4");
+
+        // 8. Test checksum mismatch rejection
+        let tampered_rules = CString::new(r#"{"pack_id":"tampered","version":"1.0.0","schema_version":"1.0.0","rules":[]}"#).unwrap();
+        let mismatch_res = pg_apply_signed_rules(c_manifest.as_ptr(), tampered_rules.as_ptr(), c_pubkey.as_ptr());
+        assert_eq!(mismatch_res, -5, "Tampered rules checksum should return -5");
     }
 }
