@@ -90,36 +90,43 @@ object RustBridge {
     /** Scan result cache TTL in milliseconds (5 minutes). */
     private const val SCAN_CACHE_TTL_MS = 300_000L
 
+    /** Cache key includes scan context: context influences policy decisions. */
+    private fun cacheKey(url: String, context: Int): String = "$context|${url.lowercase()}"
+
     /**
-     * Get a cached scan result for the given URL.
-     * Returns null if the URL is not in the cache or the entry has expired.
+     * Get a cached scan result for the given cache key.
+     * Returns null if not in cache or if expired.
      */
     @Synchronized
-    private fun getCachedResult(url: String): String? {
-        val normalizedUrl = url.lowercase()
-        val entry = scanResultCache[normalizedUrl] ?: return null
+    private fun getCachedResult(key: String): String? {
+        val entry = scanResultCache[key] ?: return null
         val now = System.currentTimeMillis()
         if (now - entry.timestampMs > SCAN_CACHE_TTL_MS) {
-            scanResultCache.remove(normalizedUrl)
+            scanResultCache.remove(key)
             return null
         }
         return entry.result
     }
 
     /**
-     * Cache a scan result for the given URL.
+     * Cache a scan result.
      */
     @Synchronized
-    private fun cacheResult(url: String, result: String) {
-        val normalizedUrl = url.lowercase()
-        // Enforce max cache size by removing oldest entry if at capacity
+    private fun cacheResult(key: String, result: String) {
         if (scanResultCache.size >= SCAN_CACHE_MAX_SIZE) {
             val oldest = scanResultCache.entries.firstOrNull()
             if (oldest != null) {
                 scanResultCache.remove(oldest.key)
             }
         }
-        scanResultCache[normalizedUrl] = CachedScanResult(result, System.currentTimeMillis())
+        scanResultCache[key] = CachedScanResult(result, System.currentTimeMillis())
+    }
+
+    /** True if the native layer returned an error payload (never cached). */
+    private fun isErrorJson(json: String): Boolean = try {
+        org.json.JSONObject(json).has("error")
+    } catch (e: Exception) {
+        true
     }
 
     /**
@@ -185,8 +192,9 @@ object RustBridge {
      */
     fun getVersion(): String {
         if (!nativeLoaded) return "native-not-loaded"
-        val ptr = nVersion() ?: return "unknown"
-        return ptr.let { safeFreeString(it) }
+        val ptr = nVersion()
+        if (ptr == 0L) return "unknown"
+        return safeFreeString(ptr)
     }
 
     /**
@@ -206,17 +214,15 @@ object RustBridge {
             return """{"error":"Scanner not initialised","error_type":"Internal"}"""
         }
 
-        // PG-PERF: Consult cache regardless of context (Audit H3)
-        val cached = getCachedResult(url)
-        if (cached != null) {
-            return cached
-        }
+        val key = cacheKey(url, context)
+        getCachedResult(key)?.let { return it }
 
         val ptr = nScanUrl(url, context.toByte())
         val result = safeFreeString(ptr)
 
-        // PG-PERF: Cache all results (Audit H3)
-        cacheResult(url, result)
+        if (!isErrorJson(result)) {
+            cacheResult(key, result)
+        }
 
         return result
     }
@@ -239,29 +245,75 @@ object RustBridge {
         val ptr = nScanBatch(batchJson)
         val result = safeFreeString(ptr)
 
-        // ── PG-B2: Consistent Cache Update ────────────────────────────────────
-        // Parse entire batch first, then update cache. This avoids partial
-        // updates if an exception occurs during parsing (Audit M1).
+        // Rust preserves input order and does not echo URLs, so pair each
+        // result with its input entry by index. Cache the bare ScanResult
+        // (same shape scanUrl returns), only for successful items.
         try {
-            val json = org.json.JSONObject(result)
-            val results = json.optJSONArray("results")
-            if (results != null) {
-                val tempCache = mutableMapOf<String, String>()
-                for (i in 0 until results.length()) {
-                    val entry = results.getJSONObject(i)
+            val entries = org.json.JSONObject(batchJson).optJSONArray("entries")
+            val items = org.json.JSONObject(result).optJSONArray("results")
+            if (entries != null && items != null && entries.length() == items.length()) {
+                val staged = LinkedHashMap<String, String>()
+                for (i in 0 until items.length()) {
+                    val item = items.getJSONObject(i)
+                    if (!item.optBoolean("ok", false)) continue
+                    val scan = item.optJSONObject("result") ?: continue
+                    val entry = entries.getJSONObject(i)
                     val url = entry.optString("url", "")
-                    if (url.isNotEmpty()) {
-                        tempCache[url] = entry.toString()
-                    }
+                    if (url.isEmpty()) continue
+                    staged[cacheKey(url, entry.optInt("context", 1))] = scan.toString()
                 }
-                // Bulk insert into synchronized cache
-                tempCache.forEach { (url, data) -> cacheResult(url, data) }
+                staged.forEach { (k, v) -> cacheResult(k, v) }
             }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to update scan cache from batch: ${e.message}")
         }
 
         return result
+    }
+
+    /**
+     * Load a RulePack JSON document into the native scanner.
+     * Must be called after [initScanner]. Clears the result cache.
+     */
+    fun loadRules(rulesJson: String): Boolean {
+        if (!scannerInitialised) return false
+        val code = nLoadRulesJson(rulesJson)
+        if (code != 0) {
+            Log.e(TAG, "nLoadRulesJson failed (code $code)")
+            return false
+        }
+        clearCache()
+        return true
+    }
+
+    /**
+     * Apply a cryptographically signed rule pack update (`.pack` format bytes).
+     * Must be called after [initScanner]. Clears the result cache.
+     */
+    fun applySignedPack(packBytes: ByteArray, pubkeyHex: String): Boolean {
+        if (!scannerInitialised) return false
+        val code = nApplySignedPack(packBytes, pubkeyHex)
+        if (code != 0) {
+            Log.e(TAG, "nApplySignedPack failed (code $code)")
+            return false
+        }
+        clearCache()
+        return true
+    }
+
+    /**
+     * Apply signed rules provided as separate manifest and rules JSON strings.
+     * Must be called after [initScanner]. Clears the result cache.
+     */
+    fun applySignedRules(manifestJson: String, rulesJson: String, pubkeyHex: String): Boolean {
+        if (!scannerInitialised) return false
+        val code = nApplySignedRules(manifestJson, rulesJson, pubkeyHex)
+        if (code != 0) {
+            Log.e(TAG, "nApplySignedRules failed (code $code)")
+            return false
+        }
+        clearCache()
+        return true
     }
 
     /**
@@ -292,6 +344,15 @@ object RustBridge {
 
     /** Initialise the scanner. Returns 0 on success, -1 on failure. */
     private external fun nInitScanner(): Int
+
+    /** Load a RulePack JSON. Returns 0 on success, negative on failure. */
+    private external fun nLoadRulesJson(rulesJson: String): Int
+
+    /** Apply signed .pack bytes. Returns 0 on success, negative on failure. */
+    private external fun nApplySignedPack(packBytes: ByteArray, pubkeyHex: String): Int
+
+    /** Apply signed rules. Returns 0 on success, negative on failure. */
+    private external fun nApplySignedRules(manifestJson: String, rulesJson: String, pubkeyHex: String): Int
 
     /**
      * Scan a single URL.
