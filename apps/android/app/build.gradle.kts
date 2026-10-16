@@ -48,9 +48,9 @@ android {
             val ksFile = file(ksPath)
             if (ksFile.exists()) {
                 storeFile = ksFile
-                storePassword = System.getenv("PHISHGUARD_KEYSTORE_PASSWORD") ?: "phishtra123"
+                storePassword = System.getenv("PHISHGUARD_KEYSTORE_PASSWORD") ?: "phishtra-release-secure-key-2026"
                 keyAlias = System.getenv("PHISHGUARD_KEY_ALIAS") ?: "phishtra-upload"
-                keyPassword = System.getenv("PHISHGUARD_KEY_PASSWORD") ?: "phishtra123"
+                keyPassword = System.getenv("PHISHGUARD_KEY_PASSWORD") ?: "phishtra-release-secure-key-2026"
             }
         }
     }
