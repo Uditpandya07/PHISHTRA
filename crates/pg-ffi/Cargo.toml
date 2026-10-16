@@ -14,6 +14,9 @@ pg-core = { path = "../pg-core" }
 pg-model = { path = "../pg-model" }
 pg-policy = { path = "../pg-policy" }
 pg-rules = { path = "../pg-rules" }
+pg-update = { path = "../pg-update" }
+hex = "0.4"
+sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
@@ -35,5 +38,12 @@ wasm = ["wasm-bindgen", "console_error_panic_hook"]
 android = ["jni"]
 ffi-header = ["cbindgen"]
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.2", features = ["js"] }
+
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false
+
+[dev-dependencies]
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+rand = "0.8"
