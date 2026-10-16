@@ -87,10 +87,10 @@
 # Optimize: allow inlining of short methods
 -optimizations !code/simplification/arithmetic,!code/simplification/cast,!field/*,!class/merging/*
 
-# Obfuscate: use short names for better compression
--obfuscationdictionary proguard-dictionary.txt
--classobfuscationdictionary proguard-dictionary.txt
--packageobfuscationdictionary proguard-dictionary.txt
+# Obfuscate: use default short names for better compression
+# -obfuscationdictionary proguard-dictionary.txt
+# -classobfuscationdictionary proguard-dictionary.txt
+# -packageobfuscationdictionary proguard-dictionary.txt
 
 # Keep logging in debug builds, strip in release
 -assumenosideeffects class android.util.Log {
