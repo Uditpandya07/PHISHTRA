@@ -105,6 +105,17 @@ pub fn init_scanner() -> Result<(), JsValue> {
     Ok(())
 }
 
+/// Build a JSON error payload as a JsValue (properly escaped).
+fn error_js(message: &str, error_type: &str) -> JsValue {
+    JsValue::from_str(
+        &serde_json::json!({
+            "error": message,
+            "error_type": error_type,
+        })
+        .to_string(),
+    )
+}
+
 /// Load a signed rule pack into the scanner.
 ///
 /// Compiles the provided JSON pack data and re-initialises the scanner
@@ -134,13 +145,7 @@ pub fn load_pack(pack_json: &str) -> Result<(), JsValue> {
             }
             Ok(())
         }
-        Err(e) => {
-            let error_json = format!(
-                r#"{{"error":"failed to compile pack: {}","error_type":"Internal"}}"#,
-                e
-            );
-            Err(JsValue::from_str(&error_json))
-        }
+        Err(e) => Err(error_js(&format!("failed to compile pack: {}", e), "Internal")),
     }
 }
 
@@ -177,14 +182,134 @@ pub fn load_rules_json(rules_json: &str) -> Result<(), JsValue> {
             }
             Ok(())
         }
-        Err(e) => {
-            let error_json = format!(
-                r#"{{"error":"failed to compile rules: {}","error_type":"Internal"}}"#,
-                e
-            );
-            Err(JsValue::from_str(&error_json))
+        Err(e) => Err(error_js(&format!("failed to compile rules: {}", e), "Internal")),
+    }
+}
+
+/// Apply a cryptographically signed rule pack update in WASM.
+#[wasm_bindgen]
+#[allow(static_mut_refs)]
+pub fn apply_signed_pack(pack_bytes: &[u8], pubkey_hex: &str) -> Result<(), JsValue> {
+    let pk_bytes = match hex::decode(pubkey_hex.trim()) {
+        Ok(b) if b.len() == 32 => {
+            let mut arr = [0u8; 32];
+            arr.copy_from_slice(&b);
+            arr
+        }
+        _ => return Err(error_js("invalid public key hex", "InputInvalid")),
+    };
+
+    let s = match std::str::from_utf8(pack_bytes) {
+        Ok(s) => s.trim(),
+        Err(_) => return Err(error_js("pack bytes must be UTF-8", "InputInvalid")),
+    };
+
+    let (manifest, rules_json) = if let Ok(val) = serde_json::from_str::<serde_json::Value>(s) {
+        if val.get("manifest").is_some() && (val.get("rules").is_some() || val.get("rules_json").is_some()) {
+            let manifest: pg_update::SignedManifest = serde_json::from_value(val["manifest"].clone())
+                .map_err(|e| error_js(&format!("manifest parse error: {}", e), "InputInvalid"))?;
+            let rj = if let Some(r) = val.get("rules_json").and_then(|r| r.as_str()) {
+                r.to_string()
+            } else if let Some(r) = val.get("rules").and_then(|r| r.as_str()) {
+                r.to_string()
+            } else {
+                serde_json::to_string(&val["rules"])
+                    .map_err(|e| error_js(&format!("rules serialization error: {}", e), "Internal"))?
+            };
+            (manifest, rj)
+        } else if let Some((first, rest)) = s.split_once('\n') {
+            let manifest: pg_update::SignedManifest = serde_json::from_str(first.trim())
+                .map_err(|e| error_js(&format!("manifest parse error: {}", e), "InputInvalid"))?;
+            (manifest, rest.trim().to_string())
+        } else {
+            return Err(error_js("invalid pack structure", "InputInvalid"));
+        }
+    } else if let Some((first, rest)) = s.split_once('\n') {
+        let manifest: pg_update::SignedManifest = serde_json::from_str(first.trim())
+            .map_err(|e| error_js(&format!("manifest parse error: {}", e), "InputInvalid"))?;
+        (manifest, rest.trim().to_string())
+    } else {
+        return Err(error_js("invalid pack payload", "InputInvalid"));
+    };
+
+    // Verify signature
+    let canonical = manifest.canonical_bytes()
+        .map_err(|e| error_js(&format!("canonical serialization error: {}", e), "Internal"))?;
+    let sig_hex = manifest.signature.as_ref()
+        .ok_or_else(|| error_js("manifest missing signature", "SignatureInvalid"))?;
+    let sig_bytes = hex::decode(sig_hex)
+        .map_err(|_| error_js("invalid signature hex", "SignatureInvalid"))?;
+    if sig_bytes.len() != 64 {
+        return Err(error_js("signature must be 64 bytes", "SignatureInvalid"));
+    }
+    let mut sig_arr = [0u8; 64];
+    sig_arr.copy_from_slice(&sig_bytes);
+
+    match pg_update::verify_raw_signature(&canonical, &sig_arr, &pk_bytes) {
+        Ok(true) => {}
+        _ => return Err(error_js("signature verification failed", "SignatureInvalid")),
+    }
+
+    // Verify checksum
+    if !manifest.checksums.is_empty() {
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        hasher.update(rules_json.as_bytes());
+        let hash_hex = hex::encode(hasher.finalize());
+        let matches = manifest.checksums.iter().any(|c| c.sha256.eq_ignore_ascii_case(&hash_hex));
+        if !matches {
+            return Err(error_js("checksum mismatch: rules SHA-256 does not match manifest", "ChecksumMismatch"));
         }
     }
+
+    load_rules_json(&rules_json)
+}
+
+/// Apply signed rules provided as separate manifest and rules JSON strings.
+#[wasm_bindgen]
+#[allow(static_mut_refs)]
+pub fn apply_signed_rules(manifest_json: &str, rules_json: &str, pubkey_hex: &str) -> Result<(), JsValue> {
+    let pk_bytes = match hex::decode(pubkey_hex.trim()) {
+        Ok(b) if b.len() == 32 => {
+            let mut arr = [0u8; 32];
+            arr.copy_from_slice(&b);
+            arr
+        }
+        _ => return Err(error_js("invalid public key hex", "InputInvalid")),
+    };
+
+    let manifest: pg_update::SignedManifest = serde_json::from_str(manifest_json)
+        .map_err(|e| error_js(&format!("manifest parse error: {}", e), "InputInvalid"))?;
+
+    let canonical = manifest.canonical_bytes()
+        .map_err(|e| error_js(&format!("canonical serialization error: {}", e), "Internal"))?;
+    let sig_hex = manifest.signature.as_ref()
+        .ok_or_else(|| error_js("manifest missing signature", "SignatureInvalid"))?;
+    let sig_bytes = hex::decode(sig_hex)
+        .map_err(|_| error_js("invalid signature hex", "SignatureInvalid"))?;
+    if sig_bytes.len() != 64 {
+        return Err(error_js("signature must be 64 bytes", "SignatureInvalid"));
+    }
+    let mut sig_arr = [0u8; 64];
+    sig_arr.copy_from_slice(&sig_bytes);
+
+    match pg_update::verify_raw_signature(&canonical, &sig_arr, &pk_bytes) {
+        Ok(true) => {}
+        _ => return Err(error_js("signature verification failed", "SignatureInvalid")),
+    }
+
+    if !manifest.checksums.is_empty() {
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        hasher.update(rules_json.as_bytes());
+        let hash_hex = hex::encode(hasher.finalize());
+        let matches = manifest.checksums.iter().any(|c| c.sha256.eq_ignore_ascii_case(&hash_hex));
+        if !matches {
+            return Err(error_js("checksum mismatch: rules SHA-256 does not match manifest", "ChecksumMismatch"));
+        }
+    }
+
+    load_rules_json(rules_json)
 }
 
 /// Scan a URL and return the result as a JSON string.
@@ -243,13 +368,7 @@ pub fn scan_url(input: &str, context: u8) -> JsValue {
             // Serialise the scan result to JSON
             match serde_json::to_string(&scan_result) {
                 Ok(json) => JsValue::from_str(&json),
-                Err(e) => {
-                    let error_json = format!(
-                        r#"{{"error":"serialization failed: {}","error_type":"Internal"}}"#,
-                        e
-                    );
-                    JsValue::from_str(&error_json)
-                }
+                Err(e) => error_js(&format!("serialization failed: {}", e), "Internal"),
             }
         }
         Err(error_msg) => {
@@ -317,41 +436,21 @@ pub fn scan_url(input: &str, context: u8) -> JsValue {
 pub fn scan_batch_wasm(batch_json: &str) -> JsValue {
     let scanner = unsafe { SCANNER.as_ref() };
 
-    // Guard: scanner not initialised
     let s = match scanner {
         Some(s) => s,
-        None => {
-            return JsValue::from_str(
-                r#"{"error":"scanner not initialised","error_type":"Internal"}"#,
-            );
-        }
+        None => return error_js("scanner not initialised", "Internal"),
     };
 
-    // Parse the batch input JSON
     let batch: BatchScanInput = match serde_json::from_str(batch_json) {
         Ok(b) => b,
-        Err(e) => {
-            let error_json = format!(
-                r#"{{"error":"invalid batch JSON: {}","error_type":"InputInvalid"}}"#,
-                e
-            );
-            return JsValue::from_str(&error_json);
-        }
+        Err(e) => return error_js(&format!("invalid batch JSON: {}", e), "InputInvalid"),
     };
 
-    // Execute the batch scan
     let batch_result = s.scan_batch(&batch);
 
-    // Serialise the result
     match serde_json::to_string(&batch_result) {
         Ok(json) => JsValue::from_str(&json),
-        Err(e) => {
-            let error_json = format!(
-                r#"{{"error":"serialization failed: {}","error_type":"Internal"}}"#,
-                e
-            );
-            JsValue::from_str(&error_json)
-        }
+        Err(e) => error_js(&format!("serialization failed: {}", e), "Internal"),
     }
 }
 
