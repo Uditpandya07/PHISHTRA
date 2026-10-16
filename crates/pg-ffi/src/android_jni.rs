@@ -1,18 +1,7 @@
 //! JNI bridge for Android.
 //!
-//! This module provides JNI-compatible function names that match what the
-//! Kotlin `RustBridge` object expects. Each function delegates to the
-//! corresponding C ABI function in `ffi.rs`.
-//!
-//! # JNI Naming Convention
-//!
-//! JNI function names follow the pattern:
-//! `Java_<package>_<Class>_<method>`
-//!
-//! For `com.phishtra.scanner.RustBridge`:
-//! - `nInitScanner()` → `Java_com_phishtra_scanner_RustBridge_nInitScanner`
-//! - `nScanUrl()`    → `Java_com_phishtra_scanner_RustBridge_nScanUrl`
-//! - etc.
+//! Symbol names MUST match the Kotlin class `com.phishguard.scanner.RustBridge`.
+//! Each function delegates to the C ABI in `ffi.rs`.
 
 use jni::objects::{JByteArray, JClass, JString};
 use jni::sys::{jbyte, jint, jlong};
@@ -20,24 +9,99 @@ use jni::JNIEnv;
 
 use crate::ffi;
 
-// ---------------------------------------------------------------------------
-// JNI exports — matching RustBridge.kt native method declarations
-// ---------------------------------------------------------------------------
-
 /// Initialise the scanner. Returns 0 on success, -1 on failure.
 #[no_mangle]
-pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nInitScanner(
+pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nInitScanner(
     _env: JNIEnv,
     _class: JClass,
 ) -> jint {
     ffi::pg_init_scanner()
 }
 
-/// Scan a single URL.
-/// Returns a pointer (as jlong) to a null-terminated UTF-8 JSON string.
-/// The caller must free this pointer via `nFreeString`.
+/// Load a RulePack JSON document. Returns 0 on success, negative on failure
+/// (see `pg_load_rules_json`). Call after `nInitScanner`.
 #[no_mangle]
-pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nScanUrl(
+pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nLoadRulesJson(
+    mut env: JNIEnv,
+    _class: JClass,
+    rules_json: JString,
+) -> jint {
+    let input: String = match env.get_string(&rules_json) {
+        Ok(s) => s.into(),
+        Err(_) => return -2,
+    };
+    let c_input = match std::ffi::CString::new(input) {
+        Ok(s) => s,
+        Err(_) => return -2,
+    };
+    ffi::pg_load_rules_json(c_input.as_ptr())
+}
+
+/// Apply a signed rule pack update (`.pack` format bytes).
+#[no_mangle]
+pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nApplySignedPack(
+    mut env: JNIEnv,
+    _class: JClass,
+    pack_bytes: JByteArray,
+    pubkey_hex: JString,
+) -> jint {
+    let bytes = match env.convert_byte_array(&pack_bytes) {
+        Ok(b) => b,
+        Err(_) => return -2,
+    };
+    let pk_str: String = match env.get_string(&pubkey_hex) {
+        Ok(s) => s.into(),
+        Err(_) => return -2,
+    };
+    let c_pubkey = match std::ffi::CString::new(pk_str) {
+        Ok(s) => s,
+        Err(_) => return -2,
+    };
+    ffi::pg_apply_signed_pack(bytes.as_ptr(), bytes.len(), c_pubkey.as_ptr())
+}
+
+/// Apply signed rules provided as separate manifest and rules JSON strings.
+#[no_mangle]
+pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nApplySignedRules(
+    mut env: JNIEnv,
+    _class: JClass,
+    manifest_json: JString,
+    rules_json: JString,
+    pubkey_hex: JString,
+) -> jint {
+    let m_str: String = match env.get_string(&manifest_json) {
+        Ok(s) => s.into(),
+        Err(_) => return -2,
+    };
+    let r_str: String = match env.get_string(&rules_json) {
+        Ok(s) => s.into(),
+        Err(_) => return -2,
+    };
+    let pk_str: String = match env.get_string(&pubkey_hex) {
+        Ok(s) => s.into(),
+        Err(_) => return -2,
+    };
+
+    let c_m = match std::ffi::CString::new(m_str) {
+        Ok(s) => s,
+        Err(_) => return -2,
+    };
+    let c_r = match std::ffi::CString::new(r_str) {
+        Ok(s) => s,
+        Err(_) => return -2,
+    };
+    let c_pk = match std::ffi::CString::new(pk_str) {
+        Ok(s) => s,
+        Err(_) => return -2,
+    };
+
+    ffi::pg_apply_signed_rules(c_m.as_ptr(), c_r.as_ptr(), c_pk.as_ptr())
+}
+
+/// Scan a single URL. Returns a pointer (as jlong) to a null-terminated
+/// UTF-8 JSON string. The caller must free it via `nFreeString`.
+#[no_mangle]
+pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nScanUrl(
     mut env: JNIEnv,
     _class: JClass,
     url: JString,
@@ -47,21 +111,18 @@ pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nScanUrl(
         Ok(s) => s.into(),
         Err(_) => return 0,
     };
-
     let c_input = match std::ffi::CString::new(input) {
         Ok(s) => s,
         Err(_) => return 0,
     };
-
     let ptr = ffi::pg_scan_url(c_input.as_ptr(), context as u8);
     ptr as jlong
 }
 
-/// Scan multiple URLs in a batch.
-/// Returns a pointer (as jlong) to a null-terminated UTF-8 JSON string.
-/// The caller must free this pointer via `nFreeString`.
+/// Scan multiple URLs in a batch. Returns a pointer (as jlong) to a
+/// null-terminated UTF-8 JSON string. The caller must free it via `nFreeString`.
 #[no_mangle]
-pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nScanBatch(
+pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nScanBatch(
     mut env: JNIEnv,
     _class: JClass,
     batch_json: JString,
@@ -70,21 +131,17 @@ pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nScanBatch(
         Ok(s) => s.into(),
         Err(_) => return 0,
     };
-
     let c_input = match std::ffi::CString::new(input) {
         Ok(s) => s,
         Err(_) => return 0,
     };
-
     let ptr = ffi::pg_scan_batch(c_input.as_ptr());
     ptr as jlong
 }
 
-/// Get the pg-core API version.
-/// Returns a pointer (as jlong) to a null-terminated UTF-8 string.
-/// The caller must free this pointer via `nFreeString`.
+/// Get the pg-core API version. The caller must free the result via `nFreeString`.
 #[no_mangle]
-pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nVersion(
+pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nVersion(
     _env: JNIEnv,
     _class: JClass,
 ) -> jlong {
@@ -94,7 +151,7 @@ pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nVersion(
 
 /// Free a string previously allocated by the Rust side.
 #[no_mangle]
-pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nFreeString(
+pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nFreeString(
     _env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -104,9 +161,9 @@ pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nFreeString(
     }
 }
 
-/// Get the length of a null-terminated string at the given pointer.
+/// Get the byte length of a null-terminated string at the given pointer.
 #[no_mangle]
-pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nGetStringLength(
+pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nGetStringLength(
     _env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -116,17 +173,14 @@ pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nGetStringLength(
     }
     unsafe {
         let c_str = std::ffi::CStr::from_ptr(ptr as *const std::os::raw::c_char);
-        match c_str.to_str() {
-            Ok(s) => s.len() as jint,
-            Err(_) => 0,
-        }
+        c_str.to_bytes().len() as jint
     }
 }
 
 /// Read bytes from a native pointer into a Kotlin byte array.
 #[no_mangle]
-pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nReadString(
-    mut env: JNIEnv,
+pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nReadString(
+    env: JNIEnv,
     _class: JClass,
     ptr: jlong,
     buffer: JByteArray,
@@ -138,7 +192,7 @@ pub extern "system" fn Java_com_phishtra_scanner_RustBridge_nReadString(
     unsafe {
         let c_str = std::ffi::CStr::from_ptr(ptr as *const std::os::raw::c_char);
         let s = c_str.to_bytes();
-        let len = (s.len()).min(length as usize);
+        let len = s.len().min(length as usize);
         let bytes: Vec<jbyte> = s[..len].iter().map(|&b| b as jbyte).collect();
         let _ = env.set_byte_array_region(&buffer, 0, &bytes);
     }
