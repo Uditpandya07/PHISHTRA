@@ -39,6 +39,9 @@
   /* ── Deep Space Dark Mode Surfaces ── */
   --pg-bg-base: #020617; /* Slate 950 */
   --pg-bg-surface: #0f172a; /* Slate 900 */
+  --pg-bg: #020617;
+  --pg-surface: #0f172a;
+  --pg-surface-hover: rgba(30, 41, 59, 0.8);
   
   /* ── True Glassmorphism Tokens ── */
   --pg-glass-bg: rgba(15, 23, 42, 0.45);
@@ -75,6 +78,9 @@
 body.light-theme {
   --pg-bg-base: #f8fafc; /* Slate 50 */
   --pg-bg-surface: #ffffff;
+  --pg-bg: #f8fafc;
+  --pg-surface: #ffffff;
+  --pg-surface-hover: #f1f5f9;
   
   --pg-glass-bg: rgba(255, 255, 255, 0.7);
   --pg-glass-bg-hover: rgba(255, 255, 255, 0.95);
