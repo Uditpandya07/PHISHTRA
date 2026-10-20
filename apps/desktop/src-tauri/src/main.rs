@@ -103,63 +103,31 @@ struct ScanResult {
     reasons: Vec<String>,
 }
 
+/// Thin wrapper over the Rust core. All detection logic lives in
+/// `pg_core::Scanner::scan_text`; this only formats a UI message.
 fn scan_text_for_threats(
     text: &str,
     scanner: &pg_core::Scanner<pg_model::NoModelScoreProvider>,
+    context: pg_core::context::ScanContext,
 ) -> Option<String> {
-    let url_regex = regex::Regex::new(r"https?://[^\s]+").unwrap();
-    let mut highest_risk_reason = None;
-
-    for cap in url_regex.captures_iter(text) {
-        if let Some(url_match) = cap.get(0) {
-            let url_str = url_match.as_str();
-
-            if url_str.contains("localhost")
-                || url_str.contains("127.0.0.1")
-                || url_str.contains("0.0.0.0")
-            {
-                continue;
-            }
-
-            if let Ok(result) = scanner.scan_url(url_str, None) {
-                use pg_policy::RiskLevel;
-                if result.decision.risk_level == RiskLevel::Critical
-                    || result.decision.risk_level == RiskLevel::High
-                {
-                    return Some(format!(
-                        "Master Algorithm detected malicious URL: {}",
-                        url_str
-                    ));
-                }
-            }
+    let result = scanner.scan_text(text, Some(context));
+    if let (Some(url), Some(top)) = (result.highest_url.as_ref(), result.highest.as_ref()) {
+        if top.decision.risk_level.is_blocking() {
+            return Some(format!(
+                "Detection core flagged a malicious URL ({}): {}",
+                top.decision.risk_level.label(),
+                url
+            ));
         }
     }
-
-    let lower_text = text.to_lowercase();
-    let phishing_keywords = [
-        "login",
-        "verify your account",
-        "update your password",
-        "bank",
-        "paypal",
-        "secure server",
-        "account suspended",
-        "click here to verify",
-        "urgent action required",
-        "credential",
-    ];
-    let has_links = lower_text.contains("http://") || lower_text.contains("https://");
-    let mut threat_score = 0;
-    for keyword in &phishing_keywords {
-        if lower_text.contains(keyword) {
-            threat_score += 1;
-        }
+    if result.keyword_cluster {
+        return Some(
+            "Multiple phishing keywords found in combination with web links. \
+            This resembles a credential harvesting page."
+                .to_string(),
+        );
     }
-    if has_links && threat_score >= 2 {
-        Some("Multiple phishing keywords found in combination with web links. This resembles a credential harvesting page.".to_string())
-    } else {
-        highest_risk_reason
-    }
+    None
 }
 
 #[tauri::command]
@@ -213,7 +181,11 @@ fn scan_file_cmd(
         reasons.push(format!("High entropy ({:.2}) detected in a small file, indicating possible packing or encryption commonly used by malware payloads.", entropy));
     } else {
         if let Ok(text) = std::str::from_utf8(&buffer) {
-            if let Some(reason) = scan_text_for_threats(text, &scanner_state) {
+            if let Some(reason) = scan_text_for_threats(
+                text,
+                &scanner_state,
+                pg_core::context::ScanContext::Background,
+            ) {
                 suspicious = true;
                 reasons.push(reason);
             }
@@ -382,7 +354,11 @@ fn main() {
                                     *bg_scans += 1;
                                 }
 
-                                if let Some(reason) = scan_text_for_threats(&text, &scanner) {
+                                if let Some(reason) = scan_text_for_threats(
+                                    &text,
+                                    &scanner,
+                                    pg_core::context::ScanContext::ClipboardPaste,
+                                ) {
                                     {
                                         let mut active_threats =
                                             state.active_threats.lock().unwrap();
