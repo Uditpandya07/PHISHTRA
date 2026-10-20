@@ -1,8 +1,9 @@
 //
-//  CoreScanner.swift
-//  Phishtra
+// CoreScanner.swift
+// Phishtra
 //
-//  Swift bridge to pg-core Rust FFI engine for iOS.
+// Swift bridge to the pg-core Rust FFI engine. All detection runs in Rust;
+// this file only marshals strings across the C ABI and maps the result for UI.
 //
 
 import Foundation
@@ -14,19 +15,27 @@ import pg_ffi
 public enum CoreScannerError: Error, LocalizedError {
     case ffiError(String)
     case serializationError
-    case packNotFound
     case initializationFailed(Int32)
+    case rulesLoadFailed(Int32)
+    case scannerUnavailable
 
     public var errorDescription: String? {
         switch self {
-        case .ffiError(let msg): return "FFI Error: \(msg)"
-        case .serializationError: return "Failed to serialize/deserialize scan payload"
-        case .packNotFound: return "Rulepack file not found in bundle"
-        case .initializationFailed(let code): return "Scanner initialization failed with code \(code)"
+        case .ffiError(let msg):
+            return "FFI Error: \(msg)"
+        case .serializationError:
+            return "Failed to serialize/deserialize scan payload"
+        case .initializationFailed(let code):
+            return "Scanner initialization failed with code \(code)"
+        case .rulesLoadFailed(let code):
+            return "Rule pack load failed with code \(code)"
+        case .scannerUnavailable:
+            return "Detection core is not available"
         }
     }
 }
 
+/// UI-facing result, derived from the Rust `ScanResult` JSON.
 public struct ScanResult: Codable, Equatable {
     public let url: String
     public let is_malicious: Bool
@@ -43,7 +52,30 @@ public struct ScanResult: Codable, Equatable {
     }
 }
 
-/// Swift wrapper for the pg-core Rust FFI scanner
+// MARK: - Wire format (mirrors pg_core::models::ScanResult)
+private struct CoreReason: Decodable {
+    let reason_code: String
+    let description: String
+}
+
+private struct CoreDecision: Decodable {
+    let risk_level: String
+    let numeric_score: Double
+    let action: String
+    let reasons: [CoreReason]
+}
+
+private struct CoreScanResult: Decodable {
+    let decision: CoreDecision
+    let rule_match_count: Int
+}
+
+private struct CoreErrorPayload: Decodable {
+    let error: String
+    let error_type: String?
+}
+
+/// Swift wrapper for the pg-core Rust FFI scanner.
 public class CoreScanner {
     public static let shared = CoreScanner()
     private var isInitialized = false
@@ -53,111 +85,110 @@ public class CoreScanner {
         try? loadBundledPack()
     }
 
-    /// Load bundled signed .pack ruleset into the core scanner
+    /// Initialise the native scanner, then load bundled rules if present.
+    /// Order matters: `pg_init_scanner()` resets the scanner, so rules load after.
     public func loadBundledPack() throws {
         lock.lock()
         defer { lock.unlock() }
 
-        guard let packUrl = Bundle.main.url(forResource: "rules", withExtension: "pack") ??
-                            Bundle.main.url(forResource: "default", withExtension: "pack") else {
-            print("[CoreScanner] Notice: rules.pack not bundled yet, running in heuristic mode")
+        #if canImport(pg_ffi)
+        let initStatus = pg_init_scanner()
+        guard initStatus == 0 else {
+            throw CoreScannerError.initializationFailed(initStatus)
+        }
+        isInitialized = true
+
+        guard let rulesUrl = Bundle.main.url(forResource: "rules", withExtension: "json")
+                ?? Bundle.main.url(forResource: "default", withExtension: "json")
+                ?? Bundle.main.url(forResource: "base-rules", withExtension: "json") else {
+            print("[CoreScanner] Notice: no bundled rules JSON; running with feature scoring only")
             return
         }
 
-        let packData = try Data(contentsOf: packUrl)
-        
-        #if canImport(pg_ffi)
-        let status = packData.withUnsafeBytes { rawBufferPointer in
-            guard let baseAddress = rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self) else {
-                return Int32(-1)
-            }
-            return pg_init_scanner(baseAddress, UInt(packData.count))
+        let rulesJson = try String(contentsOf: rulesUrl, encoding: .utf8)
+        let loadStatus = rulesJson.withCString { pg_load_rules_json($0) }
+        guard loadStatus == 0 else {
+            throw CoreScannerError.rulesLoadFailed(loadStatus)
         }
-        if status != 0 {
-            throw CoreScannerError.initializationFailed(status)
-        }
-        isInitialized = true
-        print("[CoreScanner] Native pg-core scanner initialized successfully.")
+        print("[CoreScanner] pg-core initialised with bundled rules.")
         #else
-        isInitialized = true
-        print("[CoreScanner] Bundled pack loaded: \(packData.count) bytes.")
+        throw CoreScannerError.scannerUnavailable
         #endif
     }
 
-    /// Scan a URL string using pg-core Rust engine or zero-telemetry heuristic engine
-    public func scanUrl(_ url: String, context: UInt32 = 0) async throws -> ScanResult {
-        return try await Task.detached(priority: .userInitiated) { [weak self] in
-            guard let self = self else {
-                throw CoreScannerError.ffiError("Scanner deallocated")
+    /// Apply an over-the-air cryptographically signed rule pack update.
+    public func applySignedPack(_ packData: Data, pubkeyHex: String) throws {
+        lock.lock()
+        defer { lock.unlock() }
+
+        #if canImport(pg_ffi)
+        guard isInitialized else {
+            throw CoreScannerError.scannerUnavailable
+        }
+
+        let status = packData.withUnsafeBytes { rawBuffer in
+            let ptr = rawBuffer.bindMemory(to: UInt8.self).baseAddress!
+            return pubkeyHex.withCString { pk in
+                pg_apply_signed_pack(ptr, rawBuffer.count, pk)
             }
+        }
 
-            #if canImport(pg_ffi)
-            if self.isInitialized {
-                guard let cUrl = url.cString(using: .utf8) else {
-                    throw CoreScannerError.serializationError
-                }
-                guard let cResult = pg_scan_url(cUrl, context) else {
-                    throw CoreScannerError.ffiError("Null response from pg_scan_url")
-                }
-                defer { pg_free_string(cResult) }
+        guard status == 0 else {
+            throw CoreScannerError.rulesLoadFailed(status)
+        }
+        print("[CoreScanner] Successfully applied verified signed rulepack.")
+        #else
+        throw CoreScannerError.scannerUnavailable
+        #endif
+    }
 
-                let jsonString = String(cString: cResult)
-                if let jsonData = jsonString.data(using: .utf8),
-                   let decoded = try? JSONDecoder().decode(ScanResult.self, from: jsonData) {
-                    return decoded
-                }
-            }
-            #endif
-
-            // Heuristic evaluation (used when FFI dynamic library is not yet linked)
-            let lower = url.lowercased()
-            let suspiciousTerms = ["login", "verify", "secure", "account", "update", "banking", "signin", "wallet"]
-            let maliciousTerms = ["phish", "malware", "credential", "steal", "trojan"]
-            
-            var matchedSignals: [String] = []
-            var score = 5
-
-            for term in maliciousTerms where lower.contains(term) {
-                matchedSignals.append("Contains high-threat keyword: '\(term)'")
-                score += 50
-            }
-
-            for term in suspiciousTerms where lower.contains(term) {
-                matchedSignals.append("Contains authentication keyword: '\(term)'")
-                score += 15
-            }
-
-            if lower.contains("@") {
-                matchedSignals.append("URL contains embedded credentials (@)")
-                score += 30
-            }
-
-            if lower.count > 100 {
-                matchedSignals.append("Excessive URL length (>100 characters)")
-                score += 10
-            }
-
-            let clampedScore = min(max(score, 0), 100)
-            let isMalicious = clampedScore >= 50
-            let threatLevel: String
-            switch clampedScore {
-            case 80...100: threatLevel = "CRITICAL"
-            case 50..<80: threatLevel = "HIGH"
-            case 25..<50: threatLevel = "MEDIUM"
-            default: threatLevel = "LOW"
-            }
-
-            if matchedSignals.isEmpty {
-                matchedSignals.append("No active heuristics triggered. Structural entropy normal.")
-            }
-
-            return ScanResult(
-                url: url,
-                is_malicious: isMalicious,
-                threat_level: threatLevel,
-                risk_score: clampedScore,
-                signals: matchedSignals
-            )
+    /// Scan a URL through the Rust engine. Throws if the engine is unavailable;
+    /// there is deliberately no Swift-side fallback scorer.
+    public func scanUrl(_ url: String, context: UInt8 = 0) async throws -> ScanResult {
+        return try await Task.detached(priority: .userInitiated) { [self] in
+            try self.scanSync(url, context: context)
         }.value
+    }
+
+    private func scanSync(_ url: String, context: UInt8) throws -> ScanResult {
+        #if canImport(pg_ffi)
+        lock.lock()
+        let ready = isInitialized
+        lock.unlock()
+
+        guard ready else {
+            throw CoreScannerError.scannerUnavailable
+        }
+
+        guard let cResult = pg_scan_url(url, context) else {
+            throw CoreScannerError.ffiError("Null response from pg_scan_url")
+        }
+        defer { pg_free_string(cResult) }
+
+        let data = Data(String(cString: cResult).utf8)
+        let decoder = JSONDecoder()
+
+        if let err = try? decoder.decode(CoreErrorPayload.self, from: data) {
+            throw CoreScannerError.ffiError(err.error)
+        }
+
+        let core: CoreScanResult
+        do {
+            core = try decoder.decode(CoreScanResult.self, from: data)
+        } catch {
+            throw CoreScannerError.serializationError
+        }
+
+        let level = core.decision.risk_level
+        return ScanResult(
+            url: url,
+            is_malicious: level == "High" || level == "Critical",
+            threat_level: level.uppercased(),
+            risk_score: Int((core.decision.numeric_score * 100).rounded()),
+            signals: core.decision.reasons.map { $0.description }
+        )
+        #else
+        throw CoreScannerError.scannerUnavailable
+        #endif
     }
 }
