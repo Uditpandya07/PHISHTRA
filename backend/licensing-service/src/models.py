@@ -236,15 +236,15 @@ class Trial(Base):
 
 
 class TelemetryEvent(Base):
-    """Real telemetry events from clients (detections, blocks, performance)."""
+    """Aggregate-only client telemetry.
+    Privacy invariant: NO URLs, domains, IP addresses or geolocation are stored.
+    Only coarse platform/severity counters and performance numbers.
+    """
     __tablename__ = "telemetry_events"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     platform: Mapped[str] = mapped_column(String(32), nullable=False)
     event_type: Mapped[str] = mapped_column(String(32), nullable=False)
-    url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
-    location: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
     severity: Mapped[str | None] = mapped_column(String(32), nullable=True)
     latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     ram_use_mb: Mapped[int | None] = mapped_column(Integer, nullable=True)
