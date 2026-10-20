@@ -17,16 +17,40 @@ extern "C" {
 #endif
 
 /**
- * Initialize scanner with signed rulepack bytes.
- * Returns 0 on success, negative on signature/format failure.
+ * Initialize scanner with default configuration.
+ * Returns 0 on success, -1 on lock error.
  */
-int32_t pg_init_scanner(const uint8_t* pack_data, uintptr_t pack_len);
+int32_t pg_init_scanner(void);
 
 /**
- * Scan a URL string with given context (0: generic, 1: browser click, 2: message link).
+ * Load a RulePack JSON string into the initialized scanner.
+ * Returns 0 on success, negative on failure.
+ */
+int32_t pg_load_rules_json(const char *rules_json);
+
+/**
+ * Apply a cryptographically signed rule pack update (.pack bytes).
+ * Returns 0 on success, negative on failure (-4 sig, -5 checksum, -3 compile).
+ */
+int32_t pg_apply_signed_pack(const uint8_t *pack_bytes, uintptr_t pack_len, const char *pubkey_hex);
+
+/**
+ * Apply signed rules provided as separate manifest and rules JSON strings.
+ * Returns 0 on success, negative on failure.
+ */
+int32_t pg_apply_signed_rules(const char *manifest_json, const char *rules_json, const char *pubkey_hex);
+
+/**
+ * Scan a URL string with given context (0: background, 1: browser click, 2: clipboard).
  * Returns JSON allocated on Rust heap. Caller MUST call pg_free_string.
  */
-char* pg_scan_url(const char* url, uint32_t context);
+char* pg_scan_url(const char* url, uint8_t context);
+
+/**
+ * Scan multiple URLs in a batch.
+ * Returns JSON allocated on Rust heap. Caller MUST call pg_free_string.
+ */
+char* pg_scan_batch(const char* batch_json);
 
 /**
  * Free a string allocated by Rust FFI.
@@ -36,7 +60,7 @@ void pg_free_string(char* s);
 /**
  * Returns version string of pg-core.
  */
-const char* pg_version(void);
+char* pg_version(void);
 
 #ifdef __cplusplus
 }
