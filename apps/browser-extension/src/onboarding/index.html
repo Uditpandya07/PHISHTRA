@@ -3,177 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light" />
-    <title>Welcome to Phishtra</title>
+    <meta name="color-scheme" content="dark light" />
+    <title>Phishtra — Local Threat Interception Suite</title>
     <link rel="stylesheet" href="../shared/theme.css" />
     <link rel="stylesheet" href="./onboarding.css" />
   </head>
   <body>
-    <!-- Animated fluid background layer -->
+    <!-- Animated deep-space fluid background layer -->
     <div class="pg-animated-bg">
       <div class="pg-animated-bg__blob pg-animated-bg__blob--cyan"></div>
+      <div class="pg-animated-bg__blob pg-animated-bg__blob--indigo"></div>
       <div class="pg-animated-bg__blob pg-animated-bg__blob--rose"></div>
     </div>
-    <div class="onboarding-container" role="main">
-      <div class="progress-shell" aria-label="Onboarding progress">
-        <div class="brand-lockup"><span class="brand-mark" aria-hidden="true"></span>Phishtra</div>
-        <div class="progress-track" aria-hidden="true">
-          <span class="progress-dot active"></span>
-          <span class="progress-dot"></span>
-          <span class="progress-dot"></span>
-          <span class="progress-dot"></span>
-          <span class="progress-dot"></span>
-        </div>
-        <div id="progress-text">Step 1 of 5</div>
-      </div>
+    
+    <main id="app" role="main"></main>
 
-      <div id="screen-welcome" class="screen active">
-        <div class="screen-header">
-          <div class="screen-icon" aria-hidden="true" style="background: transparent; border: none; box-shadow: none;">
-            <img src="../assets/illustrations/safe-shield.png" width="80" height="80" style="object-fit: contain; filter: drop-shadow(0 0 15px rgba(6,182,212,0.5));" alt="Safe Shield" />
-          </div>
-          <h1 class="screen-title">Real-time phishing protection</h1>
-          <p class="screen-subtitle">Phishtra checks risky links locally before they can turn into a stolen login, payment, or account takeover.</p>
-        </div>
-
-        <ul class="feature-list">
-          <li class="feature-item">
-            <div class="feature-icon" aria-hidden="true">01</div>
-            <div class="feature-text">
-              <h3>Local by design</h3>
-              <p>URL analysis runs in your browser. No browsing data is uploaded for scanning.</p>
-            </div>
-          </li>
-          <li class="feature-item">
-            <div class="feature-icon" aria-hidden="true">02</div>
-            <div class="feature-text">
-              <h3>Fast interception</h3>
-              <p>WebAssembly detection helps evaluate dangerous links before navigation completes.</p>
-            </div>
-          </li>
-          <li class="feature-item">
-            <div class="feature-icon" aria-hidden="true">03</div>
-            <div class="feature-text">
-              <h3>Clear warnings</h3>
-              <p>When risk is detected, Phishtra explains the signal and guides you back safely.</p>
-            </div>
-          </li>
-        </ul>
-
-        <div class="actions">
-          <button id="btn-next-1" class="btn btn-primary">Continue &rarr;</button>
-        </div>
-      </div>
-
-      <div id="screen-permissions" class="screen">
-        <div class="screen-header">
-          <div class="screen-icon" aria-hidden="true">Key</div>
-          <h1 class="screen-title">Permissions with a clear purpose</h1>
-          <p class="screen-subtitle">The extension needs enough browser access to inspect links, but it keeps scanning and settings local.</p>
-        </div>
-
-        <div class="permission-grid">
-          <div class="permission-block">
-            <h3>URL scanning and interception</h3>
-            <p><code>Host permissions</code> allow Phishtra to evaluate links across websites and block high-risk destinations before they open.</p>
-          </div>
-          <div class="permission-block">
-            <h3>Local storage</h3>
-            <p><code>Storage</code> keeps your preferences, scan history, allowlist, and blocklist on this device.</p>
-          </div>
-        </div>
-
-        <div class="actions">
-          <button id="btn-back-2" class="btn btn-secondary">&larr; Back</button>
-          <button id="btn-next-2" class="btn btn-primary">Continue &rarr;</button>
-        </div>
-      </div>
-
-      <div id="screen-tour" class="screen">
-        <div class="screen-header">
-          <div class="screen-icon" aria-hidden="true">Map</div>
-          <h1 class="screen-title">Your security control center</h1>
-          <p class="screen-subtitle">Use the popup for quick decisions and settings for deeper control.</p>
-        </div>
-
-        <ul class="feature-list">
-          <li class="feature-item">
-            <div class="feature-icon" aria-hidden="true">Scan</div>
-            <div class="feature-text">
-              <h3>Manual scanner</h3>
-              <p>Paste a URL into the popup to analyze it without visiting the destination.</p>
-            </div>
-          </li>
-          <li class="feature-item">
-            <div class="feature-icon" aria-hidden="true">Rules</div>
-            <div class="feature-text">
-              <h3>Allow and block rules</h3>
-              <p>Keep trusted domains quiet and force risky domains to stay blocked.</p>
-            </div>
-          </li>
-          <li class="feature-item">
-            <div class="feature-icon" aria-hidden="true">History</div>
-            <div class="feature-text">
-              <h3>Review decisions</h3>
-              <p>Use settings to inspect history, diagnostics, and protection behavior.</p>
-            </div>
-          </li>
-        </ul>
-
-        <div class="actions">
-          <button id="btn-back-3" class="btn btn-secondary">&larr; Back</button>
-          <button id="btn-next-3" class="btn btn-primary">See a demo &rarr;</button>
-        </div>
-      </div>
-
-      <div id="screen-demo" class="screen">
-        <div class="screen-header">
-          <div class="screen-icon" aria-hidden="true">Demo</div>
-          <h1 class="screen-title">A warning before the mistake</h1>
-          <p class="screen-subtitle">Phishtra turns suspicious URL signals into a clear action moment.</p>
-        </div>
-
-        <div class="demo-card">
-          <div class="demo-browser"><span></span><span></span><span></span></div>
-          <div class="demo-content">
-            <div class="demo-url">https://secure-bank-login.example.verify-session.com</div>
-            <div class="demo-verdict">
-              <strong>Brand impersonation and credential-risk signals detected.</strong>
-              <span class="demo-badge">Blocked</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="actions">
-          <button id="btn-back-4" class="btn btn-secondary">&larr; Back</button>
-          <button id="btn-next-4" class="btn btn-primary">Continue &rarr;</button>
-        </div>
-      </div>
-
-      <div id="screen-ready" class="screen">
-        <div class="screen-header">
-          <div class="screen-icon" aria-hidden="true">Ready</div>
-          <h1 class="screen-title">Protection is ready</h1>
-          <p class="screen-subtitle">Phishtra will monitor links locally and warn you when risk is detected.</p>
-        </div>
-
-        <div class="ready-panel">
-          <div class="ready-item">Real-time link inspection enabled</div>
-          <div class="ready-item">Manual popup scanner available</div>
-          <div class="ready-item">Local allow and block rules ready</div>
-          <div class="ready-item">Privacy-first analysis by default</div>
-        </div>
-
-        <div class="actions">
-          <button id="btn-back-5" class="btn btn-secondary">&larr; Back</button>
-          <button id="btn-finish" class="btn btn-primary">Start Browsing Safely</button>
-        </div>
-
-        <div class="privacy-footer">
-          By continuing, you acknowledge Phishtra's <a href="#" id="link-privacy">privacy-first model</a>.
-        </div>
-      </div>
-    </div>
     <script type="module" src="./index.js"></script>
   </body>
 </html>

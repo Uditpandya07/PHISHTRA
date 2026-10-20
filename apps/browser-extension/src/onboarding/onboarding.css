@@ -5,8 +5,21 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  background-color: var(--pg-bg);
-  background-image: radial-gradient(circle at 50% -20%, rgba(6, 182, 212, 0.15), transparent 60%);
+  background-color: var(--pg-bg-base, #020617);
+  background-image: radial-gradient(circle at 50% -20%, rgba(6, 182, 212, 0.18), transparent 60%),
+                    radial-gradient(circle at 80% 80%, rgba(99, 102, 241, 0.12), transparent 50%);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: var(--pg-text-primary, #ffffff);
+}
+
+main#app {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  z-index: 10;
 }
 
 .onboarding-root {
@@ -14,8 +27,9 @@ body {
   justify-content: center;
   align-items: center;
   width: 100%;
-  height: 100%;
-  padding: 24px;
+  min-height: 100vh;
+  padding: 32px 24px;
+  position: relative;
 }
 
 .onboarding-theme-toggle {
