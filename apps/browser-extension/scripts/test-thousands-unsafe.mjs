@@ -39,9 +39,9 @@ const server = http.createServer((req, res) => {
     a { color: #f87171; text-decoration: none; word-break: break-all; }
   </style>
   </head><body><h1>Malicious Hyperlink High-Density Stress Test (1,500 Threats)</h1><div class="grid">`;
-  
+
   for (let i = 0; i < threatUrls.length; i++) {
-    html += `<div class="card"><span style="color:#94a3b8">#${i+1}</span> <a href="${threatUrls[i]}" id="threat-link-${i}">DANGEROUS PHISHING TARGET ${i+1}</a></div>`;
+    html += `<div class="card"><span style="color:#94a3b8">#${i + 1}</span> <a href="${threatUrls[i]}" id="threat-link-${i}">DANGEROUS PHISHING TARGET ${i + 1}</a></div>`;
   }
   html += `</div></body></html>`;
   res.end(html);
