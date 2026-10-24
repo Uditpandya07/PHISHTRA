@@ -432,6 +432,24 @@ export class LinkShield {
 
     this.initialized = true;
     this.setupDelegatedClickHandling();
+
+    // S14: Suppress all badge rendering whenever ThreatDialog modal is open
+    if (typeof document !== 'undefined' && !document.getElementById('phishtra-badge-suppress-style')) {
+      const style = document.createElement('style');
+      style.id = 'phishtra-badge-suppress-style';
+      style.textContent = `
+        .phishtra-threatbox-open .phishtra-threat-badge,
+        .phishtra-threatbox-open [class*="phishtra-threat-badge"],
+        .phishtra-threatbox-open [class*="link-shield-badge"] {
+          display: none !important;
+          visibility: hidden !important;
+          opacity: 0 !important;
+          pointer-events: none !important;
+          z-index: -9999 !important;
+        }
+      `;
+      (document.head || document.documentElement).appendChild(style);
+    }
   }
 
   /**
