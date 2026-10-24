@@ -53,8 +53,8 @@
       "description": "Detect Apple brand impersonation and typosquatting",
       "brand_name": "Apple",
       "keywords": ["apple", "appie", "icloud"],
-      "official_domains": ["apple.com", "icloud.com"],
-      "max_levenshtein_distance": 2
+      "official_domains": ["apple.com", "icloud.com", "mzstatic.com", "aaplimg.com", "cdn-apple.com"],
+      "max_levenshtein_distance": 1
     },
     {
       "id": "brand-amazon",
@@ -86,8 +86,8 @@
       "description": "Detect Yahoo brand impersonation and typosquatting",
       "brand_name": "Yahoo",
       "keywords": ["yahoo", "yah00"],
-      "official_domains": ["yahoo.com"],
-      "max_levenshtein_distance": 2
+      "official_domains": ["yahoo.com", "yahoo.co.jp", "yahoo.co.uk", "yahoo.net", "yimg.com"],
+      "max_levenshtein_distance": 1
     },
     {
       "id": "brand-facebook",
