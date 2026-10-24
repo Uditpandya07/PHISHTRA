@@ -22,8 +22,14 @@ beforeAll(async () => {
   fs.writeFileSync(TEST_FILE_PATH, html);
 
   // Launch browser with the extension loaded
+  const chromePath = process.env.PUPPETEER_EXECUTABLE_PATH ||
+    (fs.existsSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe')
+      ? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
+      : undefined);
+
   browser = await puppeteer.launch({
-    headless: false,
+    headless: true,
+    executablePath: chromePath,
     args: [
       `--disable-extensions-except=${EXTENSION_PATH}`,
       `--load-extension=${EXTENSION_PATH}`,
