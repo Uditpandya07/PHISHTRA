@@ -86,17 +86,6 @@ const ANCHOR_SELECTOR = 'a[href]';
  */
 const VIEWPORT_MARGIN = '200px 100px';
 
-/**
- * CSS selectors for high-CPU, low-risk areas to hard-exclude from scanning.
- * Links in these areas are almost never phishing targets but are expensive to scan.
- */
-const NOISE_EXCLUDE_SELECTORS = [
-  'script',
-  'style',
-  'noscript',
-  'template',
-];
-
 // ── Types ──────────────────────────────────────────────────────────────────
 
 /**
@@ -409,7 +398,7 @@ export class DomScanner {
     if (this._scrollTimeout) {
       clearTimeout(this._scrollTimeout);
     }
-    
+
     // Stop scrolling after 100ms of inactivity
     this._scrollTimeout = setTimeout(() => {
       this._isScrolling = false;
@@ -459,7 +448,7 @@ export class DomScanner {
       this._linkVisibilityObserver = new IntersectionObserver(
         (entries: IntersectionObserverEntry[]) => {
           if (this._destroyed) return;
-          
+
           for (const entry of entries) {
             const anchor = entry.target as HTMLAnchorElement;
             if (entry.isIntersecting) {
