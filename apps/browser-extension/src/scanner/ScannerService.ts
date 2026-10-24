@@ -68,7 +68,7 @@ import {
 } from './scanner-config';
 import type { ScanHistoryEntry } from './scan-history';
 import * as scanHistory from './scan-history';
-import { checkTrialState } from '../shared/license-client';
+import { checkScanAllowed } from '../shared/license-client';
 import { LicenseState } from '../shared/license-constants';
 
 // ── Tab-scoped dedup cache ─────────────────────────────────────────────────
@@ -212,16 +212,24 @@ export class ScannerService {
     if (this._lastLicenseCheck && (now - this._lastLicenseCheck.timestamp < 60_000)) {
       return this._lastLicenseCheck;
     }
-    const licenseResult = await checkTrialState();
-    if (licenseResult.state === LicenseState.Expired || licenseResult.state === LicenseState.TrialExpired || licenseResult.state === LicenseState.Unlicensed) {
+    try {
+      const { canScan, state, result: licenseResult } = await checkScanAllowed();
+      if (!canScan || state === LicenseState.Expired || state === LicenseState.TrialExpired || state === LicenseState.Unlicensed) {
+        this._lastLicenseCheck = {
+          valid: false,
+          error: licenseResult?.message || 'License required. Enter your Name and License Key to activate protection.',
+          timestamp: now,
+        };
+      } else {
+        this._lastLicenseCheck = {
+          valid: true,
+          timestamp: now,
+        };
+      }
+    } catch {
       this._lastLicenseCheck = {
         valid: false,
-        error: 'License required. Trial has expired or license is invalid.',
-        timestamp: now,
-      };
-    } else {
-      this._lastLicenseCheck = {
-        valid: true,
+        error: 'License verification error. Protection is paused.',
         timestamp: now,
       };
     }
@@ -947,41 +955,101 @@ export class ScannerService {
     
     try {
       const u = new URL(url);
+      const host = u.hostname.toLowerCase();
       
-      // Mitigation 1: Zoom cross-TLD redirects (zoom.us -> zoom.com)
-      if (
-        u.hostname.endsWith('zoom.us') || 
-        u.hostname.endsWith('zoom.com')
-      ) {
-        // Clone the decision object and nested arrays to bypass readonly typescript restrictions
+      // Known trusted platforms where redirect parameters are standard navigation/OAuth/outbound links
+      const isTrustedPlatform = 
+        host === 'linkedin.com' || host.endsWith('.linkedin.com') ||
+        host === 'google.com' || host.endsWith('.google.com') ||
+        host === 'youtube.com' || host.endsWith('.youtube.com') ||
+        host === 'zoom.us' || host.endsWith('.zoom.us') ||
+        host === 'zoom.com' || host.endsWith('.zoom.com') ||
+        host === 'facebook.com' || host.endsWith('.facebook.com') ||
+        host === 'twitter.com' || host.endsWith('.twitter.com') ||
+        host === 'x.com' || host.endsWith('.x.com') ||
+        host === 'microsoft.com' || host.endsWith('.microsoft.com') ||
+        host === 'apple.com' || host.endsWith('.apple.com') ||
+        host === 'github.com' || host.endsWith('.github.com') ||
+        host === 'github.io' || host.endsWith('.github.io');
+
+      if (isTrustedPlatform) {
         const originalDecision = outcome.result.decision;
-        if (
-          originalDecision.risk_level === RiskLevel.Critical || 
-          originalDecision.risk_level === RiskLevel.High
-        ) {
-           const hasSuspiciousRedirect = originalDecision.matched_signals.some(
-             s => s.signal_id === 'suspicious_redirect_mismatch'
-           );
-           
-           if (hasSuspiciousRedirect) {
-             const newDecision = { ...originalDecision };
-             newDecision.risk_level = RiskLevel.Safe;
-             newDecision.numeric_score = 0.0;
-             newDecision.action = RiskAction.Allow;
-             newDecision.reasons = [...originalDecision.reasons];
-             newDecision.matched_signals = originalDecision.matched_signals.filter(
-               s => s.signal_id !== 'suspicious_redirect_mismatch'
-             );
-             
-             return {
-                ...outcome,
-                result: {
-                   ...outcome.result,
-                   // @ts-ignore: Cast to bypass readonly
-                   decision: newDecision,
-                }
-             };
-           }
+        const hasSuspiciousRedirect = originalDecision.matched_signals.some(
+          s => s.signal_id === 'sig-redirect-suspicious_redirect_mismatch' || s.signal_id === 'suspicious_redirect_mismatch'
+        );
+        
+        // If the only signal on this trusted platform is a redirect mismatch, ensure Safe decision
+        if (hasSuspiciousRedirect) {
+          const remainingSignals = originalDecision.matched_signals.filter(
+            s => s.signal_id !== 'sig-redirect-suspicious_redirect_mismatch' && s.signal_id !== 'suspicious_redirect_mismatch'
+          );
+          
+          if (remainingSignals.length === 0) {
+            const newDecision = { ...originalDecision };
+            newDecision.risk_level = RiskLevel.Safe;
+            newDecision.numeric_score = 0.0;
+            newDecision.action = RiskAction.Allow;
+            newDecision.reasons = [];
+            newDecision.matched_signals = [];
+            
+            return {
+              ...outcome,
+              result: {
+                ...outcome.result,
+                // @ts-ignore: Cast to bypass readonly
+                decision: newDecision,
+              }
+            };
+          }
+        }
+      }
+
+      // Mitigate OAuth2 / OIDC SSO false positives where a brand name (e.g. ?client=google)
+      // appears only in SSO query parameters and NOT in the destination hostname itself.
+      const originalDecision = outcome.result.decision;
+      const isOAuthFlow =
+        /\/(sso|oauth2?|oidc|auth)\b/i.test(u.pathname) ||
+        u.searchParams.has('client') ||
+        u.searchParams.has('client_id') ||
+        u.searchParams.has('redirect_uri') ||
+        u.searchParams.has('provider') ||
+        (u.searchParams.has('state') && u.searchParams.has('prompt'));
+
+      if (isOAuthFlow) {
+        const hasDomainBlockSignal = originalDecision.matched_signals.some((s) =>
+          ['exact_domain', 'blocklist', 'suffix_domain', 'homoglyph'].some((k) =>
+            s.signal_id.toLowerCase().includes(k)
+          )
+        );
+        if (!hasDomainBlockSignal) {
+          const filteredSignals = originalDecision.matched_signals.filter((s) => {
+            const id = s.signal_id.toLowerCase();
+            if (id.includes('brand_impersonation') || id.includes('suspicious_path_tokens') || id.includes('ml_model_score')) {
+              // Keep brand signal ONLY if the hostname itself actually contains the brand keyword
+              const brandMatch = s.description?.match(/'([^']+)'/);
+              const brand = brandMatch?.[1]?.toLowerCase();
+              if (brand && host.includes(brand)) return true;
+              return false;
+            }
+            return true;
+          });
+
+          if (filteredSignals.length === 0 && originalDecision.matched_signals.length > 0) {
+            const newDecision = { ...originalDecision };
+            newDecision.risk_level = RiskLevel.Safe;
+            newDecision.numeric_score = 0.0;
+            newDecision.action = RiskAction.Allow;
+            newDecision.reasons = [];
+            newDecision.matched_signals = [];
+            return {
+              ...outcome,
+              result: {
+                ...outcome.result,
+                // @ts-ignore: Cast to bypass readonly
+                decision: newDecision,
+              },
+            };
+          }
         }
       }
     } catch (err) {
