@@ -48,10 +48,27 @@ const REDIRECT_PARAMS = [
  * Matches are case-insensitive hostname suffix checks.
  */
 const KNOWN_REDIRECTOR_DOMAINS = [
+  'linkedin.com',      // LinkedIn outbound redirect (/redir/redirect, /safety/go)
+  'lnkd.in',           // LinkedIn shortener
   'google.com',        // Gmail link tracking (google.com/url?q=...)
   'google.co.in',
   'google.co.uk',
+  'youtube.com',       // YouTube outbound redirect (/redirect?q=...)
   'youtu.be',          // Shortened YouTube URLs may redirect
+  'facebook.com',      // Facebook link shim (/l.php?u=...)
+  'l.facebook.com',
+  'lm.facebook.com',
+  'twitter.com',       // Twitter / X
+  'x.com',
+  't.co',              // Twitter/X shortener
+  'slack.com',
+  'slack-redir.net',   // Slack outbound redirect
+  'zoom.us',           // Zoom post-attendee / redirect
+  'zoom.com',
+  'reddit.com',
+  'out.reddit.com',    // Reddit outbound tracking
+  'steamcommunity.com',// Steam link filter
+  'vk.com',            // VK link redirect (/away.php)
   'ow.ly',             // Hootsuite shortener
   'bit.ly',            // Bitly shortener
   'tinyurl.com',       // TinyURL
