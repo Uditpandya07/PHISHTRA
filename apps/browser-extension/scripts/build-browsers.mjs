@@ -20,6 +20,7 @@
  */
 
 import * as esbuild from 'esbuild';
+import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -218,7 +219,9 @@ async function copyStaticAssets(distDir, browser) {
   }
 
   // 6.5. Copy illustrations
-  const illustSrcDir = resolve(EXTENSION_DIR, 'assets/illustrations');
+  const illustSrcDir = existsSync(resolve(srcDir, 'assets/illustrations'))
+    ? resolve(srcDir, 'assets/illustrations')
+    : resolve(EXTENSION_DIR, 'assets/illustrations');
   const illustDestDir = resolve(distDir, 'assets/illustrations');
   try {
     const illustFiles = await readdir(illustSrcDir);
@@ -232,6 +235,40 @@ async function copyStaticAssets(distDir, browser) {
     }
   } catch {
     console.log(`  ~ ${browser}: No illustrations found`);
+  }
+
+  // 6.6. Copy fonts
+  const fontsSrcDir = resolve(srcDir, 'assets/fonts');
+  const fontsDestDir = resolve(distDir, 'assets/fonts');
+  try {
+    const fontFiles = await readdir(fontsSrcDir);
+    const woffFiles = fontFiles.filter(f => f.endsWith('.woff2') || f.endsWith('.woff'));
+    if (woffFiles.length > 0) {
+      await mkdir(fontsDestDir, { recursive: true });
+      for (const f of woffFiles) {
+        await copyFile(resolve(fontsSrcDir, f), resolve(fontsDestDir, f));
+      }
+      console.log(`  ✓ ${browser}: dist/assets/fonts/ (${woffFiles.length} fonts)`);
+    }
+  } catch {
+    console.log(`  ~ ${browser}: No fonts found`);
+  }
+
+  // 6.7. Copy brand master assets
+  const brandSrcDir = resolve(EXTENSION_DIR, 'assets/brand');
+  const brandDestDir = resolve(distDir, 'assets/brand');
+  try {
+    const brandFiles = await readdir(brandSrcDir);
+    const pngFiles = brandFiles.filter(f => f.endsWith('.png') || f.endsWith('.svg'));
+    if (pngFiles.length > 0) {
+      await mkdir(brandDestDir, { recursive: true });
+      for (const f of pngFiles) {
+        await copyFile(resolve(brandSrcDir, f), resolve(brandDestDir, f));
+      }
+      console.log(`  ✓ ${browser}: dist/assets/brand/ (${pngFiles.length} files)`);
+    }
+  } catch {
+    console.log(`  ~ ${browser}: No brand files found`);
   }
 
   // 7. Safari-specific: Create background page HTML (Safari uses page, not SW)
@@ -270,8 +307,12 @@ async function buildForBrowser(browser) {
   const mainEntries = [
     resolve(srcDir, 'background/index.ts'),
     resolve(srcDir, 'popup/index.ts'),
+    resolve(srcDir, 'popup/bg-canvas.ts'),
     resolve(srcDir, 'warning/index.ts'),
+    resolve(srcDir, 'warning/warning-react.tsx'),
+    resolve(srcDir, 'warning/bg-canvas.ts'),
     resolve(srcDir, 'settings/index.ts'),
+    resolve(srcDir, 'settings/bg-canvas.ts'),
     resolve(srcDir, 'onboarding/index.ts'),
   ];
 
