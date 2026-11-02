@@ -161,7 +161,7 @@ async function copyStaticAssets() {
   const illusDestDir = resolve(distDir, 'assets/illustrations');
   try {
     const illusFiles = await readdir(illusSrcDir);
-    const pngFiles = illusFiles.filter(function (f) { return f.endsWith('.png'); });
+    const pngFiles = illusFiles.filter(function (f) { return f.endsWith('.png') || f.endsWith('.svg'); });
     if (pngFiles.length > 0) {
       await mkdir(illusDestDir, { recursive: true });
       for (const file of pngFiles) {
@@ -171,6 +171,23 @@ async function copyStaticAssets() {
     }
   } catch {
     console.log('  ~ No illustrations found');
+  }
+
+  // 8. Copy fonts
+  const fontsSrcDir = resolve(srcDir, 'assets/fonts');
+  const fontsDestDir = resolve(distDir, 'assets/fonts');
+  try {
+    const fontFiles = await readdir(fontsSrcDir);
+    const woffFiles = fontFiles.filter(function (f) { return f.endsWith('.woff2') || f.endsWith('.woff'); });
+    if (woffFiles.length > 0) {
+      await mkdir(fontsDestDir, { recursive: true });
+      for (const file of woffFiles) {
+        await copyFile(resolve(fontsSrcDir, file), resolve(fontsDestDir, file));
+      }
+      console.log('  \u2713 dist/assets/fonts (' + woffFiles.length + ' font files)');
+    }
+  } catch {
+    console.log('  ~ No fonts found');
   }
 }
 
