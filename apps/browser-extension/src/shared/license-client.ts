@@ -84,10 +84,19 @@ export async function setCachedLicenseResult(result: LicenseValidationResult): P
   });
 }
 
+// In-memory cache for trial state checks to avoid repeated network fetches during batch scans
+let inMemoryTrialCache: { result: LicenseValidationResult; timestamp: number } | null = null;
+const TRIAL_CACHE_TTL_MS = 60_000; // 60s cache
+
+export function clearInMemoryTrialCache(): void {
+  inMemoryTrialCache = null;
+}
+
 /**
  * Clears the local license cache.
  */
 export async function clearLicenseCache(): Promise<void> {
+  inMemoryTrialCache = null;
   await chrome.storage.local.remove([
     LICENSE_STORAGE_KEYS.CACHED_RESULT,
     LICENSE_STORAGE_KEYS.CACHE_TIMESTAMP,
@@ -309,23 +318,35 @@ async function validateTrialToken(
  * @returns A LicenseValidationResult representing the current trial state.
  */
 export async function checkTrialState(): Promise<LicenseValidationResult> {
+  const now = Date.now();
+  if (inMemoryTrialCache && (now - inMemoryTrialCache.timestamp < TRIAL_CACHE_TTL_MS)) {
+    return inMemoryTrialCache.result;
+  }
+
   // Check if a license key is already stored — if so, skip trial check
   const storedKey = await getStoredLicenseKey();
   if (storedKey) {
-    return {
+    const res: LicenseValidationResult = {
       state: LicenseState.Licensed,
       days_remaining: 0,
       product_tier: null,
       message: 'License key is configured. Use validateLicense() for full validation.',
     };
+    inMemoryTrialCache = { result: res, timestamp: now };
+    return res;
   }
 
   // Try server-side trial first
   const serverResult = await tryServerTrial();
-  if (serverResult) return serverResult;
+  if (serverResult) {
+    inMemoryTrialCache = { result: serverResult, timestamp: now };
+    return serverResult;
+  }
 
   // L2.3.4: Server unreachable — fall back to HMAC-signed local timestamp
-  return checkLocalTrialFallback();
+  const localResult = await checkLocalTrialFallback();
+  inMemoryTrialCache = { result: localResult, timestamp: now };
+  return localResult;
 }
 
 /**
