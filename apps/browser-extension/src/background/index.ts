@@ -608,20 +608,24 @@ function updateTabThreatBadge(
     const wasFirstThreat = currentTotal === 0 && newTotal > 0;
     tabThreatCounts.set(tabId, newTotal);
 
-    // Store threat details for popup display
+    // Store threat details for popup display (O(1) deduped and capped to 50 items)
     // browser_content_read.md §5.7: Popup "Threats on This Page" Section
     const existingDetails = tabThreatDetails.get(tabId) ?? [];
-    for (const t of threats) {
-      // Avoid duplicates
-      if (!existingDetails.some(d => d.url === t.url)) {
-        existingDetails.push({
-          url: t.url,
-          riskLevel: t.riskLevel,
-          normalizedHost: t.normalizedHost,
-        });
+    if (existingDetails.length < 50) {
+      const existingUrls = new Set(existingDetails.map(d => d.url));
+      for (const t of threats) {
+        if (!existingUrls.has(t.url)) {
+          existingUrls.add(t.url);
+          existingDetails.push({
+            url: t.url,
+            riskLevel: t.riskLevel,
+            normalizedHost: t.normalizedHost,
+          });
+          if (existingDetails.length >= 50) break;
+        }
       }
+      tabThreatDetails.set(tabId, existingDetails);
     }
-    tabThreatDetails.set(tabId, existingDetails);
 
     chrome.action.setBadgeText({ tabId, text: newTotal > 9 ? '9+' : String(newTotal) });
     chrome.action.setBadgeBackgroundColor({ tabId, color: [180, 35, 24, 255] }); // Red
