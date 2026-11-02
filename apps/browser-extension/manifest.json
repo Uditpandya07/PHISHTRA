@@ -43,6 +43,9 @@
   "web_accessible_resources": [
     {
       "resources": [
+        "assets/*",
+        "assets/icons/*",
+        "assets/illustrations/*",
         "warning/index.html",
         "warning/*",
         "popup/*",
