@@ -17,6 +17,7 @@ export type { ScanHistoryEntry, HistoryStats } from './scan-history';
 export {
   loadHistory,
   addHistoryEntry,
+  addHistoryEntries,
   clearHistory,
   buildDedupKey,
   generateEntryId,
