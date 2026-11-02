@@ -110,6 +110,9 @@ export class ScannerService {
    */
   private _packsLoaded = false;
 
+  /** In-memory cache for license status to prevent blocking batch scans on repeated network checks. */
+  private _lastLicenseCheck: { valid: boolean; error?: string; timestamp: number } | null = null;
+
   // ── Singleton ──────────────────────────────────────────────────────────
 
   /** Singleton instance. */
@@ -204,6 +207,34 @@ export class ScannerService {
    *                 Defaults to 0 (no tab context).
    * @returns A `ScanOutcome` with either the result or an error.
    */
+  private async _verifyLicense(): Promise<{ valid: boolean; error?: string }> {
+    const now = Date.now();
+    if (this._lastLicenseCheck && (now - this._lastLicenseCheck.timestamp < 60_000)) {
+      return this._lastLicenseCheck;
+    }
+    const licenseResult = await checkTrialState();
+    if (licenseResult.state === LicenseState.Expired || licenseResult.state === LicenseState.TrialExpired || licenseResult.state === LicenseState.Unlicensed) {
+      this._lastLicenseCheck = {
+        valid: false,
+        error: 'License required. Trial has expired or license is invalid.',
+        timestamp: now,
+      };
+    } else {
+      this._lastLicenseCheck = {
+        valid: true,
+        timestamp: now,
+      };
+    }
+    return this._lastLicenseCheck;
+  }
+
+  /**
+   * Reset the license check cache (e.g. for testing).
+   */
+  public resetLicenseCache(): void {
+    this._lastLicenseCheck = null;
+  }
+
   public async scanUrl(
     url: string,
     context: number = 1,
@@ -219,11 +250,11 @@ export class ScannerService {
     }
 
     // Guard: strict license check
-    const licenseResult = await checkTrialState();
-    if (licenseResult.state === LicenseState.Expired || licenseResult.state === LicenseState.TrialExpired || licenseResult.state === LicenseState.Unlicensed) {
+    const lic = await this._verifyLicense();
+    if (!lic.valid) {
       return {
         ok: false,
-        error: 'License required. Trial has expired or license is invalid.',
+        error: lic.error ?? 'License required. Trial has expired or license is invalid.',
         errorType: WasmErrorType.Policy,
       };
     }
@@ -459,12 +490,12 @@ export class ScannerService {
     }
 
     // Guard: strict license check
-    const licenseResult = await checkTrialState();
-    if (licenseResult.state === LicenseState.Expired || licenseResult.state === LicenseState.TrialExpired || licenseResult.state === LicenseState.Unlicensed) {
+    const lic = await this._verifyLicense();
+    if (!lic.valid) {
       return {
         results: entries.map(() => ({
           ok: false as const,
-          error: 'License required. Trial has expired or license is invalid.',
+          error: lic.error ?? 'License required. Trial has expired or license is invalid.',
           errorType: WasmErrorType.Policy,
         })),
         total_duration_ms: 0,
@@ -545,6 +576,7 @@ export class ScannerService {
 
     // ── Record results in history (if enabled) ─────────────────────────
     if (this._config.recordHistory) {
+      const historyEntries: ScanHistoryEntry[] = [];
       for (let i = 0; i < result.results.length && i < entries.length; i++) {
         const entryResult = result.results[i]!;
         const entry = entries[i]!;
@@ -578,8 +610,12 @@ export class ScannerService {
           result: entryResult.ok ? entryResult.result : null,
         };
 
-        // Fire-and-forget persistence
-        scanHistory.addHistoryEntry(historyEntry).catch(() => {
+        historyEntries.push(historyEntry);
+      }
+
+      if (historyEntries.length > 0) {
+        // Batch persist in a single storage write to avoid LevelDB contention
+        scanHistory.addHistoryEntries(historyEntries).catch(() => {
           // Non-fatal
         });
       }
@@ -629,12 +665,12 @@ export class ScannerService {
     }
 
     // Guard: strict license check
-    const licenseResult = await checkTrialState();
-    if (licenseResult.state === LicenseState.Expired || licenseResult.state === LicenseState.TrialExpired || licenseResult.state === LicenseState.Unlicensed) {
+    const lic = await this._verifyLicense();
+    if (!lic.valid) {
       return {
         results: entries.map(() => ({
           ok: false as const,
-          error: 'License required. Trial has expired or license is invalid.',
+          error: lic.error ?? 'License required. Trial has expired or license is invalid.',
           errorType: WasmErrorType.Policy,
         })),
         total_duration_ms: 0,
