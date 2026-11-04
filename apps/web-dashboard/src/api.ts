@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem('token');
@@ -107,24 +107,140 @@ export const api = {
     });
   },
 
-  // Users
-  userRegister: async (data: any) => {
-    return request<{ status: string; message: string }>('/api/v1/users/register', {
+  // Users & Auth Security
+  getCaptcha: async () => {
+    return request<{ challenge_id: string; svg: string; expires_in_seconds: number }>('/api/v1/users/captcha');
+  },
+  sendOtp: async (data: {
+    email: string;
+    purpose: 'register' | 'reset_password' | 'delete_account';
+    captcha_id: string;
+    captcha_answer: string;
+  }) => {
+    return request<{ status: string; message: string; expires_in_seconds: number; dev_otp_preview?: string }>(
+      '/api/v1/users/otp/send',
+      { method: 'POST', body: JSON.stringify(data) }
+    );
+  },
+  verifyOtp: async (data: {
+    email: string;
+    purpose: 'register' | 'reset_password' | 'delete_account';
+    otp_code: string;
+  }) => {
+    return request<{ status: string; valid: boolean }>('/api/v1/users/otp/verify', {
       method: 'POST',
       body: JSON.stringify(data),
     });
   },
-  userLogin: async (data: any) => {
-    return request<{ access_token: string; token_type: string; username: string }>('/api/v1/users/login', {
+  userRegister: async (data: {
+    full_name: string;
+    email: string;
+    phone?: string;
+    organization?: string;
+    country?: string;
+    password: string;
+    confirm_password: string;
+    security_question?: string;
+    security_answer?: string;
+    accepted_terms: boolean;
+    otp_code: string;
+    captcha_id: string;
+    captcha_answer: string;
+  }) => {
+    return request<{
+      status: string;
+      message: string;
+      access_token: string;
+      token_type: string;
+      username: string;
+      email: string;
+      full_name: string;
+    }>('/api/v1/users/register', {
       method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+  userLogin: async (data: {
+    username: string;
+    password: string;
+    captcha_id?: string;
+    captcha_answer?: string;
+  }) => {
+    return request<{
+      access_token: string;
+      token_type: string;
+      username: string;
+      email?: string;
+      full_name?: string;
+    }>('/api/v1/users/login', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+  forgotPasswordReset: async (data: {
+    email: string;
+    otp_code: string;
+    new_password: string;
+    confirm_password: string;
+  }) => {
+    return request<{ status: string; message: string }>('/api/v1/users/forgot-password/reset', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+  changePassword: async (data: {
+    current_password: string;
+    new_password: string;
+    confirm_password: string;
+  }) => {
+    return request<{ status: string; message: string }>('/api/v1/users/change-password', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+  deleteAccount: async (data: {
+    password: string;
+    otp_code: string;
+    confirmation_text: string;
+  }) => {
+    return request<{ status: string; message: string }>('/api/v1/users/account', {
+      method: 'DELETE',
       body: JSON.stringify(data),
     });
   },
   getUserProfile: async (username: string) => {
-    return request<{ username: string; email: string; created_at: string }>(`/api/v1/users/${username}/profile`);
+    return request<{
+      username: string;
+      email: string;
+      full_name: string;
+      phone: string;
+      organization: string;
+      country: string;
+      is_verified: boolean;
+      created_at: string;
+    }>(`/api/v1/users/${encodeURIComponent(username)}/profile`);
+  },
+  updateUserProfile: async (
+    username: string,
+    data: { full_name?: string; phone?: string; organization?: string; country?: string }
+  ) => {
+    return request<{
+      status: string;
+      username: string;
+      email: string;
+      full_name: string;
+      phone: string;
+      organization: string;
+      country: string;
+      is_verified: boolean;
+      created_at: string;
+    }>(`/api/v1/users/${encodeURIComponent(username)}/profile`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
   },
   getUserLicenses: async (username: string) => {
-    return request<any[]>(`/api/v1/users/${username}/licenses`);
+    return request<any[]>(`/api/v1/users/${encodeURIComponent(username)}/licenses`);
   },
 
   // Audit Logs
@@ -152,5 +268,55 @@ export const api = {
     return request<{ status: string }>(`/api/v1/users/${username}/rules/${ruleId}`, {
       method: 'DELETE',
     });
-  }
+  },
+
+  // Developer 7-Day Free Trial (IP-guarded)
+  claimDeveloperTrial: async (accepted_terms: boolean) => {
+    return request<{
+      success: boolean;
+      license_key: string;
+      product_tier: string;
+      days_remaining: number;
+      expires_at: string;
+      ip_logged: string;
+      message: string;
+    }>('/api/v1/licenses/developer-trial', {
+      method: 'POST',
+      body: JSON.stringify({ accepted_terms }),
+    });
+  },
+
+  // Support & Complaints
+  submitSupportTicket: async (data: {
+    name: string;
+    email: string;
+    category: string;
+    subject: string;
+    license_key?: string;
+    message: string;
+  }) => {
+    return request<{
+      success: boolean;
+      ticket_id: number;
+      status: string;
+      message: string;
+    }>('/api/v1/support/tickets', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+  listSupportTickets: async () => {
+    return request<any[]>('/api/v1/support/tickets');
+  },
+  replySupportTicket: async (ticketId: number, reply_message: string) => {
+    return request<{
+      success: boolean;
+      email_sent: boolean;
+      mailto_url: string;
+      ticket: any;
+    }>(`/api/v1/support/tickets/${ticketId}/reply`, {
+      method: 'POST',
+      body: JSON.stringify({ reply_message }),
+    });
+  },
 };
