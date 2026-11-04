@@ -3,7 +3,7 @@ import { ShieldCheck, Lock, EyeOff, Server, FileText } from 'lucide-react';
 
 export default function PrivacyPolicy() {
   return (
-    <div style={{ minHeight: '100vh', paddingTop: '100px', paddingBottom: '100px', background: '#030712' }}>
+    <div style={{ minHeight: '100vh', paddingTop: '100px', paddingBottom: '100px', background: 'transparent' }}>
       <SEO 
         title="Privacy Policy & Zero-Data Architecture" 
         description="Phishtra Zero-Trust Privacy Policy. Exhaustive Zero-Data Retention (ZDR), GDPR, CCPA/CPRA, and DPDP Act 2023 Compliance." 
