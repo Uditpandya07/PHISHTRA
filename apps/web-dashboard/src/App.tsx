@@ -6,15 +6,22 @@ import UserPortal from './pages/UserPortal';
 import DashboardOverview from './pages/DashboardOverview';
 import LicenseManager from './pages/LicenseManager';
 import DiagnosticsHub from './pages/DiagnosticsHub';
+import SupportInbox from './pages/SupportInbox';
 import Login from './pages/Login';
 import AdminLogin from './pages/AdminLogin';
 import InfoPage from './pages/InfoPage';
 import Features from './pages/Features';
+import ThreatLab from './pages/ThreatLab';
 import Pricing from './pages/Pricing';
 import NotFound from './pages/NotFound';
 import ThankYou from './pages/ThankYou';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import Terms from './pages/Terms';
+import Sitemap from './pages/Sitemap';
+import SecurityCenter from './pages/SecurityCenter';
+import Status from './pages/Status';
+import Dpa from './pages/Dpa';
+import Accessibility from './pages/Accessibility';
 import SmoothScrollProvider from './components/animations/SmoothScrollProvider';
 
 import DemoReel from './pages/DemoReel';
@@ -39,6 +46,7 @@ export default function App() {
           {/* Public Routes */}
           <Route path="/" element={<PublicLayout />}>
             <Route index element={<Landing />} />
+            <Route path="threat-lab" element={<ThreatLab />} />
             <Route path="features" element={<Features />} />
             <Route path="pricing" element={<Pricing />} />
             <Route path="portal" element={<UserPortal />} />
@@ -53,6 +61,11 @@ export default function App() {
             <Route path="privacy" element={<PrivacyPolicy />} />
             <Route path="terms" element={<Terms />} />
             <Route path="cookies" element={<InfoPage />} />
+            <Route path="sitemap" element={<Sitemap />} />
+            <Route path="security" element={<SecurityCenter />} />
+            <Route path="status" element={<Status />} />
+            <Route path="dpa" element={<Dpa />} />
+            <Route path="accessibility" element={<Accessibility />} />
             <Route path="extension" element={<InfoPage />} />
             <Route path="mobile" element={<InfoPage />} />
             <Route path="thank-you" element={<ThankYou />} />
@@ -64,6 +77,7 @@ export default function App() {
             <Route index element={<DashboardOverview />} />
             <Route path="licenses" element={<LicenseManager />} />
             <Route path="diagnostics" element={<DiagnosticsHub />} />
+            <Route path="support" element={<SupportInbox />} />
           </Route>
         </Routes>
       </BrowserRouter>
