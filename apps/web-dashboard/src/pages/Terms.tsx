@@ -3,7 +3,7 @@ import { Scale } from 'lucide-react';
 
 export default function Terms() {
   return (
-    <div style={{ minHeight: '100vh', paddingTop: '100px', paddingBottom: '100px', background: '#030712' }}>
+    <div style={{ minHeight: '100vh', paddingTop: '100px', paddingBottom: '100px', background: 'transparent' }}>
       <SEO 
         title="Terms of Service & Enterprise EULA" 
         description="Phishtra Enterprise Terms of Service, Master Services Agreement, and End User License Agreement." 
@@ -56,7 +56,7 @@ export default function Terms() {
               3. Service Level Agreement (SLA) & Air-Gap Resilience
             </h2>
             <p>
-              For enterprise licensing management infrastructure, Phishtra commits to an operational uptime of <strong>99.99%</strong>. Furthermore, because all detection heuristics and rule evaluation execute 100% locally on the endpoint, Customer&rsquo;s endpoints experience <strong>zero degradation or downtime</strong> during external network interruptions or cloud provider outages. Offline license grace periods guarantee uninterrupted endpoint security during air-gapped operations.
+              Enterprise licensing availability targets are governed by the applicable Enterprise Order Form. Because all detection heuristics and rule evaluation execute 100% locally on the endpoint, Customer&rsquo;s endpoints experience <strong>zero detection downtime</strong> during external network interruptions or cloud outages. Offline license grace periods maintain endpoint protection during air-gapped operations.
             </p>
           </section>
 
