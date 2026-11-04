@@ -7,12 +7,31 @@ import AnimatedPage from '../components/animations/AnimatedPage';
 import Breadcrumbs from '../components/Breadcrumbs';
 import BrowserInstallModal from '../components/BrowserInstallModal';
 import BackgroundAtmosphere from '../components/landing/BackgroundAtmosphere';
+import CookieConsent from '../components/CookieConsent';
+import ContactModal from '../components/ContactModal';
 
 export default function PublicLayout() {
   const [isLoggedIn, setIsLoggedIn] = useState(localStorage.getItem('isLoggedIn') === 'true');
   const [userEmail, setUserEmail] = useState(localStorage.getItem('userEmail') || '');
   const [menuOpen, setMenuOpen] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const [isContactOpen, setIsContactOpen] = useState(false);
+  const [contactDefaults, setContactDefaults] = useState<{ category?: string; subject?: string }>({});
+
+  useEffect(() => {
+    const onOpenContact = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail || {};
+      setContactDefaults({ category: detail.category || 'general', subject: detail.subject || '' });
+      setIsContactOpen(true);
+    };
+    const onOpenInstall = () => setIsInstallModalOpen(true);
+    window.addEventListener('open-contact-modal', onOpenContact);
+    window.addEventListener('open-install-modal', onOpenInstall);
+    return () => {
+      window.removeEventListener('open-contact-modal', onOpenContact);
+      window.removeEventListener('open-install-modal', onOpenInstall);
+    };
+  }, []);
 
   useEffect(() => {
     const handleAuthChange = () => {
@@ -32,6 +51,17 @@ export default function PublicLayout() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('contact') === '1') {
+      setContactDefaults({
+        category: params.get('category') || 'license_revoked',
+        subject: params.get('subject') || 'License Revoked / Support Request',
+      });
+      setIsContactOpen(true);
+    }
+  }, [location.search]);
+
+  useEffect(() => {
     if (location.hash) {
       const id = location.hash.replace('#', '');
       const element = document.getElementById(id);
@@ -44,16 +74,6 @@ export default function PublicLayout() {
       window.scrollTo(0, 0);
     }
   }, [location.pathname, location.hash]);
-
-  const handleNavClick = (id: string, e: React.MouseEvent) => {
-    if (location.pathname === '/') {
-      e.preventDefault();
-      const el = document.getElementById(id);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }
-  };
 
   const handleLogout = () => {
     localStorage.removeItem('isLoggedIn');
@@ -69,6 +89,37 @@ export default function PublicLayout() {
 
   return (
     <div className="public-layout" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', overflowX: 'hidden' }}>
+      <a
+        href="#main-content"
+        style={{
+          position: 'absolute',
+          left: '-9999px',
+          top: 'auto',
+          width: '1px',
+          height: '1px',
+          overflow: 'hidden',
+        }}
+        onFocus={(e) => {
+          e.currentTarget.style.left = '16px';
+          e.currentTarget.style.top = '16px';
+          e.currentTarget.style.width = 'auto';
+          e.currentTarget.style.height = 'auto';
+          e.currentTarget.style.padding = '10px 16px';
+          e.currentTarget.style.borderRadius = '9999px';
+          e.currentTarget.style.background = '#ffffff';
+          e.currentTarget.style.color = '#000000';
+          e.currentTarget.style.zIndex = '10000';
+          e.currentTarget.style.fontWeight = '600';
+          e.currentTarget.style.fontSize = '13px';
+        }}
+        onBlur={(e) => {
+          e.currentTarget.style.left = '-9999px';
+          e.currentTarget.style.width = '1px';
+          e.currentTarget.style.height = '1px';
+        }}
+      >
+        Skip to main content
+      </a>
       {/* Master Cinematic Background Stage Across All Header Pages */}
       <BackgroundAtmosphere />
 
@@ -116,15 +167,15 @@ export default function PublicLayout() {
           }}>
             Overview
           </Link>
-          <a href="/#threat-lab" onClick={(e) => handleNavClick('threat-lab', e)} style={{ 
+          <Link to="/threat-lab" style={{ 
             textDecoration: 'none', 
-            color: 'rgba(255, 255, 255, 0.7)',
+            color: location.pathname === '/threat-lab' ? '#ffffff' : 'rgba(255, 255, 255, 0.7)',
             fontWeight: 500,
             fontSize: '13.5px',
             transition: 'color 0.2s ease'
           }}>
             Threat Lab
-          </a>
+          </Link>
           <Link to="/features" style={{ 
             textDecoration: 'none', 
             color: location.pathname === '/features' ? '#ffffff' : 'rgba(255, 255, 255, 0.7)',
@@ -286,14 +337,14 @@ export default function PublicLayout() {
           }}>
             Home
           </Link>
-          <a href="/#threat-lab" onClick={(e) => { handleNavClick('threat-lab', e); setMenuOpen(false); }} style={{ 
+          <Link to="/threat-lab" onClick={() => setMenuOpen(false)} style={{ 
             textDecoration: 'none', 
-            color: 'var(--text-secondary)',
+            color: location.pathname === '/threat-lab' ? 'var(--primary)' : 'var(--text-secondary)',
             fontWeight: 600,
             fontSize: '16px'
           }}>
-            Live Threat Lab
-          </a>
+            Threat Lab
+          </Link>
           <a href="/#architecture" onClick={() => setMenuOpen(false)} style={{ 
             textDecoration: 'none', 
             color: 'var(--text-secondary)',
@@ -371,7 +422,7 @@ export default function PublicLayout() {
       )}
 
       {/* Main Content Area */}
-      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 10 }}>
+      <main id="main-content" style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 10 }}>
         <div className="noise-overlay" />
         <div className="aurora-bg" />
         {location.pathname !== '/' && <Breadcrumbs />}
@@ -423,13 +474,21 @@ export default function PublicLayout() {
               <Link to="/api-reference" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>API Reference</Link>
               <Link to="/blog" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>Security Blog</Link>
               <Link to="/threat-reports" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>Threat Reports</Link>
+              <Link to="/security" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>Trust &amp; Security</Link>
+              <Link to="/status" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>System Status</Link>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <h4 style={{ color: 'var(--text-primary)', fontSize: '15px', fontWeight: 600, margin: '0 0 4px 0' }}>Company</h4>
               <Link to="/about" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>About Us</Link>
               <Link to="/careers" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>Careers</Link>
-              <a href="/#contact" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>Contact Support</a>
+              <button
+                type="button"
+                onClick={() => setIsContactOpen(true)}
+                style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', color: 'var(--text-secondary)', fontSize: '14px', cursor: 'pointer' }}
+              >
+                Contact Support
+              </button>
             </div>
           </div>
         </div>
@@ -449,10 +508,13 @@ export default function PublicLayout() {
           <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: 0 }}>
             &copy; {new Date().getFullYear()} Phishtra Inc. All rights reserved.
           </p>
-          <div style={{ display: 'flex', gap: 20 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
             <Link to="/privacy" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '13px' }}>Privacy Policy</Link>
             <Link to="/terms" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '13px' }}>Terms of Service</Link>
+            <Link to="/dpa" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '13px' }}>DPA</Link>
             <Link to="/cookies" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '13px' }}>Cookie Policy</Link>
+            <Link to="/accessibility" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '13px' }}>Accessibility</Link>
+            <Link to="/sitemap" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '13px' }}>Sitemap</Link>
           </div>
         </div>
       </footer>
@@ -487,6 +549,13 @@ export default function PublicLayout() {
         isOpen={isInstallModalOpen}
         onClose={() => setIsInstallModalOpen(false)}
       />
+      <ContactModal
+        isOpen={isContactOpen}
+        onClose={() => setIsContactOpen(false)}
+        defaultCategory={contactDefaults.category}
+        defaultSubject={contactDefaults.subject}
+      />
+      <CookieConsent />
     </div>
   );
 }
