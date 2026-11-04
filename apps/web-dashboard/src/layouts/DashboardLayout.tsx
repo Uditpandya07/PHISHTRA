@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
-  LayoutDashboard, Key, ActivitySquare, LogOut, User, Sun, Moon, Globe
+  LayoutDashboard, Key, ActivitySquare, LogOut, User, Sun, Moon, Globe, MessageSquareWarning
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import MagneticWrapper from '../components/animations/MagneticWrapper';
@@ -38,6 +38,7 @@ export default function DashboardLayout() {
     { name: 'Overview', path: '/admin', icon: LayoutDashboard, id: 'nav-overview' },
     { name: 'Licenses', path: '/admin/licenses', icon: Key, id: 'nav-licenses' },
     { name: 'Diagnostics', path: '/admin/diagnostics', icon: ActivitySquare, id: 'nav-diagnostics' },
+    { name: 'Support', path: '/admin/support', icon: MessageSquareWarning, id: 'nav-support' },
   ];
 
   const handleLogout = () => {
