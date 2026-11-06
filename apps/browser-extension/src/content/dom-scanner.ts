@@ -315,30 +315,46 @@ export class DomScanner {
     // RULE-P4: Exactly ONE IntersectionObserver for all links
     this._setupLinkVisibilityObserver();
 
-    // Handle initial URLs already in the DOM
+    // Handle initial URLs already in the DOM (Enterprise chunked slicing)
     const initialAnchors = document.querySelectorAll<HTMLAnchorElement>(ANCHOR_SELECTOR);
-    const discovered: DiscoveredAnchorInfo[] = [];
-    for (let i = 0; i < initialAnchors.length; i++) {
-      const anchor = initialAnchors[i];
-      if (!anchor) continue;
-      this._linkVisibilityObserver?.observe(anchor);
+    const totalAnchors = initialAnchors.length;
+    const INITIAL_SYNC_LIMIT = 250;
 
-      if (this._isNoiseExcluded(anchor)) continue;
-      const href = anchor.getAttribute('href');
-      if (!href) continue;
-      const resolved = this._resolveUrl(href, anchor);
-      if (!resolved) continue;
-      if (this._seenUrls.add(resolved)) {
-        discovered.push({
-          url: resolved,
-          sourceElement: anchor,
-          anchorText: anchor.textContent?.trim() || null,
-        });
+    const processSlice = (start: number, end: number): void => {
+      if (this._destroyed) return;
+      const discovered: DiscoveredAnchorInfo[] = [];
+      const actualEnd = Math.min(end, totalAnchors);
+
+      for (let i = start; i < actualEnd; i++) {
+        const anchor = initialAnchors[i];
+        if (!anchor) continue;
+        this._linkVisibilityObserver?.observe(anchor);
+
+        if (this._isNoiseExcluded(anchor)) continue;
+        const href = anchor.getAttribute('href');
+        if (!href) continue;
+        const resolved = this._resolveUrl(href, anchor);
+        if (!resolved) continue;
+        if (this._seenUrls.add(resolved)) {
+          discovered.push({
+            url: resolved,
+            sourceElement: anchor,
+            anchorText: anchor.textContent?.trim() || null,
+          });
+        }
       }
-    }
-    if (discovered.length > 0) {
-      this._notifyAnchorCallbacks(discovered);
-    }
+
+      if (discovered.length > 0) {
+        this._notifyAnchorCallbacks(discovered);
+      }
+
+      // Schedule next slice non-blockingly if more anchors remain
+      if (actualEnd < totalAnchors) {
+        setTimeout(() => processSlice(actualEnd, actualEnd + INITIAL_SYNC_LIMIT), 4);
+      }
+    };
+
+    processSlice(0, INITIAL_SYNC_LIMIT);
 
     // RULE-P2: Exactly ONE MutationObserver on document.body
     this._setupMutationObserver();
@@ -405,11 +421,12 @@ export class DomScanner {
     if (this._destroyed || this._intersectingQueue.size === 0) return;
 
     const discovered: DiscoveredAnchorInfo[] = [];
+    const queue = Array.from(this._intersectingQueue);
+    this._intersectingQueue.clear();
 
-    for (const anchor of this._intersectingQueue) {
+    for (const anchor of queue) {
       // Process it and unobserve
       this._linkVisibilityObserver?.unobserve(anchor);
-      this._intersectingQueue.delete(anchor);
 
       if (this._isNoiseExcluded(anchor)) continue;
 
@@ -499,6 +516,17 @@ export class DomScanner {
           for (const node of mutation.addedNodes) {
             if (node.nodeType === Node.ELEMENT_NODE) {
               const element = node as Element;
+
+              // Guard: Ignore Phishtra extension's own UI elements to prevent mutation storms
+              if (
+                element.classList?.contains('phishtra-threat-badge') ||
+                element.classList?.contains('pg-shield-danger') ||
+                element.classList?.contains('pg-shield-warning') ||
+                element.id?.startsWith('phishtra-') ||
+                element.hasAttribute?.('data-phishtra-ignore')
+              ) {
+                continue;
+              }
 
               if (element instanceof HTMLAnchorElement && element.hasAttribute('href')) {
                 this._linkVisibilityObserver?.observe(element);
@@ -622,22 +650,11 @@ export class DomScanner {
    * @returns `true` if the element should be excluded from scanning.
    */
   private _isNoiseExcluded(element: Element): boolean {
-    let current: Element | null = element;
-    while (current) {
-      if (current.matches) {
-        for (const selector of NOISE_EXCLUDE_SELECTORS) {
-          try {
-            if (current.matches(selector)) {
-              return true;
-            }
-          } catch {
-            // Invalid selector — skip
-          }
-        }
-      }
-      current = current.parentElement;
+    try {
+      return element.closest('script, style, noscript, template, .phishtra-threat-badge, #phishtra-threat-dialog-host') !== null;
+    } catch {
+      return false;
     }
-    return false;
   }
 
   // ── URL Resolution ────────────────────────────────────────────────────
