@@ -263,11 +263,21 @@ export class DomBatcher {
    */
   private _scheduleFlush(): void {
     if (typeof requestAnimationFrame !== 'undefined') {
-      this._rafHandle = requestAnimationFrame(() => {
+      let fired = false;
+      const doFlush = (): void => {
+        if (fired) return;
+        fired = true;
         this._rafHandle = null;
+        if (this._timeoutHandle !== null) {
+          clearTimeout(this._timeoutHandle);
+          this._timeoutHandle = null;
+        }
         this._scheduled = false;
         this._executeBatch();
-      });
+      };
+      this._rafHandle = requestAnimationFrame(doFlush);
+      // Safety timer fallback in case rAF is throttled by Chrome (e.g. background tab or headless)
+      this._timeoutHandle = setTimeout(doFlush, 20);
     } else {
       // Fallback for environments where rAF is not available
       // (e.g., older browsers, some testing environments)
