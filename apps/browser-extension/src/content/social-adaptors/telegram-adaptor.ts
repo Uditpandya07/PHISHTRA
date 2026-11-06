@@ -246,7 +246,7 @@ export class TelegramAdaptor extends BaseSocialAdaptor {
   /**
    * Perform the initial URL extraction sweep of all currently visible messages.
    *
-   * P5 Task 5.4: Removed the hard 500ms delay (`await this._delay(500)`).
+   * P5 Task 5.4: Removed the hard delay (`legacy fixed 500ms delay`).
    * Instead, the extraction is deferred to `requestIdleCallback` which
    * runs when the browser is idle. If the message container isn't ready yet,
    * the MutationObserver will catch it when it appears.
