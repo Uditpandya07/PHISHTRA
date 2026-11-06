@@ -163,6 +163,34 @@ export async function addHistoryEntry(entry: ScanHistoryEntry): Promise<void> {
 }
 
 /**
+ * Persist multiple scan history entries in a single batch.
+ *
+ * Prepends all valid entries to the cache in one operation and updates
+ * storage with a single chrome.storage.local.set call. This avoids
+ * throttling and event loop freezes during bulk URL scanning.
+ *
+ * @param entries - Array of scan history entries to persist.
+ */
+export async function addHistoryEntries(entries: ScanHistoryEntry[]): Promise<void> {
+  if (!entries || entries.length === 0) return;
+  const valid = entries.filter(isValidHistoryEntry);
+  if (valid.length === 0) return;
+
+  _historyCache = [...valid, ..._historyCache];
+  if (_historyCache.length > _maxEntries) {
+    _historyCache = _historyCache.slice(0, _maxEntries);
+  }
+
+  try {
+    await chrome.storage.local.set({
+      [HISTORY_STORAGE_KEY]: _historyCache,
+    });
+  } catch {
+    console.warn('[Phishtra] Failed to persist scan history batch');
+  }
+}
+
+/**
  * Clear all scan history from memory and storage.
  */
 export async function clearHistory(): Promise<void> {
