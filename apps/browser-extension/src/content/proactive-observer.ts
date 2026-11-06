@@ -632,8 +632,11 @@ export class ProactiveObserver {
       // Invisible anchors are discovered as the user scrolls via DomScanner.
       let anchorCount = 0;
       const allAnchors = document.querySelectorAll<HTMLAnchorElement>(ANCHOR_SELECTOR);
+      const candidateLimit = Math.min(allAnchors.length, 100);
 
-      for (const anchor of allAnchors) {
+      for (let i = 0; i < candidateLimit; i++) {
+        const anchor = allAnchors[i];
+        if (!anchor) continue;
         if (anchorCount >= MAX_BATCH_SIZE) break;
         if (!this.isInContentArea(anchor)) continue;
 
@@ -737,8 +740,12 @@ export class ProactiveObserver {
       let node: Text | null;
       const textChunks: string[] = [];
       const MAX_CHUNKS = 50; // Limit to prevent performance issues
+      let visitedNodes = 0;
+      const MAX_VISITED = 150;
 
       while ((node = walker.nextNode() as Text | null) !== null && textChunks.length < MAX_CHUNKS) {
+        visitedNodes++;
+        if (visitedNodes > MAX_VISITED) break;
         const parent = node.parentElement;
         if (!parent) continue;
 
