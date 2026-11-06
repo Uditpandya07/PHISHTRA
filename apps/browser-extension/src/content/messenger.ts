@@ -206,18 +206,14 @@ class StreamedResultAccumulator {
     // Mark this chunk as received using a Set (no 32-bit overflow issue)
     this._receivedChunkIndices.add(chunkIndex);
 
-    // ── CRITICAL FIX: Flush results on EVERY chunk ───────────────────
-    // Instead of waiting for ALL chunks to arrive, we flush the results
-    // to the callback immediately for each chunk. This ensures badges
-    // appear incrementally as scan results arrive, providing real-time
-    // feedback to the user.
-    //
-    // The accumulated results include all URLs seen so far across all
-    // received chunks, so the callback always has the latest results.
+    // ── Enterprise Performance Fix: Flush ONLY this chunk's results ──
+    // Instead of re-sending the entire accumulated array on every chunk (which
+    // causes O(N^2) quadratic re-scanning of previous links), flush only the
+    // new results received in this chunk. The accumulator still stores all results
+    // in this._accumulated for state tracking.
     if (callback) {
-      const accumulatedResults = Array.from(this._accumulated.values());
-      domBatcher.schedule(() => {
-        callback(accumulatedResults);
+      domBatcher.scheduleSync(() => {
+        callback(results);
       });
     }
 
