@@ -322,6 +322,7 @@ describe('L5.3.2: checkTrialState() — Server-Side Trial Enforcement', () => {
 
       // Server is still unreachable
       mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
+      licenseClient.clearInMemoryTrialCache();
 
       // Act: Check trial state again (subsequent launch)
       const result = await licenseClient.checkTrialState();
