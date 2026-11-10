@@ -307,12 +307,9 @@ export class ToastNotification {
 
     if (this.currentToast && this.shadowRoot) {
       const toast = this.currentToast;
-      toast.style.animation = 'toastFadeOut 0.25s ease-in forwards';
-      setTimeout(() => {
-        if (toast.parentNode) {
-          toast.remove();
-        }
-      }, 250);
+      if (toast.parentNode) {
+        toast.remove();
+      }
       this.currentToast = null;
     }
   }
@@ -337,7 +334,7 @@ export class ToastNotification {
 
     this.hostElement = document.createElement('div');
     this.hostElement.id = 'Phishtra-toast-host';
-    this.hostElement.style.cssText = 'all: initial; display: block;';
+    this.hostElement.style.cssText = 'all: initial; display: block; position: fixed; top: 0; left: 0; width: 100%; pointer-events: none; z-index: 2147483646;';
 
     this.shadowRoot = this.hostElement.attachShadow({ mode: 'closed' });
 
