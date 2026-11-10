@@ -167,7 +167,7 @@ const SHADOW_CSS = `
     width: ${BADGE_SIZE_PX}px;
     height: ${BADGE_SIZE_PX}px;
     line-height: 0;
-    z-index: 2147483647;
+    z-index: 100;
     pointer-events: auto;
     cursor: pointer;
     vertical-align: -0.15em;
@@ -209,10 +209,8 @@ const SHADOW_CSS = `
     bottom: calc(100% + 8px);
     left: 50%;
     transform: translateX(-50%) translateY(4px);
-    background: rgba(31, 41, 55, 0.85);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #111827;
+    border: 1px solid #374151;
     color: ${RISK_COLORS.TooltipText};
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-size: 13px;
@@ -220,11 +218,12 @@ const SHADOW_CSS = `
     padding: 8px 12px;
     border-radius: 8px;
     white-space: nowrap;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
     pointer-events: none;
-    z-index: 2147483647;
+    z-index: 1000;
     max-width: 280px;
-    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+    contain: layout paint;
   }
 
   .${LINK_SHIELD_CLASS_PREFIX}tooltip::after {
@@ -235,7 +234,7 @@ const SHADOW_CSS = `
     margin-left: -5px;
     border-width: 5px;
     border-style: solid;
-    border-color: rgba(31, 41, 55, 0.85) transparent transparent transparent;
+    border-color: #111827 transparent transparent transparent;
   }
 
   :host(:hover) .${LINK_SHIELD_CLASS_PREFIX}tooltip,
@@ -269,6 +268,39 @@ const SHADOW_CSS = `
     white-space: nowrap;
   }
 `;
+
+// ── Shared Styling & SVG Cloning Cache (Enterprise Performance Optimization) ──
+
+let sharedStyleSheet: CSSStyleSheet | null = null;
+
+function getSharedStyleSheet(): CSSStyleSheet | null {
+  if (typeof CSSStyleSheet !== 'undefined' && 'replaceSync' in CSSStyleSheet.prototype) {
+    if (!sharedStyleSheet) {
+      try {
+        sharedStyleSheet = new CSSStyleSheet();
+        sharedStyleSheet.replaceSync(SHADOW_CSS);
+      } catch {
+        sharedStyleSheet = null;
+      }
+    }
+    return sharedStyleSheet;
+  }
+  return null;
+}
+
+let svgTemplate: HTMLTemplateElement | null = null;
+
+function getSvgNode(): Node {
+  if (!svgTemplate && typeof document !== 'undefined') {
+    try {
+      svgTemplate = document.createElement('template');
+      svgTemplate.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke-width="2"/><path d="M12 8v4" stroke-width="2"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/></svg>`;
+    } catch {
+      svgTemplate = null;
+    }
+  }
+  return svgTemplate ? svgTemplate.content.cloneNode(true) : document.createElement('span');
+}
 
 // ── LinkShield ──────────────────────────────────────────────────────────────
 
@@ -332,6 +364,10 @@ export class LinkShield {
    */
   private readonly elementClickHandler = new Map<Element, (e: Event) => void>();
 
+  /** Global delegated click listener for zero-overhead link interception */
+  private delegatedClickHandler: ((e: MouseEvent) => void) | null = null;
+  /** WeakMap for O(1) URL resolution from clicked badge elements */
+  private readonly badgeToUrl = new WeakMap<Element, string>();
 
   constructor(config?: Partial<LinkShieldConfig>) {
     this.config = {
@@ -343,6 +379,48 @@ export class LinkShield {
 
   // ── Lifecycle ──────────────────────────────────────────────────────────
 
+  private setupDelegatedClickHandling(): void {
+    if (this.delegatedClickHandler || typeof window === 'undefined') return;
+
+    this.delegatedClickHandler = (e: MouseEvent) => {
+      if (this.destroyed || !this.initialized) return;
+      const target = e.target as Element | null;
+      if (!target) return;
+
+      // 1. Badge click -> Open threat dialog
+      const badgeHost = target.closest?.('.phishtra-threat-badge');
+      if (badgeHost) {
+        e.stopPropagation();
+        e.preventDefault();
+        const url = this.badgeToUrl.get(badgeHost);
+        if (url) {
+          const entry = this.resultCache.get(url);
+          if (entry && this.isThreatLevel(entry.riskLevel)) {
+            this.openThreatDialog(entry);
+          }
+        }
+        return;
+      }
+
+      // 2. Anchor click -> Intercept threats and show toast
+      const anchor = target.closest?.('a[href]');
+      if (anchor) {
+        const href = anchor.getAttribute('href');
+        if (href) {
+          const resolved = (anchor as HTMLAnchorElement).href;
+          if (resolved) {
+            const cachedResult = this.resultCache.get(resolved) ?? this.resultCache.get(resolved.replace(/\/$/, ''));
+            if (cachedResult && this.isThreatLevel(cachedResult.riskLevel)) {
+              this.showClickToast(cachedResult);
+            }
+          }
+        }
+      }
+    };
+
+    window.addEventListener('click', this.delegatedClickHandler, { capture: true });
+  }
+
   /**
    * Initialize the LinkShield. Must be called before `injectBadge`.
    * Safe to call multiple times (subsequent calls are no-ops).
@@ -353,6 +431,7 @@ export class LinkShield {
     }
 
     this.initialized = true;
+    this.setupDelegatedClickHandling();
   }
 
   /**
@@ -363,6 +442,11 @@ export class LinkShield {
     if (this.destroyed) return;
     this.destroyed = true;
     this.initialized = false;
+
+    if (this.delegatedClickHandler && typeof window !== 'undefined') {
+      window.removeEventListener('click', this.delegatedClickHandler, { capture: true } as EventListenerOptions);
+      this.delegatedClickHandler = null;
+    }
 
     // Remove all badge elements from the DOM
     for (const [element, badge] of this.elementToBadge) {
@@ -511,6 +595,7 @@ export class LinkShield {
     // Create the badge host element
     const badgeHost = document.createElement('div');
     badgeHost.className = 'phishtra-threat-badge';
+    badgeHost.setAttribute('data-phishtra-ignore', 'true');
     badgeHost.style.display = 'inline-flex';
     badgeHost.style.alignItems = 'center';
     badgeHost.style.justifyContent = 'center';
@@ -521,7 +606,7 @@ export class LinkShield {
     badgeHost.style.verticalAlign = 'middle';
     badgeHost.style.marginLeft = '6px';
     badgeHost.style.cursor = 'pointer';
-    badgeHost.style.zIndex = '2147483647';
+    badgeHost.style.zIndex = '100';
     badgeHost.style.pointerEvents = 'auto';
     badgeHost.style.position = 'relative';
 
@@ -534,6 +619,7 @@ export class LinkShield {
     // Update tracking maps synchronously so subsequent calls can check
     // if a badge already exists for this element/URL
     this.urlToBadge.set(url, badgeHost);
+    this.badgeToUrl.set(badgeHost, url);
     this.elementToBadge.set(element, badgeHost);
     this.badgeCount++;
 
@@ -541,20 +627,19 @@ export class LinkShield {
     // All DOM operations are performed immediately (not scheduled via
     // DomBatcher) to ensure the badge is visible in the DOM right away.
 
-    // Inject scoped styles
-    const styleSheet = document.createElement('style');
-    styleSheet.textContent = SHADOW_CSS;
-    shadow.appendChild(styleSheet);
-
-    // ── SVG Icons ──────────────────────────────────────────────────────────
-    const ICONS = {
-      pending: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke-width="2"/><path d="M12 8v4" stroke-width="2"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/></svg>`,
-      threat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke-width="2"/><path d="M12 8v4" stroke-width="2"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/></svg>`
-    };
+    // Inject scoped styles (use shared CSSStyleSheet if supported)
+    const sheet = getSharedStyleSheet();
+    if (sheet && shadow.adoptedStyleSheets) {
+      shadow.adoptedStyleSheets = [sheet];
+    } else {
+      const styleSheet = document.createElement('style');
+      styleSheet.textContent = SHADOW_CSS;
+      shadow.appendChild(styleSheet);
+    }
 
     const shield = document.createElement('span');
     shield.className = `${LINK_SHIELD_CLASS_PREFIX}shield`;
-    shield.innerHTML = ICONS.threat;
+    shield.appendChild(getSvgNode());
     shield.style.backgroundColor = color;
     shadow.appendChild(shield);
 
@@ -588,49 +673,8 @@ export class LinkShield {
 
     shadow.appendChild(tooltip);
 
-    // ── Sprint 0 Task 1.2: Badge Click Handler — Check Cache at Click Time ─
-    //
-    // CRITICAL FIX: Check the result cache at click time (not at badge
-    // creation time). This ensures the dialog opens even if the scan
-    // result arrived after the badge was created but before the user
-    // clicked.
-    //
-    // Previously, the handler captured `cached` in its closure at badge
-    // creation time. If the scan result arrived AFTER badge creation but
-    // BEFORE the user clicked, `cached` was still `undefined` (Pending),
-    // so clicking did nothing — even though the scan result was available.
-    //
-    // Now, the handler looks up the current result from `this.resultCache`
-    // at click time. If a result exists and is a threat level, the dialog
-    // opens with the latest data.
-    badgeHost.addEventListener('click', (e: Event) => {
-      e.stopPropagation();
-      e.preventDefault();
-      // Check the result cache at click time (not at badge creation time)
-      // This ensures the dialog opens even if the scan result arrived
-      // after the badge was created but before the user clicked.
-      const currentResult = this.resultCache.get(url);
-      if (currentResult && this.isThreatLevel(currentResult.riskLevel)) {
-        this.openThreatDialog(currentResult);
-      }
-      // If no result yet (still Pending), clicking does nothing.
-      // The badge will update when scan results arrive.
-    });
-
-    // ── Anchor Click Interceptor: Show Toast ─────────────────────
-    if (!this.elementClickHandler.has(element)) {
-      const clickHandler = (e: Event) => {
-        const target = e.target as Node;
-        if (badgeHost.contains(target)) return;
-
-        const cachedResult = this.resultCache.get(url);
-        if (cachedResult && this.isThreatLevel(cachedResult.riskLevel)) {
-          this.showClickToast(cachedResult);
-        }
-      };
-      element.addEventListener('click', clickHandler, true);
-      this.elementClickHandler.set(element, clickHandler);
-    }
+    // Note: Clicks on badgeHost and anchor are handled with zero per-element
+    // listeners via setupDelegatedClickHandling() on window.
 
     // Append the badge host as a child of the anchor element
     // This is done synchronously so the badge is immediately visible
@@ -672,7 +716,48 @@ export class LinkShield {
 
     for (const entry of results) {
       this.resultCache.set(entry.url, entry);
-      this.applyResultToBadge(entry);
+    }
+
+    const threats: LinkShieldResultEntry[] = [];
+    for (let i = 0; i < results.length; i++) {
+      const entry = results[i]!;
+      if (entry.riskLevel === 'Medium' || entry.riskLevel === 'High' || entry.riskLevel === 'Critical') {
+        threats.push(entry);
+      } else {
+        this.applyResultToBadge(entry);
+      }
+    }
+
+    if (threats.length <= 40) {
+      for (const entry of threats) {
+        this.applyResultToBadge(entry);
+      }
+    } else {
+      let idx = 0;
+      const CHUNK_SIZE = 40;
+      const processNextSlice = (): void => {
+        if (this.destroyed) return;
+        const end = Math.min(idx + CHUNK_SIZE, threats.length);
+        for (let i = idx; i < end; i++) {
+          this.applyResultToBadge(threats[i]!);
+        }
+        idx = end;
+        if (idx < threats.length) {
+          let called = false;
+          const next = (): void => {
+            if (called || this.destroyed) return;
+            called = true;
+            processNextSlice();
+          };
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(next);
+            setTimeout(next, 16);
+          } else {
+            setTimeout(next, 16);
+          }
+        }
+      };
+      processNextSlice();
     }
   }
 
@@ -759,17 +844,17 @@ export class LinkShield {
     } else if (existingBadgeHost) {
       this.updateBadgeVisuals(existingBadgeHost, entry);
     } else {
-      // Fallback: check DOM anchors matching this URL if not tracked
-      const cleanUrl = entry.url.replace(/\/$/, '');
-      const allAnchors = document.querySelectorAll('a[href]');
-      for (let i = 0; i < allAnchors.length; i++) {
-        const a = allAnchors[i] as HTMLAnchorElement;
-        try {
-          const resolved = (a.href || new URL(a.getAttribute('href') || '', window.location.href).href).replace(/\/$/, '');
-          if (resolved === cleanUrl) {
-            this.injectBadgeForThreat(a, entry);
-          }
-        } catch {}
+      // Fast targeted CSS selector lookup for untracked anchors
+      try {
+        const cleanUrl = entry.url.replace(/\/$/, '');
+        const targetAnchor = document.querySelector(
+          `a[href="${CSS.escape(entry.url)}"], a[href="${CSS.escape(cleanUrl)}"], a[href="${CSS.escape(cleanUrl + '/')}"]`
+        );
+        if (targetAnchor) {
+          this.injectBadgeForThreat(targetAnchor, entry);
+        }
+      } catch {
+        // Fallback if CSS.escape is unavailable or URL contains invalid selector chars
       }
     }
   }
@@ -786,6 +871,7 @@ export class LinkShield {
 
     const badgeHost = document.createElement('div');
     badgeHost.className = 'phishtra-threat-badge';
+    badgeHost.setAttribute('data-phishtra-ignore', 'true');
     badgeHost.style.display = 'inline-flex';
     badgeHost.style.alignItems = 'center';
     badgeHost.style.justifyContent = 'center';
@@ -796,22 +882,28 @@ export class LinkShield {
     badgeHost.style.verticalAlign = 'middle';
     badgeHost.style.marginLeft = '6px';
     badgeHost.style.cursor = 'pointer';
-    badgeHost.style.zIndex = '2147483647';
+    badgeHost.style.zIndex = '100';
     badgeHost.style.pointerEvents = 'auto';
     badgeHost.style.position = 'relative';
     const shadow = badgeHost.attachShadow({ mode: 'closed' });
     this.shadowRootMap.set(badgeHost, shadow);
     this.urlToBadge.set(entry.url, badgeHost);
+    this.badgeToUrl.set(badgeHost, entry.url);
     this.elementToBadge.set(element, badgeHost);
     this.badgeCount++;
 
-    const styleSheet = document.createElement('style');
-    styleSheet.textContent = SHADOW_CSS;
-    shadow.appendChild(styleSheet);
+    const sheet = getSharedStyleSheet();
+    if (sheet && (shadow as any).adoptedStyleSheets) {
+      (shadow as any).adoptedStyleSheets = [sheet];
+    } else {
+      const styleSheet = document.createElement('style');
+      styleSheet.textContent = SHADOW_CSS;
+      shadow.appendChild(styleSheet);
+    }
 
     const shield = document.createElement('span');
     shield.className = `${LINK_SHIELD_CLASS_PREFIX}shield`;
-    shield.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke-width="2"/><path d="M12 8v4" stroke-width="2"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/></svg>`;
+    shield.appendChild(getSvgNode());
     shield.style.backgroundColor = color;
     shadow.appendChild(shield);
 
@@ -835,11 +927,8 @@ export class LinkShield {
     }
     shadow.appendChild(tooltip);
 
-    badgeHost.addEventListener('click', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      this.openThreatDialog(entry);
-    });
+    // Note: Clicks on badgeHost and anchor are handled with zero per-element
+    // listeners via setupDelegatedClickHandling() on window.
 
     domBatcher.scheduleSync(() => {
       element.appendChild(badgeHost);
@@ -1140,17 +1229,21 @@ export class LinkShield {
    * @param entry - The scan result entry for the clicked link.
    */
   private showClickToast(entry: LinkShieldResultEntry): void {
-    if (!this.toast) {
-      this.toast = new ToastNotification();
-    }
+    try {
+      if (!this.toast) {
+        this.toast = new ToastNotification();
+      }
 
-    this.toast.show({
-      riskLevel: entry.riskLevel,
-      normalizedHost: entry.normalizedHost,
-      url: entry.url,
-      explanation: entry.explanation,
-      durationMs: 5000,
-    });
+      this.toast.show({
+        riskLevel: entry.riskLevel,
+        normalizedHost: entry.normalizedHost,
+        url: entry.url,
+        explanation: entry.explanation,
+        durationMs: 5000,
+      });
+    } catch (err) {
+      console.warn('[Phishtra] showClickToast error:', err);
+    }
   }
 
   /**
