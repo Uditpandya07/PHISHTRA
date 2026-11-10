@@ -646,7 +646,7 @@ let proactiveAlert: ProactiveAlert | null = null;
  * Sprint 0 Task 0.5: Singleton ToastNotification instance.
  *
  * Created once during Phase 1 and reused for all toast notifications.
- * Previously, a new ToastNotification was created for every threat result,
+ * Previously, a ToastNotification instance was created for every threat result,
  * causing memory leaks (host elements accumulated) and visual spam.
  *
  * Now a single instance is reused. Only one toast is shown per unique URL
@@ -857,7 +857,7 @@ function _initPhase1(): void {
 
   // ── Sprint 0 Task 0.5: Create singleton ToastNotification ─────────
   //
-  // Previously, a new ToastNotification was created for every threat
+  // Previously, a ToastNotification instance was created for every threat
   // result, causing memory leaks (host elements accumulated) and visual
   // spam. Now a single instance is created once and reused.
   try {
@@ -922,7 +922,8 @@ function _initPhase1(): void {
           //
           // Uses the singleton toastNotification instance and deduplicates
           // by URL to prevent showing the same toast multiple times.
-          if (scanConfig.enableNotifications && toastNotification && !notifiedThreatUrls.has(result.url)) {
+          // Capped at 5 toasts per page load to prevent main thread blocking when thousands of threats arrive
+          if (scanConfig.enableNotifications && toastNotification && !notifiedThreatUrls.has(result.url) && notifiedThreatUrls.size < 5) {
             notifiedThreatUrls.add(result.url);
             toastNotification.show({
               riskLevel: result.riskLevel,
@@ -1076,7 +1077,7 @@ async function _initPhase2(): Promise<void> {
     return;
   }
 
-  // ── 1. UrlExtractor: anchor tags + navigation events ───────────────
+  // ── 1. UrlExtractor: anchor tags + navigation events (popstate / hashchange) ───────────────
   try {
     extractor = new UrlExtractor(
       domScanner,
