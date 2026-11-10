@@ -30,7 +30,11 @@ const SRC = resolve(ROOT, 'src');
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 function readJson(path: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(path, 'utf-8'));
+  const cleanPath = path.replace(/^src[\\/]/, '');
+  const fullPath = existsSync(resolve(ROOT, path))
+    ? resolve(ROOT, path)
+    : resolve(ROOT, cleanPath);
+  return JSON.parse(readFileSync(fullPath, 'utf-8'));
 }
 
 function fileExists(relativePath: string): boolean {
