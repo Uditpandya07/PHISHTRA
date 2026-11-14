@@ -280,7 +280,7 @@ graph TD
     
     subgraph Backend Services
         Dash["📊 Admin Dashboard<br>(Fleet Management & Analytics)"]:::adminNode
-        API["⚙️ Threat Intelligence API"]:::adminNode
+        API["⚙️ Update & Licensing API"]:::adminNode
     end
 
     User --> Web
@@ -291,9 +291,9 @@ graph TD
     Admin --> Dash
     Dash --> API
 
-    Ext -->|Telemetry / Updates| API
-    App -->|Telemetry / Updates| API
-    Desk -.->|Telemetry / Updates| API
+    Ext -->|Signed Rulepack Updates| API
+    App -->|Signed Rulepack Updates| API
+    Desk -.->|Signed Rulepack Updates| API
           </pre>
       </div>
 
