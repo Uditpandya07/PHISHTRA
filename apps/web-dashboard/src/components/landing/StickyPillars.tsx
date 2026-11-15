@@ -58,7 +58,7 @@ const PILLARS: PillarData[] = [
     highlights: [
       'Chromium extensions (Chrome, Edge, Brave, Opera)',
       'Native Safari App Extension for macOS and iOS',
-      'Android Accessibility Pre-Click SMS & Browser Sentinel',
+      'Android Accessibility Pre-Click SMS & Browser Shield',
       'Unified cross-device policy synchronization',
     ],
     metricNumber: '6 Platforms',
