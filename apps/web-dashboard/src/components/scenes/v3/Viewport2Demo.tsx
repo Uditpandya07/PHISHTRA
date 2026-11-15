@@ -177,7 +177,7 @@ export default function Viewport2Demo() {
             <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#ffbd2e' }} />
             <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#27c93f' }} />
             <span style={{ marginLeft: '10px', fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'rgba(255, 255, 255, 0.6)' }}>
-              PHISHTRA HEURISTIC SENTINEL v3.4.2 // ENGINE: WASM
+              PHISHTRA HEURISTIC SHIELD v3.4.2 // ENGINE: WASM
             </span>
           </div>
 
