@@ -2,23 +2,23 @@ import { motion } from 'framer-motion';
 import { Star, MessageSquare, Clock, ShieldCheck, HelpCircle, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 
-const testimonials = [
+const pillars = [
   {
-    quote: "Phishtra completely eliminated spear-phishing in our organization. The on-device engine blocked 3 zero-days last month alone before any employee could even type a password.",
-    author: "Sarah Jenkins",
-    role: "CISO, FinTech Global",
+    quote: "All URL lexical parsing, homoglyph checks, and Shannon entropy scoring execute locally inside WebAssembly and native endpoint runtimes—never proxied through third-party inspection servers.",
+    author: "Zero-Telemetry Guarantee",
+    role: "Local-First Execution",
     rating: 5
   },
   {
-    quote: "Unlike cloud proxies that cause massive latency and privacy issues, Phishtra runs invisibly in the browser. Our developers love it, and our compliance team is thrilled.",
-    author: "Marcus Chen",
-    role: "VP of Engineering, SecureHealth",
+    quote: "Signed local rule packs and deterministic heuristics keep browsers and mobile endpoints protected even on restricted or air-gapped networks without cloud round-trips.",
+    author: "Offline-Capable Defense",
+    role: "Signed Rule Packs",
     rating: 5
   },
   {
-    quote: "The deployment was seamless via MDM. We instantly gained visibility into our threat landscape without compromising user privacy. The ROI was immediate.",
-    author: "Elena Rodriguez",
-    role: "Director of IT, CyberSec Solutions",
+    quote: "Centralized license issuance, hardware key management, and policy configuration stay strictly separated from endpoint browsing activity for clean compliance audits.",
+    author: "Enterprise Separation",
+    role: "GDPR & Privacy-by-Design",
     rating: 5
   }
 ];
@@ -26,19 +26,19 @@ const testimonials = [
 const faqs = [
   {
     q: "How does the zero-knowledge engine work?",
-    a: "Our machine learning models are compiled into WebAssembly and execute directly on your local device. We never transmit your browsing history, DOM content, or passwords to our servers. The analysis happens entirely offline."
+    a: "Our detection heuristics execute directly on your local device via WebAssembly and native runtimes. We never transmit your browsing history, DOM content, or passwords to our servers."
   },
   {
     q: "Do I need to install a heavy client on my machine?",
-    a: "No. Phishtra is deployed as a lightweight browser extension (Chrome, Firefox, Edge) or an optimized mobile MDM profile. The execution footprint is under 2MB."
+    a: "No. Phishtra runs as a lightweight browser extension (Chrome, Firefox, Edge, Safari) or native desktop/mobile companion without heavy background proxies."
   },
   {
     q: "Can I manage multiple licenses for my enterprise?",
-    a: "Yes, our Admin Console allows you to generate volume keys, revoke compromised hardware bindings, and set up custom whitelists globally."
+    a: "Yes, our Admin Console allows you to generate volume keys, manage device activations, and configure organization policies."
   },
   {
-    q: "What is your response time for enterprise support?",
-    a: "We guarantee a sub-30 minute response time for critical security incidents for our Enterprise tier customers. Our SOC team is available 24/7/365."
+    q: "What support options are available for organizations?",
+    a: "Enterprise plans include prioritized security incident support, dedicated onboarding assistance, and a standard Data Processing Addendum (DPA)."
   }
 ];
 
@@ -53,15 +53,15 @@ export default function Viewport8Trust() {
         <div style={{ marginBottom: '40px' }}>
           <div style={{ textAlign: 'center', marginBottom: '60px' }}>
             <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(32px, 5vw, 48px)', fontWeight: 900, textTransform: 'uppercase', marginBottom: '16px', letterSpacing: '-1px' }}>
-              Trusted by <span style={{ color: 'var(--primary)' }}>Security Leaders</span>
+              Verified <span style={{ color: 'var(--primary)' }}>Trust Architecture</span>
             </h2>
             <p style={{ color: 'var(--text-secondary)', maxWidth: '600px', margin: '0 auto', fontSize: '16px' }}>
-              See why top organizations are migrating from legacy cloud proxies to our on-device WASM engine.
+              Built from the ground up with local execution, strict data minimization, and auditable enterprise controls.
             </p>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
-            {testimonials.map((t, idx) => (
+            {pillars.map((t, idx) => (
               <motion.div 
                 key={idx}
                 initial={{ opacity: 0, y: 20 }}
