@@ -1,17 +1,15 @@
 import { useEffect, useRef } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { motion } from 'framer-motion';
 
 export default function BackgroundAtmosphere() {
   const containerRef = useRef<HTMLDivElement>(null);
   const spotlightRef = useRef<HTMLDivElement>(null);
 
-  const { scrollYProgress } = useScroll();
-
-  // Optimized Scroll-Coupled Ambient Color Halos traversing the screen
-  const orbY1 = useTransform(scrollYProgress, [0, 0.5, 1], ['-10%', '40%', '90%']);
-  const orbY2 = useTransform(scrollYProgress, [0, 0.5, 1], ['20%', '75%', '15%']);
-  const orbY3 = useTransform(scrollYProgress, [0, 0.5, 1], ['75%', '15%', '60%']);
-  const orbY4 = useTransform(scrollYProgress, [0, 0.5, 1], ['45%', '90%', '35%']);
+  // Fixed, consistent orb positions so the background behaves identically across short and tall pages
+  const orbY1 = '-10%';
+  const orbY2 = '20%';
+  const orbY3 = '55%';
+  const orbY4 = '75%';
 
   useEffect(() => {
     let mouseX = -1000;
