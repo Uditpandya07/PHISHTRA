@@ -21,7 +21,7 @@ const PLATFORMS = [
   },
   {
     id: 'desktop',
-    name: 'Desktop Tray Sentinel',
+    name: 'Desktop Tray Shield',
     icon: Monitor,
     tag: 'Tauri + Rust Native C-FFI + React',
     desc: 'System-wide network clipboard & socket URL monitor for Windows, macOS, and Linux workstations.',
