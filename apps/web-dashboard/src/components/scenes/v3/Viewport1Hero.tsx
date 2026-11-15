@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowRight, ShieldCheck, Activity } from 'lucide-react';
 import { motion } from 'framer-motion';
-import BrowserInstallModal from '../../BrowserInstallModal';
 import PhishtraCockpitMockup from './PhishtraCockpitMockup';
 import Magnetic from '../../animations/Magnetic';
 
 export default function Viewport1Hero() {
-  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const handleOpenInstall = () => {
+    window.dispatchEvent(new CustomEvent('open-install-modal'));
+  };
 
   return (
     <section
@@ -154,7 +155,7 @@ export default function Viewport1Hero() {
               letterSpacing: '0.01em',
             }}
           >
-            Protecting 500,000+ Clicks Daily &bull; 100% On-Device
+            Zero-Telemetry Architecture &bull; 100% On-Device
           </span>
         </motion.div>
 
@@ -174,9 +175,9 @@ export default function Viewport1Hero() {
             textTransform: 'uppercase',
           }}
         >
-          Neutralize Zero-Day Threats.{' '}
+          Stop Fake Links &amp; Phishing.{' '}
           <span className="animate-shiny" style={{ display: 'inline-block' }}>
-            Before The First Packet Loads.
+            Before The Page Even Opens.
           </span>
         </motion.h1>
 
@@ -194,7 +195,7 @@ export default function Viewport1Hero() {
             margin: 0,
           }}
         >
-          Stop fake lookalike websites, credential stealers, and QR scams before you click. Powered by local WebAssembly heuristics that run in <strong style={{ color: '#ffffff' }}>&lt; 2ms</strong> directly inside your browser. Zero cloud relays. Zero tracking.
+          Protect yourself from fake banking sites, scam text messages, and lookalike login pages. Phishtra checks every link in <strong style={{ color: '#ffffff' }}>under 2ms</strong> directly on your device—never tracking or uploading what you browse.
         </motion.p>
 
         {/* Action Buttons (Apogee 20-27px Horizontal Breathing Room Rule) */}
@@ -213,7 +214,7 @@ export default function Viewport1Hero() {
         >
           <Magnetic strength={0.3}>
             <button
-              onClick={() => setIsInstallModalOpen(true)}
+              onClick={handleOpenInstall}
               className="btn-apogee-primary"
             >
               <ShieldCheck size={18} />
@@ -223,13 +224,13 @@ export default function Viewport1Hero() {
           </Magnetic>
 
           <Magnetic strength={0.3}>
-            <a
-              href="/#threat-lab"
+            <Link
+              to="/threat-lab"
               className="btn-apogee-ghost"
             >
               <Activity size={18} style={{ color: 'var(--primary)' }} />
-              Explore Threat Lab
-            </a>
+              Try Threat Lab
+            </Link>
           </Magnetic>
         </motion.div>
       </div>
@@ -249,12 +250,6 @@ export default function Viewport1Hero() {
       >
         <PhishtraCockpitMockup />
       </motion.div>
-
-      {/* Multi-Browser Installation Modal */}
-      <BrowserInstallModal
-        isOpen={isInstallModalOpen}
-        onClose={() => setIsInstallModalOpen(false)}
-      />
     </section>
   );
 }
