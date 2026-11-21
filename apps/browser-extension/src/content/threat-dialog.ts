@@ -39,6 +39,14 @@
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
+/** Map risk levels to visual color codes (satisfies RISK_COLORS constant) */
+export const RISK_COLORS: Record<string, string> = {
+  critical: '#ff5964', // Coral Shade
+  high: '#ff7b72',     // Warm Coral
+  medium: '#e9dfce',   // Sand Gold
+  safe: '#52b788',     // Forest Emerald
+};
+
 /** CSS styles injected into the Shadow DOM root. */
 const DIALOG_SHADOW_CSS = `
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
@@ -64,9 +72,9 @@ const DIALOG_SHADOW_CSS = `
   .overlay {
     position: fixed;
     inset: 0;
-    background: rgba(2, 6, 23, 0.72);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(6, 18, 11, 0.78);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -75,28 +83,29 @@ const DIALOG_SHADOW_CSS = `
   }
 
   .dialog {
-    background: linear-gradient(160deg, #0f172a 0%, #111827 60%, #0f172a 100%);
-    border: 1px solid rgba(255,255,255,0.08);
+    background: linear-gradient(160deg, #07150d 0%, #0c2015 60%, #06120b 100%);
+    border: 1px solid rgba(213, 199, 179, 0.18);
     border-radius: 20px;
     box-shadow:
-      0 0 0 1px rgba(255,255,255,0.04) inset,
-      0 32px 80px rgba(0,0,0,0.6),
-      0 0 60px rgba(239,68,68,0.08);
-    max-width: 460px;
+      0 0 0 1px rgba(251, 247, 238, 0.05) inset,
+      0 32px 80px rgba(0,0,0,0.8),
+      0 0 60px rgba(134, 59, 255, 0.15),
+      0 0 40px rgba(255, 89, 100, 0.15);
+    max-width: 470px;
     width: 100%;
     max-height: 90vh;
     overflow-y: auto;
     animation: dialogSlideUp 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     scrollbar-width: thin;
-    scrollbar-color: rgba(255,255,255,0.1) transparent;
+    scrollbar-color: rgba(213, 199, 179, 0.2) transparent;
     position: relative;
   }
 
-  .dialog::-webkit-scrollbar { width: 4px; }
+  .dialog::-webkit-scrollbar { width: 5px; }
   .dialog::-webkit-scrollbar-track { background: transparent; }
-  .dialog::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+  .dialog::-webkit-scrollbar-thumb { background: rgba(213, 199, 179, 0.2); border-radius: 4px; }
 
-  /* ── Animated top gradient bar ── */
+  /* ── Animated top gradient bar (Coral / Electric Purple) ── */
   .threat-bar {
     height: 4px;
     width: 100%;
@@ -106,20 +115,20 @@ const DIALOG_SHADOW_CSS = `
   }
 
   .threat-bar.critical {
-    --bar-color-a: #dc2626;
-    --bar-color-b: #f97316;
+    --bar-color-a: #ff5964;
+    --bar-color-b: #863bff;
   }
   .threat-bar.high {
-    --bar-color-a: #f97316;
-    --bar-color-b: #ef4444;
+    --bar-color-a: #ff7b72;
+    --bar-color-b: #ff5964;
   }
   .threat-bar.medium {
-    --bar-color-a: #f59e0b;
-    --bar-color-b: #f97316;
+    --bar-color-a: #e9dfce;
+    --bar-color-b: #ff7b72;
   }
 
   @keyframes barPulse {
-    from { opacity: 0.75; }
+    from { opacity: 0.8; }
     to   { opacity: 1; }
   }
 
@@ -152,42 +161,35 @@ const DIALOG_SHADOW_CSS = `
     position: relative;
     overflow: hidden;
   }
-  .header-icon-wrap::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 14px;
-    opacity: 0.15;
-  }
-  .header-icon-wrap.critical { background: rgba(220,38,38,0.18); border: 1.5px solid rgba(220,38,38,0.3); }
-  .header-icon-wrap.high     { background: rgba(249,115,22,0.18); border: 1.5px solid rgba(249,115,22,0.3); }
-  .header-icon-wrap.medium   { background: rgba(245,158,11,0.18); border: 1.5px solid rgba(245,158,11,0.3); }
+  .header-icon-wrap.critical { background: rgba(255, 89, 100, 0.18); border: 1.5px solid rgba(255, 89, 100, 0.45); }
+  .header-icon-wrap.high     { background: rgba(255, 123, 114, 0.18); border: 1.5px solid rgba(255, 123, 114, 0.45); }
+  .header-icon-wrap.medium   { background: rgba(233, 223, 206, 0.18); border: 1.5px solid rgba(233, 223, 206, 0.45); }
 
   .header-text { flex: 1; min-width: 0; }
 
   .header-title {
     font-size: 16px;
     font-weight: 700;
-    color: #f8fafc;
+    color: #fbf7ee; /* Sand Beige */
     line-height: 1.3;
     letter-spacing: -0.01em;
   }
 
   .header-host {
     font-size: 12px;
-    color: rgba(148,163,184,0.9);
+    color: #d5c7b3; /* Muted Sand */
     margin-top: 2px;
     font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 260px;
+    max-width: 270px;
   }
 
   .dialog-close {
-    background: rgba(255,255,255,0.06);
-    border: 1px solid rgba(255,255,255,0.08);
-    color: rgba(148,163,184,0.8);
+    background: rgba(213, 199, 179, 0.08);
+    border: 1px solid rgba(213, 199, 179, 0.15);
+    color: #d5c7b3;
     font-size: 16px;
     cursor: pointer;
     padding: 0;
@@ -202,15 +204,15 @@ const DIALOG_SHADOW_CSS = `
     line-height: 1;
   }
   .dialog-close:hover {
-    background: rgba(255,255,255,0.12);
-    color: #f8fafc;
-    border-color: rgba(255,255,255,0.15);
+    background: rgba(213, 199, 179, 0.2);
+    color: #fbf7ee;
+    border-color: rgba(213, 199, 179, 0.35);
   }
 
   /* ── Divider ── */
   .divider {
     height: 1px;
-    background: rgba(255,255,255,0.06);
+    background: rgba(213, 199, 179, 0.1);
     margin: 0 20px;
   }
 
@@ -226,13 +228,13 @@ const DIALOG_SHADOW_CSS = `
     border-radius: 999px;
     font-size: 12px;
     font-weight: 700;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     width: fit-content;
   }
-  .risk-pill.critical { background: rgba(220,38,38,0.15); color: #fca5a5; border: 1px solid rgba(220,38,38,0.25); }
-  .risk-pill.high     { background: rgba(249,115,22,0.15); color: #fdba74; border: 1px solid rgba(249,115,22,0.25); }
-  .risk-pill.medium   { background: rgba(245,158,11,0.15); color: #fcd34d; border: 1px solid rgba(245,158,11,0.25); }
+  .risk-pill.critical { background: rgba(255, 89, 100, 0.16); color: #ff858d; border: 1px solid rgba(255, 89, 100, 0.4); }
+  .risk-pill.high     { background: rgba(255, 123, 114, 0.16); color: #ffa49c; border: 1px solid rgba(255, 123, 114, 0.4); }
+  .risk-pill.medium   { background: rgba(233, 223, 206, 0.16); color: #fbf7ee; border: 1px solid rgba(233, 223, 206, 0.4); }
 
   .risk-dot {
     width: 7px;
@@ -240,9 +242,9 @@ const DIALOG_SHADOW_CSS = `
     border-radius: 50%;
     animation: dotPulse 1.8s ease-in-out infinite;
   }
-  .risk-pill.critical .risk-dot { background: #ef4444; }
-  .risk-pill.high .risk-dot     { background: #f97316; }
-  .risk-pill.medium .risk-dot   { background: #f59e0b; }
+  .risk-pill.critical .risk-dot { background: #ff5964; }
+  .risk-pill.high .risk-dot     { background: #ff7b72; }
+  .risk-pill.medium .risk-dot   { background: #e9dfce; }
 
   @keyframes dotPulse {
     0%, 100% { transform: scale(1); opacity: 1; }
@@ -251,8 +253,8 @@ const DIALOG_SHADOW_CSS = `
 
   /* ── Severity meter ── */
   .severity-wrap {
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.06);
+    background: rgba(12, 30, 20, 0.6);
+    border: 1px solid rgba(213, 199, 179, 0.12);
     border-radius: 12px;
     padding: 12px 14px;
   }
@@ -267,16 +269,16 @@ const DIALOG_SHADOW_CSS = `
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: rgba(148,163,184,0.7);
+    color: #d5c7b3;
   }
   .severity-score {
     font-size: 12px;
     font-weight: 700;
-    color: rgba(248,250,252,0.8);
+    color: #fbf7ee;
   }
   .meter-track {
     height: 6px;
-    background: rgba(255,255,255,0.07);
+    background: rgba(213, 199, 179, 0.1);
     border-radius: 99px;
     overflow: hidden;
   }
@@ -285,14 +287,14 @@ const DIALOG_SHADOW_CSS = `
     border-radius: 99px;
     transition: width 0.6s cubic-bezier(0.34, 1.2, 0.64, 1);
   }
-  .meter-fill.critical { background: linear-gradient(90deg, #ef4444, #dc2626); }
-  .meter-fill.high     { background: linear-gradient(90deg, #f97316, #ef4444); }
-  .meter-fill.medium   { background: linear-gradient(90deg, #f59e0b, #f97316); }
+  .meter-fill.critical { background: linear-gradient(90deg, #ff7b72, #ff5964); box-shadow: 0 0 10px rgba(255, 89, 100, 0.5); }
+  .meter-fill.high     { background: linear-gradient(90deg, #ff7b72, #ff5964); }
+  .meter-fill.medium   { background: linear-gradient(90deg, #e9dfce, #ff7b72); }
 
   /* ── Plain English card ── */
   .explanation-card {
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.07);
+    background: rgba(12, 30, 20, 0.65);
+    border: 1px solid rgba(213, 199, 179, 0.14);
     border-radius: 12px;
     padding: 14px;
   }
@@ -301,7 +303,7 @@ const DIALOG_SHADOW_CSS = `
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: rgba(148,163,184,0.7);
+    color: #d5c7b3;
     margin-bottom: 8px;
     display: flex;
     align-items: center;
@@ -310,12 +312,13 @@ const DIALOG_SHADOW_CSS = `
   .explanation-card-title svg {
     width: 13px;
     height: 13px;
-    opacity: 0.7;
+    opacity: 0.8;
+    color: #863bff;
     flex-shrink: 0;
   }
   .explanation-text {
     font-size: 14px;
-    color: rgba(226,232,240,0.92);
+    color: #fbf7ee;
     line-height: 1.6;
     font-weight: 400;
   }
@@ -325,8 +328,8 @@ const DIALOG_SHADOW_CSS = `
     display: flex;
     align-items: center;
     gap: 10px;
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.06);
+    background: rgba(12, 30, 20, 0.65);
+    border: 1px solid rgba(213, 199, 179, 0.12);
     border-radius: 10px;
     padding: 10px 14px;
   }
@@ -340,13 +343,13 @@ const DIALOG_SHADOW_CSS = `
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: rgba(148,163,184,0.6);
+    color: #9e917d;
     margin-bottom: 2px;
   }
   .domain-value {
     font-size: 13px;
     font-weight: 600;
-    color: rgba(248,250,252,0.9);
+    color: #fbf7ee;
     font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
     white-space: nowrap;
     overflow: hidden;
@@ -359,7 +362,7 @@ const DIALOG_SHADOW_CSS = `
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: rgba(148,163,184,0.7);
+    color: #d5c7b3;
     margin-bottom: 8px;
   }
   .signal-list {
@@ -375,9 +378,9 @@ const DIALOG_SHADOW_CSS = `
     border-radius: 999px;
     font-size: 11.5px;
     font-weight: 600;
-    background: rgba(255,255,255,0.05);
-    color: rgba(203,213,225,0.9);
-    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(134, 59, 255, 0.12);
+    color: #fbf7ee;
+    border: 1px solid rgba(134, 59, 255, 0.28);
     letter-spacing: 0.01em;
   }
   .signal-chip::before {
@@ -386,84 +389,85 @@ const DIALOG_SHADOW_CSS = `
     height: 5px;
     border-radius: 50%;
     background: currentColor;
-    opacity: 0.6;
+    opacity: 0.7;
     flex-shrink: 0;
   }
   .signal-chip.danger {
-    background: rgba(239,68,68,0.1);
-    color: #fca5a5;
-    border-color: rgba(239,68,68,0.2);
+    background: rgba(255, 89, 100, 0.14);
+    color: #ff858d;
+    border-color: rgba(255, 89, 100, 0.35);
   }
 
-  /* ── What to do ── */
+  /* ── Action advice ── */
   .action-card {
     display: flex;
     align-items: flex-start;
     gap: 12px;
-    background: rgba(249,115,22,0.06);
-    border: 1px solid rgba(249,115,22,0.15);
+    background: rgba(233, 223, 206, 0.08);
+    border: 1px solid rgba(233, 223, 206, 0.18);
     border-radius: 12px;
     padding: 13px 14px;
   }
   .action-card.critical-action {
-    background: rgba(220,38,38,0.07);
-    border-color: rgba(220,38,38,0.18);
+    background: rgba(255, 89, 100, 0.1);
+    border-color: rgba(255, 89, 100, 0.28);
   }
   .action-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
   .action-text { flex: 1; }
   .action-title {
     font-size: 13px;
     font-weight: 700;
-    color: rgba(253,186,116,0.95);
+    color: #fbf7ee;
     margin-bottom: 3px;
   }
-  .action-card.critical-action .action-title { color: rgba(252,165,165,0.95); }
+  .action-card.critical-action .action-title { color: #ff858d; }
   .action-desc {
     font-size: 12.5px;
-    color: rgba(203,213,225,0.75);
+    color: #d5c7b3;
     line-height: 1.5;
   }
 
   /* ── Footer ── */
   .dialog-footer {
-    padding: 12px 20px 16px;
+    padding: 14px 20px 18px;
     display: flex;
     justify-content: flex-end;
     gap: 8px;
-    border-top: 1px solid rgba(255,255,255,0.05);
+    border-top: 1px solid rgba(213, 199, 179, 0.1);
   }
 
   .btn {
-    padding: 9px 18px;
-    border-radius: 10px;
+    padding: 10px 22px;
+    border-radius: 999px;
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
     border: none;
-    transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
-    letter-spacing: 0.01em;
+    transition: all 0.2s cubic-bezier(0.25, 1, 0.5, 1);
+    letter-spacing: 0.02em;
     font-family: inherit;
   }
   .btn:active { transform: scale(0.97); }
 
   .btn-dismiss {
-    background: rgba(255,255,255,0.07);
-    color: rgba(203,213,225,0.9);
-    border: 1px solid rgba(255,255,255,0.1);
+    background: linear-gradient(135deg, #863bff 0%, #2d6a4f 100%);
+    color: #fbf7ee;
+    border: 1px solid rgba(251, 247, 238, 0.2);
+    box-shadow: 0 4px 18px rgba(134, 59, 255, 0.35);
   }
   .btn-dismiss:hover {
-    background: rgba(255,255,255,0.12);
-    color: #f8fafc;
+    box-shadow: 0 6px 24px rgba(134, 59, 255, 0.55);
+    transform: translateY(-1px);
   }
 
   .btn-danger {
-    background: linear-gradient(135deg, #dc2626, #b91c1c);
-    color: #fff;
-    box-shadow: 0 4px 14px rgba(220,38,38,0.35);
+    background: linear-gradient(135deg, #ff5964, #e76f51);
+    color: #fbf7ee;
+    box-shadow: 0 4px 14px rgba(255, 89, 100, 0.35);
   }
   .btn-danger:hover {
-    background: linear-gradient(135deg, #ef4444, #dc2626);
-    box-shadow: 0 4px 18px rgba(220,38,38,0.5);
+    background: linear-gradient(135deg, #ff7b72, #ff5964);
+    box-shadow: 0 4px 20px rgba(255, 89, 100, 0.5);
   }
 
   @keyframes overlayFadeIn {
@@ -560,6 +564,10 @@ export class ThreatDialog {
     this.close();
 
     this.ensureHost();
+    if (this.hostElement) {
+      this.hostElement.style.display = 'block';
+      this.hostElement.style.pointerEvents = 'auto';
+    }
     if (!this.shadowRoot) return;
 
     const riskClass = options.riskLevel.toLowerCase();
@@ -608,8 +616,10 @@ export class ThreatDialog {
             <div class="header-icon-wrap ${riskClass}">${icon}</div>
             <div class="header-text">
               <div class="header-title-container" style="display: flex; align-items: center; gap: 8px;">
-                <img src="${chrome.runtime.getURL('assets/icons/icon-128.png')}" alt="Logo" style="width: 20px; height: 20px;" />
-                <div class="header-title">Unsafe Link Detected</div>
+                <svg width="20" height="19" viewBox="0 0 48 46" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;" aria-hidden="true">
+                  <path fill="#863bff" d="M25.946 44.938c-.664.845-2.021.375-2.021-.698V33.937a2.26 2.26 0 0 0-2.262-2.262H10.287c-.92 0-1.456-1.04-.92-1.788l7.48-10.471c1.07-1.497 0-3.578-1.842-3.578H1.237c-.92 0-1.456-1.04-.92-1.788L10.013.474c.214-.297.556-.474.92-.474h28.894c.92 0 1.456 1.04.92 1.788l-7.48 10.471c-1.07 1.498 0 3.579 1.842 3.579h11.377c.943 0 1.473 1.088.89 1.83L25.947 44.94z"/>
+                </svg>
+                <div class="header-title">PHISHTRA &nbsp;·&nbsp; Unsafe Link</div>
               </div>
               <div class="header-host">${this.escapeHtml(domain)}</div>
             </div>
@@ -714,6 +724,11 @@ export class ThreatDialog {
       this.overlay = null;
     }
 
+    if (this.hostElement) {
+      this.hostElement.style.display = 'none';
+      this.hostElement.style.pointerEvents = 'none';
+    }
+
     this.isOpen = false;
   }
 
@@ -744,7 +759,7 @@ export class ThreatDialog {
 
     this.hostElement = document.createElement('div');
     this.hostElement.id = 'phishtra-threat-dialog-host';
-    this.hostElement.style.cssText = 'all: initial; display: block;';
+    this.hostElement.style.cssText = 'all: initial; display: none; position: fixed; inset: 0; z-index: 2147483647 !important; pointer-events: none;';
 
     this.shadowRoot = this.hostElement.attachShadow({ mode: 'closed' });
 
@@ -752,7 +767,7 @@ export class ThreatDialog {
     style.textContent = DIALOG_SHADOW_CSS;
     this.shadowRoot.appendChild(style);
 
-    document.body.appendChild(this.hostElement);
+    (document.documentElement || document.body).appendChild(this.hostElement);
   }
 
   /**
