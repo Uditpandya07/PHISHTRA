@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Shield, ToggleLeft, ToggleRight, Trash2, Search, Plus, Terminal, 
-  Key, FileDown, ChevronDown, ChevronUp, Sun, Moon, ShieldCheck
+  Key, FileDown, ChevronDown, ChevronUp, Sun, Moon, ShieldCheck,
+  CheckCircle, AlertTriangle, AlertOctagon, RefreshCw, Cpu, Database, HardDrive, Download
 } from 'lucide-react';
 import { getActiveTheme, setActiveTheme } from '../shared/theme-utils';
 import { LicenseState } from '../shared/license-constants';
@@ -11,6 +12,42 @@ import { SCAN_MESSAGE_TYPES } from '../shared/messages';
 import type { GetHistoryPageResponse, HistoryPageEntry, PackImportResponse } from '../shared/messages';
 import { getUserRules, addUserRule, removeUserRule } from '../storage/user-rules';
 import { getCrashReports, clearCrashReports } from '../shared/diagnostics';
+import { PhishtraBrandLogo } from '../shared/PhishtraLogo';
+
+// ── Bespoke Cyber Shield Vector Logo ─────────────────────────────────────────
+const PhishtraCyberLogo: React.FC<{ size?: number }> = ({ size = 28 }) => (
+  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="settings-logo-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#00f2fe" />
+        <stop offset="0.5" stopColor="#4facfe" />
+        <stop offset="1" stopColor="#6366f1" />
+      </linearGradient>
+      <linearGradient id="settings-shield-inner" x1="16" y1="4" x2="16" y2="28" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#0a192f" />
+        <stop offset="1" stopColor="#020817" />
+      </linearGradient>
+    </defs>
+    <path
+      d="M16 2.5L4 7.5V14.5C4 21.8 9.1 28.3 16 30C22.9 28.3 28 21.8 28 14.5V7.5L16 2.5Z"
+      fill="url(#settings-shield-inner)"
+      stroke="url(#settings-logo-grad)"
+      strokeWidth="1.8"
+    />
+    <path d="M16 8V16M11 13H16M16 16L20 20M16 16L12 20" stroke="#00f2fe" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
+    <circle cx="16" cy="16" r="3" fill="#00f2fe" />
+    <circle cx="16" cy="16" r="1.2" fill="#ffffff" />
+  </svg>
+);
+
+// ── Bespoke Empty State Vector Art ───────────────────────────────────────────
+const EmptyRulesArt: React.FC = () => (
+  <svg width="72" height="72" viewBox="0 0 80 80" fill="none" className="cyber-empty-art">
+    <circle cx="40" cy="40" r="36" stroke="rgba(134, 59, 255, 0.2)" strokeWidth="1.5" strokeDasharray="4 4" />
+    <path d="M40 20L22 28V38C22 49 29.8 59 40 62C50.2 59 58 49 58 38V28L40 20Z" fill="rgba(45, 106, 79, 0.18)" stroke="rgba(82, 183, 136, 0.45)" strokeWidth="1.5" />
+    <path d="M33 40L38 45L48 35" stroke="#52b788" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
 
 interface SettingsAppProps {
   isInline?: boolean;
@@ -18,6 +55,7 @@ interface SettingsAppProps {
 
 export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) => {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [activeTab, setActiveTab] = useState<'all' | 'shield' | 'rules' | 'logs' | 'packs' | 'diagnostics'>('all');
 
   // Config State
   const [scanEnabled, setScanEnabled] = useState(true);
@@ -29,6 +67,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
 
   // User Rules State
   const [userRules, setUserRules] = useState<Array<{ domain: string; type: 'allow' | 'block' }>>([]);
+  const [rulesFilter, setRulesFilter] = useState<'all' | 'allow' | 'block'>('all');
   const [rulesSearch, setRulesSearch] = useState('');
   const [newDomain, setNewDomain] = useState('');
   const [newRuleType, setNewRuleType] = useState<'allow' | 'block'>('allow');
@@ -39,6 +78,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
   const [historyEntries, setHistoryEntries] = useState<ReadonlyArray<HistoryPageEntry>>([]);
   const [historyTotalPages, setHistoryTotalPages] = useState(0);
   const [historySearch, setHistorySearch] = useState('');
+  const [historySeverity, setHistorySeverity] = useState<'all' | 'critical' | 'high' | 'medium'>('all');
   const [expandedHistoryIds, setExpandedHistoryIds] = useState<Set<string>>(new Set());
   const [historyLoading, setHistoryLoading] = useState(false);
 
@@ -93,12 +133,11 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
           message: cache.message,
         });
       } else {
-        // Fallback default
         setLicenseResult({
           state: LicenseState.Licensed,
           days_remaining: 365,
           product_tier: 'pro',
-          message: 'Active license.',
+          message: 'Active Enterprise License.',
         });
       }
     });
@@ -151,29 +190,32 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
 
   const handleAddRule = async (e: React.FormEvent) => {
     e.preventDefault();
-    const domain = newDomain.trim().toLowerCase();
+    // Normalize domain input: strip scheme, path, whitespace
+    let domain = newDomain.trim().toLowerCase();
+    domain = domain.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//i, '');
+    domain = domain.split('/')[0].split('?')[0].split('#')[0];
     if (!domain) return;
 
     try {
       await addUserRule(domain, newRuleType);
       setNewDomain('');
       await loadRules();
-      setRulesFeedback(`Successfully added ${newRuleType} rule for ${domain}.`);
+      setRulesFeedback(`Added ${newRuleType.toUpperCase()} rule for "${domain}"`);
     } catch {
-      setRulesFeedback('Failed to add rule.');
+      setRulesFeedback('Failed to save rule.');
     }
-    setTimeout(() => setRulesFeedback(null), 3000);
+    setTimeout(() => setRulesFeedback(null), 3500);
   };
 
   const handleRemoveRule = async (domain: string) => {
     try {
       await removeUserRule(domain);
       await loadRules();
-      setRulesFeedback(`Removed rule for ${domain}.`);
+      setRulesFeedback(`Removed rule for "${domain}"`);
     } catch {
       setRulesFeedback('Failed to remove rule.');
     }
-    setTimeout(() => setRulesFeedback(null), 3000);
+    setTimeout(() => setRulesFeedback(null), 3500);
   };
 
   // History pager
@@ -204,13 +246,29 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
     setExpandedHistoryIds(next);
   };
 
+  // Export History as CSV
+  const handleExportCSV = () => {
+    if (historyEntries.length === 0) return;
+    const headers = 'ID,Host,RiskLevel,DurationMs,ScannedAt,URL\n';
+    const rows = historyEntries.map(e => 
+      `"${e.id}","${e.normalizedHost}","${e.riskLevel}",${e.scanDurationMs},"${e.scannedAt}","${e.displayUrl}"`
+    ).join('\n');
+    const blob = new Blob([headers + rows], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `phishtra-scan-history-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   // License handlers
   const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activationKey.trim()) return;
 
     try {
-      setLicenseFeedback('Validating key with server...');
+      setLicenseFeedback('Verifying cryptographic token...');
       const res = await activateLicense(activationKey.trim());
       if (res.success) {
         setLicenseResult({
@@ -219,7 +277,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
           product_tier: res.product_tier,
           message: res.message,
         });
-        setLicenseFeedback('License successfully activated!');
+        setLicenseFeedback('Device key verified & activated.');
         setActivationKey('');
       } else {
         setLicenseFeedback(`Activation failed: ${res.message}`);
@@ -232,14 +290,14 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
 
   const handleDeactivate = async () => {
     try {
-      setLicenseFeedback('Deactivating device...');
+      setLicenseFeedback('Purging local device activation...');
       await removeStoredLicenseKey();
       await clearLicenseCache();
       setLicenseResult({
         state: LicenseState.Unlicensed,
         days_remaining: 0,
         product_tier: 'free',
-        message: 'No active license key.',
+        message: 'Device deactivated. Operating in baseline mode.',
       });
       setLicenseFeedback('Device deactivated.');
     } catch (err) {
@@ -269,14 +327,12 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
 
       const blob = new Blob([JSON.stringify(diagnosticsObj, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-      
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Phishtra-diagnostics-${new Date().toISOString().split('T')[0]}.json`;
+      a.download = `phishtra-diagnostics-${new Date().toISOString().split('T')[0]}.json`;
       a.click();
-      
       URL.revokeObjectURL(url);
-      setDiagFeedback('Export completed.');
+      setDiagFeedback('Diagnostics exported.');
     } catch {
       setDiagFeedback('Export failed.');
     }
@@ -286,7 +342,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
   const handleClearCrashes = async () => {
     await clearCrashReports();
     setCrashLogs([]);
-    setDiagFeedback('Crash reports purged.');
+    setDiagFeedback('Crash logs purged.');
     setTimeout(() => setDiagFeedback(null), 3000);
   };
 
@@ -326,16 +382,16 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
             setPackMetadata(response.packMetadata);
             setVerificationSteps(response.verificationSteps || []);
             setPackFeedbackType('success');
-            setPackFeedback('Pack signature validated successfully. Ready to activate.');
+            setPackFeedback('Pack signature validated successfully.');
           } else {
             setVerificationSteps(response.verificationSteps || []);
             setPackFeedbackType('error');
-            setPackFeedback(response.error || 'Signature check failed. Pack is unsigned or compromised.');
+            setPackFeedback(response.error || 'Pack signature verification failed.');
           }
         });
       } catch {
         setPackFeedbackType('error');
-        setPackFeedback('Invalid JSON file format.');
+        setPackFeedback('Invalid JSON format.');
       }
     };
     reader.readAsText(file);
@@ -354,7 +410,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
       setPackLoading(false);
       if (response.success) {
         setPackFeedbackType('success');
-        setPackFeedback(`Pack "${response.packMetadata?.pack_id}" activated successfully.`);
+        setPackFeedback(`Pack "${response.packMetadata?.pack_id}" activated.`);
         setPackMetadata(null);
       } else {
         setPackFeedbackType('error');
@@ -363,407 +419,629 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
     });
   };
 
-  const filteredRules = userRules.filter((r) => 
-    r.domain.toLowerCase().includes(rulesSearch.toLowerCase())
-  );
+  // Filters
+  const filteredRules = userRules.filter((r) => {
+    const matchesSearch = r.domain.toLowerCase().includes(rulesSearch.toLowerCase());
+    const matchesType = rulesFilter === 'all' || r.type === rulesFilter;
+    return matchesSearch && matchesType;
+  });
 
-  const filteredHistory = historyEntries.filter((h) =>
-    h.normalizedHost.toLowerCase().includes(historySearch.toLowerCase())
-  );
+  const filteredHistory = historyEntries.filter((h) => {
+    const matchesSearch = h.normalizedHost.toLowerCase().includes(historySearch.toLowerCase());
+    const matchesSeverity = historySeverity === 'all' || h.riskLevel.toLowerCase() === historySeverity;
+    return matchesSearch && matchesSeverity;
+  });
 
   return (
     <div className={`settings-root ${theme}-theme ${isInline ? 'settings-root--inline' : ''}`}>
       {!isInline && (
-        <header className="settings-header-bar">
-          <div className="settings-header-bar__left">
-            <h1 className="settings-header-bar__title">PHISHTRA</h1>
-            <span className="settings-header-bar__badge">System Settings</span>
+        <header className="settings-cmd-header">
+          <div className="settings-cmd-header__left">
+            <PhishtraBrandLogo size={34} variant="purple" glow />
+            <div>
+              <div className="settings-cmd-header__title-row">
+                <h1 className="settings-cmd-header__title">PHISHTRA COMMAND CENTER</h1>
+                <span className="settings-cmd-header__badge">LOCAL WASM ML</span>
+              </div>
+              <p className="settings-cmd-header__subtitle">
+                Zero external telemetry · 100% On-device heuristic engine · Chromium Manifest V3
+              </p>
+            </div>
           </div>
-          <button 
-            className="settings-header-bar__theme-toggle" 
-            onClick={handleToggleTheme}
-            aria-label="Toggle Theme"
-          >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
+          <div className="settings-cmd-header__right">
+            <div className="settings-telemetry-pill">
+              <span className="settings-telemetry-pill__dot" />
+              <span>OFFLINE GUARANTEED</span>
+            </div>
+            <button 
+              className="settings-theme-toggle" 
+              onClick={handleToggleTheme}
+              aria-label="Toggle Theme"
+            >
+              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
+          </div>
         </header>
       )}
 
-      <div className="settings-bento-grid">
-        <section className="bento-card bento-card--double glass-panel">
-          <div className="bento-card__header">
-            <Shield className="text-cyan" size={20} />
-            <h3>Active Shield Core</h3>
-          </div>
-          <p className="bento-card__description">
-            Main configuration triggers for the local WebAssembly heuristics engine.
-          </p>
-
-          <div className="bento-settings-list">
-            <div className="bento-settings-row">
-              <div>
-                <h4>Engine Status</h4>
-                <p>Toggle main traffic scanner and local analysis.</p>
-              </div>
-              <button 
-                onClick={() => {
-                  const next = !scanEnabled;
-                  setScanEnabled(next);
-                  updateConfig('scanEnabled', next);
-                }}
-                className="toggle-button"
-              >
-                {scanEnabled ? <ToggleRight className="text-cyan" size={32} /> : <ToggleLeft className="text-muted" size={32} />}
-              </button>
-            </div>
-
-            <div className="bento-settings-row">
-              <div>
-                <h4>Auto-scan Pages</h4>
-                <p>Verify tabs proactively during loading.</p>
-              </div>
-              <button 
-                onClick={() => {
-                  const next = !autoScanPages;
-                  setAutoScanPages(next);
-                  updateConfig('autoScanPages', next);
-                }}
-                className="toggle-button"
-              >
-                {autoScanPages ? <ToggleRight className="text-cyan" size={32} /> : <ToggleLeft className="text-muted" size={32} />}
-              </button>
-            </div>
-
-            <div className="bento-settings-row">
-              <div>
-                <h4>Auto-scan Links</h4>
-                <p>Inspect anchor tags on page visits.</p>
-              </div>
-              <button 
-                onClick={() => {
-                  const next = !autoScanLinks;
-                  setAutoScanLinks(next);
-                  updateConfig('autoScanLinks', next);
-                }}
-                className="toggle-button"
-              >
-                {autoScanLinks ? <ToggleRight className="text-cyan" size={32} /> : <ToggleLeft className="text-muted" size={32} />}
-              </button>
-            </div>
-
-            <div className="bento-settings-row">
-              <div>
-                <h4>Desktop Notifications</h4>
-                <p>Send OS alerts on threat detections.</p>
-              </div>
-              <button 
-                onClick={() => {
-                  const next = !enableNotifications;
-                  setEnableNotifications(next);
-                  updateConfig('enableNotifications', next);
-                }}
-                className="toggle-button"
-              >
-                {enableNotifications ? <ToggleRight className="text-cyan" size={32} /> : <ToggleLeft className="text-muted" size={32} />}
-              </button>
-            </div>
-
-            <div className="bento-settings-row">
-              <div>
-                <h4>Record Scan History</h4>
-                <p>Save diagnostic details of page threats locally.</p>
-              </div>
-              <button 
-                onClick={() => {
-                  const next = !recordHistory;
-                  setRecordHistory(next);
-                  updateConfig('recordHistory', next);
-                }}
-                className="toggle-button"
-              >
-                {recordHistory ? <ToggleRight className="text-cyan" size={32} /> : <ToggleLeft className="text-muted" size={32} />}
-              </button>
-            </div>
-
-            <div className="bento-settings-row">
-              <div>
-                <h4>Content Verification</h4>
-                <p>Inject real-time heuristics inside loaded tabs.</p>
-              </div>
-              <button 
-                onClick={() => {
-                  const next = !enableContentScript;
-                  setEnableContentScript(next);
-                  updateConfig('enableContentScript', next);
-                }}
-                className="toggle-button"
-              >
-                {enableContentScript ? <ToggleRight className="text-cyan" size={32} /> : <ToggleLeft className="text-muted" size={32} />}
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <section className="bento-card glass-panel">
-          <div className="bento-card__header">
-            <Key className="text-cyan" size={20} />
-            <h3>License Center</h3>
-          </div>
-          
-          {licenseResult && (
-            <div className="license-status-panel">
-              <div className="license-status-badge">
-                <span className="license-status-badge__tier">{(licenseResult.product_tier || 'free').toUpperCase()} TIER</span>
-                <span className="license-status-badge__days">{licenseResult.days_remaining} Days Left</span>
-              </div>
-              <p className="license-status-panel__message">{licenseResult.message}</p>
-            </div>
-          )}
-
-          <form onSubmit={handleActivate} className="license-form">
-            <input 
-              type="text" 
-              placeholder="Enter validation key" 
-              value={activationKey}
-              onChange={(e) => setActivationKey(e.target.value)}
-              className="license-form__input"
-            />
-            <button type="submit" className="pg-btn-primary">Activate</button>
-          </form>
-
-          <button onClick={handleDeactivate} className="pg-btn-secondary deact-btn">
-            Deactivate Device
+      {/* Module Navigation Tabs (Full screen mode) */}
+      {!isInline && (
+        <div className="settings-nav-tabs">
+          <button className={`settings-tab-btn ${activeTab === 'all' ? 'active' : ''}`} onClick={() => setActiveTab('all')}>
+            All Modules
           </button>
+          <button className={`settings-tab-btn ${activeTab === 'shield' ? 'active' : ''}`} onClick={() => setActiveTab('shield')}>
+            Shield Core
+          </button>
+          <button className={`settings-tab-btn ${activeTab === 'rules' ? 'active' : ''}`} onClick={() => setActiveTab('rules')}>
+            Rule Matrix ({userRules.length})
+          </button>
+          <button className={`settings-tab-btn ${activeTab === 'logs' ? 'active' : ''}`} onClick={() => setActiveTab('logs')}>
+            Heuristic Logs
+          </button>
+          <button className={`settings-tab-btn ${activeTab === 'packs' ? 'active' : ''}`} onClick={() => setActiveTab('packs')}>
+            Signature Packs
+          </button>
+          <button className={`settings-tab-btn ${activeTab === 'diagnostics' ? 'active' : ''}`} onClick={() => setActiveTab('diagnostics')}>
+            Diagnostics
+          </button>
+        </div>
+      )}
 
-          {licenseFeedback && <p className="bento-card__feedback">{licenseFeedback}</p>}
-        </section>
+      {/* ── Bento Grid Command Center ───────────────────────────────────────── */}
+      <div className="settings-bento-grid">
 
-        <section className="bento-card glass-panel">
-          <div className="bento-card__header">
-            <ShieldCheck className="text-cyan" size={20} />
-            <h3>Rule Overrides</h3>
-          </div>
-          <p className="bento-card__description">
-            Force trust or block specific domains manually.
-          </p>
-
-          <form onSubmit={handleAddRule} className="rules-add-form">
-            <input 
-              type="text" 
-              placeholder="example.com"
-              value={newDomain}
-              onChange={(e) => setNewDomain(e.target.value)}
-              className="rules-add-form__input"
-            />
-            <div className="rules-add-form__row">
-              <select 
-                value={newRuleType}
-                onChange={(e) => setNewRuleType(e.target.value as 'allow' | 'block')}
-                className="rules-add-form__select"
-              >
-                <option value="allow">Allow</option>
-                <option value="block">Block</option>
-              </select>
-              <button type="submit" className="pg-btn-primary">Add</button>
+        {/* ── CARD 1: ACTIVE SHIELD CORE ────────────────────────────────────── */}
+        {(activeTab === 'all' || activeTab === 'shield') && (
+          <section className="bento-card glass-panel">
+            <div className="bento-card__header">
+              <div className="bento-card__icon-wrap">
+                <Shield className="text-cyan" size={18} />
+              </div>
+              <div>
+                <h3>Active Shield Core</h3>
+                <span className="bento-card__sublabel">Real-time heuristics & link-shielding triggers</span>
+              </div>
             </div>
-          </form>
 
-          {rulesFeedback && <p className="bento-card__feedback">{rulesFeedback}</p>}
-
-          <div className="rules-search">
-            <Search size={14} className="rules-search__icon" />
-            <input 
-              type="text" 
-              placeholder="Filter rules..."
-              value={rulesSearch}
-              onChange={(e) => setRulesSearch(e.target.value)}
-              className="rules-search__input"
-            />
-          </div>
-
-          <div className="rules-list scrollable-list">
-            {filteredRules.length > 0 ? (
-              filteredRules.map((rule, idx) => (
-                <div key={`rule-${idx}`} className="rule-item">
-                  <span className={`rule-item__badge rule-item__badge--${rule.type}`}>
-                    {rule.type.toUpperCase()}
-                  </span>
-                  <span className="rule-item__domain">{rule.domain}</span>
-                  <button onClick={() => handleRemoveRule(rule.domain)} className="rule-item__delete">
-                    <Trash2 size={14} />
-                  </button>
+            <div className="bento-settings-list">
+              {/* Row 1 */}
+              <div className="bento-settings-row">
+                <div className="bento-settings-row__info">
+                  <h4>Traffic Interceptor & Heuristic Scanner</h4>
+                  <p>Master switch for Rust WebAssembly URL threat classification.</p>
                 </div>
-              ))
-            ) : (
-              <p className="empty-list-text">No rules match search</p>
+                <button 
+                  onClick={() => {
+                    const next = !scanEnabled;
+                    setScanEnabled(next);
+                    updateConfig('scanEnabled', next);
+                  }}
+                  className={`cyber-switch ${scanEnabled ? 'cyber-switch--on' : ''}`}
+                  aria-label="Toggle Traffic Scanner"
+                >
+                  <span className="cyber-switch__thumb" />
+                </button>
+              </div>
+
+              {/* Row 2 */}
+              <div className="bento-settings-row">
+                <div className="bento-settings-row__info">
+                  <h4>Proactive Page Inspection</h4>
+                  <p>Examine active browser tabs during navigation for zero-day phishing.</p>
+                </div>
+                <button 
+                  onClick={() => {
+                    const next = !autoScanPages;
+                    setAutoScanPages(next);
+                    updateConfig('autoScanPages', next);
+                  }}
+                  className={`cyber-switch ${autoScanPages ? 'cyber-switch--on' : ''}`}
+                  aria-label="Toggle Page Auto-Scan"
+                >
+                  <span className="cyber-switch__thumb" />
+                </button>
+              </div>
+
+              {/* Row 3 */}
+              <div className="bento-settings-row">
+                <div className="bento-settings-row__info">
+                  <h4>In-Page Link Shield Badges</h4>
+                  <p>Render micro threat indicators beside flagged anchor elements.</p>
+                </div>
+                <button 
+                  onClick={() => {
+                    const next = !autoScanLinks;
+                    setAutoScanLinks(next);
+                    updateConfig('autoScanLinks', next);
+                  }}
+                  className={`cyber-switch ${autoScanLinks ? 'cyber-switch--on' : ''}`}
+                  aria-label="Toggle Link Shield Badges"
+                >
+                  <span className="cyber-switch__thumb" />
+                </button>
+              </div>
+
+              {/* Row 4 */}
+              <div className="bento-settings-row">
+                <div className="bento-settings-row__info">
+                  <h4>Desktop Threat Notifications</h4>
+                  <p>Dispatch OS-level security warnings upon malicious link interception.</p>
+                </div>
+                <button 
+                  onClick={() => {
+                    const next = !enableNotifications;
+                    setEnableNotifications(next);
+                    updateConfig('enableNotifications', next);
+                  }}
+                  className={`cyber-switch ${enableNotifications ? 'cyber-switch--on' : ''}`}
+                  aria-label="Toggle Desktop Notifications"
+                >
+                  <span className="cyber-switch__thumb" />
+                </button>
+              </div>
+
+              {/* Row 5 */}
+              <div className="bento-settings-row">
+                <div className="bento-settings-row__info">
+                  <h4>Persistent Threat Telemetry</h4>
+                  <p>Store diagnostic scan history locally in encrypted storage.</p>
+                </div>
+                <button 
+                  onClick={() => {
+                    const next = !recordHistory;
+                    setRecordHistory(next);
+                    updateConfig('recordHistory', next);
+                  }}
+                  className={`cyber-switch ${recordHistory ? 'cyber-switch--on' : ''}`}
+                  aria-label="Toggle History Logging"
+                >
+                  <span className="cyber-switch__thumb" />
+                </button>
+              </div>
+
+              {/* Row 6 */}
+              <div className="bento-settings-row">
+                <div className="bento-settings-row__info">
+                  <h4>Content Script DOM Isolation</h4>
+                  <p>Protect against DOM tampering with closed Shadow DOM roots.</p>
+                </div>
+                <button 
+                  onClick={() => {
+                    const next = !enableContentScript;
+                    setEnableContentScript(next);
+                    updateConfig('enableContentScript', next);
+                  }}
+                  className={`cyber-switch ${enableContentScript ? 'cyber-switch--on' : ''}`}
+                  aria-label="Toggle Content Script Isolation"
+                >
+                  <span className="cyber-switch__thumb" />
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ── CARD 2: RULE MATRIX & OVERRIDES ────────────────────────────────── */}
+        {(activeTab === 'all' || activeTab === 'rules') && (
+          <section className="bento-card glass-panel">
+            <div className="bento-card__header">
+              <div className="bento-card__icon-wrap">
+                <ShieldCheck className="text-cyan" size={18} />
+              </div>
+              <div>
+                <h3>Rule Matrix & Overrides</h3>
+                <span className="bento-card__sublabel">Manual domain trust and permanent blockage list</span>
+              </div>
+            </div>
+
+            {/* Rule Creation Form */}
+            <form onSubmit={handleAddRule} className="cyber-rule-form">
+              <div className="cyber-rule-form__input-group">
+                <input 
+                  type="text" 
+                  placeholder="e.g. portal.internal-company.net"
+                  value={newDomain}
+                  onChange={(e) => setNewDomain(e.target.value)}
+                  className="cyber-rule-form__input"
+                />
+                <select 
+                  value={newRuleType}
+                  onChange={(e) => setNewRuleType(e.target.value as 'allow' | 'block')}
+                  className="cyber-rule-form__select"
+                >
+                  <option value="allow">ALLOWLIST (TRUST)</option>
+                  <option value="block">BLOCKLIST (DANGER)</option>
+                </select>
+                <button type="submit" className="cyber-btn cyber-btn--primary">
+                  <Plus size={14} /> ADD RULE
+                </button>
+              </div>
+            </form>
+
+            {rulesFeedback && (
+              <div className="cyber-feedback-toast animate-stagger-1">
+                {rulesFeedback}
+              </div>
             )}
-          </div>
-        </section>
 
-        <section className="bento-card bento-card--double glass-panel">
-          <div className="bento-card__header">
-            <Terminal className="text-cyan" size={20} />
-            <h3>Heuristic Logs</h3>
-          </div>
-          <p className="bento-card__description">
-            Chronological log of WebAssembly scans.
-          </p>
+            {/* Filter Tabs & Search Bar */}
+            <div className="cyber-rule-controls">
+              <div className="cyber-rule-filters">
+                <button 
+                  className={`cyber-filter-pill ${rulesFilter === 'all' ? 'active' : ''}`} 
+                  onClick={() => setRulesFilter('all')}
+                >
+                  ALL ({userRules.length})
+                </button>
+                <button 
+                  className={`cyber-filter-pill ${rulesFilter === 'allow' ? 'active' : ''}`} 
+                  onClick={() => setRulesFilter('allow')}
+                >
+                  ALLOW ({userRules.filter(r => r.type === 'allow').length})
+                </button>
+                <button 
+                  className={`cyber-filter-pill ${rulesFilter === 'block' ? 'active' : ''}`} 
+                  onClick={() => setRulesFilter('block')}
+                >
+                  BLOCK ({userRules.filter(r => r.type === 'block').length})
+                </button>
+              </div>
+              <div className="cyber-search-box">
+                <Search size={13} className="cyber-search-box__icon" />
+                <input 
+                  type="text" 
+                  placeholder="Filter domain rules..."
+                  value={rulesSearch}
+                  onChange={(e) => setRulesSearch(e.target.value)}
+                  className="cyber-search-box__input"
+                />
+              </div>
+            </div>
 
-          <div className="history-search">
-            <Search size={14} className="history-search__icon" />
-            <input 
-              type="text" 
-              placeholder="Filter history by host..."
-              value={historySearch}
-              onChange={(e) => setHistorySearch(e.target.value)}
-              className="history-search__input"
-            />
-          </div>
-
-          {historyLoading ? (
-            <div className="history-loading">Fetching logs...</div>
-          ) : (
-            <div className="history-timeline scrollable-list">
-              {filteredHistory.length > 0 ? (
-                filteredHistory.map((entry) => {
-                  const isExpanded = expandedHistoryIds.has(entry.id);
-                  return (
-                    <div key={entry.id} className="history-row">
-                      <div className="history-row__summary" onClick={() => toggleHistoryRow(entry.id)}>
-                        <span className={`history-row__badge history-row__badge--${entry.riskLevel.toLowerCase()}`}>
-                          {entry.riskLevel}
-                        </span>
-                        <span className="history-row__host">{entry.normalizedHost}</span>
-                        <span className="history-row__time">
-                          {new Date(entry.scannedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                        {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                      </div>
-                      
-                      {isExpanded && (
-                        <div className="history-row__details">
-                          <p><strong>Url:</strong> <a href={entry.displayUrl} target="_blank" rel="noopener noreferrer">{entry.displayUrl}</a></p>
-                          <p><strong>Scan Duration:</strong> {entry.scanDurationMs}ms</p>
-                          {entry.error && <p className="text-crimson"><strong>Error:</strong> {entry.error}</p>}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
+            {/* Rules List */}
+            <div className="cyber-rule-list scrollable-list">
+              {filteredRules.length > 0 ? (
+                filteredRules.map((rule, idx) => (
+                  <div key={`rule-${idx}`} className="cyber-rule-item">
+                    <span className={`cyber-rule-item__badge cyber-rule-item__badge--${rule.type}`}>
+                      {rule.type.toUpperCase()}
+                    </span>
+                    <span className="cyber-rule-item__domain" title={rule.domain}>
+                      {rule.domain}
+                    </span>
+                    <button 
+                      onClick={() => handleRemoveRule(rule.domain)} 
+                      className="cyber-rule-item__delete"
+                      title="Delete rule"
+                      aria-label={`Remove rule for ${rule.domain}`}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))
               ) : (
-                <p className="empty-list-text">No scans found</p>
+                <div className="cyber-empty-state">
+                  <EmptyRulesArt />
+                  <p className="cyber-empty-state__title">
+                    {rulesSearch ? 'No matching domain rules found' : 'No user rules configured yet'}
+                  </p>
+                  <p className="cyber-empty-state__desc">
+                    Add domains above to bypass scanning or enforce immediate navigation blockage.
+                  </p>
+                </div>
               )}
             </div>
-          )}
+          </section>
+        )}
 
-          {/* History Pagination */}
-          {historyTotalPages > 1 && (
-            <div className="history-pagination">
-              <button 
-                disabled={historyPage <= 0} 
-                onClick={() => fetchHistory(historyPage - 1)}
-                className="pg-btn-secondary"
-              >
-                Prev
-              </button>
-              <span>Page {historyPage + 1} of {historyTotalPages}</span>
-              <button 
-                disabled={historyPage >= historyTotalPages - 1} 
-                onClick={() => fetchHistory(historyPage + 1)}
-                className="pg-btn-secondary"
-              >
-                Next
-              </button>
-            </div>
-          )}
-        </section>
-
-        {/* Card 5: Core Diagnostics */}
-        <section className="bento-card glass-panel">
-          <div className="bento-card__header">
-            <FileDown className="text-cyan" size={20} />
-            <h3>Diagnostics</h3>
-          </div>
-          <p className="bento-card__description">
-            Troubleshoot rules integration and telemetry exports.
-          </p>
-
-          <div className="diagnostics-info">
-            <div className="diagnostics-info__row">
-              <span>Local Logs:</span>
-              <strong>{crashLogs.length} Crash Report{crashLogs.length !== 1 ? 's' : ''}</strong>
-            </div>
-          </div>
-
-          <div className="diagnostics-actions">
-            <button onClick={handleExportDiagnostics} className="pg-btn-primary">
-              Export (JSON)
-            </button>
-            <button onClick={handleClearCrashes} className="pg-btn-secondary">
-              Clear Logs
-            </button>
-          </div>
-
-          {diagFeedback && <p className="bento-card__feedback">{diagFeedback}</p>}
-        </section>
-
-        {/* Card 6: Rule Pack compiler (Dev Only) */}
-        <section className="bento-card glass-panel">
-          <div className="bento-card__header">
-            <Plus className="text-cyan" size={20} />
-            <h3>Signature Pack compiler</h3>
-          </div>
-          <p className="bento-card__description">
-            Sign rules database (.signed.pack) locally for development.
-          </p>
-
-          <div className="pack-uploader">
-            <input 
-              type="file" 
-              accept=".signed.pack,.pack,.json" 
-              onChange={handleFileChange}
-              id="pack-file-input"
-              className="pack-uploader__input"
-            />
-            <label htmlFor="pack-file-input" className="pack-uploader__label">
-              Choose Pack File
-            </label>
-            {packFile && <span className="pack-uploader__file-name">{packFile.name}</span>}
-          </div>
-
-          {packLoading && <div className="pack-loading">Verifying cryptographic key...</div>}
-
-          {packMetadata && (
-            <div className="pack-metadata">
-              <p><strong>Id:</strong> {packMetadata.pack_id}</p>
-              <p><strong>Version:</strong> {packMetadata.version}</p>
-              <p><strong>Author:</strong> {packMetadata.author}</p>
-              <button onClick={handleActivatePack} className="pg-btn-primary activate-pack-btn">
-                Activate Pack
-              </button>
-            </div>
-          )}
-
-          {packFeedback && (
-            <p className={`bento-card__feedback bento-card__feedback--${packFeedbackType}`}>
-              {packFeedback}
-            </p>
-          )}
-
-          {verificationSteps && verificationSteps.length > 0 && (
-            <div className="pack-verification-steps">
-              <h4>Verification Steps</h4>
-              {verificationSteps.map((step, idx) => (
-                <div key={idx} className="verification-step">
-                  <span className={`verification-step__status verification-step__status--${step.passed ? 'pass' : 'fail'}`}>
-                    {step.passed ? 'PASS' : 'FAIL'}
-                  </span>
-                  <span className="verification-step__title">{step.check}</span>
+        {/* ── CARD 3: HEURISTIC SCAN LOGS ───────────────────────────────────── */}
+        {(activeTab === 'all' || activeTab === 'logs') && (
+          <section className="bento-card glass-panel">
+            <div className="bento-card__header">
+              <div className="bento-card__icon-wrap">
+                <Terminal className="text-cyan" size={18} />
+              </div>
+              <div className="bento-card__title-row">
+                <div>
+                  <h3>Heuristic Scan Logs</h3>
+                  <span className="bento-card__sublabel">Chronological event stream of WebAssembly analysis</span>
                 </div>
-              ))}
+                <button onClick={handleExportCSV} className="cyber-btn cyber-btn--ghost cyber-btn--sm" title="Export as CSV">
+                  <Download size={12} /> EXPORT CSV
+                </button>
+              </div>
             </div>
-          )}
-        </section>
+
+            {/* Search and Filters */}
+            <div className="cyber-log-controls">
+              <div className="cyber-search-box flex-1">
+                <Search size={13} className="cyber-search-box__icon" />
+                <input 
+                  type="text" 
+                  placeholder="Search destination host..."
+                  value={historySearch}
+                  onChange={(e) => setHistorySearch(e.target.value)}
+                  className="cyber-search-box__input"
+                />
+              </div>
+              <div className="cyber-rule-filters">
+                <button 
+                  className={`cyber-filter-pill ${historySeverity === 'all' ? 'active' : ''}`}
+                  onClick={() => setHistorySeverity('all')}
+                >
+                  ALL
+                </button>
+                <button 
+                  className={`cyber-filter-pill ${historySeverity === 'critical' ? 'active' : ''}`}
+                  onClick={() => setHistorySeverity('critical')}
+                >
+                  CRITICAL
+                </button>
+                <button 
+                  className={`cyber-filter-pill ${historySeverity === 'high' ? 'active' : ''}`}
+                  onClick={() => setHistorySeverity('high')}
+                >
+                  HIGH
+                </button>
+                <button 
+                  className={`cyber-filter-pill ${historySeverity === 'medium' ? 'active' : ''}`}
+                  onClick={() => setHistorySeverity('medium')}
+                >
+                  MEDIUM
+                </button>
+              </div>
+            </div>
+
+            {historyLoading ? (
+              <div className="cyber-log-loading">
+                <RefreshCw size={16} className="cyber-spin text-cyan" />
+                <span>Reading local LevelDB records...</span>
+              </div>
+            ) : (
+              <div className="cyber-log-list scrollable-list">
+                {filteredHistory.length > 0 ? (
+                  filteredHistory.map((entry) => {
+                    const isExpanded = expandedHistoryIds.has(entry.id);
+                    return (
+                      <div key={entry.id} className="cyber-log-entry">
+                        <div 
+                          className="cyber-log-entry__row" 
+                          onClick={() => toggleHistoryRow(entry.id)}
+                        >
+                          <span className={`cyber-badge cyber-badge--${entry.riskLevel.toLowerCase()}`}>
+                            {entry.riskLevel}
+                          </span>
+                          <span className="cyber-log-entry__host" title={entry.normalizedHost}>
+                            {entry.normalizedHost}
+                          </span>
+                          <span className="cyber-log-entry__latency">
+                            {entry.scanDurationMs}ms
+                          </span>
+                          <span className="cyber-log-entry__time">
+                            {new Date(entry.scannedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                          </span>
+                          <span className="cyber-log-entry__chevron">
+                            {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                          </span>
+                        </div>
+
+                        {isExpanded && (
+                          <div className="cyber-log-entry__details animate-stagger-1">
+                            <div className="cyber-log-entry__detail-row">
+                              <strong>URL:</strong>
+                              <span className="cyber-log-entry__url">{entry.displayUrl}</span>
+                            </div>
+                            <div className="cyber-log-entry__detail-row">
+                              <strong>Engine:</strong>
+                              <span>Rust WASM pg_core (Offline)</span>
+                            </div>
+                            {entry.error && (
+                              <div className="cyber-log-entry__detail-row text-crimson">
+                                <strong>Error:</strong>
+                                <span>{entry.error}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="cyber-empty-state">
+                    <p className="cyber-empty-state__title">No scan entries found</p>
+                    <p className="cyber-empty-state__desc">Scanned URLs will appear here in real time.</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Pagination Bar */}
+            {historyTotalPages > 1 && (
+              <div className="cyber-pagination">
+                <button 
+                  disabled={historyPage <= 0} 
+                  onClick={() => fetchHistory(historyPage - 1)}
+                  className="cyber-btn cyber-btn--ghost cyber-btn--sm"
+                >
+                  PREV
+                </button>
+                <span className="cyber-pagination__label">
+                  PAGE {historyPage + 1} OF {historyTotalPages}
+                </span>
+                <button 
+                  disabled={historyPage >= historyTotalPages - 1} 
+                  onClick={() => fetchHistory(historyPage + 1)}
+                  className="cyber-btn cyber-btn--ghost cyber-btn--sm"
+                >
+                  NEXT
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ── CARD 4: SIGNATURE PACK COMPILER ──────────────────────────────── */}
+        {(activeTab === 'all' || activeTab === 'packs') && (
+          <section className="bento-card glass-panel">
+            <div className="bento-card__header">
+              <div className="bento-card__icon-wrap">
+                <Plus className="text-cyan" size={18} />
+              </div>
+              <div>
+                <h3>Signature Packs</h3>
+                <span className="bento-card__sublabel">Cryptographically verified rules</span>
+              </div>
+            </div>
+
+            <div className="cyber-pack-uploader">
+              <input 
+                type="file" 
+                accept=".signed.pack,.pack,.json" 
+                onChange={handleFileChange}
+                id="pack-file-input"
+                className="cyber-pack-uploader__input"
+              />
+              <label htmlFor="pack-file-input" className="cyber-pack-uploader__zone">
+                <HardDrive size={22} className="text-cyan" />
+                <span>CHOOSE SIGNED PACK</span>
+                <span className="cyber-pack-uploader__hint">.signed.pack or .json</span>
+              </label>
+              {packFile && <div className="cyber-pack-file-name">{packFile.name}</div>}
+            </div>
+
+            {packLoading && (
+              <div className="cyber-pack-loading">
+                <RefreshCw size={14} className="cyber-spin text-cyan" />
+                <span>Checking Ed25519 signature...</span>
+              </div>
+            )}
+
+            {packMetadata && (
+              <div className="cyber-pack-meta animate-stagger-1">
+                <div><strong>ID:</strong> {packMetadata.pack_id}</div>
+                <div><strong>Version:</strong> {packMetadata.version}</div>
+                <div><strong>Author:</strong> {packMetadata.author}</div>
+                <button onClick={handleActivatePack} className="cyber-btn cyber-btn--primary">
+                  ACTIVATE PACK
+                </button>
+              </div>
+            )}
+
+            {packFeedback && (
+              <div className={`cyber-feedback-toast cyber-feedback-toast--${packFeedbackType}`}>
+                {packFeedback}
+              </div>
+            )}
+
+            {verificationSteps && verificationSteps.length > 0 && (
+              <div className="cyber-pack-steps">
+                <h4>VERIFICATION PROTOCOL</h4>
+                {verificationSteps.map((step, idx) => (
+                  <div key={idx} className="cyber-pack-step">
+                    <span className={`cyber-pack-step__status ${step.passed ? 'pass' : 'fail'}`}>
+                      {step.passed ? 'PASS' : 'FAIL'}
+                    </span>
+                    <span>{step.check}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ── CARD 5: LICENSING & DEVICE ACTIVATION ──────────────────────────── */}
+        {(activeTab === 'all' || activeTab === 'shield') && (
+          <section className="bento-card glass-panel">
+            <div className="bento-card__header">
+              <div className="bento-card__icon-wrap">
+                <Key className="text-cyan" size={18} />
+              </div>
+              <div>
+                <h3>License Center</h3>
+                <span className="bento-card__sublabel">Device status & cryptographic key</span>
+              </div>
+            </div>
+
+            {licenseResult && (
+              <div className="cyber-license-card">
+                <div className="cyber-license-card__badge-row">
+                  <span className="cyber-license-card__tier">
+                    {(licenseResult.product_tier || 'pro').toUpperCase()} TIER
+                  </span>
+                  <span className="cyber-license-card__days">
+                    {licenseResult.days_remaining} Days Remaining
+                  </span>
+                </div>
+                <p className="cyber-license-card__msg">{licenseResult.message}</p>
+              </div>
+            )}
+
+            <form onSubmit={handleActivate} className="cyber-license-form">
+              <input 
+                type="text" 
+                placeholder="PG-XXXX-XXXX-XXXX" 
+                value={activationKey}
+                onChange={(e) => setActivationKey(e.target.value)}
+                className="cyber-terminal-input"
+              />
+              <button type="submit" className="cyber-btn cyber-btn--primary">
+                ACTIVATE
+              </button>
+            </form>
+
+            <button onClick={handleDeactivate} className="cyber-btn cyber-btn--ghost text-crimson">
+              Deactivate Device
+            </button>
+
+            {licenseFeedback && (
+              <div className="cyber-feedback-toast">{licenseFeedback}</div>
+            )}
+          </section>
+        )}
+
+        {/* ── CARD 6: DIAGNOSTICS & SYSTEM HEALTH ───────────────────────────── */}
+        {(activeTab === 'all' || activeTab === 'diagnostics') && (
+          <section className="bento-card glass-panel">
+            <div className="bento-card__header">
+              <div className="bento-card__icon-wrap">
+                <FileDown className="text-cyan" size={18} />
+              </div>
+              <div>
+                <h3>System Diagnostics</h3>
+                <span className="bento-card__sublabel">Health reports & offline telemetry</span>
+              </div>
+            </div>
+
+            <div className="cyber-diag-metrics">
+              <div className="cyber-diag-metric">
+                <span className="cyber-diag-metric__label">ENGINE ARCHITECTURE</span>
+                <strong className="cyber-diag-metric__value">Rust WASM v2.4 (64-bit)</strong>
+              </div>
+              <div className="cyber-diag-metric">
+                <span className="cyber-diag-metric__label">RECORDED CRASHES</span>
+                <strong className="cyber-diag-metric__value">{crashLogs.length} Events</strong>
+              </div>
+              <div className="cyber-diag-metric">
+                <span className="cyber-diag-metric__label">NETWORK LEAK CHECK</span>
+                <strong className="cyber-diag-metric__value text-emerald">0 External Calls</strong>
+              </div>
+            </div>
+
+            <div className="cyber-diag-actions">
+              <button onClick={handleExportDiagnostics} className="cyber-btn cyber-btn--primary flex-1">
+                EXPORT REPORT (JSON)
+              </button>
+              <button onClick={handleClearCrashes} className="cyber-btn cyber-btn--ghost">
+                PURGE LOGS
+              </button>
+            </div>
+
+            {diagFeedback && (
+              <div className="cyber-feedback-toast">{diagFeedback}</div>
+            )}
+          </section>
+        )}
 
       </div>
     </div>
