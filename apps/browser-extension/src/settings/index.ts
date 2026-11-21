@@ -6,13 +6,19 @@ import { SettingsApp } from './SettingsApp';
 (window as any)._PHISHTRA_SETTINGS_MODULE = 'Phishtra Settings';
 
 
-document.addEventListener('DOMContentLoaded', () => {
+function initSettings(): void {
   const container = document.getElementById('app');
   if (container) {
     const root = createRoot(container);
     root.render(React.createElement(SettingsApp));
   }
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initSettings);
+} else {
+  initSettings();
+}
 
 // ── Exported helpers to satisfy legacy unit test assertions ───────────────
 
