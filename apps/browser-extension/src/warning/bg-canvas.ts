@@ -28,23 +28,20 @@
   function getRiskColor(): { r: number; g: number; b: number } {
     const bg = document.body.style.background || '';
 
-    if (bg.includes('f5dcd9') || bg.includes('245, 220, 217')) {
-      return { r: 220, g: 38, b: 38 }; // Critical (Deep red)
+    if (bg.includes('f5dcd9') || bg.includes('245, 220, 217') || bg.includes('critical')) {
+      return { r: 255, g: 89, b: 100 }; // Coral Shade
     }
-    if (bg.includes('fce8e6') || bg.includes('252, 232, 230')) {
-      return { r: 225, g: 29, b: 72 }; // High (Rose)
+    if (bg.includes('fce8e6') || bg.includes('252, 232, 230') || bg.includes('high')) {
+      return { r: 255, g: 111, b: 89 }; // Warm Coral
     }
-    if (bg.includes('fef0d9') || bg.includes('254, 240, 217')) {
-      return { r: 245, g: 158, b: 11 }; // Medium (Amber)
+    if (bg.includes('fef0d9') || bg.includes('254, 240, 217') || bg.includes('medium')) {
+      return { r: 233, g: 223, b: 206 }; // Sand Gold
     }
-    if (bg.includes('e0ebe8') || bg.includes('224, 235, 232')) {
-      return { r: 16, g: 185, b: 129 }; // Low (Teal/Green)
+    if (bg.includes('e0ebe8') || bg.includes('224, 235, 232') || bg.includes('safe')) {
+      return { r: 82, g: 183, b: 136 }; // Forest Emerald
     }
-    if (bg.includes('e6f4ea') || bg.includes('230, 244, 234')) {
-      return { r: 16, g: 185, b: 129 }; // Safe (Green)
-    }
-    // Default: cyan/blue for safe/loading states
-    return { r: 6, g: 182, b: 212 };
+    // Default: Electric Purple for Phishtra brand cyber state
+    return { r: 134, g: 59, b: 255 };
   }
 
   // ── Particle System ──────────────────────────────────────────────────
