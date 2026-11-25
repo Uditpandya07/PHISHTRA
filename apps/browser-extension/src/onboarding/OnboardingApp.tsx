@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, Zap, ArrowRight, ShieldCheck, UserCheck, ShieldAlert, Sun, Moon } from 'lucide-react';
 import { setActiveTheme } from '../shared/theme-utils';
+import { PhishtraBrandLogo, PhishtraBrandHeader } from '../shared/PhishtraLogo';
 
 export const OnboardingApp: React.FC = () => {
   const [step, setStep] = useState(1);
@@ -58,11 +59,11 @@ export const OnboardingApp: React.FC = () => {
       </button>
 
       <div className="onboarding-hud glass-panel animate-stagger-1">
-        {/* Progress tracker */}
+        {/* Progress tracker with official brand sigil */}
         <div className="onboarding-progress">
           <div className="onboarding-progress__brand">
-            <img src="../assets/icons/icon-128.png" alt="Phishtra Logo" style={{ width: '16px', height: '16px', animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite' }} />
-            <span>PHISHTRA</span>
+            <PhishtraBrandLogo size={22} variant="purple" glow />
+            <span style={{ color: 'var(--pg-sand-beige, #fbf7ee)', letterSpacing: '0.08em', fontWeight: 800 }}>PHISHTRA</span>
           </div>
           <div className="onboarding-progress__track">
             {[1, 2, 3, 4, 5].map((i) => (
@@ -80,10 +81,10 @@ export const OnboardingApp: React.FC = () => {
           <div className="onboarding-screen animate-stagger-2">
             <div className="onboarding-screen__header">
               <div className="onboarding-screen__orb-glow">
-                <ShieldCheck size={48} className="text-cyan" />
+                <PhishtraBrandLogo size={46} variant="emerald" glow />
               </div>
-              <h2>Real-time Phishing Interception</h2>
-              <p>Phishtra evaluates target destinations locally in WebAssembly before they can compromise your credentials.</p>
+              <h2>Zero-Trust Local Anti-Phishing</h2>
+              <p>Phishtra evaluates target destinations locally in WebAssembly before malicious scripts can harvest your credentials.</p>
             </div>
 
             <div className="onboarding-features-list">
@@ -91,21 +92,21 @@ export const OnboardingApp: React.FC = () => {
                 <span className="onboarding-feature-item__num">01</span>
                 <div>
                   <h4>100% Offline Scanning</h4>
-                  <p>URL heuristics run locally. No browsing logs or data are uploaded for analysis.</p>
+                  <p>All heuristics and rule models run entirely on device. No browsing logs or private URLs leave your machine.</p>
                 </div>
               </div>
               <div className="onboarding-feature-item">
                 <span className="onboarding-feature-item__num">02</span>
                 <div>
-                  <h4>Zero Interception Delay</h4>
-                  <p>Local WebAssembly modules compile instantly, blocking vectors before they render.</p>
+                  <h4>Sub-2ms Interception</h4>
+                  <p>Local WebAssembly engine inspects links instantly, preempting attacks before pages finish loading.</p>
                 </div>
               </div>
               <div className="onboarding-feature-item">
                 <span className="onboarding-feature-item__num">03</span>
                 <div>
                   <h4>Heuristic Diagnostics</h4>
-                  <p>When blocked, Phishtra prints a diagnostic dashboard listing signals and scores.</p>
+                  <p>When threats are intercepted, Phishtra prints an in-depth diagnostic breakdown with verifiable risk signals.</p>
                 </div>
               </div>
             </div>
@@ -123,20 +124,20 @@ export const OnboardingApp: React.FC = () => {
           <div className="onboarding-screen animate-stagger-2">
             <div className="onboarding-screen__header">
               <div className="onboarding-screen__orb-glow">
-                <Lock size={48} className="text-cyan" />
+                <Lock size={44} className="text-purple" />
               </div>
-              <h2>Permissions & Purpose</h2>
-              <p>We restrict extension capability to absolute essentials needed to safeguard your browser session.</p>
+              <h2>Permissions & Sandboxing</h2>
+              <p>Phishtra only requests the minimal browser permissions necessary to protect your active sessions.</p>
             </div>
 
             <div className="onboarding-permission-grid">
               <div className="onboarding-permission-card">
                 <h4>Host Permissions</h4>
-                <p>Required to inspect page requests and block phishing links before browser loading completes.</p>
+                <p>Required to intercept malicious navigation requests and inject non-blocking threat indicators into links.</p>
               </div>
               <div className="onboarding-permission-card">
                 <h4>Local Storage</h4>
-                <p>Saves your custom overrides, allowlists/blocklists, and threat logs safely on this machine.</p>
+                <p>Stores custom allow/block rules and cryptographic override tokens completely locally in your browser storage.</p>
               </div>
             </div>
 
@@ -154,32 +155,32 @@ export const OnboardingApp: React.FC = () => {
           <div className="onboarding-screen animate-stagger-2">
             <div className="onboarding-screen__header">
               <div className="onboarding-screen__orb-glow">
-                <Zap size={48} className="text-cyan" />
+                <Zap size={44} className="text-purple" />
               </div>
-              <h2>Heuristics Console</h2>
-              <p>A quick tour of the controls available in your new dashboard.</p>
+              <h2>Security HUD & Toolkit</h2>
+              <p>Everything you need to monitor, inspect, and manage link safety is accessible right from your toolbar.</p>
             </div>
 
             <div className="onboarding-features-list">
               <div className="onboarding-feature-item">
-                <div className="onboarding-feature-item__badge-icon">Scan</div>
+                <div className="onboarding-feature-item__badge-icon">Inspect</div>
                 <div>
-                  <h4>Local Checker</h4>
-                  <p>Paste domains directly into the extension popup HUD to scan without navigating.</p>
+                  <h4>Popup Scanner</h4>
+                  <p>Test suspicious URLs instantly from the toolbar popup HUD without triggering browser navigation.</p>
                 </div>
               </div>
               <div className="onboarding-feature-item">
-                <div className="onboarding-feature-item__badge-icon">Override</div>
+                <div className="onboarding-feature-item__badge-icon">Policy</div>
                 <div>
-                  <h4>User Rules</h4>
-                  <p>Add persistent allowlist overrides for false-positives, or force blocks on suspicious domains.</p>
+                  <h4>Custom User Rules</h4>
+                  <p>Add persistent trusted domain exemptions or enforce strict enterprise blocks on suspicious TLDs.</p>
                 </div>
               </div>
               <div className="onboarding-feature-item">
-                <div className="onboarding-feature-item__badge-icon">Logs</div>
+                <div className="onboarding-feature-item__badge-icon">Telemetry</div>
                 <div>
                   <h4>Audit Stream</h4>
-                  <p>Inspect diagnostic logs, public rules verification, and total blocks in Settings.</p>
+                  <p>Review threat telemetry, signed rulepacks, and diagnostic crash logs in the Command Center.</p>
                 </div>
               </div>
             </div>
@@ -187,7 +188,7 @@ export const OnboardingApp: React.FC = () => {
             <div className="onboarding-actions">
               <button className="pg-btn-secondary" onClick={() => setStep(2)}>Back</button>
               <button className="pg-btn-primary" onClick={() => setStep(4)}>
-                Inspect Demo <ArrowRight size={16} />
+                Inspect Simulation <ArrowRight size={16} />
               </button>
             </div>
           </div>
@@ -198,10 +199,10 @@ export const OnboardingApp: React.FC = () => {
           <div className="onboarding-screen animate-stagger-2">
             <div className="onboarding-screen__header">
               <div className="onboarding-screen__orb-glow">
-                <ShieldAlert size={48} className="text-crimson" />
+                <PhishtraBrandLogo size={46} variant="coral" glow />
               </div>
               <h2>Interception Simulation</h2>
-              <p>How Phishtra behaves when a phishing link is triggered.</p>
+              <p>Experience how Phishtra intercepts deceptive links in real time.</p>
             </div>
 
             <div className="onboarding-demo-card">
@@ -209,11 +210,14 @@ export const OnboardingApp: React.FC = () => {
                 <span /><span /><span />
               </div>
               <div className="onboarding-demo-card__content">
-                <div className="onboarding-demo-card__url text-crimson">
+                <div className="onboarding-demo-card__url text-coral">
                   https://secure-bank-login.verify-identity.com/session
                 </div>
                 <div className="onboarding-demo-card__verdict">
-                  <strong>Brand Impersonation & Lexical Heuristic Triggered</strong>
+                  <div>
+                    <strong style={{ color: 'var(--pg-sand-beige, #fbf7ee)' }}>Brand Impersonation & Lookalike Domain</strong>
+                    <div style={{ fontSize: '12px', color: 'var(--pg-sand-muted, #d5c7b3)', marginTop: '4px' }}>Target: Financial Services &middot; Risk: 98%</div>
+                  </div>
                   <span className="onboarding-demo-card__tag">BLOCKED</span>
                 </div>
               </div>
@@ -233,17 +237,17 @@ export const OnboardingApp: React.FC = () => {
           <div className="onboarding-screen animate-stagger-2">
             <div className="onboarding-screen__header">
               <div className="onboarding-screen__orb-glow">
-                <UserCheck size={48} className="text-cyan" />
+                <PhishtraBrandLogo size={46} variant="emerald" glow />
               </div>
-              <h2>Active & Guarded</h2>
-              <p>Phishtra is successfully initialized on this browser profile.</p>
+              <h2>Phishtra Shield Active</h2>
+              <p>Your browser is now safeguarded with on-device heuristics and zero cloud tracking.</p>
             </div>
 
             <div className="onboarding-ready-box">
-              <div className="onboarding-ready-item">✓ Realtime Wasm interception enabled</div>
-              <div className="onboarding-ready-item">✓ Threat topology mapping configured</div>
-              <div className="onboarding-ready-item">✓ Local rules database active</div>
-              <div className="onboarding-ready-item">✓ Privacy assurance: 100% offline</div>
+              <div className="onboarding-ready-item">&check; Realtime WebAssembly Heuristics Ready</div>
+              <div className="onboarding-ready-item">&check; Threat Topology Analyzer Configured</div>
+              <div className="onboarding-ready-item">&check; Local Offline Rules Engine Armed</div>
+              <div className="onboarding-ready-item">&check; Zero Cloud Leakage: 100% On-Device</div>
             </div>
 
             <div className="onboarding-actions">
