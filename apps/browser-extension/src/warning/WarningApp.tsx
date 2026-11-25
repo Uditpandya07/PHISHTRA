@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldAlert, KeyRound, Clock, AlertOctagon } from 'lucide-react';
 import { getActiveTheme } from '../shared/theme-utils';
+import { PhishtraBrandLogo, PhishtraBrandHeader } from '../shared/PhishtraLogo';
 
 export const WarningApp: React.FC = () => {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -158,26 +159,34 @@ export const WarningApp: React.FC = () => {
 
   return (
     <div className={`warning-root ${theme}-theme`}>
-      {/* Glitch Overlay Banner (CINEMATIC SUGGESTION 3) */}
+      {/* Official Phishtra Top Nav Banner */}
+      <div className="warning-brand-nav">
+        <PhishtraBrandHeader size={32} subtitle="Zero-Trust Endpoint Interception Engine" badge="DEFENSE ACTIVE" />
+      </div>
+
+      {/* Threat Status Alert Strip */}
       <div className="warning-hud-bar">
         <span className="warning-hud-bar__ping" />
-        <span className="warning-hud-bar__title">SECURITY FIREWALL BREACH TRIGGERED</span>
+        <span className="warning-hud-bar__title">PHISHTRA INTERCEPT &nbsp;·&nbsp; DECEPTIVE DESTINATION BLOCKED</span>
       </div>
 
       <div className="warning-hud-card glass-panel">
         {isLoading ? (
           <div className="warning-hud-card__loading">
+            <PhishtraBrandLogo size={48} variant="purple" glow />
             <div className="warning-hud-card__radar-line" />
             <p>Gathering WebAssembly threat indicators...</p>
           </div>
         ) : (
           <div className="warning-hud-content">
             
-            {/* Risk Title Indicator */}
+            {/* Risk Title Indicator with Official Coral Sigil */}
             <div className="warning-hud-header">
-              <ShieldAlert className="warning-hud-header__icon text-crimson" size={48} />
+              <div className="warning-hud-header__icon-wrap">
+                <PhishtraBrandLogo size={44} variant="coral" glow />
+              </div>
               <div className="warning-hud-header__text">
-                <span className="risk-level-badge">{riskLevel.toUpperCase()} RISK</span>
+                <span className="risk-level-badge">{riskLevel.toUpperCase()} THREAT LEVEL</span>
                 <h2>Navigation Intercepted</h2>
               </div>
             </div>
@@ -185,14 +194,14 @@ export const WarningApp: React.FC = () => {
             {/* Destination URL */}
             <div className="warning-destination-hud">
               <p className="label">TARGET HOSTNAME:</p>
-              <h3 className="host text-cyan">{displayHost}</h3>
+              <h3 className="host text-coral">{displayHost}</h3>
               <p className="url">{url}</p>
             </div>
 
             {/* Risk score */}
             <div className="warning-hud-score">
-              <span>Threat Index:</span>
-              <strong className="text-crimson">{riskScore}</strong>
+              <span>Risk Severity Index:</span>
+              <strong className="text-coral">{riskScore}</strong>
             </div>
 
             {/* Explanation box */}
@@ -217,13 +226,13 @@ export const WarningApp: React.FC = () => {
               <div className="warning-hud-actions">
                 {/* 1. Go back button */}
                 <button className="pg-btn-primary warning-hud-btn" onClick={triggerGoBack}>
-                  ← Return to Safety (Safe)
+                  ← Return to Safety (Recommended)
                 </button>
 
                 {/* 2. Severe overrides */}
                 {isSevereRisk && (
                   <div className="warning-hud-override-form">
-                    <p className="instruction">To override this firewall, confirm understanding:</p>
+                    <p className="instruction">Enterprise security override &mdash; confirm deliberate intent:</p>
                     
                     <label className="override-checkbox-label">
                       <input 
@@ -231,13 +240,13 @@ export const WarningApp: React.FC = () => {
                         checked={isCheckboxChecked}
                         onChange={handleCheckboxChange}
                       />
-                      <span>I acknowledge the risks of phishing credentials.</span>
+                      <span>I understand this destination may harvest credentials or deploy malware.</span>
                     </label>
 
                     <div className="divider-or"><span>or</span></div>
 
                     <label className="override-text-label">
-                      <span>Type "continue" to unlock:</span>
+                      <span>Type "continue" to proceed:</span>
                       <input 
                         type="text" 
                         placeholder="Type 'continue'"
@@ -250,7 +259,7 @@ export const WarningApp: React.FC = () => {
                     {cooldown !== null && (
                       <div className="radial-timer-glow">
                         <Clock size={16} />
-                        <span>Unlocking in {cooldown}s</span>
+                        <span>Override lock releases in {cooldown}s</span>
                       </div>
                     )}
 
@@ -259,7 +268,7 @@ export const WarningApp: React.FC = () => {
                       disabled={continueBtnDisabled}
                       onClick={triggerContinue}
                     >
-                      Bypass Block Anyway →
+                      Bypass Security Shield &rarr;
                     </button>
                   </div>
                 )}
@@ -267,13 +276,13 @@ export const WarningApp: React.FC = () => {
                 {/* Medium risk direct override */}
                 {!isSevereRisk && (
                   <button className="pg-btn-secondary" onClick={triggerContinue}>
-                    Continue Anyway →
+                    Continue Anyway &rarr;
                   </button>
                 )}
               </div>
             ) : isTokenExpired ? (
               <div className="warning-hud-token-expired">
-                <AlertOctagon size={36} className="text-crimson" />
+                <AlertOctagon size={42} className="text-coral" />
                 <h3>Cryptographic Token Expired</h3>
                 <p>The 30-second override validity window has closed. You must re-initialize the cooldown process to bypass.</p>
                 <button className="pg-btn-primary" onClick={triggerRetry}>
@@ -283,13 +292,13 @@ export const WarningApp: React.FC = () => {
             ) : (
               /* Token phase active */
               <div className="warning-hud-token-active">
-                <KeyRound size={36} className="text-cyan" />
+                <KeyRound size={42} className="text-purple" />
                 <h3>Confirm Decrypt Override</h3>
-                <p className="token-id-text">Token Reference: <code>{tokenId}</code></p>
+                <p className="token-id-text">Session Token: <code>{tokenId}</code></p>
                 
                 <div className="token-timer-gauge">
                   <div className="token-timer-gauge__text">
-                    Countdown: <strong className="text-cyan">{tokenTimeLeft}s</strong>
+                    Override Countdown: <strong className="text-purple">{tokenTimeLeft}s</strong>
                   </div>
                 </div>
 
@@ -298,7 +307,7 @@ export const WarningApp: React.FC = () => {
                     Confirm Override Connection
                   </button>
                   <button className="pg-btn-secondary" onClick={triggerGoBack}>
-                    Go Back
+                    Return to Safety
                   </button>
                 </div>
               </div>
