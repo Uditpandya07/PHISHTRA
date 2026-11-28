@@ -674,8 +674,13 @@ export async function validateLicense(
   const key = licenseKey ?? (await getStoredLicenseKey());
 
   if (!key) {
-    // No key configured — check trial state (L2.3.3: server-side trial)
-    return checkTrialState();
+    return {
+      state: LicenseState.Unlicensed,
+      days_remaining: 0,
+      product_tier: null,
+      message: 'Extension not activated. Enter your Name and License Key to activate protection.',
+      valid: false,
+    };
   }
 
   // Slow path: contact licensing service
@@ -730,6 +735,7 @@ export async function validateLicense(
 export async function activateLicense(
   licenseKey: string,
   deviceName?: string,
+  name?: string,
 ): Promise<ActivationResult> {
   const fp = await getOrCreateDeviceFingerprint();
   try {
@@ -737,11 +743,15 @@ export async function activateLicense(
       license_key: licenseKey,
       device_fingerprint: fp,
       device_name: deviceName ?? undefined,
+      name: name ?? undefined,
     });
 
     if (result.success) {
       // Store the key and cache the result
       await setStoredLicenseKey(licenseKey);
+      if (name) {
+        await chrome.storage.local.set({ phishtra_license_user_name: name });
+      }
       await setCachedLicenseResult({
         state: result.state,
         days_remaining: result.days_remaining,
@@ -833,7 +843,7 @@ export async function checkScanAllowed(): Promise<{
   result: LicenseValidationResult;
 }> {
   const result = await validateLicense();
-  const canScan = LicenseState.canScan(result.state);
+  const canScan = LicenseState.canScan(result.state) && result.state !== LicenseState.Unlicensed;
   return { canScan, state: result.state, result };
 }
 
