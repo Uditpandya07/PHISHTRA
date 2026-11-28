@@ -12,19 +12,13 @@ import ScrambleText from '../components/animations/ScrambleText';
 import AnimatedCounter from '../components/animations/AnimatedCounter';
 
 export default function DashboardOverview() {
-  const [requestsPerSec, setRequestsPerSec] = useState(48);
+  const [requestsPerSec, setRequestsPerSec] = useState(0);
+  const [dbHealthy, setDbHealthy] = useState(false);
   const [loading, setLoading] = useState(true);
   
   const [browserInstalls, setBrowserInstalls] = useState(0);
   const [mobileActivations, setMobileActivations] = useState(0);
   const [threatVolumeData, setThreatVolumeData] = useState<any[]>([]);
-
-  useEffect(() => {
-    const liveMetricsInterval = setInterval(() => {
-      setRequestsPerSec(prev => Math.max(10, Math.min(100, prev + Math.floor(Math.random() * 11) - 5)));
-    }, 2500);
-    return () => clearInterval(liveMetricsInterval);
-  }, []);
 
   const fetchAnalytics = async () => {
     try {
@@ -35,8 +29,12 @@ export default function DashboardOverview() {
       
       const tData = await api.getDashboardTelemetry();
       setThreatVolumeData(tData.volume || []);
+      const latestPoint = tData.performance?.[tData.performance.length - 1];
+      setRequestsPerSec(typeof latestPoint?.rps === 'number' ? latestPoint.rps : (tData.feed?.length || 0));
+      setDbHealthy(true);
     } catch (err) {
       console.error("Failed to load analytics", err);
+      setDbHealthy(false);
     } finally {
       setLoading(false);
     }
@@ -136,14 +134,14 @@ export default function DashboardOverview() {
           </FadeIn>
 
           <FadeIn>
-            <BentoCard title="Core DB" subtitle="SQL_POOL" statusLabel="Healthy" statusColor="success">
+            <BentoCard title="Core DB" subtitle="SQL_POOL" statusLabel={dbHealthy ? 'Healthy' : 'Offline'} statusColor={dbHealthy ? 'success' : 'error'}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 24, marginTop: 16 }}>
                 <div style={{ border: '1px solid rgba(255,255,255,0.1)', padding: 16, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.02)' }}>
                   <Database size={32} color="var(--text-secondary)" />
                 </div>
                 <div>
                   <div style={{ fontSize: '48px', fontWeight: 300, fontFamily: 'var(--font-mono)', display: 'flex', alignItems: 'center', gap: 12 }}>
-                    100% <Check size={28} color="var(--success)" />
+                    {dbHealthy ? '100%' : '0%'} {dbHealthy && <Check size={28} color="var(--success)" />}
                   </div>
                 </div>
               </div>
