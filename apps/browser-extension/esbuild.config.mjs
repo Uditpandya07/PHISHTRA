@@ -41,7 +41,7 @@ const isDev = process.argv.includes('--dev') || isWatch;
  *
  *   LICENSING_SERVICE_URL=https://your-server.com npm run build
  */
-const licensingServiceUrl = process.env.LICENSING_SERVICE_URL || '';
+const licensingServiceUrl = process.env.LICENSING_SERVICE_URL || 'http://127.0.0.1:8081';
 
 // ── Shared esbuild options ─────────────────────────────────────────────────
 
@@ -188,6 +188,23 @@ async function copyStaticAssets() {
     }
   } catch {
     console.log('  ~ No fonts found');
+  }
+
+  // 9. Copy brand master assets
+  const brandSrcDir = resolve(__dirname, 'assets/brand');
+  const brandDestDir = resolve(distDir, 'assets/brand');
+  try {
+    const brandFiles = await readdir(brandSrcDir);
+    const pngFiles = brandFiles.filter(function (f) { return f.endsWith('.png') || f.endsWith('.svg'); });
+    if (pngFiles.length > 0) {
+      await mkdir(brandDestDir, { recursive: true });
+      for (const file of pngFiles) {
+        await copyFile(resolve(brandSrcDir, file), resolve(brandDestDir, file));
+        console.log('  \u2713 dist/assets/brand/' + file);
+      }
+    }
+  } catch {
+    console.log('  ~ No brand files found');
   }
 }
 
