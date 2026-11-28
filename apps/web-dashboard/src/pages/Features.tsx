@@ -1,50 +1,53 @@
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Shield, Zap, Lock, Cpu, Eye, QrCode, HardDrive, ArrowRight } from 'lucide-react';
 import SEO from '../components/SEO';
 import Magnetic from '../components/animations/Magnetic';
+import Viewport5Comparison from '../components/scenes/v3/Viewport5Comparison';
+import Viewport7Deployment from '../components/scenes/v3/Viewport7Deployment';
 
 const features = [
   {
     icon: <Cpu size={28} style={{ color: 'var(--primary)' }} />,
-    tag: 'ENGINE_CORE_01',
-    title: 'Sub-Millisecond WASM Engine',
-    metric: '< 1.42ms',
-    description: 'Compiled directly into WebAssembly binary, executing 1,400+ heuristic vectors locally inside your browser thread without roundtrip latency.',
+    tag: '01 · SPEED',
+    title: 'Instant Local Link Check',
+    metric: '< 2 ms',
+    description: 'Checks every link directly inside your browser before a fake page can open—no waiting for slow remote servers.',
   },
   {
     icon: <Lock size={28} style={{ color: 'var(--primary)' }} />,
-    tag: 'PRIVACY_CORE_02',
-    title: 'Zero-Knowledge Telemetry',
-    metric: '0.00% Leakage',
-    description: 'Browsing history, form entries, and credentials never leave your hardware. Detection logic executes 100% on-device with zero cloud lookups.',
+    tag: '02 · PRIVACY',
+    title: 'Private by Design',
+    metric: '0% Tracking',
+    description: 'Your browsing history, passwords, and visited websites never leave your device. Zero cloud tracking or logging.',
   },
   {
     icon: <Zap size={28} style={{ color: 'var(--primary)' }} />,
-    tag: 'HEURISTICS_CORE_03',
-    title: 'Zero-Day Homograph Blocker',
-    metric: '142+ Matrices',
-    description: 'Goes far beyond static domain blocklists. Analyzes Levenshtein string distance, domain entropy (>0.98), and spoofed Unicode characters instantly.',
+    tag: '03 · DETECTION',
+    title: 'Lookalike & Typo Catcher',
+    metric: 'Multi-Layer',
+    description: 'Spots deceptive domain tricks—like fake letters (paypa1.com) or disguised characters—even for brand-new scam sites.',
   },
   {
     icon: <QrCode size={28} style={{ color: 'var(--primary)' }} />,
-    tag: 'MOBILE_CORE_04',
+    tag: '04 · MOBILE',
     title: 'SMS & QR Scam Shield',
-    metric: 'Pre-Click Vision',
-    description: 'Intercepts malicious redirects embedded inside QR code images and SMS phishing links before the network socket connection initiates.',
+    metric: 'Pre-Click',
+    description: 'Inspects links hidden inside text messages and QR codes before your phone or browser opens the destination.',
   },
   {
     icon: <Eye size={28} style={{ color: 'var(--primary)' }} />,
-    tag: 'VISUAL_CORE_05',
-    title: 'DOM Visual Deception AI',
-    metric: 'Frame Inspector',
-    description: 'Analyzes DOM element weight, external password pointer targets, and CSS cloak overlays locally without uploading screenshots to external servers.',
+    tag: '05 · PAGE GUARD',
+    title: 'Fake Login Page Detector',
+    metric: 'On-Device',
+    description: 'Checks suspicious password forms and hidden overlays locally to warn you if a page is impersonating a real service.',
   },
   {
     icon: <HardDrive size={28} style={{ color: 'var(--primary)' }} />,
-    tag: 'OS_SENTINEL_06',
-    title: 'Desktop & System Sentinel',
-    metric: '< 4.2MB Stack',
-    description: 'Runs silently in the OS system tray (Windows, macOS, Linux), securing system-wide HTTP socket requests with Ed25519 signed rulepacks.',
+    tag: '06 · PLATFORMS',
+    title: 'Lightweight Desktop & Mobile',
+    metric: 'Cross-Device',
+    description: 'Protects Chrome, Edge, Firefox, Safari, Windows, macOS, Linux, Android, and iOS without slowing down your device.',
   },
 ];
 
@@ -66,15 +69,15 @@ export default function Features() {
             <Shield size={14} /> CORE ARCHITECTURE & CAPABILITIES
           </div>
           
-          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(36px, 5.5vw, 68px)', fontWeight: 800, color: '#ffffff', textTransform: 'uppercase', margin: '0 0 20px 0', letterSpacing: '-0.03em', lineHeight: 1.08 }}>
-            Engineered For{' '}
+          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(36px, 5.5vw, 64px)', fontWeight: 800, color: '#ffffff', textTransform: 'uppercase', margin: '0 0 20px 0', letterSpacing: '-0.03em', lineHeight: 1.08 }}>
+            How Phishtra{' '}
             <span className="animate-shiny" style={{ display: 'inline-block' }}>
-              Zero-Trust Speed.
+              Protects You.
             </span>
           </h1>
 
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: '17px', color: 'rgba(255, 255, 255, 0.72)', maxWidth: '680px', margin: '0 auto', lineHeight: 1.65 }}>
-            Discover the sub-millisecond WebAssembly technology and zero-knowledge privacy architecture powering Phishtra’s on-device cyber defense. Evaluated in local memory before the first packet loads.
+            Built to stop scams and fake websites right on your device—fast, private, and simple to use without sending your browsing history to the cloud.
           </p>
         </motion.div>
 
@@ -149,21 +152,25 @@ export default function Features() {
           className="liquid-glass"
         >
           <h3 style={{ fontSize: '28px', fontWeight: 800, color: '#ffffff', margin: '0 0 12px', fontFamily: 'var(--font-heading)' }}>
-            Ready to shield your browser thread?
+            Want to see it catch a fake link live?
           </h3>
           <p style={{ color: 'rgba(255, 255, 255, 0.65)', fontSize: '16px', maxWidth: '540px', margin: '0 auto 28px' }}>
-            Install the free extension in 10 seconds. Zero account required for personal protection.
+            Test real-world scam examples safely in our interactive Threat Lab, or install the free browser extension in seconds.
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
             <Magnetic strength={0.3}>
-              <a href="/#threat-lab" className="btn-apogee-primary">
-                Explore Interactive Cockpit <ArrowRight size={16} />
-              </a>
+              <Link to="/threat-lab" className="btn-apogee-primary">
+                Open Threat Lab <ArrowRight size={16} />
+              </Link>
             </Magnetic>
           </div>
         </motion.div>
 
       </div>
+
+      {/* Side-by-Side Comparison & Multi-Platform Downloads */}
+      <Viewport5Comparison />
+      <Viewport7Deployment />
     </div>
   );
 }
