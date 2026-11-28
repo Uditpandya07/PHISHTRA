@@ -8,8 +8,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import StaggerContainer from '../components/animations/StaggerContainer';
 import FadeIn from '../components/animations/FadeIn';
 import ScrambleText from '../components/animations/ScrambleText';
+import CustomSelect from '../components/CustomSelect';
 
-interface MockLicense {
+interface LicenseRecord {
   license_key: string;
   product_tier: 'browser' | 'android' | 'desktop';
   status: 'active' | 'expired' | 'revoked' | 'regenerated';
@@ -31,7 +32,7 @@ export default function LicenseManager() {
   const [tierFilter, setTierFilter] = useState<'all' | 'browser' | 'android' | 'desktop'>('all');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   
-  const [sortField] = useState<keyof MockLicense>('created_at');
+  const [sortField] = useState<keyof LicenseRecord>('created_at');
   const [sortDirection] = useState<'asc' | 'desc'>('desc');
 
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -67,9 +68,8 @@ export default function LicenseManager() {
         await api.createAuditLog({ action: "REVOKE_LICENSE", details: `Revoked license: ${key}` }).catch(() => {});
         loadLicenses();
       } catch (err) {
-        setLicenses(licenses.map(lic => 
-          lic.license_key === key ? { ...lic, status: 'revoked' as const } : lic
-        ));
+        console.error('Failed to revoke license:', err);
+        alert('Failed to revoke license via API.');
       }
     }
   };
@@ -81,14 +81,8 @@ export default function LicenseManager() {
         await api.createAuditLog({ action: "UNBIND_DEVICE", details: `Unbound device from license: ${key}` }).catch(() => {});
         loadLicenses();
       } catch (err) {
-        setLicenses(licenses.map(lic => 
-          lic.license_key === key ? { 
-            ...lic, 
-            device_fingerprint_hash: null, 
-            device_name: null, 
-            activation_date: null 
-          } : lic
-        ));
+        console.error('Failed to unbind device:', err);
+        alert('Failed to unbind device via API.');
       }
     }
   };
@@ -189,35 +183,33 @@ export default function LicenseManager() {
             <Search size={18} style={{ position: 'absolute', left: 16, top: 12, color: 'var(--text-muted)' }} />
           </div>
 
-          <select 
-            value={statusFilter} 
-            onChange={(e: any) => setStatusFilter(e.target.value)}
-            style={{
-              background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.1)',
-              color: 'var(--text-primary)', padding: '12px 16px', borderRadius: '12px',
-              fontFamily: 'var(--font-mono)', fontSize: '13px', textTransform: 'uppercase'
-            }}
-          >
-            <option value="all">Any Status</option>
-            <option value="active">Active Nodes</option>
-            <option value="expired">Expired</option>
-            <option value="revoked">Revoked</option>
-          </select>
+          <div style={{ width: 170 }}>
+            <CustomSelect 
+              value={statusFilter} 
+              onChange={(e: any) => setStatusFilter(e.target.value)}
+              options={[
+                { value: 'all', label: 'ANY STATUS' },
+                { value: 'active', label: 'ACTIVE NODES' },
+                { value: 'expired', label: 'EXPIRED' },
+                { value: 'revoked', label: 'REVOKED' },
+              ]}
+              style={{ fontFamily: 'var(--font-mono)', fontSize: '12px' }}
+            />
+          </div>
 
-          <select 
-            value={tierFilter} 
-            onChange={(e: any) => setTierFilter(e.target.value)}
-            style={{
-              background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.1)',
-              color: 'var(--text-primary)', padding: '12px 16px', borderRadius: '12px',
-              fontFamily: 'var(--font-mono)', fontSize: '13px', textTransform: 'uppercase'
-            }}
-          >
-            <option value="all">All Tiers</option>
-            <option value="browser">Browser</option>
-            <option value="android">Android</option>
-            <option value="desktop">Desktop</option>
-          </select>
+          <div style={{ width: 160 }}>
+            <CustomSelect 
+              value={tierFilter} 
+              onChange={(e: any) => setTierFilter(e.target.value)}
+              options={[
+                { value: 'all', label: 'ALL TIERS' },
+                { value: 'browser', label: 'BROWSER' },
+                { value: 'android', label: 'ANDROID' },
+                { value: 'desktop', label: 'DESKTOP' },
+              ]}
+              style={{ fontFamily: 'var(--font-mono)', fontSize: '12px' }}
+            />
+          </div>
         </div>
 
         <button 
@@ -392,36 +384,30 @@ export default function LicenseManager() {
                 <form onSubmit={handleGenerateLicense} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: 8 }}>PRODUCT TIER</label>
-                      <select 
+                      <CustomSelect 
+                        label="PRODUCT TIER"
                         value={wizardTier} 
                         onChange={(e: any) => setWizardTier(e.target.value)} 
-                        style={{
-                          width: '100%', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.1)',
-                          color: 'var(--text-primary)', padding: '14px', borderRadius: '12px',
-                          fontFamily: 'var(--font-mono)', fontSize: '13px'
-                        }}
-                      >
-                        <option value="browser">Browser Extension</option>
-                        <option value="android">Android Relay</option>
-                        <option value="desktop">Desktop Core</option>
-                      </select>
+                        options={[
+                          { value: 'browser', label: 'Browser Extension' },
+                          { value: 'android', label: 'Android Relay' },
+                          { value: 'desktop', label: 'Desktop Core' },
+                        ]}
+                        style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }}
+                      />
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: 8 }}>DURATION (DAYS)</label>
-                      <select 
+                      <CustomSelect 
+                        label="DURATION (DAYS)"
                         value={wizardDuration} 
                         onChange={(e) => setWizardDuration(e.target.value)} 
-                        style={{
-                          width: '100%', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.1)',
-                          color: 'var(--text-primary)', padding: '14px', borderRadius: '12px',
-                          fontFamily: 'var(--font-mono)', fontSize: '13px'
-                        }}
-                      >
-                        <option value="30">30 Standard</option>
-                        <option value="90">90 Extended</option>
-                        <option value="365">365 Annual</option>
-                      </select>
+                        options={[
+                          { value: '30', label: '30 Standard' },
+                          { value: '90', label: '90 Extended' },
+                          { value: '365', label: '365 Annual' },
+                        ]}
+                        style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }}
+                      />
                     </div>
                   </div>
 
