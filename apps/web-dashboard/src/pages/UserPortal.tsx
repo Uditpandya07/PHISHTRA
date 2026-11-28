@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { 
-  Key, Shield, ShieldCheck, Globe, Check, Copy, LogOut, User, Settings as SettingsIcon, CreditCard, Lock, Bell
+  Key, Shield, ShieldCheck, Globe, Check, Copy, LogOut, User, Settings as SettingsIcon, CreditCard, Lock, Bell, Trash2
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
@@ -9,7 +9,8 @@ import BentoCard from '../components/BentoCard';
 import StaggerContainer from '../components/animations/StaggerContainer';
 import FadeIn from '../components/animations/FadeIn';
 import SEO from '../components/SEO';
-import BackgroundAtmosphere from '../components/landing/BackgroundAtmosphere';
+import CaptchaField from '../components/CaptchaField';
+import CustomSelect from '../components/CustomSelect';
 
 interface ActiveLicense {
   license_key: string;
@@ -26,10 +27,30 @@ export default function UserPortal() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'profile' | 'licenses' | 'settings' | 'billing'>('profile');
   const [userEmail, setUserEmail] = useState('user@example.com');
-  const [fullName, setFullName] = useState(localStorage.getItem('fullName') || 'John Doe');
+  const [fullName, setFullName] = useState(localStorage.getItem('fullName') || '');
   const [phone, setPhone] = useState(localStorage.getItem('phone') || '');
+  const [organization, setOrganization] = useState('');
+  const [country, setCountry] = useState('India');
   const [timezone, setTimezone] = useState(localStorage.getItem('timezone') || 'UTC (Coordinated Universal Time)');
   const [isSaving, setIsSaving] = useState(false);
+
+  // Change Password State
+  const [showChangePw, setShowChangePw] = useState(false);
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confirmNewPw, setConfirmNewPw] = useState('');
+  const [pwFeedback, setPwFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Delete Account State
+  const [showDeleteZone, setShowDeleteZone] = useState(false);
+  const [delPassword, setDelPassword] = useState('');
+  const [delOtp, setDelOtp] = useState('');
+  const [delConfirmText, setDelConfirmText] = useState('');
+  const [delCaptchaId, setDelCaptchaId] = useState('');
+  const [delCaptchaAnswer, setDelCaptchaAnswer] = useState('');
+  const [delCaptchaRefresh, setDelCaptchaRefresh] = useState(0);
+  const [delDevOtp, setDelDevOtp] = useState<string | null>(null);
+  const [delFeedback, setDelFeedback] = useState<string | null>(null);
 
   const handlePhoneChange = (val: string) => {
     const digitsOnly = val.replace(/\D/g, '');
@@ -49,14 +70,16 @@ export default function UserPortal() {
   const [newRuleDomain, setNewRuleDomain] = useState('');
   const [newRuleAction, setNewRuleAction] = useState<'allow' | 'block'>('allow');
 
-  const getUsername = (email: string) => {
-    return email.split('@')[0];
-  };
+  const getUsername = (email: string) => email.trim().toLowerCase();
 
   const loadProfileData = async (email: string) => {
     try {
       const profile = await api.getUserProfile(getUsername(email));
       setUserEmail(profile.email);
+      if (profile.full_name) setFullName(profile.full_name);
+      if (profile.phone) setPhone(profile.phone);
+      if (profile.organization) setOrganization(profile.organization);
+      if (profile.country) setCountry(profile.country);
     } catch (e) {
       console.warn('Failed to load profile', e);
     }
@@ -114,19 +137,93 @@ export default function UserPortal() {
     }
   };
 
-  const handleSaveProfile = () => {
-    if (phone && phone.length !== 10) {
-      alert('Error: Phone number must be exactly 10 digits.');
+  const handleSaveProfile = async () => {
+    if (phone && phone.length < 7) {
+      alert('Error: Please enter a valid phone number.');
       return;
     }
     setIsSaving(true);
-    setTimeout(() => {
-      localStorage.setItem('fullName', fullName);
-      localStorage.setItem('phone', phone);
+    try {
+      const updated = await api.updateUserProfile(getUsername(userEmail), {
+        full_name: fullName,
+        phone,
+        organization,
+        country,
+      });
+      localStorage.setItem('fullName', updated.full_name || fullName);
+      localStorage.setItem('phone', updated.phone || phone);
       localStorage.setItem('timezone', timezone);
+      alert('Profile saved to database!');
+    } catch (err: any) {
+      alert(err.message || 'Failed to update profile.');
+    } finally {
       setIsSaving(false);
-      alert('Profile updated successfully!');
-    }, 800);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwFeedback(null);
+    if (newPw !== confirmNewPw) {
+      setPwFeedback({ type: 'err', text: 'New passwords do not match.' });
+      return;
+    }
+    try {
+      const res = await api.changePassword({
+        current_password: currentPw,
+        new_password: newPw,
+        confirm_password: confirmNewPw,
+      });
+      setPwFeedback({ type: 'ok', text: res.message });
+      setCurrentPw('');
+      setNewPw('');
+      setConfirmNewPw('');
+    } catch (err: any) {
+      setPwFeedback({ type: 'err', text: err.message || 'Failed to change password.' });
+    }
+  };
+
+  const handleSendDeleteOtp = async () => {
+    setDelFeedback(null);
+    setDelDevOtp(null);
+    if (!delCaptchaAnswer.trim()) {
+      setDelFeedback('Please enter the security CAPTCHA first.');
+      return;
+    }
+    try {
+      const res = await api.sendOtp({
+        email: userEmail,
+        purpose: 'delete_account',
+        captcha_id: delCaptchaId,
+        captcha_answer: delCaptchaAnswer.trim(),
+      });
+      setDelDevOtp(res.dev_otp_preview || null);
+      setDelFeedback(res.message);
+      setDelCaptchaRefresh((c) => c + 1);
+    } catch (err: any) {
+      setDelFeedback(err.message || 'Failed to send deletion OTP.');
+      setDelCaptchaRefresh((c) => c + 1);
+    }
+  };
+
+  const handleDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDelFeedback(null);
+    try {
+      await api.deleteAccount({
+        password: delPassword,
+        otp_code: delOtp.trim(),
+        confirmation_text: delConfirmText.trim(),
+      });
+      localStorage.removeItem('isLoggedIn');
+      localStorage.removeItem('userEmail');
+      localStorage.removeItem('token');
+      localStorage.removeItem('fullName');
+      window.dispatchEvent(new Event('auth-change'));
+      navigate('/login');
+    } catch (err: any) {
+      setDelFeedback(err.message || 'Failed to delete account.');
+    }
   };
 
   const handleLogout = () => {
@@ -139,7 +236,7 @@ export default function UserPortal() {
 
   const handleCopy = (key: string) => {
     navigator.clipboard.writeText(key);
-    copied ? setCopied(null) : setCopied(key);
+    setCopied(key);
     setTimeout(() => setCopied(null), 2000);
   };
 
@@ -241,12 +338,20 @@ export default function UserPortal() {
             )}
           </div>
           <div>
-            <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }}>Timezone</label>
-            <select className="input-minimalist" value={timezone} onChange={(e) => setTimezone(e.target.value)} style={{ marginTop: 6 }}>
-              <option>UTC (Coordinated Universal Time)</option>
-              <option>PST (Pacific Standard Time)</option>
-              <option>EST (Eastern Standard Time)</option>
-            </select>
+            <CustomSelect
+              label="Timezone"
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+              options={[
+                { value: 'UTC (Coordinated Universal Time)', label: 'UTC (Coordinated Universal Time)' },
+                { value: 'PST (Pacific Standard Time)', label: 'PST (Pacific Standard Time)' },
+                { value: 'EST (Eastern Standard Time)', label: 'EST (Eastern Standard Time)' },
+                { value: 'IST (Indian Standard Time)', label: 'IST (Indian Standard Time)' },
+                { value: 'GMT (Greenwich Mean Time)', label: 'GMT (Greenwich Mean Time)' },
+                { value: 'CET (Central European Time)', label: 'CET (Central European Time)' },
+                { value: 'JST (Japan Standard Time)', label: 'JST (Japan Standard Time)' },
+              ]}
+            />
           </div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
@@ -269,14 +374,35 @@ export default function UserPortal() {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            {licenses.map(lic => (
-              <div key={lic.license_key} style={{ background: 'var(--bg-sidebar)', padding: 20, border: '1px solid var(--success)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {licenses.map(lic => {
+              const isRevoked = lic.status === 'revoked';
+              return (
+              <div key={lic.license_key} style={{ background: 'var(--bg-sidebar)', padding: 20, border: `1px solid ${isRevoked ? 'var(--error)' : 'var(--success)'}`, display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--success)', fontWeight: 800, fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
-                    <ShieldCheck size={16} /> ACTIVE_PROTECTION
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: isRevoked ? 'var(--error)' : 'var(--success)', fontWeight: 800, fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
+                    <ShieldCheck size={16} /> {isRevoked ? 'LICENSE REVOKED BY ADMIN' : 'ACTIVE_PROTECTION'}
                   </div>
                   <span className={`badge-glowing ${lic.status === 'active' ? 'success' : 'error'}`} style={{ fontSize: '9px', padding: '2px 6px' }}>{lic.status.toUpperCase()}</span>
                 </div>
+
+                {isRevoked && (
+                  <div style={{ background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ fontSize: '13px', color: '#fca5a5', lineHeight: 1.5 }}>
+                      This license was revoked by an administrator. Review our Terms &amp; Conditions, contact support, or renew your plan.
+                    </div>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                      <a href="/terms" style={{ padding: '6px 14px', borderRadius: '9999px', background: 'rgba(255,255,255,0.08)', color: '#fff', fontSize: '12px', textDecoration: 'none' }}>Terms &amp; Conditions</a>
+                      <button
+                        type="button"
+                        onClick={() => window.dispatchEvent(new CustomEvent('open-contact-modal', { detail: { category: 'license_revoked', subject: `License Revoked Appeal (${lic.license_key})` } }))}
+                        style={{ padding: '6px 14px', borderRadius: '9999px', background: 'rgba(255,255,255,0.08)', border: 'none', color: '#fff', fontSize: '12px', cursor: 'pointer' }}
+                      >
+                        Contact Support
+                      </button>
+                      <a href="/pricing" style={{ padding: '6px 14px', borderRadius: '9999px', background: '#ffffff', color: '#000', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}>Renew License</a>
+                    </div>
+                  </div>
+                )}
                 
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                   <code style={{ fontSize: '12px', background: 'transparent', padding: '10px', border: '1px solid var(--border-color)', flex: 1, color: 'var(--primary)' }}>{lic.license_key}</code>
@@ -300,7 +426,8 @@ export default function UserPortal() {
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -338,12 +465,157 @@ export default function UserPortal() {
             </button>
           </div>
           
-          <div style={{ background: 'var(--bg-sidebar)', padding: 20, border: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
-            <div>
-              <h4 style={{ margin: '0 0 4px', fontSize: '13px', fontFamily: 'var(--font-heading)' }}>CRYPTOGRAPHIC PASSWORD</h4>
-              <p style={{ margin: 0, fontSize: '11px', color: 'var(--text-secondary)' }}>Rotate security passcodes linked with your local signature.</p>
+          <div style={{ background: 'var(--bg-sidebar)', padding: 20, border: '1px solid var(--border-color)', marginTop: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h4 style={{ margin: '0 0 4px', fontSize: '13px', fontFamily: 'var(--font-heading)' }}>Change Password</h4>
+                <p style={{ margin: 0, fontSize: '11.5px', color: 'var(--text-secondary)' }}>Update your account password with PBKDF2-HMAC-SHA256 encryption.</p>
+              </div>
+              <button type="button" onClick={() => setShowChangePw((s) => !s)} className="btn-secondary" style={{ fontSize: '12px', padding: '7px 16px' }}>
+                {showChangePw ? 'Close' : 'Update Password'}
+              </button>
             </div>
-            <button className="btn-secondary" style={{ fontSize: '11px' }}>UPDATE PASSWORD</button>
+
+            {showChangePw && (
+              <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border-color)' }}>
+                <input
+                  type="password"
+                  placeholder="Current password"
+                  value={currentPw}
+                  onChange={(e) => setCurrentPw(e.target.value)}
+                  className="input-minimalist"
+                  required
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <input
+                    type="password"
+                    placeholder="New password (8+ chars, strong)"
+                    value={newPw}
+                    onChange={(e) => setNewPw(e.target.value)}
+                    className="input-minimalist"
+                    required
+                  />
+                  <input
+                    type="password"
+                    placeholder="Confirm new password"
+                    value={confirmNewPw}
+                    onChange={(e) => setConfirmNewPw(e.target.value)}
+                    className="input-minimalist"
+                    required
+                  />
+                </div>
+                {pwFeedback && (
+                  <span style={{ fontSize: '12px', color: pwFeedback.type === 'ok' ? '#00f0b5' : 'var(--error)' }}>
+                    {pwFeedback.text}
+                  </span>
+                )}
+                <div>
+                  <button type="submit" className="btn-cyber" style={{ fontSize: '12px', padding: '8px 18px' }}>
+                    Save New Password
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          {/* Delete Account Danger Zone */}
+          <div style={{ background: 'rgba(226, 59, 74, 0.06)', padding: 20, border: '1px solid rgba(226, 59, 74, 0.3)', borderRadius: 12, marginTop: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h4 style={{ margin: '0 0 4px', fontSize: '13.5px', fontFamily: 'var(--font-heading)', color: '#ff5c6a', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Trash2 size={14} /> Delete Account
+                </h4>
+                <p style={{ margin: 0, fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                  Permanently remove your Phishtra account, custom rules, and verification records.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDeleteZone((s) => !s)}
+                style={{
+                  background: 'rgba(226, 59, 74, 0.16)',
+                  color: '#ff5c6a',
+                  border: '1px solid rgba(226, 59, 74, 0.4)',
+                  borderRadius: '9999px',
+                  padding: '7px 16px',
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                }}
+              >
+                {showDeleteZone ? 'Cancel' : 'Delete Account'}
+              </button>
+            </div>
+
+            {showDeleteZone && (
+              <form onSubmit={handleDeleteAccount} style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 16, paddingTop: 16, borderTop: '1px solid rgba(226, 59, 74, 0.25)' }}>
+                <input
+                  type="password"
+                  placeholder="Enter your current password"
+                  value={delPassword}
+                  onChange={(e) => setDelPassword(e.target.value)}
+                  className="input-minimalist"
+                  required
+                />
+
+                <CaptchaField
+                  value={delCaptchaAnswer}
+                  onChange={setDelCaptchaAnswer}
+                  onChallengeLoaded={setDelCaptchaId}
+                  refreshSignal={delCaptchaRefresh}
+                />
+
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    maxLength={6}
+                    placeholder="6-digit Email OTP"
+                    value={delOtp}
+                    onChange={(e) => setDelOtp(e.target.value.replace(/\D/g, ''))}
+                    className="input-minimalist"
+                    style={{ flex: 1 }}
+                    required
+                  />
+                  <button type="button" onClick={handleSendDeleteOtp} className="btn-secondary" style={{ fontSize: '12px', padding: '10px 16px' }}>
+                    Send Delete OTP
+                  </button>
+                </div>
+
+                {delDevOtp && (
+                  <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: '#00f0b5' }}>
+                    Local Dev Delete OTP: <strong>{delDevOtp}</strong>
+                  </span>
+                )}
+
+                <input
+                  type="text"
+                  placeholder='Type "DELETE" to permanently erase your account'
+                  value={delConfirmText}
+                  onChange={(e) => setDelConfirmText(e.target.value)}
+                  className="input-minimalist"
+                  required
+                />
+
+                {delFeedback && <span style={{ fontSize: '12px', color: '#ff5c6a' }}>{delFeedback}</span>}
+
+                <div>
+                  <button
+                    type="submit"
+                    style={{
+                      background: '#e23b4a',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '9999px',
+                      padding: '10px 22px',
+                      fontSize: '13px',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Permanently Delete Account
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
 
@@ -371,26 +643,28 @@ export default function UserPortal() {
           <div style={{ background: 'var(--bg-sidebar)', padding: 20, border: '1px solid var(--border-color)' }}>
             <p style={{ margin: '0 0 16px 0', fontSize: '11px', color: 'var(--text-secondary)' }}>Define dynamic custom whitelist or blacklist domains. Rules are instantly compiled and pushed to active endpoint agents.</p>
             
-            <form onSubmit={handleAddRule} style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
-              <select 
-                value={newRuleAction} 
-                onChange={e => setNewRuleAction(e.target.value as 'allow' | 'block')}
-                className="input-minimalist"
-                style={{ width: 120, fontSize: '12px' }}
-              >
-                <option value="allow">ALLOW_RULE</option>
-                <option value="block">BLOCK_RULE</option>
-              </select>
+            <form onSubmit={handleAddRule} style={{ display: 'flex', gap: 12, marginBottom: 20, alignItems: 'flex-start' }}>
+              <div style={{ width: 140 }}>
+                <CustomSelect
+                  value={newRuleAction}
+                  onChange={e => setNewRuleAction(e.target.value as 'allow' | 'block')}
+                  options={[
+                    { value: 'allow', label: 'ALLOW_RULE' },
+                    { value: 'block', label: 'BLOCK_RULE' },
+                  ]}
+                  style={{ height: '40px', fontSize: '12px' }}
+                />
+              </div>
               <input 
                 type="text" 
                 placeholder="e.g., bank-auth-portal.com" 
                 value={newRuleDomain}
                 onChange={e => setNewRuleDomain(e.target.value)}
                 className="input-minimalist"
-                style={{ flex: 1, fontSize: '12px' }}
+                style={{ flex: 1, fontSize: '12px', height: '40px' }}
                 required
               />
-              <button type="submit" className="btn-cyber" style={{ fontSize: '11px' }}>ADD_RULE</button>
+              <button type="submit" className="btn-cyber" style={{ fontSize: '11px', height: '40px' }}>ADD_RULE</button>
             </form>
 
             {customRules.length > 0 ? (
@@ -450,11 +724,8 @@ export default function UserPortal() {
   );
 
   return (
-    <div style={{ minHeight: 'calc(100vh - 80px)', background: '#080A19', paddingTop: '60px', paddingBottom: '80px', position: 'relative', overflowX: 'hidden' }}>
+    <div style={{ minHeight: 'calc(100vh - 80px)', paddingTop: '60px', paddingBottom: '80px', position: 'relative', overflowX: 'hidden' }}>
       <SEO title="User Portal - Phishtra" description="Manage your Phishtra account and settings." />
-      
-      {/* Novel Background Atmosphere Stage */}
-      <BackgroundAtmosphere />
 
       <StaggerContainer style={{ position: 'relative', zIndex: 10, display: 'flex', gap: 32, padding: '0 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="user-account-manager">
         <FadeIn style={{ width: '250px', flexShrink: 0 }}>
