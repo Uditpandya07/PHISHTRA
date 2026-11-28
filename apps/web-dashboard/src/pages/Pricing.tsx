@@ -2,28 +2,29 @@ import { useState } from 'react';
 import { Check, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import SEO from '../components/SEO';
-import BackgroundAtmosphere from '../components/landing/BackgroundAtmosphere';
 import Magnetic from '../components/animations/Magnetic';
 
 export default function Pricing() {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
+  const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
 
   const tiers = [
     {
-      name: 'Free Forever',
+      name: 'Developer 7-Day Trial',
       price: '$0',
-      period: '/forever',
-      description: 'Zero-cost local protection for personal web browsing. No ads, no tracking.',
-      badge: 'PERSONAL',
+      period: '/ 7 days',
+      description: 'Limited-time offer for developers to test and rate the extension. Registration & fair-use consent required (1 per IP).',
+      badge: 'LIMITED OFFER',
       features: [
         'Local WASM Threat Scanner (< 2ms)',
         'Zero Data Leakage (100% On-Device)',
-        'Chrome, Edge, Safari, Firefox Extensions',
-        'Automatic Rulepack Updates',
-        'Full Offline Protection Mode',
+        '7-Day Full Extension Evaluation',
+        'Fair-Use & Anti-Reverse-Engineering License',
+        'One Trial Per Device / IP Address',
       ],
-      ctaText: 'Install Free Extension',
-      ctaLink: '/portal',
+      ctaText: isLoggedIn ? 'Claim 7-Day Trial & Install' : 'Register & Claim 7-Day Trial',
+      ctaAction: isLoggedIn ? 'install-modal' : undefined,
+      ctaLink: isLoggedIn ? '#' : '/login',
       highlight: false,
     },
     {
@@ -59,7 +60,8 @@ export default function Pricing() {
         'Dedicated Enterprise SLA Support',
       ],
       ctaText: 'Talk to Security Team',
-      ctaLink: '/portal',
+      ctaAction: 'contact-enterprise',
+      ctaLink: '#',
       highlight: false,
     },
   ];
@@ -78,9 +80,6 @@ export default function Pricing() {
         title="Pricing - Phishtra Zero-Trust Defense"
         description="Transparent, fair pricing. Free forever for individuals. Scalable zero-trust protection for enterprise fleets."
       />
-
-      {/* Novel Background Atmosphere Stage */}
-      <BackgroundAtmosphere />
 
       {/* Giant Background Watermark Typography (from Aura #4) */}
       <div
@@ -290,31 +289,85 @@ export default function Pricing() {
                 </div>
               </div>
 
-              {/* Action Button (Apogee 20-27px Breathing Room + Magnetic) */}
+              {/* Action Button */}
               <Magnetic strength={0.3} style={{ width: '100%' }}>
-                <Link
-                  to={tier.ctaLink}
-                  style={{
-                    height: '48px',
-                    borderRadius: '12px',
-                    background: tier.highlight ? 'var(--primary)' : 'rgba(255, 255, 255, 0.06)',
-                    color: tier.highlight ? '#000000' : '#ffffff',
-                    border: tier.highlight ? 'none' : '1px solid rgba(255, 255, 255, 0.2)',
-                    fontFamily: 'var(--font-sans)',
-                    fontSize: '14px',
-                    fontWeight: 700,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    textDecoration: 'none',
-                    transition: 'all 0.2s ease',
-                    boxShadow: tier.highlight ? '0 0 25px var(--primary-glow)' : 'none',
-                  }}
-                >
-                  <span>{tier.ctaText}</span>
-                  <ArrowRight size={15} />
-                </Link>
+                {tier.ctaAction === 'install-modal' ? (
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent('open-install-modal'))}
+                    style={{
+                      width: '100%',
+                      height: '48px',
+                      borderRadius: '12px',
+                      background: 'rgba(255, 255, 255, 0.06)',
+                      color: '#ffffff',
+                      border: '1px solid rgba(255, 255, 255, 0.2)',
+                      fontFamily: 'var(--font-sans)',
+                      fontSize: '14px',
+                      fontWeight: 700,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease',
+                    }}
+                  >
+                    <span>{tier.ctaText}</span>
+                    <ArrowRight size={15} />
+                  </button>
+                ) : tier.ctaAction === 'contact-enterprise' ? (
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent('open-contact-modal', {
+                      detail: { category: 'billing', subject: 'Enterprise Fleet Licensing Inquiry' }
+                    }))}
+                    style={{
+                      width: '100%',
+                      height: '48px',
+                      borderRadius: '12px',
+                      background: 'rgba(255, 255, 255, 0.06)',
+                      color: '#ffffff',
+                      border: '1px solid rgba(255, 255, 255, 0.2)',
+                      fontFamily: 'var(--font-sans)',
+                      fontSize: '14px',
+                      fontWeight: 700,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease',
+                    }}
+                  >
+                    <span>{tier.ctaText}</span>
+                    <ArrowRight size={15} />
+                  </button>
+                ) : (
+                  <Link
+                    to={tier.ctaLink}
+                    style={{
+                      height: '48px',
+                      borderRadius: '12px',
+                      background: tier.highlight ? 'var(--primary)' : 'rgba(255, 255, 255, 0.06)',
+                      color: tier.highlight ? '#000000' : '#ffffff',
+                      border: tier.highlight ? 'none' : '1px solid rgba(255, 255, 255, 0.2)',
+                      fontFamily: 'var(--font-sans)',
+                      fontSize: '14px',
+                      fontWeight: 700,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      textDecoration: 'none',
+                      transition: 'all 0.2s ease',
+                      boxShadow: tier.highlight ? '0 0 25px var(--primary-glow)' : 'none',
+                    }}
+                  >
+                    <span>{tier.ctaText}</span>
+                    <ArrowRight size={15} />
+                  </Link>
+                )}
               </Magnetic>
             </div>
           ))}
