@@ -1,5 +1,8 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Download, ShieldCheck, ExternalLink, Compass, Sparkles } from 'lucide-react';
+import { X, Download, ShieldCheck, Compass, Sparkles, KeyRound } from 'lucide-react';
+import DeveloperTrialModal from './DeveloperTrialModal';
 
 const ChromeIcon = () => (
   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -17,16 +20,19 @@ interface BrowserInstallModalProps {
 }
 
 export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallModalProps) {
+  const [trialModalOpen, setTrialModalOpen] = useState(false);
   const browsers = [
     {
       name: 'Google Chrome',
       icon: <ChromeIcon />,
-      store: 'Chrome Web Store',
-      tag: 'Manifest V3 Verified',
-      rating: '4.9 ★ (2,400+ reviews)',
+      store: 'Chromium Extension Package',
+      tag: 'Manifest V3',
+      rating: 'Local WASM Heuristic Engine',
       version: 'v1.0.0 (WASM Core)',
-      actionText: 'Add to Chrome — Free',
-      url: 'https://chrome.google.com/webstore',
+      actionText: 'Setup Guide',
+      downloadUrl: '/downloads/phishtra-chrome.zip',
+      fileName: 'phishtra-chrome.zip',
+      url: '/extension',
       tagBg: 'rgba(251, 191, 36, 0.12)',
       tagColor: '#fbbf24',
       tagBorder: 'rgba(251, 191, 36, 0.3)',
@@ -34,12 +40,14 @@ export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallM
     {
       name: 'Microsoft Edge',
       icon: <Compass size={28} color="#06b6d4" />,
-      store: 'Edge Add-ons',
-      tag: 'SmartScreen Companion',
-      rating: '4.9 ★ (1,800+ reviews)',
+      store: 'Chromium Add-on Compatible',
+      tag: 'Manifest V3',
+      rating: 'Pre-Click Link Inspection',
       version: 'v1.0.0 (WASM Core)',
-      actionText: 'Get for Edge — Free',
-      url: 'https://microsoftedge.microsoft.com/addons',
+      actionText: 'Setup Guide',
+      downloadUrl: '/downloads/phishtra-edge.zip',
+      fileName: 'phishtra-edge.zip',
+      url: '/extension',
       tagBg: 'rgba(6, 182, 212, 0.12)',
       tagColor: '#22d3ee',
       tagBorder: 'rgba(6, 182, 212, 0.3)',
@@ -47,12 +55,14 @@ export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallM
     {
       name: 'Mozilla Firefox',
       icon: <Sparkles size={28} color="#f97316" />,
-      store: 'Firefox Add-ons (AMO)',
-      tag: 'Recommended by Security',
-      rating: '5.0 ★ (3,100+ reviews)',
+      store: 'WebExtension Build',
+      tag: 'Zero-Telemetry',
+      rating: 'On-Device Rule Evaluation',
       version: 'v1.0.0 (WASM Core)',
-      actionText: 'Add to Firefox — Free',
-      url: 'https://addons.mozilla.org',
+      actionText: 'Setup Guide',
+      downloadUrl: '/downloads/phishtra-extension.zip',
+      fileName: 'phishtra-firefox.zip',
+      url: '/extension',
       tagBg: 'rgba(249, 115, 22, 0.12)',
       tagColor: '#fb923c',
       tagBorder: 'rgba(249, 115, 22, 0.3)',
@@ -60,12 +70,14 @@ export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallM
     {
       name: 'Apple Safari',
       icon: <ShieldCheck size={28} color="#3b82f6" />,
-      store: 'Mac & iOS App Store',
-      tag: 'Universal Web Extension',
-      rating: '4.8 ★ (900+ reviews)',
-      version: 'v1.0.0 (Native C-ABI)',
-      actionText: 'Get for Safari — Free',
-      url: 'https://apps.apple.com',
+      store: 'macOS & iOS Companion',
+      tag: 'Native C-ABI',
+      rating: 'Offline Heuristic Shield',
+      version: 'v1.0.0 (Native Core)',
+      actionText: 'Setup Guide',
+      downloadUrl: '/downloads/phishtra-safari.zip',
+      fileName: 'phishtra-safari.zip',
+      url: '/mobile',
       tagBg: 'rgba(59, 130, 246, 0.12)',
       tagColor: '#60a5fa',
       tagBorder: 'rgba(59, 130, 246, 0.3)',
@@ -73,13 +85,14 @@ export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallM
   ];
 
   return (
+    <>
     <AnimatePresence>
       {isOpen && (
         <div 
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 9999,
+            zIndex: 10050,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -165,12 +178,33 @@ export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallM
                   margin: 0,
                   lineHeight: 1.5
                 }}>
-                  Deploy Phishtra in seconds. Runs 100% locally in memory with zero cloud telemetry.
+                  Deploy Phishtra in seconds. <strong>Limited-Time Developer Offer:</strong> Use free for 7 days (registration &amp; fair-use consent required).
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setTrialModalOpen(true)}
+                  style={{
+                    marginTop: '12px',
+                    padding: '9px 18px',
+                    borderRadius: '9999px',
+                    background: '#00f0b5',
+                    color: '#000000',
+                    border: 'none',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                  }}
+                >
+                  <KeyRound size={14} /> Claim 7-Day Free Developer Trial &amp; Download
+                </button>
               </div>
 
               <button
                 onClick={onClose}
+                aria-label="Close installation dialog"
                 style={{
                   background: 'transparent',
                   border: '1px solid var(--border-color)',
@@ -196,11 +230,8 @@ export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallM
               marginBottom: '24px'
             }}>
               {browsers.map((b, idx) => (
-                <a
+                <div
                   key={idx}
-                  href={b.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
@@ -208,18 +239,7 @@ export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallM
                     backgroundColor: 'rgba(255, 255, 255, 0.02)',
                     border: '1px solid var(--border-color)',
                     borderRadius: '14px',
-                    textDecoration: 'none',
                     transition: 'var(--transition-smooth)'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.borderColor = 'var(--primary)';
-                    e.currentTarget.style.backgroundColor = 'var(--primary-glow)';
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.borderColor = 'var(--border-color)';
-                    e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.02)';
-                    e.currentTarget.style.transform = 'translateY(0)';
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
@@ -259,7 +279,6 @@ export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallM
                     gap: '6px'
                   }}>
                     {b.name}
-                    <ExternalLink size={13} style={{ color: 'var(--text-muted)' }} />
                   </h4>
                   <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
                     {b.version}
@@ -274,16 +293,51 @@ export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallM
                     borderTop: '1px solid var(--border-color)',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
+                    gap: '8px',
                     fontSize: '12px',
                     fontWeight: 700,
                     fontFamily: 'var(--font-mono)',
-                    color: 'var(--primary)'
                   }}>
-                    <span>{b.actionText}</span>
-                    <Download size={13} />
+                    <a
+                      href={b.downloadUrl}
+                      download={b.fileName}
+                      style={{
+                        flex: 1,
+                        padding: '8px 12px',
+                        borderRadius: '8px',
+                        background: 'rgba(0, 240, 181, 0.12)',
+                        border: '1px solid rgba(0, 240, 181, 0.35)',
+                        color: '#00f0b5',
+                        textDecoration: 'none',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                        fontSize: '11.5px',
+                        cursor: 'pointer',
+                        transition: 'all 0.2s ease',
+                      }}
+                    >
+                      <Download size={13} /> Download ZIP
+                    </a>
+                    <Link
+                      to={b.url}
+                      onClick={onClose}
+                      style={{
+                        padding: '8px 12px',
+                        borderRadius: '8px',
+                        background: 'rgba(255, 255, 255, 0.05)',
+                        border: '1px solid rgba(255, 255, 255, 0.12)',
+                        color: '#ffffff',
+                        textDecoration: 'none',
+                        fontSize: '11.5px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Guide &rarr;
+                    </Link>
                   </div>
-                </a>
+                </div>
               ))}
             </div>
 
@@ -305,9 +359,9 @@ export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallM
                 <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--primary)' }} />
                 Air-gapped enterprise or need offline ZIP packages?
               </span>
-              <a
-                href="/phishtra-chrome.zip"
-                download
+              <button
+                type="button"
+                onClick={() => setTrialModalOpen(true)}
                 style={{
                   padding: '6px 12px',
                   borderRadius: '8px',
@@ -317,18 +371,20 @@ export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallM
                   fontFamily: 'var(--font-mono)',
                   fontSize: '11px',
                   fontWeight: 700,
-                  textDecoration: 'none',
+                  cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px'
                 }}
               >
-                <Download size={12} /> Download Offline ZIP
-              </a>
+                <Download size={12} /> Claim 7-Day Trial &amp; Download
+              </button>
             </div>
           </motion.div>
         </div>
       )}
     </AnimatePresence>
+    <DeveloperTrialModal isOpen={trialModalOpen} onClose={() => setTrialModalOpen(false)} />
+    </>
   );
 }
