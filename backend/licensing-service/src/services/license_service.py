@@ -13,11 +13,11 @@ import hashlib
 import logging
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
-from src.models import License
+from src.models import License, User
 from src.schemas import (
     ActivateLicenseRequest,
     ActivateLicenseResponse,
@@ -211,12 +211,45 @@ async def activate_license(
             message="License key has been revoked",
         )
 
+    # Name matching validation
+    if req.name and req.name.strip():
+        req_name = req.name.strip().lower()
+        if lic.username:
+            user_res = await session.execute(
+                select(User).where(or_(User.username == lic.username, User.email == lic.username))
+            )
+            user: User | None = user_res.scalar_one_or_none()
+            name_matches = False
+            username_prefix = lic.username.split("@")[0].lower() if "@" in lic.username else lic.username.lower()
+            if req_name == lic.username.lower() or req_name == username_prefix:
+                name_matches = True
+            elif user and (
+                (user.full_name and (req_name == user.full_name.strip().lower() or req_name in user.full_name.strip().lower()))
+                or (user.username and (req_name == user.username.strip().lower() or req_name == user.username.split("@")[0].lower()))
+                or (user.email and (req_name == user.email.strip().lower() or req_name == user.email.split("@")[0].lower()))
+            ):
+                name_matches = True
+
+            if not name_matches:
+                return ActivateLicenseResponse(
+                    success=False,
+                    license_key=req.license_key,
+                    product_tier=ProductTier(lic.product_tier),
+                    status=LicenseStatus(lic.status),
+                    days_remaining=lic.days_remaining(),
+                    trial_state=compute_trial_state(LicenseStatus(lic.status), lic.days_remaining()),
+                    message=f"Name '{req.name.strip()}' does not match the registered license owner ({lic.username}).",
+                )
+        else:
+            lic.username = req.name.strip()
+
     # First activation
     if lic.device_fingerprint_hash is None:
         lic.device_fingerprint_hash = _hash_fingerprint(req.device_fingerprint)
         lic.device_name = req.device_name
         lic.activation_date = datetime.now(timezone.utc).replace(tzinfo=None)
-        lic.expiry_date = License.compute_expiry(settings.license_expiry_days).replace(tzinfo=None)
+        if lic.expiry_date is None:
+            lic.expiry_date = License.compute_expiry(settings.license_expiry_days).replace(tzinfo=None)
         lic.status = "active"
         await session.flush()
         logger.info(
