@@ -37,6 +37,7 @@ from src.routes.trials import router as trials_router
 from src.routes.diagnostics import router as diagnostics_router
 from src.routes.users import router as users_router
 from src.routes.audit import router as audit_router
+from src.routes.support import router as support_router
 
 # ── Logging ────────────────────────────────────────────────────────────────
 
@@ -121,6 +122,7 @@ app.include_router(trials_router)
 app.include_router(diagnostics_router)
 app.include_router(users_router)
 app.include_router(audit_router)
+app.include_router(support_router)
 # ── Entry point ────────────────────────────────────────────────────────────
 
 
