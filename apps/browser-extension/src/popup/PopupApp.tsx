@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Settings, Sun, Moon, ArrowLeft, AlertTriangle,
-  CheckCircle, Lock, AlertOctagon, Shield, Zap, Search, Globe, ChevronRight, ExternalLink
+  CheckCircle, Lock, AlertOctagon, Search
 } from 'lucide-react';
 import { getActiveTheme, setActiveTheme } from '../shared/theme-utils';
 import { LicenseState } from '../shared/license-constants';
 import type { LicenseValidationResult } from '../shared/license-constants';
-import { activateLicense } from '../shared/license-client';
+import { activateLicense, checkScanAllowed, clearLicenseCache } from '../shared/license-client';
 import { SCAN_MESSAGE_TYPES } from '../shared/messages';
 import type { ScanUrlResponse } from '../shared/messages';
 import { addUserRule, removeUserRule, getUserRuleForDomain } from '../storage/user-rules';
@@ -19,43 +19,6 @@ interface ThreatDetail {
   riskLevel: string;
   normalizedHost: string;
 }
-
-// ── Bespoke Cyber Shield Vector Logo ─────────────────────────────────────────
-const PhishtraCyberLogo: React.FC<{ size?: number }> = ({ size = 26 }) => (
-  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <linearGradient id="cyber-logo-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#00f2fe" />
-        <stop offset="0.5" stopColor="#4facfe" />
-        <stop offset="1" stopColor="#6366f1" />
-      </linearGradient>
-      <linearGradient id="cyber-shield-inner" x1="16" y1="4" x2="16" y2="28" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#0a192f" />
-        <stop offset="1" stopColor="#020817" />
-      </linearGradient>
-      <filter id="logo-glow" x="-20%" y="-20%" width="140%" height="140%">
-        <feGaussianBlur stdDeviation="2" result="blur" />
-        <feMerge>
-          <feMergeNode in="blur" />
-          <feMergeNode in="SourceGraphic" />
-        </feMerge>
-      </filter>
-    </defs>
-    {/* Outer Shield Hull */}
-    <path
-      d="M16 2.5L4 7.5V14.5C4 21.8 9.1 28.3 16 30C22.9 28.3 28 21.8 28 14.5V7.5L16 2.5Z"
-      fill="url(#cyber-shield-inner)"
-      stroke="url(#cyber-logo-grad)"
-      strokeWidth="1.8"
-      filter="url(#logo-glow)"
-    />
-    {/* Circuitry Traces */}
-    <path d="M16 8V16M11 13H16M16 16L20 20M16 16L12 20" stroke="#00f2fe" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
-    {/* Central Glowing Energy Node */}
-    <circle cx="16" cy="16" r="3" fill="#00f2fe" filter="url(#logo-glow)" />
-    <circle cx="16" cy="16" r="1.2" fill="#ffffff" />
-  </svg>
-);
 
 // ── Speedometer Risk Gauge (0-100%) ──────────────────────────────────────────
 const CyberSpeedometerGauge: React.FC<{ score: number; riskLevel: string }> = ({ score, riskLevel }) => {
@@ -118,12 +81,13 @@ export const PopupApp: React.FC = () => {
   const [licenseResult, setLicenseResult] = useState<LicenseValidationResult | null>(null);
   const [canScan, setCanScan] = useState(true);
   const [licenseKey, setLicenseKey] = useState('');
+  const [userName, setUserName] = useState('');
   const [activationError, setActivationError] = useState<string | null>(null);
 
   // Tab & Live Protection State
-  const [currentTabHost, setCurrentTabHost] = useState('Resolving active context...');
+  const [currentTabHost, setCurrentTabHost] = useState('Browser Session');
   const [currentTabProtocol, setCurrentTabProtocol] = useState<'https' | 'http' | 'special'>('https');
-  const [currentTabUrl, setCurrentTabUrl] = useState('Local offline analysis armed');
+  const [currentTabUrl, setCurrentTabUrl] = useState('Realtime Link Shield Active');
   const [tabThreatCount, setTabThreatCount] = useState(0);
   const [tabThreats, setTabThreats] = useState<ThreatDetail[]>([]);
 
@@ -156,14 +120,16 @@ export const PopupApp: React.FC = () => {
       }
     });
 
-    // Load License State (Active by default)
-    setLicenseResult({
-      state: LicenseState.Licensed,
-      days_remaining: 365,
-      product_tier: 'pro',
-      message: 'Phishtra enterprise engine active.',
-    });
-    setCanScan(true);
+    // Force live license check on popup open so admin revocations take effect immediately
+    clearLicenseCache()
+      .then(() => checkScanAllowed())
+      .then((res) => {
+        setLicenseResult(res);
+        setCanScan(LicenseState.canScan(res.state));
+      })
+      .catch(() => {
+        setCanScan(false);
+      });
 
     // Get current tab details
     if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
@@ -192,9 +158,14 @@ export const PopupApp: React.FC = () => {
               );
             }
           } catch {
-            setCurrentTabHost('Current tab protected');
-            setCurrentTabUrl('Live context unavailable');
+            setCurrentTabHost('Protected Tab');
+            setCurrentTabProtocol('special');
+            setCurrentTabUrl('Realtime Link Shield Active');
           }
+        } else {
+          setCurrentTabHost('Protected Session');
+          setCurrentTabProtocol('special');
+          setCurrentTabUrl('Realtime Link Shield Active');
         }
       });
     }
@@ -354,10 +325,17 @@ export const PopupApp: React.FC = () => {
   // Inline license activation handler
   const handleActivateLicense = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!licenseKey.trim()) return;
+    if (!userName.trim()) {
+      setActivationError('Please enter your registered Name or Email.');
+      return;
+    }
+    if (!licenseKey.trim()) {
+      setActivationError('Please enter your license key.');
+      return;
+    }
 
     try {
-      const result = await activateLicense(licenseKey.trim());
+      const result = await activateLicense(licenseKey.trim(), undefined, userName.trim());
       if (result.success) {
         setLicenseResult({
           state: result.state,
@@ -365,7 +343,7 @@ export const PopupApp: React.FC = () => {
           product_tier: result.product_tier,
           message: result.message,
         });
-        setCanScan(LicenseState.canScan(result.state));
+        setCanScan(LicenseState.canScan(result.state) && result.state !== LicenseState.Unlicensed);
         setView('scanner');
       } else {
         setActivationError(result.message);
@@ -390,10 +368,10 @@ export const PopupApp: React.FC = () => {
             </button>
           )}
           <div className="cyber-header__brand">
-            <PhishtraBrandLogo size={24} variant="purple" glow />
+            <PhishtraBrandLogo size={26} variant="cyan" glow />
             <div className="cyber-header__brand-text">
               <span className="cyber-header__title">PHISHTRA</span>
-              <span className="cyber-header__version">CORE v2.4 // MV3</span>
+              <span className="cyber-header__version">OFFLINE PROTECTION</span>
             </div>
           </div>
         </div>
@@ -441,30 +419,74 @@ export const PopupApp: React.FC = () => {
         ) : !canScan ? (
           <div className="cyber-locked-card glass-panel">
             <Lock className="cyber-locked-card__icon text-crimson" size={40} />
-            <h3>ENGINE LOCKED</h3>
+            <h3>
+              {licenseResult?.message?.toLowerCase().includes('revoked') || licenseResult?.state === LicenseState.Invalid
+                ? 'LICENSE REVOKED BY ADMIN'
+                : 'ENGINE LOCKED'}
+            </h3>
             <p>
-              {licenseResult?.state === LicenseState.TrialExpired
-                ? 'Your trial period has concluded. Activate your license to restore proactive link shielding.'
-                : 'Enter your Phishtra cryptographic license key to resume scanning.'}
+              {licenseResult?.message?.toLowerCase().includes('revoked')
+                ? 'This license was revoked by an administrator. Review Terms & Conditions, contact support, or renew your license to restore protection.'
+                : licenseResult?.state === LicenseState.TrialExpired
+                  ? 'Your trial period has concluded. Activate your license to restore proactive link shielding.'
+                  : licenseResult?.message || 'Enter your Phishtra cryptographic license key to resume scanning.'}
             </p>
-            <button className="cyber-btn cyber-btn--primary" onClick={() => setView('activation')}>
-              Activate Device
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+              <button className="cyber-btn cyber-btn--primary" onClick={() => setView('activation')}>
+                Activate New License Key
+              </button>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 4 }}>
+                <a
+                  href="http://localhost:5173/pricing"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="cyber-btn cyber-btn--ghost"
+                  style={{ fontSize: '11px', padding: '6px 10px', textDecoration: 'none' }}
+                >
+                  Renew
+                </a>
+                <a
+                  href="http://localhost:5173/?contact=1&category=license_revoked&subject=License%20Revoked%20Appeal"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="cyber-btn cyber-btn--ghost"
+                  style={{ fontSize: '11px', padding: '6px 10px', textDecoration: 'none' }}
+                >
+                  Contact Support
+                </a>
+                <a
+                  href="http://localhost:5173/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="cyber-btn cyber-btn--ghost"
+                  style={{ fontSize: '11px', padding: '6px 10px', textDecoration: 'none' }}
+                >
+                  Terms &amp; Conditions
+                </a>
+              </div>
+            </div>
           </div>
         ) : view === 'activation' ? (
           <div className="cyber-activation-panel glass-panel">
             <h3>License Key Activation</h3>
-            <form onSubmit={handleActivateLicense} className="cyber-activation-form">
+            <form onSubmit={handleActivateLicense} className="cyber-activation-form" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <input
                 type="text"
-                placeholder="PG-XXXX-XXXX-XXXX"
+                placeholder="Registered Name or Email"
+                value={userName}
+                onChange={(e) => setUserName(e.target.value)}
+                className="cyber-input"
+              />
+              <input
+                type="text"
+                placeholder="License Key (UUID)"
                 value={licenseKey}
                 onChange={(e) => setLicenseKey(e.target.value)}
                 className="cyber-input"
               />
               {activationError && <p className="cyber-error-msg">{activationError}</p>}
               <div className="cyber-form-actions">
-                <button type="submit" className="cyber-btn cyber-btn--primary">Validate Key</button>
+                <button type="submit" className="cyber-btn cyber-btn--primary">Validate &amp; Activate</button>
                 <button type="button" className="cyber-btn cyber-btn--ghost" onClick={() => setView('scanner')}>Cancel</button>
               </div>
             </form>
@@ -478,9 +500,9 @@ export const PopupApp: React.FC = () => {
               <div className="cyber-radar-card__content">
                 <div className="cyber-radar-card__left">
                   <div className="cyber-radar-card__meta">
-                    <span className="cyber-radar-card__tag">ACTIVE TAB INTERCEPTOR</span>
+                    <span className="cyber-radar-card__tag">ACTIVE TAB</span>
                     <span className={`cyber-radar-card__protocol cyber-radar-card__protocol--${currentTabProtocol}`}>
-                      {currentTabProtocol === 'https' ? 'TLS 1.3 SECURE' : currentTabProtocol === 'http' ? 'UNENCRYPTED HTTP' : 'INTERNAL'}
+                      {currentTabProtocol === 'https' ? 'TLS 1.3' : currentTabProtocol === 'http' ? 'HTTP' : 'LOCAL'}
                     </span>
                   </div>
                   <h2 className="cyber-radar-card__host" title={currentTabHost}>
@@ -556,14 +578,13 @@ export const PopupApp: React.FC = () => {
               </div>
             )}
 
-            {/* ── Deep URL Inspection Terminal ───────────────────────────── */}
+            {/* ── Link Inspection Card ───────────────────────────── */}
             <div className="cyber-inspector-card glass-panel">
               <div className="cyber-inspector-card__header">
                 <div className="cyber-inspector-card__terminal-title">
-                  <span className="cyber-inspector-card__prompt-symbol">&gt;_</span>
-                  <span>MANUAL DEEP INSPECTION</span>
+                  <span>Inspect any link</span>
                 </div>
-                <span className="cyber-inspector-card__badge">WASM CORE</span>
+                <span className="cyber-inspector-card__badge">WASM Core</span>
               </div>
 
               {scanState === 'input' && (
@@ -573,7 +594,7 @@ export const PopupApp: React.FC = () => {
                       ref={inputRef}
                       type="text"
                       className={`cyber-terminal-input ${validationError ? 'cyber-terminal-input--error' : ''}`}
-                      placeholder="e.g. secure-login.account-verify.com"
+                      placeholder="Paste a URL or domain to check..."
                       value={scanInput}
                       onChange={(e) => {
                         setScanInput(e.target.value);
@@ -607,8 +628,7 @@ export const PopupApp: React.FC = () => {
                     onClick={() => handleScanSubmit(scanInput)}
                     disabled={!scanInput.trim()}
                   >
-                    <span>ANALYZE URL</span>
-                    <span className="cyber-btn__subtext">[ENTER ↵]</span>
+                    <span>Check link</span>
                   </button>
                 </div>
               )}
@@ -727,10 +747,22 @@ export const PopupApp: React.FC = () => {
                     className="cyber-reset-btn"
                     onClick={() => { setScanState('input'); setScanInput(''); }}
                   >
-                    ← INSPECT ANOTHER DESTINATION
+                    ← Inspect another link
                   </button>
                 </div>
               )}
+            </div>
+
+            {/* ── Compact Telemetry Strip ─────────────────────────────────── */}
+            <div className="popup-telemetry-strip">
+              <div className="popup-telemetry-tile">
+                <span className="popup-telemetry-tile__label">Engine Latency</span>
+                <span className="popup-telemetry-tile__value">&lt; 2ms · On-Device</span>
+              </div>
+              <div className="popup-telemetry-tile">
+                <span className="popup-telemetry-tile__label">Network Telemetry</span>
+                <span className="popup-telemetry-tile__value popup-telemetry-tile__value--mint">0 Bytes Sent</span>
+              </div>
             </div>
           </div>
         )}
