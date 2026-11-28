@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Shield, ToggleLeft, ToggleRight, Trash2, Search, Plus, Terminal, 
+  Shield, Trash2, Search, Plus, Terminal, 
   Key, FileDown, ChevronDown, ChevronUp, Sun, Moon, ShieldCheck,
-  CheckCircle, AlertTriangle, AlertOctagon, RefreshCw, Cpu, Database, HardDrive, Download
+  RefreshCw, HardDrive, Download
 } from 'lucide-react';
 import { getActiveTheme, setActiveTheme } from '../shared/theme-utils';
 import { LicenseState } from '../shared/license-constants';
@@ -13,41 +13,7 @@ import type { GetHistoryPageResponse, HistoryPageEntry, PackImportResponse } fro
 import { getUserRules, addUserRule, removeUserRule } from '../storage/user-rules';
 import { getCrashReports, clearCrashReports } from '../shared/diagnostics';
 import { PhishtraBrandLogo } from '../shared/PhishtraLogo';
-
-// ── Bespoke Cyber Shield Vector Logo ─────────────────────────────────────────
-const PhishtraCyberLogo: React.FC<{ size?: number }> = ({ size = 28 }) => (
-  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <linearGradient id="settings-logo-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#00f2fe" />
-        <stop offset="0.5" stopColor="#4facfe" />
-        <stop offset="1" stopColor="#6366f1" />
-      </linearGradient>
-      <linearGradient id="settings-shield-inner" x1="16" y1="4" x2="16" y2="28" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#0a192f" />
-        <stop offset="1" stopColor="#020817" />
-      </linearGradient>
-    </defs>
-    <path
-      d="M16 2.5L4 7.5V14.5C4 21.8 9.1 28.3 16 30C22.9 28.3 28 21.8 28 14.5V7.5L16 2.5Z"
-      fill="url(#settings-shield-inner)"
-      stroke="url(#settings-logo-grad)"
-      strokeWidth="1.8"
-    />
-    <path d="M16 8V16M11 13H16M16 16L20 20M16 16L12 20" stroke="#00f2fe" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
-    <circle cx="16" cy="16" r="3" fill="#00f2fe" />
-    <circle cx="16" cy="16" r="1.2" fill="#ffffff" />
-  </svg>
-);
-
-// ── Bespoke Empty State Vector Art ───────────────────────────────────────────
-const EmptyRulesArt: React.FC = () => (
-  <svg width="72" height="72" viewBox="0 0 80 80" fill="none" className="cyber-empty-art">
-    <circle cx="40" cy="40" r="36" stroke="rgba(134, 59, 255, 0.2)" strokeWidth="1.5" strokeDasharray="4 4" />
-    <path d="M40 20L22 28V38C22 49 29.8 59 40 62C50.2 59 58 49 58 38V28L40 20Z" fill="rgba(45, 106, 79, 0.18)" stroke="rgba(82, 183, 136, 0.45)" strokeWidth="1.5" />
-    <path d="M33 40L38 45L48 35" stroke="#52b788" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
+import { EmptyArchiveIllustration } from '../shared/BespokeIllustrations';
 
 interface SettingsAppProps {
   isInline?: boolean;
@@ -85,6 +51,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
   // Licensing State
   const [licenseResult, setLicenseResult] = useState<LicenseValidationResult | null>(null);
   const [activationKey, setActivationKey] = useState('');
+  const [activationName, setActivationName] = useState('');
   const [licenseFeedback, setLicenseFeedback] = useState<string | null>(null);
 
   // Diagnostics State
@@ -102,51 +69,82 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
 
   // Initialize and load storage
   useEffect(() => {
-    // Load theme
-    getActiveTheme().then((t) => {
-      setTheme(t);
-      applyThemeToBody(t);
-    });
+    // Load theme safely
+    try {
+      getActiveTheme().then((t) => {
+        setTheme(t);
+        applyThemeToBody(t);
+      }).catch(() => {
+        applyThemeToBody('dark');
+      });
+    } catch {
+      applyThemeToBody('dark');
+    }
 
-    // Load config
-    chrome.storage.local.get('phishtra_scanner_config', (res) => {
-      const config = res.phishtra_scanner_config || {};
-      setScanEnabled(config.scanEnabled !== false);
-      setAutoScanPages(config.autoScanPages !== false);
-      setAutoScanLinks(config.autoScanLinks !== false);
-      setRecordHistory(config.recordHistory !== false);
-      setEnableNotifications(!!config.enableNotifications);
-      setEnableContentScript(config.enableContentScript !== false);
-    });
+    // Load config defensively
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      chrome.storage.local.get('phishtra_scanner_config', (res) => {
+        try {
+          const config = res?.phishtra_scanner_config || {};
+          setScanEnabled(config.scanEnabled !== false);
+          setAutoScanPages(config.autoScanPages !== false);
+          setAutoScanLinks(config.autoScanLinks !== false);
+          setRecordHistory(config.recordHistory !== false);
+          setEnableNotifications(!!config.enableNotifications);
+          setEnableContentScript(config.enableContentScript !== false);
+        } catch (e) {
+          console.warn('[Phishtra] Config read warning:', e);
+        }
+      });
+    }
 
     // Load user rules
     loadRules();
 
     // Load license status
-    chrome.storage.local.get('pg_license_cache', (res) => {
-      const cache = res.pg_license_cache;
-      if (cache) {
-        setLicenseResult({
-          state: cache.state,
-          days_remaining: cache.days_remaining,
-          product_tier: cache.product_tier,
-          message: cache.message,
-        });
-      } else {
-        setLicenseResult({
-          state: LicenseState.Licensed,
-          days_remaining: 365,
-          product_tier: 'pro',
-          message: 'Active Enterprise License.',
-        });
-      }
-    });
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      chrome.storage.local.get(['pg_license_cache', 'phishtra_license_key', 'phishtra_license_user_name'], (res) => {
+        try {
+          const cache = res?.pg_license_cache;
+          const key = res?.phishtra_license_key;
+          if (cache && key) {
+            setLicenseResult({
+              state: cache.state,
+              days_remaining: cache.days_remaining,
+              product_tier: cache.product_tier,
+              message: cache.message,
+            });
+            if (res?.phishtra_license_user_name) {
+              setActivationName(res.phishtra_license_user_name);
+            }
+          } else {
+            setLicenseResult({
+              state: LicenseState.Unlicensed,
+              days_remaining: 0,
+              product_tier: 'free',
+              message: 'Extension not activated. Enter your Name and License Key to activate protection.',
+            });
+          }
+        } catch {
+          setLicenseResult({
+            state: LicenseState.Unlicensed,
+            days_remaining: 0,
+            product_tier: 'free',
+            message: 'Extension not activated. Enter your Name and License Key to activate protection.',
+          });
+        }
+      });
+    }
 
     // Load history page 0
     fetchHistory(0);
 
     // Load crashes count
-    getCrashReports().then((c) => setCrashLogs(c || []));
+    try {
+      getCrashReports().then((c) => setCrashLogs(c || [])).catch(() => setCrashLogs([]));
+    } catch {
+      setCrashLogs([]);
+    }
   }, []);
 
   const applyThemeToBody = (t: 'dark' | 'light') => {
@@ -167,11 +165,17 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
 
   // Save config helper
   const updateConfig = (key: string, val: any) => {
-    chrome.storage.local.get('phishtra_scanner_config', (res) => {
-      const current = res.phishtra_scanner_config || {};
-      const updated = { ...current, [key]: val };
-      chrome.storage.local.set({ phishtra_scanner_config: updated });
-    });
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      chrome.storage.local.get('phishtra_scanner_config', (res) => {
+        try {
+          const current = res?.phishtra_scanner_config || {};
+          const updated = { ...current, [key]: val };
+          chrome.storage.local.set({ phishtra_scanner_config: updated });
+        } catch (e) {
+          console.warn('[Phishtra] updateConfig warning:', e);
+        }
+      });
+    }
   };
 
   // User rules handlers
@@ -193,7 +197,9 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
     // Normalize domain input: strip scheme, path, whitespace
     let domain = newDomain.trim().toLowerCase();
     domain = domain.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//i, '');
-    domain = domain.split('/')[0].split('?')[0].split('#')[0];
+    const part0 = domain.split('/')[0] ?? '';
+    const part1 = part0.split('?')[0] ?? '';
+    domain = part1.split('#')[0] ?? '';
     if (!domain) return;
 
     try {
@@ -221,19 +227,32 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
   // History pager
   const fetchHistory = async (page: number) => {
     setHistoryLoading(true);
-    chrome.runtime.sendMessage({
-      type: SCAN_MESSAGE_TYPES.GET_HISTORY_PAGE,
-      version: '1.0',
-      page,
-      pageSize: 10
-    }, (response: GetHistoryPageResponse) => {
-      setHistoryLoading(false);
-      if (response && response.success) {
-        setHistoryEntries(response.entries || []);
-        setHistoryTotalPages(response.totalPages);
-        setHistoryPage(response.page);
+    if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+      try {
+        chrome.runtime.sendMessage({
+          type: SCAN_MESSAGE_TYPES.GET_HISTORY_PAGE,
+          version: '1.0',
+          page,
+          pageSize: 10
+        }, (response: GetHistoryPageResponse) => {
+          setHistoryLoading(false);
+          if (chrome.runtime?.lastError) {
+            console.warn('[Phishtra] History fetch warning:', chrome.runtime.lastError.message);
+            return;
+          }
+          if (response && response.success) {
+            setHistoryEntries(response.entries || []);
+            setHistoryTotalPages(response.totalPages);
+            setHistoryPage(response.page);
+          }
+        });
+      } catch (err) {
+        setHistoryLoading(false);
+        console.warn('[Phishtra] History fetch error:', err);
       }
-    });
+    } else {
+      setHistoryLoading(false);
+    }
   };
 
   const toggleHistoryRow = (id: string) => {
@@ -265,11 +284,18 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
   // License handlers
   const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activationKey.trim()) return;
+    if (!activationName.trim()) {
+      setLicenseFeedback('Please enter your registered Name or Email.');
+      return;
+    }
+    if (!activationKey.trim()) {
+      setLicenseFeedback('Please enter your license key.');
+      return;
+    }
 
     try {
-      setLicenseFeedback('Verifying cryptographic token...');
-      const res = await activateLicense(activationKey.trim());
+      setLicenseFeedback('Verifying cryptographic token & owner identity...');
+      const res = await activateLicense(activationKey.trim(), undefined, activationName.trim());
       if (res.success) {
         setLicenseResult({
           state: res.state,
@@ -437,7 +463,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
       {!isInline && (
         <header className="settings-cmd-header">
           <div className="settings-cmd-header__left">
-            <PhishtraBrandLogo size={34} variant="purple" glow />
+            <PhishtraBrandLogo size={38} variant="cyan" glow />
             <div>
               <div className="settings-cmd-header__title-row">
                 <h1 className="settings-cmd-header__title">PHISHTRA COMMAND CENTER</h1>
@@ -722,7 +748,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
                 ))
               ) : (
                 <div className="cyber-empty-state">
-                  <EmptyRulesArt />
+                  <EmptyArchiveIllustration size={64} />
                   <p className="cyber-empty-state__title">
                     {rulesSearch ? 'No matching domain rules found' : 'No user rules configured yet'}
                   </p>
@@ -966,28 +992,40 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
             {licenseResult && (
               <div className="cyber-license-card">
                 <div className="cyber-license-card__badge-row">
-                  <span className="cyber-license-card__tier">
-                    {(licenseResult.product_tier || 'pro').toUpperCase()} TIER
+                  <span className={`cyber-license-card__tier ${licenseResult.state === LicenseState.Unlicensed ? 'text-amber' : ''}`}>
+                    {licenseResult.state === LicenseState.Unlicensed
+                      ? 'UNLICENSED'
+                      : `${(licenseResult.product_tier || 'pro').toUpperCase()} TIER`}
                   </span>
                   <span className="cyber-license-card__days">
-                    {licenseResult.days_remaining} Days Remaining
+                    {licenseResult.state === LicenseState.Unlicensed ? '0 Days' : `${licenseResult.days_remaining} Days Remaining`}
                   </span>
                 </div>
                 <p className="cyber-license-card__msg">{licenseResult.message}</p>
               </div>
             )}
 
-            <form onSubmit={handleActivate} className="cyber-license-form">
+            <form onSubmit={handleActivate} className="cyber-license-form" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <input 
                 type="text" 
-                placeholder="PG-XXXX-XXXX-XXXX" 
-                value={activationKey}
-                onChange={(e) => setActivationKey(e.target.value)}
+                placeholder="Registered Name or Email (e.g. Alex Morgan / dev@example.com)" 
+                value={activationName}
+                onChange={(e) => setActivationName(e.target.value)}
                 className="cyber-terminal-input"
               />
-              <button type="submit" className="cyber-btn cyber-btn--primary">
-                ACTIVATE
-              </button>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input 
+                  type="text" 
+                  placeholder="License Key (UUID e.g. ea397f57-220a-...)" 
+                  value={activationKey}
+                  onChange={(e) => setActivationKey(e.target.value)}
+                  className="cyber-terminal-input"
+                  style={{ flex: 1 }}
+                />
+                <button type="submit" className="cyber-btn cyber-btn--primary">
+                  ACTIVATE
+                </button>
+              </div>
             </form>
 
             <button onClick={handleDeactivate} className="cyber-btn cyber-btn--ghost text-crimson">
