@@ -193,14 +193,155 @@ export default function InfoPage() {
         };
       case '/extension':
         return {
-          title: 'Browser Extension',
-          subtitle: 'DOWNLOADS.MV3_CLIENT',
+          title: 'Browser Extension Installation Hub',
+          subtitle: 'DOWNLOADS.MV3_CLIENT.OFFLINE_PACKAGES',
           icon: <Download size={24} color="var(--primary)" />,
-          description: 'Phishtra for Chrome, Firefox, and Edge.',
+          description: 'Deploy Phishtra across Chrome, Edge, Brave, and Firefox in under 60 seconds.',
           content: (
-            <p style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
-              Install the lightweight extension to get real-time, on-device protection against deceptive domains. No cloud processing required.
-            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 24, fontSize: '13.5px', fontFamily: 'var(--font-sans)', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
+              <div style={{
+                background: 'rgba(0, 240, 181, 0.08)',
+                border: '1px solid rgba(0, 240, 181, 0.25)',
+                borderRadius: '16px',
+                padding: '20px',
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 16
+              }}>
+                <div>
+                  <h4 style={{ margin: '0 0 6px', color: '#00f0b5', fontSize: '16px', fontWeight: 700 }}>
+                    Limited-Time Developer Evaluation (Free 7 Days)
+                  </h4>
+                  <p style={{ margin: 0, fontSize: '13px', color: '#c9c9cd' }}>
+                    Developers and testers can evaluate the full offline WASM engine for 7 days. Registration &amp; fair-use consent required.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('open-install-modal'))}
+                  style={{
+                    padding: '10px 20px',
+                    borderRadius: '9999px',
+                    background: '#00f0b5',
+                    color: '#000000',
+                    border: 'none',
+                    fontWeight: 700,
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <Download size={14} /> Claim Trial &amp; Install
+                </button>
+              </div>
+
+              {/* Direct Package Downloads */}
+              <div>
+                <h4 style={{ margin: '0 0 12px', color: '#ffffff', fontSize: '15px', fontWeight: 700 }}>
+                  Offline Extension Packages
+                </h4>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
+                  <a
+                    href="/downloads/phishtra-chrome.zip"
+                    download="phishtra-chrome.zip"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '16px',
+                      borderRadius: '12px',
+                      background: '#0d0e10',
+                      border: '1px solid rgba(255, 255, 255, 0.12)',
+                      color: '#ffffff',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '14px' }}>Google Chrome &amp; Brave</div>
+                      <div style={{ fontSize: '12px', color: '#8e8e93' }}>Manifest V3 (WASM Core) &bull; 8.4 MB</div>
+                    </div>
+                    <Download size={18} color="#00f0b5" />
+                  </a>
+
+                  <a
+                    href="/downloads/phishtra-edge.zip"
+                    download="phishtra-edge.zip"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '16px',
+                      borderRadius: '12px',
+                      background: '#0d0e10',
+                      border: '1px solid rgba(255, 255, 255, 0.12)',
+                      color: '#ffffff',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '14px' }}>Microsoft Edge</div>
+                      <div style={{ fontSize: '12px', color: '#8e8e93' }}>Chromium Package &bull; 2.3 MB</div>
+                    </div>
+                    <Download size={18} color="#00f0b5" />
+                  </a>
+
+                  <a
+                    href="/downloads/phishtra-extension.zip"
+                    download="phishtra-firefox.zip"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '16px',
+                      borderRadius: '12px',
+                      background: '#0d0e10',
+                      border: '1px solid rgba(255, 255, 255, 0.12)',
+                      color: '#ffffff',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '14px' }}>Mozilla Firefox</div>
+                      <div style={{ fontSize: '12px', color: '#8e8e93' }}>WebExtension Package &bull; 6.5 MB</div>
+                    </div>
+                    <Download size={18} color="#00f0b5" />
+                  </a>
+                </div>
+              </div>
+
+              {/* Step-by-Step Installation Instructions */}
+              <div style={{
+                background: '#0d0e10',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                borderRadius: '16px',
+                padding: '24px',
+              }}>
+                <h4 style={{ margin: '0 0 16px', color: '#ffffff', fontSize: '15px', fontWeight: 700 }}>
+                  How to Install Unpacked Extension in Chrome &amp; Edge
+                </h4>
+                <ol style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <li>
+                    <strong>Download &amp; Extract:</strong> Download the package above (e.g. <code>phishtra-chrome.zip</code>) and unzip it into a folder on your computer.
+                  </li>
+                  <li>
+                    <strong>Open Extensions Page:</strong> In Chrome, navigate to <code>chrome://extensions</code> (or <code>edge://extensions</code> in Microsoft Edge).
+                  </li>
+                  <li>
+                    <strong>Enable Developer Mode:</strong> Toggle the <strong>Developer mode</strong> switch located in the top-right corner of the Extensions page.
+                  </li>
+                  <li>
+                    <strong>Load Unpacked:</strong> Click the <strong>Load unpacked</strong> button and select the extracted extension folder.
+                  </li>
+                  <li>
+                    <strong>Activate License:</strong> Pin the Phishtra shield icon to your toolbar, click it to open the popup, and enter your 7-day trial or pro license key.
+                  </li>
+                </ol>
+              </div>
+            </div>
           ),
         };
       case '/mobile':
