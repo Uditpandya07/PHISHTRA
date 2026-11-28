@@ -171,8 +171,8 @@ export const LICENSE_STORAGE_KEYS = {
 } as const;
 
 
-/** Default TTL for cached validation (1 hour in milliseconds). */
-export const CACHE_TTL_MS = 60 * 60 * 1000;
+/** Default TTL for cached validation (15 seconds so admin revocations propagate immediately). */
+export const CACHE_TTL_MS = 15 * 1000;
 
 /**
  * Licensing service base URL.
@@ -189,8 +189,8 @@ export const CACHE_TTL_MS = 60 * 60 * 1000;
  * is running on localhost:8080.
  */
 export const LICENSING_SERVICE_URL: string =
-  (typeof LICENSING_SERVICE_URL_BUILD !== 'undefined'
+  (typeof LICENSING_SERVICE_URL_BUILD !== 'undefined' && LICENSING_SERVICE_URL_BUILD
     ? LICENSING_SERVICE_URL_BUILD
-    : 'http://localhost:8081');
+    : 'http://127.0.0.1:8081');
 
 
