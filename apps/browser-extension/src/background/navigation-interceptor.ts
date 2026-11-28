@@ -53,8 +53,9 @@
  */
 
 import { ScannerService } from '../scanner/index';
+import { checkScanAllowed } from '../shared/license-client';
 
-import { RiskLevel, RiskAction, SignalSource } from '../wasm/wasm-types';
+import { RiskLevel } from '../wasm/wasm-types';
 import type { ScanOutcome } from '../wasm/wasm-types';
 import { isWasmReady } from '../wasm/index';
 
@@ -320,59 +321,6 @@ export class NavigationInterceptor {
         wasmAvailable: false,
       };
     }
-
-    // ── TEST MODE TRIGGER ────────────────────────────────────────────────
-    // This allows manual verification of the warning page flow without
-    // needing a live phishing URL or a working rules pack.
-    // Removed from production builds via esbuild dead-code elimination.
-    if (process.env.NODE_ENV !== 'production') {
-      if (url.includes('test-phish.com')) {
-        console.log('[Phishtra] TEST MODE: Mocking High Risk for test-phish.com');
-
-        const mockResult: import('../wasm/wasm-types').ScanResult = {
-          decision: {
-            input_url: url,
-            normalized_host: 'test-phish.com',
-            registrable_domain: 'test-phish.com',
-            risk_level: RiskLevel.High,
-            numeric_score: 0.95,
-            action: RiskAction.BlockWithOverride,
-            reasons: [
-              {
-                reason_code: 'MOCK_PHISH',
-                description: 'This is a simulated phishing detection for testing the Phishtra warning flow.',
-                severity: RiskLevel.High,
-                category: 'General',
-                matched_field: null,
-              }
-            ],
-            matched_signals: [
-              {
-                signal_id: 'MOCK_SIGNAL',
-                signal_name: 'Test Phishing Signal',
-                source: SignalSource.Rule,
-                confidence: 1.0,
-                is_high_confidence: true,
-                description: 'Simulated high-confidence signal for testing purposes.',
-                matched_value: url,
-              }
-            ],
-            override_requirement: null,
-            policy_version: '1.0.0',
-            pack_versions: [],
-          },
-        } as unknown as import('../wasm/wasm-types').ScanResult;
-
-        storePendingNavigation(tabId, this._buildPendingNavigation(mockResult));
-        return {
-          shouldProceed: false,
-          riskLevel: 'High',
-          error: null,
-          wasmAvailable: true,
-        };
-      }
-    }
-    // ─────────────────────────────────────────────────────────────────────
 
     // S15-T3: Fail-Open Timeout — if the scan takes more than 1000ms,
     // allow navigation by default. This prevents a slow/crashed WASM
@@ -699,6 +647,14 @@ export class NavigationInterceptor {
     // [RULE 1] Skip non-tab navigations (e.g., iframe/subframe navigations
     // that are not top-level). Only intercept top-frame navigations.
     if (frameId !== 0) return;
+
+    // [RULE 0] License Gate: Skip interception if unactivated/unlicensed
+    try {
+      const { canScan } = await checkScanAllowed();
+      if (!canScan) return;
+    } catch {
+      return;
+    }
 
     // [RULE 2] Skip extension-originated URLs
     if (this._isExtensionUrl(url)) return;
