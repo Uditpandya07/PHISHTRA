@@ -38,7 +38,7 @@ export default function PrivacyPolicy() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '36px', lineHeight: 1.8, fontSize: '15px' }}>
+        <div className="liquid-glass" style={{ display: 'flex', flexDirection: 'column', gap: '36px', lineHeight: 1.8, fontSize: '15px', background: 'rgba(25, 28, 31, 0.86)', border: '1px solid rgba(255, 255, 255, 0.1)', borderRadius: '20px', padding: '32px' }}>
           
           <section>
             <h2 style={{ color: '#f8fafc', fontSize: '22px', fontWeight: 600, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -101,7 +101,8 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
-            <h2 style={{ color: '#f8fafc', fontSize: '22px', fontWeight: 600, marginBottom: '14px' }}>
+            <h2 style={{ color: '#f8fafc', fontSize: '22px', fontWeight: 600, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Lock size={20} color="#00e1ff" />
               4. Data Retention and Security Architecture
             </h2>
             <p>
@@ -110,7 +111,8 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
-            <h2 style={{ color: '#f8fafc', fontSize: '22px', fontWeight: 600, marginBottom: '14px' }}>
+            <h2 style={{ color: '#f8fafc', fontSize: '22px', fontWeight: 600, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <ShieldCheck size={20} color="#00e1ff" />
               5. Data Protection Officer (DPO) Contact
             </h2>
             <p>
@@ -118,7 +120,7 @@ export default function PrivacyPolicy() {
             </p>
             <div style={{ marginTop: '12px', padding: '16px', background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '8px' }}>
               <p style={{ color: '#f8fafc', fontWeight: 600 }}>Phishtra Legal & Compliance Directorate</p>
-              <p>Email: <a href="mailto:privacy@phishtra.com" style={{ color: '#06b6d4', textDecoration: 'none' }}>privacy@phishtra.com</a> / <a href="mailto:dpo@phishtra.com" style={{ color: '#06b6d4', textDecoration: 'none' }}>dpo@phishtra.com</a></p>
+              <p>Reach us anytime via <a href="/?contact=1" style={{ color: '#00e1ff', textDecoration: 'underline' }}>Contact Support</a>.</p>
               <p>Response SLA: Within 48 business hours for enterprise security requests.</p>
             </div>
           </section>
