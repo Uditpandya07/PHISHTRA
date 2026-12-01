@@ -1,18 +1,19 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Download, ShieldCheck, Compass, Sparkles, KeyRound } from 'lucide-react';
-import DeveloperTrialModal from './DeveloperTrialModal';
-
-const ChromeIcon = () => (
-  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-    <circle cx="12" cy="12" r="9" stroke="#fbbf24" strokeWidth="2" />
-    <circle cx="12" cy="12" r="3.5" stroke="#22d3ee" fill="rgba(34, 211, 238, 0.2)" />
-    <path d="M12 3a9 9 0 0 1 7.8 4.5L12 12" stroke="#f43f5e" strokeWidth="2" />
-    <path d="M19.8 7.5a9 9 0 0 1-3.3 12.5L12 12" stroke="#10b981" strokeWidth="2" />
-    <path d="M7.5 19.8A9 9 0 0 1 4.2 7.5L12 12" stroke="#fbbf24" strokeWidth="2" />
-  </svg>
-);
+import {
+  X,
+  Download,
+  ShieldCheck,
+  KeyRound,
+  Copy,
+  Check,
+  Lock,
+  AlertTriangle,
+  ArrowRight,
+  Terminal,
+} from 'lucide-react';
+import { api } from '../api';
 
 interface BrowserInstallModalProps {
   isOpen: boolean;
@@ -20,75 +21,98 @@ interface BrowserInstallModalProps {
 }
 
 export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallModalProps) {
-  const [trialModalOpen, setTrialModalOpen] = useState(false);
-  const browsers = [
-    {
-      name: 'Google Chrome',
-      icon: <ChromeIcon />,
-      store: 'Chromium Extension Package',
-      tag: 'Manifest V3',
-      rating: 'Local WASM Heuristic Engine',
-      version: 'v1.0.0 (WASM Core)',
-      actionText: 'Setup Guide',
-      downloadUrl: '/downloads/phishtra-chrome.zip',
-      fileName: 'phishtra-chrome.zip',
-      url: '/extension',
-      tagBg: 'rgba(251, 191, 36, 0.12)',
-      tagColor: '#fbbf24',
-      tagBorder: 'rgba(251, 191, 36, 0.3)',
-    },
-    {
-      name: 'Microsoft Edge',
-      icon: <Compass size={28} color="#06b6d4" />,
-      store: 'Chromium Add-on Compatible',
-      tag: 'Manifest V3',
-      rating: 'Pre-Click Link Inspection',
-      version: 'v1.0.0 (WASM Core)',
-      actionText: 'Setup Guide',
-      downloadUrl: '/downloads/phishtra-edge.zip',
-      fileName: 'phishtra-edge.zip',
-      url: '/extension',
-      tagBg: 'rgba(6, 182, 212, 0.12)',
-      tagColor: '#22d3ee',
-      tagBorder: 'rgba(6, 182, 212, 0.3)',
-    },
-    {
-      name: 'Mozilla Firefox',
-      icon: <Sparkles size={28} color="#f97316" />,
-      store: 'WebExtension Build',
-      tag: 'Zero-Telemetry',
-      rating: 'On-Device Rule Evaluation',
-      version: 'v1.0.0 (WASM Core)',
-      actionText: 'Setup Guide',
-      downloadUrl: '/downloads/phishtra-extension.zip',
-      fileName: 'phishtra-firefox.zip',
-      url: '/extension',
-      tagBg: 'rgba(249, 115, 22, 0.12)',
-      tagColor: '#fb923c',
-      tagBorder: 'rgba(249, 115, 22, 0.3)',
-    },
-    {
-      name: 'Apple Safari',
-      icon: <ShieldCheck size={28} color="#3b82f6" />,
-      store: 'macOS & iOS Companion',
-      tag: 'Native C-ABI',
-      rating: 'Offline Heuristic Shield',
-      version: 'v1.0.0 (Native Core)',
-      actionText: 'Setup Guide',
-      downloadUrl: '/downloads/phishtra-safari.zip',
-      fileName: 'phishtra-safari.zip',
-      url: '/mobile',
-      tagBg: 'rgba(59, 130, 246, 0.12)',
-      tagColor: '#60a5fa',
-      tagBorder: 'rgba(59, 130, 246, 0.3)',
-    },
-  ];
+  const navigate = useNavigate();
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [checkingExisting, setCheckingExisting] = useState(false);
+  const [error, setError] = useState('');
+  const [issuedKey, setIssuedKey] = useState<string | null>(null);
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const isLoggedIn =
+    typeof window !== 'undefined' &&
+    localStorage.getItem('isLoggedIn') === 'true' &&
+    !!localStorage.getItem('token');
+  const userEmail = (typeof window !== 'undefined' && localStorage.getItem('userEmail')) || '';
+
+  useEffect(() => {
+    if (!isOpen) {
+      setError('');
+      setCopied(false);
+      return;
+    }
+    if (isLoggedIn && userEmail) {
+      setCheckingExisting(true);
+      api
+        .getUserLicenses(userEmail)
+        .then((licenses) => {
+          const active = (licenses || []).find(
+            (l: any) => l.status === 'active' && (l.product_tier === 'browser' || !l.product_tier)
+          );
+          if (active) {
+            setIssuedKey(active.license_key);
+            setExpiresAt(active.expiry_date || null);
+          } else {
+            setIssuedKey(null);
+            setExpiresAt(null);
+          }
+        })
+        .catch(() => {
+          // Ignore lookup failure; user can still claim
+        })
+        .finally(() => setCheckingExisting(false));
+    } else {
+      setIssuedKey(null);
+      setExpiresAt(null);
+    }
+  }, [isOpen, isLoggedIn, userEmail]);
+
+  const handleClaim = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!acceptedTerms) {
+      setError('Please accept the Fair-Use & Anti-Reverse-Engineering Terms to continue.');
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      const res = await api.claimDeveloperTrial(true);
+      setIssuedKey(res.license_key);
+      setExpiresAt(res.expires_at);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to issue 7-day developer trial.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopy = () => {
+    if (!issuedKey) return;
+    navigator.clipboard.writeText(issuedKey);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleDownload = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      await api.downloadExtension();
+    } catch (err: any) {
+      setError(err?.message || 'Unable to download extension package.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <>
     <AnimatePresence>
       {isOpen && (
-        <div 
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Phishtra Developer Evaluation & Extension Download"
           style={{
             position: 'fixed',
             inset: 0,
@@ -97,294 +121,409 @@ export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallM
             alignItems: 'center',
             justifyContent: 'center',
             padding: '20px',
-            backgroundColor: 'rgba(2, 4, 10, 0.85)',
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)'
+            backgroundColor: 'rgba(5, 6, 8, 0.82)',
+            backdropFilter: 'blur(18px)',
+            WebkitBackdropFilter: 'blur(18px)',
           }}
         >
-          {/* Backdrop dismiss */}
-          <div 
-            onClick={onClose} 
-            style={{ position: 'absolute', inset: 0, cursor: 'pointer' }} 
-          />
+          <div onClick={onClose} style={{ position: 'absolute', inset: 0, cursor: 'pointer' }} />
 
-          {/* Modal Card */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 24 }}
+            initial={{ opacity: 0, scale: 0.96, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 24 }}
-            transition={{ type: "spring", stiffness: 350, damping: 28 }}
+            exit={{ opacity: 0, scale: 0.96, y: 16 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             style={{
               position: 'relative',
               zIndex: 10,
               width: '100%',
-              maxWidth: '680px',
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-color)',
-              borderRadius: '20px',
+              maxWidth: '520px',
+              backgroundColor: '#121417',
+              border: '1px solid rgba(255, 255, 255, 0.09)',
+              borderRadius: '24px',
               padding: '32px',
-              boxShadow: '0 25px 50px -12px rgba(0, 240, 255, 0.15)',
-              overflow: 'hidden'
+              boxShadow: '0 32px 80px rgba(0, 0, 0, 0.78)',
+              maxHeight: '92vh',
+              overflowY: 'auto',
             }}
           >
-            {/* Ambient Corner Flare */}
-            <div 
-              style={{
-                position: 'absolute',
-                top: '-40px',
-                right: '-40px',
-                width: '200px',
-                height: '200px',
-                background: 'radial-gradient(circle, rgba(0, 240, 255, 0.18) 0%, transparent 70%)',
-                pointerEvents: 'none',
-                filter: 'blur(30px)'
-              }}
-            />
-
             {/* Header */}
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '24px' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', marginBottom: '24px' }}>
               <div>
-                <div style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '4px 12px',
-                  borderRadius: '999px',
-                  backgroundColor: 'var(--success-glow)',
-                  border: '1px solid var(--success)',
-                  color: 'var(--success)',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  fontFamily: 'var(--font-mono)',
-                  marginBottom: '10px'
-                }}>
-                  <ShieldCheck size={14} />
-                  100% FREE & ZERO DATA LOGGING
-                </div>
-                <h3 style={{
-                  fontSize: '26px',
-                  fontWeight: 900,
-                  color: 'var(--text-primary)',
-                  fontFamily: 'var(--font-heading)',
-                  letterSpacing: '-0.5px',
-                  margin: 0
-                }}>
-                  Select Your Browser
-                </h3>
-                <p style={{
-                  fontSize: '14px',
-                  color: 'var(--text-secondary)',
-                  marginTop: '6px',
-                  margin: 0,
-                  lineHeight: 1.5
-                }}>
-                  Deploy Phishtra in seconds. <strong>Limited-Time Developer Offer:</strong> Use free for 7 days (registration &amp; fair-use consent required).
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setTrialModalOpen(true)}
+                <div
                   style={{
-                    marginTop: '12px',
-                    padding: '9px 18px',
-                    borderRadius: '9999px',
-                    background: '#00f0b5',
-                    color: '#000000',
-                    border: 'none',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '7px',
+                    gap: '6px',
+                    padding: '4px 10px',
+                    borderRadius: '9999px',
+                    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    color: '#a1a1aa',
+                    fontSize: '11px',
+                    fontWeight: 500,
+                    fontFamily: 'var(--font-mono)',
+                    letterSpacing: '0.04em',
+                    marginBottom: '12px',
                   }}
                 >
-                  <KeyRound size={14} /> Claim 7-Day Free Developer Trial &amp; Download
-                </button>
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#00e1ff' }} />
+                  DEVELOPER PREVIEW &middot; 7-DAY FREE TRIAL
+                </div>
+                <h3
+                  style={{
+                    fontSize: '26px',
+                    fontWeight: 500,
+                    color: '#ffffff',
+                    fontFamily: 'var(--font-heading)',
+                    letterSpacing: '-0.025em',
+                    lineHeight: 1.15,
+                    margin: 0,
+                  }}
+                >
+                  Deploy Phishtra Extension
+                </h3>
+                <p
+                  style={{
+                    fontSize: '14px',
+                    color: '#9ca3af',
+                    marginTop: '8px',
+                    marginBottom: 0,
+                    lineHeight: 1.55,
+                  }}
+                >
+                  Local Rust-WASM phishing protection for Chromium browsers (Chrome, Edge, Brave, Arc).
+                </p>
               </div>
 
               <button
+                type="button"
                 onClick={onClose}
                 aria-label="Close installation dialog"
                 style={{
-                  background: 'transparent',
-                  border: '1px solid var(--border-color)',
-                  color: 'var(--text-secondary)',
-                  borderRadius: '10px',
-                  padding: '8px',
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  color: '#a1a1aa',
+                  borderRadius: '9999px',
+                  width: '34px',
+                  height: '34px',
+                  flexShrink: 0,
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  transition: 'var(--transition-smooth)'
                 }}
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
 
-            {/* Grid of Browsers */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-              gap: '14px',
-              marginBottom: '24px'
-            }}>
-              {browsers.map((b, idx) => (
+            {/* Body */}
+            {!isLoggedIn ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                {/* 3-Step Overview */}
                 <div
-                  key={idx}
                   style={{
+                    backgroundColor: '#0b0c0e',
+                    border: '1px solid rgba(255, 255, 255, 0.07)',
+                    borderRadius: '16px',
+                    padding: '18px 20px',
                     display: 'flex',
                     flexDirection: 'column',
-                    padding: '16px',
-                    backgroundColor: 'rgba(255, 255, 255, 0.02)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '14px',
-                    transition: 'var(--transition-smooth)'
+                    gap: '14px',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                    <div style={{
-                      padding: '8px',
-                      borderRadius: '10px',
-                      backgroundColor: 'rgba(0,0,0,0.3)',
-                      border: '1px solid var(--border-color)',
+                  {[
+                    { step: '01', title: 'Register your developer account', desc: 'One 7-day evaluation license is issued per verified account and IP.' },
+                    { step: '02', title: 'Accept Fair-Use terms & get your key', desc: 'Receive a cryptographic license key bound to your account.' },
+                    { step: '03', title: 'Download & activate in Chrome', desc: 'Load the Manifest V3 package and verify your key on onboarding.' },
+                  ].map((item) => (
+                    <div key={item.step} style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: '11px',
+                          color: '#00e1ff',
+                          background: 'rgba(0, 240, 181, 0.08)',
+                          border: '1px solid rgba(0, 240, 181, 0.2)',
+                          borderRadius: '6px',
+                          padding: '2px 7px',
+                          marginTop: '2px',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {item.step}
+                      </span>
+                      <div>
+                        <div style={{ fontSize: '13.5px', fontWeight: 500, color: '#ffffff' }}>{item.title}</div>
+                        <div style={{ fontSize: '12.5px', color: '#71717a', marginTop: '2px', lineHeight: 1.45 }}>{item.desc}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      navigate('/login');
+                    }}
+                    style={{
+                      width: '100%',
+                      height: '46px',
+                      borderRadius: '9999px',
+                      background: '#ffffff',
+                      color: '#000000',
+                      border: 'none',
+                      fontSize: '14px',
+                      fontWeight: 500,
+                      cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center'
-                    }}>
-                      {b.icon}
-                    </div>
-                    <span style={{
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      fontFamily: 'var(--font-mono)',
-                      padding: '3px 8px',
-                      borderRadius: '999px',
-                      backgroundColor: b.tagBg,
-                      color: b.tagColor,
-                      border: `1px solid ${b.tagBorder}`
-                    }}>
-                      {b.tag}
+                      justifyContent: 'center',
+                      gap: '8px',
+                    }}
+                  >
+                    <Lock size={15} /> Register or Sign In to Continue <ArrowRight size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      navigate('/extension');
+                    }}
+                    style={{
+                      width: '100%',
+                      height: '40px',
+                      borderRadius: '9999px',
+                      background: 'transparent',
+                      color: '#9ca3af',
+                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      fontSize: '13px',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Already have a license key? View Setup Guide
+                  </button>
+                </div>
+              </div>
+            ) : checkingExisting ? (
+              <div style={{ padding: '32px 0', textAlign: 'center', color: '#9ca3af', fontSize: '13.5px' }}>
+                Verifying your account license status...
+              </div>
+            ) : issuedKey ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                {/* Active License Box */}
+                <div
+                  style={{
+                    backgroundColor: '#0b0c0e',
+                    border: '1px solid rgba(0, 240, 181, 0.25)',
+                    borderRadius: '16px',
+                    padding: '18px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 500, color: '#00e1ff' }}>
+                      <ShieldCheck size={15} /> 7-Day Developer License Active
                     </span>
+                    {expiresAt && (
+                      <span style={{ fontSize: '11.5px', color: '#71717a', fontFamily: 'var(--font-mono)' }}>
+                        Expires {new Date(expiresAt).toLocaleDateString()}
+                      </span>
+                    )}
                   </div>
 
-                  <h4 style={{
-                    fontSize: '16px',
-                    fontWeight: 800,
-                    color: 'var(--text-primary)',
-                    fontFamily: 'var(--font-heading)',
-                    margin: '0 0 2px 0',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}>
-                    {b.name}
-                  </h4>
-                  <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
-                    {b.version}
-                  </span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                    {b.rating}
-                  </span>
-
-                  <div style={{
-                    marginTop: '14px',
-                    paddingTop: '10px',
-                    borderTop: '1px solid var(--border-color)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    fontFamily: 'var(--font-mono)',
-                  }}>
-                    <a
-                      href={b.downloadUrl}
-                      download={b.fileName}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      backgroundColor: '#14161a',
+                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      borderRadius: '12px',
+                      padding: '10px 14px',
+                    }}
+                  >
+                    <code style={{ color: '#ffffff', fontFamily: 'var(--font-mono)', fontSize: '12.5px', wordBreak: 'break-all' }}>
+                      {issuedKey}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={handleCopy}
                       style={{
-                        flex: 1,
-                        padding: '8px 12px',
-                        borderRadius: '8px',
-                        background: 'rgba(0, 240, 181, 0.12)',
-                        border: '1px solid rgba(0, 240, 181, 0.35)',
-                        color: '#00f0b5',
-                        textDecoration: 'none',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '6px',
-                        fontSize: '11.5px',
-                        cursor: 'pointer',
-                        transition: 'all 0.2s ease',
-                      }}
-                    >
-                      <Download size={13} /> Download ZIP
-                    </a>
-                    <Link
-                      to={b.url}
-                      onClick={onClose}
-                      style={{
-                        padding: '8px 12px',
-                        borderRadius: '8px',
-                        background: 'rgba(255, 255, 255, 0.05)',
-                        border: '1px solid rgba(255, 255, 255, 0.12)',
+                        background: 'rgba(255, 255, 255, 0.08)',
+                        border: 'none',
+                        borderRadius: '9999px',
+                        padding: '6px 12px',
                         color: '#ffffff',
-                        textDecoration: 'none',
-                        fontSize: '11.5px',
+                        fontSize: '12px',
+                        fontWeight: 500,
                         cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        flexShrink: 0,
                       }}
                     >
-                      Guide &rarr;
-                    </Link>
+                      {copied ? <Check size={13} color="#00e1ff" /> : <Copy size={13} />}
+                      {copied ? 'Copied' : 'Copy'}
+                    </button>
                   </div>
                 </div>
-              ))}
-            </div>
 
-            {/* Offline Enterprise Zip Bar */}
-            <div style={{
-              padding: '12px 18px',
-              borderRadius: '12px',
-              backgroundColor: 'rgba(0, 0, 0, 0.25)',
-              border: '1px solid var(--border-color)',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              fontSize: '12px',
-              color: 'var(--text-secondary)'
-            }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--primary)' }} />
-                Air-gapped enterprise or need offline ZIP packages?
-              </span>
-              <button
-                type="button"
-                onClick={() => setTrialModalOpen(true)}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: '8px',
-                  backgroundColor: 'var(--primary-glow)',
-                  border: '1px solid var(--primary)',
-                  color: 'var(--primary)',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <Download size={12} /> Claim 7-Day Trial &amp; Download
-              </button>
-            </div>
+                {error && (
+                  <div
+                    style={{
+                      background: 'rgba(226, 59, 74, 0.12)',
+                      border: '1px solid rgba(226, 59, 74, 0.3)',
+                      borderRadius: '12px',
+                      padding: '10px 14px',
+                      color: '#ff6b78',
+                      fontSize: '13px',
+                      display: 'flex',
+                      gap: '8px',
+                      alignItems: 'flex-start',
+                    }}
+                  >
+                    <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                {/* Single Verified Extension Download */}
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleDownload}
+                  style={{
+                    width: '100%',
+                    height: '46px',
+                    borderRadius: '9999px',
+                    background: '#ffffff',
+                    color: '#000000',
+                    border: 'none',
+                    fontSize: '14px',
+                    fontWeight: 500,
+                    cursor: loading ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <Download size={16} /> {loading ? 'Preparing Secure Download...' : 'Download Phishtra Extension (.zip)'}
+                </button>
+
+                {/* Concise Activation Steps */}
+                <div
+                  style={{
+                    backgroundColor: '#0b0c0e',
+                    border: '1px solid rgba(255, 255, 255, 0.07)',
+                    borderRadius: '14px',
+                    padding: '14px 16px',
+                    fontSize: '12.5px',
+                    color: '#9ca3af',
+                    lineHeight: 1.6,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#e4e4e7', fontWeight: 500, marginBottom: '6px' }}>
+                    <Terminal size={13} /> Quick Activation
+                  </div>
+                  1. Extract <code style={{ color: '#e4e4e7' }}>phishtra-chrome.zip</code> and open <code style={{ color: '#e4e4e7' }}>chrome://extensions</code>.<br />
+                  2. Enable <strong>Developer mode</strong> and click <strong>Load unpacked</strong>.<br />
+                  3. On the final onboarding slide, enter <code style={{ color: '#e4e4e7' }}>{userEmail}</code> and your license key.
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleClaim} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ fontSize: '12.5px', color: '#9ca3af', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span>Signed in as <strong style={{ color: '#ffffff', fontWeight: 500 }}>{userEmail}</strong></span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#00e1ff' }}>7-DAY EVALUATION</span>
+                </div>
+
+                {error && (
+                  <div
+                    style={{
+                      background: 'rgba(226, 59, 74, 0.12)',
+                      border: '1px solid rgba(226, 59, 74, 0.3)',
+                      borderRadius: '12px',
+                      padding: '10px 14px',
+                      color: '#ff6b78',
+                      fontSize: '13px',
+                      display: 'flex',
+                      gap: '8px',
+                      alignItems: 'flex-start',
+                    }}
+                  >
+                    <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    backgroundColor: '#0b0c0e',
+                    border: '1px solid rgba(255, 255, 255, 0.07)',
+                    borderRadius: '16px',
+                    padding: '16px',
+                    fontSize: '12.5px',
+                    color: '#a1a1aa',
+                    lineHeight: 1.6,
+                    maxHeight: '165px',
+                    overflowY: 'auto',
+                  }}
+                >
+                  <strong style={{ color: '#ffffff', fontWeight: 500, display: 'block', marginBottom: '6px' }}>
+                    Developer Evaluation &amp; Fair-Use Agreement
+                  </strong>
+                  1. <strong>7-Day Evaluation Access:</strong> Grants 7 days of non-commercial testing for registered developers.<br />
+                  2. <strong>No Reverse Engineering:</strong> You agree not to decompile, extract WASM heuristic weights, or bypass licensing checks.<br />
+                  3. <strong>Single Trial Per IP &amp; Account:</strong> Your IP is logged strictly to prevent duplicate trials across multiple emails.
+                </div>
+
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13px', color: '#d4d4d8', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    onChange={(e) => setAcceptedTerms(e.target.checked)}
+                    style={{ marginTop: '3px', accentColor: '#00e1ff', cursor: 'pointer' }}
+                  />
+                  <span>I accept the Fair-Use Policy, 7-Day Trial Limit, and Anti-Reverse-Engineering Terms.</span>
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  style={{
+                    width: '100%',
+                    height: '46px',
+                    borderRadius: '9999px',
+                    background: '#ffffff',
+                    color: '#000000',
+                    border: 'none',
+                    fontSize: '14px',
+                    fontWeight: 500,
+                    cursor: loading ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <KeyRound size={15} />
+                  {loading ? 'Issuing 7-Day License Key...' : 'Accept & Generate 7-Day License Key'}
+                </button>
+              </form>
+            )}
           </motion.div>
         </div>
       )}
     </AnimatePresence>
-    <DeveloperTrialModal isOpen={trialModalOpen} onClose={() => setTrialModalOpen(false)} />
-    </>
   );
 }
