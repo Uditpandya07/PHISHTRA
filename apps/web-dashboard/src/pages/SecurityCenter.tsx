@@ -44,7 +44,7 @@ export default function SecurityCenter() {
               borderRadius: '9999px',
               background: 'rgba(0, 240, 181, 0.1)',
               border: '1px solid rgba(0, 240, 181, 0.25)',
-              color: '#00f0b5',
+              color: '#00e1ff',
               fontSize: '12px',
               fontWeight: 500,
               marginBottom: 14,
@@ -95,7 +95,7 @@ export default function SecurityCenter() {
                     borderRadius: '12px',
                     background: 'rgba(0, 240, 181, 0.1)',
                     border: '1px solid rgba(0, 240, 181, 0.25)',
-                    color: '#00f0b5',
+                    color: '#00e1ff',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -127,7 +127,7 @@ export default function SecurityCenter() {
           }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#00f0b5' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#00e1ff' }}>
               <Mail size={18} />
               <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '18px', fontWeight: 500, color: '#ffffff', margin: 0 }}>
                 Vulnerability Disclosure Policy
@@ -135,18 +135,18 @@ export default function SecurityCenter() {
             </div>
             <p style={{ color: '#c9c9cd', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>
               We welcome responsible security research. Report potential vulnerabilities via{' '}
-              <a href="mailto:security@phishtra.com" style={{ color: '#00f0b5', textDecoration: 'underline' }}>
+              <a href="mailto:security@phishtra.com" style={{ color: '#00e1ff', textDecoration: 'underline' }}>
                 security@phishtra.com
               </a>{' '}
               or inspect our RFC 9116 disclosure file at{' '}
-              <a href="/.well-known/security.txt" style={{ color: '#00f0b5', textDecoration: 'underline' }}>
+              <a href="/.well-known/security.txt" style={{ color: '#00e1ff', textDecoration: 'underline' }}>
                 /.well-known/security.txt
               </a>.
             </p>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#00f0b5' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#00e1ff' }}>
               <FileCheck size={18} />
               <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '18px', fontWeight: 500, color: '#ffffff', margin: 0 }}>
                 Legal &amp; Governance Resources
@@ -154,10 +154,10 @@ export default function SecurityCenter() {
             </div>
             <p style={{ color: '#c9c9cd', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>
               Review our{' '}
-              <Link to="/privacy" style={{ color: '#00f0b5' }}>Privacy Policy</Link>,{' '}
-              <Link to="/dpa" style={{ color: '#00f0b5' }}>Data Processing Addendum (DPA)</Link>,{' '}
-              <Link to="/terms" style={{ color: '#00f0b5' }}>Terms of Service</Link>, and{' '}
-              <Link to="/status" style={{ color: '#00f0b5' }}>Live System Status</Link>.
+              <Link to="/privacy" style={{ color: '#00e1ff' }}>Privacy Policy</Link>,{' '}
+              <Link to="/dpa" style={{ color: '#00e1ff' }}>Data Processing Addendum (DPA)</Link>,{' '}
+              <Link to="/terms" style={{ color: '#00e1ff' }}>Terms of Service</Link>, and{' '}
+              <Link to="/status" style={{ color: '#00e1ff' }}>Live System Status</Link>.
             </p>
             <Link
               to="/status"
