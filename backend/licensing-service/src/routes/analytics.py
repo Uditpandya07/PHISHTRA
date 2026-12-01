@@ -49,8 +49,16 @@ async def analytics(
 @router.get("/telemetry/dashboard", summary="Get dashboard telemetry data")
 async def get_dashboard_telemetry(session: AsyncSession = Depends(get_session), _admin = Depends(require_role(AdminRole.ADMIN, AdminRole.READ_ONLY))):
     from sqlalchemy import select, func, case
-    from src.models import TelemetryEvent
+    from src.models import DeveloperTrialClaim, License, SupportTicket, TelemetryEvent, User
     import datetime
+
+    # Real database counts
+    total_users = (await session.execute(select(func.count(User.id)))).scalar() or 0
+    total_licenses = (await session.execute(select(func.count(License.id)))).scalar() or 0
+    active_licenses = (await session.execute(select(func.count(License.id)).where(License.status == 'active'))).scalar() or 0
+    paused_licenses = (await session.execute(select(func.count(License.id)).where(License.status == 'paused'))).scalar() or 0
+    open_tickets = (await session.execute(select(func.count(SupportTicket.id)).where(SupportTicket.status == 'open'))).scalar() or 0
+    trial_claims = (await session.execute(select(func.count(DeveloperTrialClaim.id)))).scalar() or 0
     
     # Zero-telemetry privacy guarantee: no client URLs or client IP addresses are collected.
     feed_q = await session.execute(
@@ -115,5 +123,14 @@ async def get_dashboard_telemetry(session: AsyncSession = Depends(get_session), 
     return {
         "feed": feed,
         "performance": platforms,
-        "volume": volume
+        "volume": volume,
+        "summary": {
+            "total_users": total_users,
+            "total_licenses": total_licenses,
+            "active_licenses": active_licenses,
+            "paused_licenses": paused_licenses,
+            "open_tickets": open_tickets,
+            "trial_claims": trial_claims,
+        },
+        "is_mock_telemetry": len(volume) == 0 and len(feed) == 0,
     }
