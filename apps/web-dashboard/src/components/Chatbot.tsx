@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { MessageSquare, X, Send, Bot, User, ShieldCheck, LifeBuoy } from 'lucide-react';
+import { X, Send, Bot, User, LifeBuoy, Sparkles } from 'lucide-react';
 
 interface ChatMessage {
   role: 'bot' | 'user';
@@ -16,47 +16,87 @@ interface KnowledgeEntry {
 
 const KNOWLEDGE_BASE: KnowledgeEntry[] = [
   {
-    id: 'trial',
-    keywords: ['trial', 'free', '7 day', '7-day', 'developer', 'download', 'extension', 'install', 'test'],
+    id: 'detection-engine',
+    keywords: [
+      'how', 'work', 'wasm', 'rust', 'phishing', 'detect', 'detection', 'engine', 'algorithm',
+      'homoglyph', 'punycode', 'cyrillic', 'typosquatting', 'lookalike', 'entropy', 'evilginx',
+      '2fa', 'proxy', 'dom', 'form', 'login', 'speed', 'ms', '2ms', 'qr', 'sms', 'score', 'risk',
+    ],
     answer:
-      'Developers can claim a limited-time 7-day free browser extension trial. Register and verify your account on the Sign In page, accept the Fair Use & Anti-Reverse-Engineering Terms, and download your extension key. To keep trials fair, one 7-day trial is allowed per IP address and account.',
+      'Phishtra runs a local-first Rust/WebAssembly (pg_core) + TypeScript detection engine directly in your browser in under 2ms. It evaluates URLs across multiple layers: Cyrillic/Unicode homoglyph & Punycode attacks, brand typosquatting, Shannon entropy & obfuscation, Evilginx 2FA reverse-proxy kits, suspicious TLDs/IP literals, and live DOM credential-harvesting forms.',
   },
   {
-    id: 'revoked',
-    keywords: ['revoke', 'revoked', 'blocked', 'invalid', 'disabled', 'suspended', 'renew', 'license', 'key'],
+    id: 'link-shield-warning',
+    keywords: [
+      'shield', 'link shield', 'warning', 'interstitial', 'intercept', 'always allow', 'always block',
+      'whitelist', 'blacklist', 'allowlist', 'blocklist', 'false positive', 'safe', 'toast', 'notification',
+    ],
     answer:
-      'If an administrator revokes your license, the extension locks scanning immediately and displays "License revoked by admin" along with Terms, Contact Support, and Renew options. You can review our Terms at /terms, renew on /pricing, or submit an appeal using the Contact Support form.',
+      'Phishtra intercepts malicious links before the page loads via its Pre-Click Link Shield and Warning Interstitial. On any warning screen, you can inspect the exact Telemetry Signals and numeric Risk Index (0–100), or click "Always Allow" / "Always Block" to add the domain to your personal allowlist or blocklist.',
+  },
+  {
+    id: 'download-protection',
+    keywords: ['download', 'malware', 'file', 'cancel', 'blocked download', 'attachment'],
+    answer:
+      'Phishtra includes real-time Download Protection (chrome.downloads.onCreated) that automatically cancels downloads originating from known-malicious domains and alerts you before any payload can be saved.',
+  },
+  {
+    id: 'offline-rules',
+    keywords: ['offline', 'air-gapped', 'rule pack', 'rules', 'custom rule', 'sync', 'localhost', '127.0.0.1'],
+    answer:
+      'Phishtra uses signed local rule packs so protection works even offline or on air-gapped networks without cloud round-trips. You can also manage custom Allowlist/Blocklist domain rules in your User Portal (/portal → Account Settings). Localhost and 127.0.0.1 are automatically treated as Safe for local development.',
+  },
+  {
+    id: 'trial',
+    keywords: ['trial', 'free', '7 day', '7-day', 'developer', 'extension', 'install', 'test', 'zip', 'chrome'],
+    answer:
+      'Developers can claim a 7-day free browser extension trial. Register and verify your account on /login, accept the Fair Use & Anti-Reverse-Engineering Terms, and download your extension package & key. One 7-day trial is allowed per IP address and account.',
+  },
+  {
+    id: 'licensing-devices',
+    keywords: [
+      'license', 'key', 'bind', 'unbind', 'device', 'hardware', 'activate', 'activation',
+      'revoke', 'revoked', 'paused', 'expired', 'disabled', 'suspended', 'renew', 'appeal',
+    ],
+    answer:
+      'Phishtra licenses bind to your browser/device. You can view your keys, copy them, or unbind a device anytime in /portal → Product Licenses. If an admin pauses or revokes a license, extension scanning locks immediately — you can review Terms (/terms), renew on /pricing, or submit an appeal via Contact Support.',
     showContactCta: true,
   },
   {
-    id: 'how',
-    keywords: ['how', 'work', 'wasm', 'phishing', 'detect', 'block', 'speed', 'ms', 'qr', 'sms', 'lookalike'],
+    id: 'portal',
+    keywords: ['portal', 'profile', 'timezone', 'phone', 'name', 'billing', 'transaction', 'my account'],
     answer:
-      'Phishtra runs locally inside your browser using WebAssembly (WASM) in under 2ms. It checks URLs for lookalike letters (like paypa1.com), suspicious redirects, SMS/QR phishing links, and fake login forms before the page loads.',
+      'Inside the User Portal (/portal), you have 4 sections: My Profile (update full name, phone, timezone), Product Licenses (copy keys & unbind devices), Account Settings (custom domain allowlist/blocklist, password change, account deletion), and Billing & Plans (current plan & transaction history).',
+  },
+  {
+    id: 'account-auth',
+    keywords: ['register', 'signup', 'sign up', 'login', 'password', 'forgot', 'reset', 'otp', 'captcha', 'delete'],
+    answer:
+      'You can register, sign in, or reset your password on /login using SVG CAPTCHA and 6-digit email OTP verification. Logged-in users can also change their password or permanently delete their account with OTP confirmation in /portal → Account Settings.',
   },
   {
     id: 'privacy',
-    keywords: ['privacy', 'telemetry', 'track', 'tracking', 'data', 'history', 'gdpr', 'ccpa', 'dpa', 'safe'],
+    keywords: ['privacy', 'telemetry', 'track', 'tracking', 'data', 'history', 'gdpr', 'ccpa', 'dpa', 'zero-telemetry'],
     answer:
-      'Phishtra is 100% private by design: visited URLs, passwords, and browsing history never leave your device. Only account registration metadata and license activation records are stored on our licensing server.',
+      'Phishtra is 100% private by design (Zero-Telemetry Guarantee): visited URLs, passwords, and browsing history never leave your device. Only account registration metadata and license activation records are stored on our licensing server.',
   },
   {
-    id: 'account',
-    keywords: ['register', 'signup', 'sign up', 'login', 'password', 'forgot', 'reset', 'otp', 'captcha', 'delete'],
+    id: 'pricing-enterprise',
+    keywords: ['price', 'pricing', 'cost', 'plan', 'enterprise', 'buy', 'pay', 'subscription', 'sla', 'soc'],
     answer:
-      'You can register, sign in, or reset your password on /login using SVG CAPTCHA and 6-digit email OTP verification. Logged-in users can also update their profile, change passwords, or permanently delete their account inside the User Portal (/portal).',
+      'Developers can try the browser extension free for 7 days. Full personal and enterprise fleet plans are listed on /pricing. Enterprise customers receive volume key management in the Admin Console and a 30-minute SLA response from our Security Operations Center.',
   },
   {
-    id: 'pricing',
-    keywords: ['price', 'pricing', 'cost', 'plan', 'enterprise', 'buy', 'pay', 'subscription'],
+    id: 'admin-console',
+    keywords: ['admin', 'console', 'issue key', 'diagnostics', 'inbox', 'support inbox'],
     answer:
-      'Developers can currently try the browser extension free for 7 days. Full personal and enterprise fleet plans are listed on /pricing, with volume key management in the Admin Console.',
+      'The Admin Console (/admin) provides full Cryptographic Key & Subscription Control: issue new license keys, pause/resume, extend (+30d), unbind devices, revoke keys, view system diagnostics, and manage user tickets in the Support Inbox.',
   },
   {
     id: 'contact',
-    keywords: ['contact', 'support', 'help', 'complaint', 'issue', 'bug', 'human', 'agent', 'email', 'appeal'],
+    keywords: ['contact', 'support', 'help', 'complaint', 'issue', 'bug', 'human', 'agent', 'email'],
     answer:
-      'You can send a complaint, bug report, or license appeal directly to our team using the Contact Support dialog below. Our admins receive your details immediately and can reply directly to your email.',
+      'You can send a complaint, bug report, or license appeal directly to our team using the Contact Support dialog below. Our admins receive your details immediately in the Support Inbox and reply directly to your email.',
     showContactCta: true,
   },
 ];
@@ -89,7 +129,35 @@ function resolveReply(cleanText: string): { text: string; showContactCta?: boole
     };
   }
 
-  const lower = cleanText.toLowerCase();
+  const lower = cleanText.toLowerCase().trim();
+
+  // Polite conversational etiquette: greetings, thanks, wishes, farewells
+  if (/^(hi+|hello+|hey+|howdy|namaste|greetings|good\s+(morning|afternoon|evening))\b[!.?\s]*$/i.test(lower)) {
+    const hour = new Date().getHours();
+    const timeGreeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    return {
+      text: `${timeGreeting}! Welcome to Phishtra. I'm glad you're here — how can I help you with our phishing protection, licensing, or your account today?`,
+    };
+  }
+
+  if (/\b(how are you|how r u|how's it going|whats up|what's up)\b/i.test(lower)) {
+    return {
+      text: "I'm doing great, thank you for asking! Always ready to help keep your browsing safe. What can I assist you with today?",
+    };
+  }
+
+  if (/\b(thank\s*you|thanks|thx|ty|appreciate\s+it|much\s+obliged)\b/i.test(lower)) {
+    return {
+      text: "You're very welcome! If you have any other questions about Phishtra, feel free to ask anytime. Wishing you safe browsing!",
+    };
+  }
+
+  if (/^(bye|goodbye|see\s+you|take\s+care|good\s+night|have\s+a\s+(good|nice|great)\s+day)\b[!.?\s]*$/i.test(lower)) {
+    return {
+      text: 'Goodbye and take care! Wishing you a wonderful day ahead — stay safe online with Phishtra.',
+    };
+  }
+
   let best: KnowledgeEntry | null = null;
   let bestScore = 0;
 
@@ -177,20 +245,35 @@ export default function Chatbot() {
           bottom: 28,
           right: 28,
           zIndex: 9990,
-          width: 56,
-          height: 56,
-          borderRadius: '50%',
-          background: '#ffffff',
-          color: '#000000',
-          border: 'none',
+          height: 46,
+          padding: '0 18px',
+          borderRadius: '9999px',
+          background: 'linear-gradient(135deg, rgba(7, 18, 30, 0.92) 0%, rgba(11, 28, 46, 0.95) 100%)',
+          backdropFilter: 'blur(14px)',
+          color: '#ffffff',
+          border: '1px solid rgba(0, 225, 255, 0.45)',
           cursor: 'pointer',
           display: isOpen ? 'none' : 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          boxShadow: '0 10px 30px rgba(0, 0, 0, 0.5)',
+          gap: 8,
+          fontFamily: 'var(--font-sans)',
+          fontSize: '13px',
+          fontWeight: 600,
+          boxShadow: '0 8px 28px rgba(0, 0, 0, 0.55), 0 0 20px rgba(0, 225, 255, 0.22)',
         }}
       >
-        <MessageSquare size={24} />
+        <Sparkles size={16} color="#00e1ff" />
+        <span>Ask Phishtra</span>
+        <span
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            background: '#00e1ff',
+            boxShadow: '0 0 8px #00e1ff',
+          }}
+        />
       </button>
 
       {isOpen && (
@@ -229,9 +312,9 @@ export default function Chatbot() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div
                 style={{
-                  background: 'rgba(0, 240, 181, 0.14)',
-                  border: '1px solid rgba(0, 240, 181, 0.3)',
-                  color: '#00f0b5',
+                  background: 'rgba(0, 225, 255, 0.14)',
+                  border: '1px solid rgba(0, 225, 255, 0.3)',
+                  color: '#00e1ff',
                   width: 34,
                   height: 34,
                   borderRadius: '50%',
@@ -240,11 +323,11 @@ export default function Chatbot() {
                   justifyContent: 'center',
                 }}
               >
-                <ShieldCheck size={17} />
+                <img src="/phishtra-android-icon.png" alt="Phishtra" width={20} height={20} style={{ objectFit: 'contain' }} />
               </div>
               <div>
                 <div style={{ fontWeight: 600, fontSize: '14px', color: '#ffffff' }}>Phishtra Assistant</div>
-                <div style={{ fontSize: '11px', color: '#00f0b5' }}>Verified Knowledge Base</div>
+                <div style={{ fontSize: '11px', color: '#00e1ff' }}>Verified Knowledge Base</div>
               </div>
             </div>
             <button
@@ -296,7 +379,7 @@ export default function Chatbot() {
                     height: 28,
                     borderRadius: '50%',
                     background: msg.role === 'user' ? '#2c3137' : 'rgba(0, 240, 181, 0.14)',
-                    color: msg.role === 'user' ? '#ffffff' : '#00f0b5',
+                    color: msg.role === 'user' ? '#ffffff' : '#00e1ff',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -333,7 +416,7 @@ export default function Chatbot() {
                         borderRadius: '9999px',
                         background: 'rgba(0, 240, 181, 0.12)',
                         border: '1px solid rgba(0, 240, 181, 0.35)',
-                        color: '#00f0b5',
+                        color: '#00e1ff',
                         fontSize: '12px',
                         fontWeight: 500,
                         cursor: 'pointer',
