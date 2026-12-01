@@ -1,37 +1,8 @@
-import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, CheckCircle, AlertCircle } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import FadeIn from '../animations/FadeIn';
 
 export default function CallToAction() {
-  const [email, setEmail] = useState('');
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
-
-    setStatus('loading');
-    try {
-      const res = await fetch('http://localhost:8081/api/leads/waitlist', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ email })
-      });
-      
-      if (res.ok) {
-        setStatus('success');
-        setEmail('');
-      } else {
-        setStatus('error');
-      }
-    } catch (err) {
-      setStatus('error');
-    }
-  };
-
   return (
     <section style={{ padding: '40px 24px 30px', position: 'relative', zIndex: 10, marginBottom: '20px' }}>
       <FadeIn>
@@ -56,58 +27,34 @@ export default function CallToAction() {
             Join thousands of professionals who have upgraded to real-time, on-device phishing protection.
           </p>
           
-          <form onSubmit={handleSubmit} style={{ display: 'flex', gap: '16px', justifyContent: 'center', flexWrap: 'wrap', maxWidth: '500px', margin: '0 auto 24px' }}>
-            <input 
-              type="email" 
-              placeholder="Enter your email" 
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={status === 'loading' || status === 'success'}
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '16px', flexWrap: 'wrap', marginBottom: '20px' }}>
+            <motion.a
+              href="/login"
+              whileHover={{ scale: 1.05, boxShadow: '0 10px 30px rgba(0, 225, 255, 0.3)' }}
+              whileTap={{ scale: 0.95 }}
               style={{
-                flex: 1,
-                padding: '16px 24px',
-                borderRadius: '30px',
-                border: '1px solid var(--border-focus)',
-                background: 'rgba(255, 255, 255, 0.05)',
-                color: 'var(--text-primary)',
-                fontSize: '16px',
-                outline: 'none',
-                minWidth: '250px'
-              }}
-            />
-            <motion.button 
-              type="submit"
-              disabled={status === 'loading' || status === 'success'}
-              whileHover={status === 'success' ? {} : { scale: 1.05, boxShadow: '0 10px 30px rgba(0, 240, 255, 0.3)' }}
-              whileTap={status === 'success' ? {} : { scale: 0.95 }}
-              style={{
-                background: status === 'success' ? 'var(--success)' : 'var(--primary)',
+                background: 'var(--primary)',
                 color: '#000',
-                padding: '16px 32px',
+                padding: '16px 34px',
                 borderRadius: '30px',
                 border: 'none',
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 800,
                 fontSize: '15px',
-                cursor: status === 'success' ? 'default' : 'pointer',
+                cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '10px'
+                gap: '10px',
+                textDecoration: 'none',
               }}
             >
-              {status === 'loading' ? 'JOINING...' : status === 'success' ? <><CheckCircle size={18} /> JOINED</> : <>JOIN WAITLIST <ArrowRight size={18} /></>}
-            </motion.button>
-          </form>
+              START 7-DAY FREE TRIAL <ArrowRight size={18} />
+            </motion.a>
+          </div>
 
-          {status === 'error' && (
-            <p style={{ color: 'var(--error)', fontSize: '14px', marginTop: '-10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-              <AlertCircle size={14} /> Something went wrong. Please try again.
-            </p>
-          )}
-
-          <div style={{ marginTop: '30px' }}>
+          <div style={{ marginTop: '20px' }}>
             <motion.a 
-              href="/download"
+              href="/pricing"
               whileHover={{ color: 'var(--primary)' }}
               style={{
                 color: 'var(--text-secondary)',
@@ -116,7 +63,7 @@ export default function CallToAction() {
                 fontFamily: 'var(--font-mono)'
               }}
             >
-              Or download the beta extension directly
+              View personal & enterprise plans
             </motion.a>
           </div>
         </div>
