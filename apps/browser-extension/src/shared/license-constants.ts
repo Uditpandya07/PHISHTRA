@@ -25,6 +25,8 @@ export enum LicenseState {
   TrialExpired = 'trial_expired',
   /** A valid, paid license is active. */
   Licensed = 'licensed',
+  /** License is active but within 7 days of expiry (including 7-day developer trials). */
+  ExpiringSoon = 'expiring_soon',
   /** The license has expired after the 30-day period. */
   Expired = 'expired',
   /** The license key is invalid, revoked, or has been regenerated. */
@@ -33,7 +35,12 @@ export enum LicenseState {
 
 export namespace LicenseState {
   export function canScan(state: LicenseState): boolean {
-    return state === LicenseState.TrialActive || state === LicenseState.Licensed;
+    return (
+      state === LicenseState.TrialActive ||
+      state === LicenseState.Licensed ||
+      state === LicenseState.ExpiringSoon ||
+      (state as string) === 'active'
+    );
   }
 
   export function isLocked(state: LicenseState): boolean {
@@ -50,6 +57,8 @@ export namespace LicenseState {
         return 'Trial Expired';
       case LicenseState.Licensed:
         return 'Licensed';
+      case LicenseState.ExpiringSoon:
+        return 'Active (Expiring Soon)';
       case LicenseState.Expired:
         return 'Expired';
       case LicenseState.Invalid:
@@ -63,6 +72,7 @@ export namespace LicenseState {
       case LicenseState.Licensed:
         return 'badge-success';
       case LicenseState.TrialActive:
+      case LicenseState.ExpiringSoon:
         return 'badge-info';
       case LicenseState.Unlicensed:
       case LicenseState.TrialExpired:
