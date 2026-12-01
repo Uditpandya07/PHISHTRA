@@ -25,6 +25,7 @@ class LicenseStatus(str, Enum):
     """Lifecycle state of a license."""
 
     active = "active"
+    paused = "paused"
     expired = "expired"
     revoked = "revoked"
     regenerated = "regenerated"
@@ -57,7 +58,7 @@ def compute_trial_state(status: LicenseStatus, days_remaining: int) -> TrialStat
     This maps the internal license state to a clear communication state that
     client apps can use to show the right messages and CTAs.
     """
-    if status in (LicenseStatus.revoked, LicenseStatus.regenerated):
+    if status in (LicenseStatus.revoked, LicenseStatus.regenerated, LicenseStatus.paused):
         return TrialState.locked
     if status == LicenseStatus.expired:
         return TrialState.expired
@@ -161,6 +162,13 @@ class LicenseResponse(BaseModel):
     status: LicenseStatus
     device_fingerprint_hash: Optional[str] = None
     device_name: Optional[str] = None
+    username: Optional[str] = None
+    user_email: Optional[str] = None
+    user_full_name: Optional[str] = None
+    user_organization: Optional[str] = None
+    user_country: Optional[str] = None
+    payment_txn_id: Optional[str] = None
+    trial_ip_address: Optional[str] = None
     activation_date: Optional[datetime] = None
     expiry_date: Optional[datetime] = None
     days_remaining: int = 0
