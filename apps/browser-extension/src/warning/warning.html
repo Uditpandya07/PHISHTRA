@@ -13,13 +13,9 @@
     <link rel="stylesheet" href="./warning.css" />
   </head>
   <body>
-    <!-- Animated fluid background layer -->
-    <div class="pg-animated-bg">
-      <div class="pg-animated-bg__blob pg-animated-bg__blob--purple"></div>
-      <div class="pg-animated-bg__blob pg-animated-bg__blob--coral" style="width: 80vw; height: 80vw; top: 10%; left: 10%; animation-duration: 10s;"></div>
-      <div class="pg-animated-bg__blob pg-animated-bg__blob--forest"></div>
-      <canvas id="bg-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;"></canvas>
-    </div>
+    <!-- Fixed background canvas -->
+    <canvas id="bg-canvas" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;"></canvas>
+    
     <a href="#react-app" class="skip-to-content sr-only sr-only-focusable">Skip to main content</a>
     
     <!-- Hidden vanilla app element for logic execution -->
