@@ -9,8 +9,19 @@ import { SettingsApp } from './SettingsApp';
 function initSettings(): void {
   const container = document.getElementById('app');
   if (container) {
-    const root = createRoot(container);
-    root.render(React.createElement(SettingsApp));
+    try {
+      const root = createRoot(container);
+      root.render(React.createElement(SettingsApp));
+    } catch (err) {
+      console.error('[Phishtra] Failed to render SettingsApp:', err);
+      container.innerHTML = `
+        <div style="padding: 40px; color: #fbf7ee; font-family: sans-serif; text-align: center;">
+          <h2 style="color: #ff5964;">Phishtra Command Center Error</h2>
+          <p style="color: #d5c7b3;">Failed to initialize settings interface. Please reload the extension.</p>
+          <pre style="background: rgba(0,0,0,0.5); padding: 12px; border-radius: 8px; text-align: left; display: inline-block;">${String(err)}</pre>
+        </div>
+      `;
+    }
   }
 }
 
