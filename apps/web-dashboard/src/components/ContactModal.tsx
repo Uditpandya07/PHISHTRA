@@ -127,7 +127,7 @@ export default function ContactModal({
                 borderRadius: '12px',
                 background: 'rgba(0, 240, 181, 0.12)',
                 border: '1px solid rgba(0, 240, 181, 0.3)',
-                color: '#00f0b5',
+                color: '#00e1ff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -180,7 +180,7 @@ export default function ContactModal({
               gap: 12,
             }}
           >
-            <CheckCircle2 size={34} color="#00f0b5" />
+            <CheckCircle2 size={34} color="#00e1ff" />
             <h3 style={{ margin: 0, color: '#ffffff', fontSize: '18px', fontWeight: 500 }}>
               Ticket #{ticketId} Submitted
             </h3>
