@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Mail, Send, RefreshCw, CheckCircle2, Clock, ExternalLink } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import { Mail, Send, RefreshCw, CheckCircle2, ExternalLink, Search, AlertTriangle } from 'lucide-react';
 import { api } from '../api';
 
 interface SupportTicketRecord {
@@ -21,15 +21,24 @@ interface SupportTicketRecord {
 export default function SupportInbox() {
   const [tickets, setTickets] = useState<SupportTicketRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'replied'>('all');
+  const [search, setSearch] = useState('');
   const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({});
   const [sendingId, setSendingId] = useState<number | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'warning' | 'error'; text: string } | null>(null);
+  const [smtpStatus, setSmtpStatus] = useState<{ configured: boolean; host: string; port: number; from_email: string } | null>(null);
+  const [testRecipient, setTestRecipient] = useState('');
+  const [testingSmtp, setTestingSmtp] = useState(false);
 
   const loadTickets = async () => {
     setLoading(true);
     try {
-      const data = await api.listSupportTickets();
+      const [data, smtp] = await Promise.all([
+        api.listSupportTickets(),
+        api.getSmtpStatus().catch(() => null),
+      ]);
       setTickets(data || []);
+      if (smtp) setSmtpStatus(smtp);
     } catch (err) {
       console.error('Failed to load support tickets:', err);
     } finally {
@@ -48,206 +57,362 @@ export default function SupportInbox() {
     setFeedback(null);
     try {
       const res = await api.replySupportTicket(ticket.id, text);
-      setFeedback(
-        res.email_sent
-          ? `Reply saved and emailed to ${ticket.email}.`
-          : `Reply saved for ${ticket.email}. Use "Open Email Client" if SMTP is not configured on this host.`
-      );
+      setFeedback({
+        type: res.email_sent ? 'success' : 'warning',
+        text: res.email_sent
+          ? `Reply saved and emailed directly to ${ticket.email} (${res.smtp_detail || 'SMTP OK'}).`
+          : `Reply saved to database, but email was not sent (${res.smtp_detail || 'SMTP not configured'}). Use "Open Email Client" as fallback.`,
+      });
       setReplyDrafts((prev) => ({ ...prev, [ticket.id]: '' }));
       await loadTickets();
     } catch (err: any) {
-      setFeedback(err?.message || 'Failed to send reply.');
+      setFeedback({ type: 'error', text: err?.message || 'Failed to send reply.' });
     } finally {
       setSendingId(null);
     }
   };
 
+  const handleTestSmtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!testRecipient.trim()) return;
+    setTestingSmtp(true);
+    setFeedback(null);
+    try {
+      const res = await api.testSmtp(testRecipient.trim());
+      setFeedback({
+        type: res.success ? 'success' : 'warning',
+        text: res.success ? `Test email sent! ${res.detail}` : `SMTP test failed: ${res.detail}`,
+      });
+    } catch (err: any) {
+      setFeedback({ type: 'error', text: err?.message || 'SMTP test error.' });
+    } finally {
+      setTestingSmtp(false);
+    }
+  };
+
+  const filteredTickets = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return tickets.filter((t) => {
+      if (statusFilter !== 'all' && t.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        t.name.toLowerCase().includes(q) ||
+        t.email.toLowerCase().includes(q) ||
+        t.subject.toLowerCase().includes(q) ||
+        t.message.toLowerCase().includes(q) ||
+        (t.license_key || '').toLowerCase().includes(q)
+      );
+    });
+  }, [tickets, statusFilter, search]);
+
+  const openCount = tickets.filter((t) => t.status === 'open').length;
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: '24px 36px 60px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 22, maxWidth: 1320, margin: '0 auto', paddingBottom: 40 }}>
+      {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 700, color: '#ffffff', fontFamily: 'var(--font-heading)' }}>
-            Support &amp; Complaints Inbox
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--primary)', letterSpacing: '0.08em' }}>
+            USER COMPLAINTS, APPEALS &amp; SMTP DISPATCH
+          </span>
+          <h1 style={{ margin: '6px 0 0', fontSize: '30px', fontWeight: 700, fontFamily: 'var(--font-heading)', color: 'var(--text-primary)' }}>
+            Support Inbox ({openCount} Open)
           </h1>
-          <p style={{ margin: '4px 0 0', fontSize: '13.5px', color: 'var(--text-secondary)' }}>
-            Review user complaints, license revocation appeals, and reply directly by email.
-          </p>
         </div>
 
         <button
           type="button"
           onClick={loadTickets}
-          className="btn-secondary"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 16px', borderRadius: '9999px', cursor: 'pointer' }}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 16px',
+            borderRadius: '9999px', background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
+            color: 'var(--text-primary)', fontSize: '13px', fontWeight: 500, cursor: 'pointer',
+          }}
         >
           <RefreshCw size={14} /> Refresh
         </button>
       </div>
 
+      {/* SMTP Configuration Status Bar */}
+      <div
+        style={{
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border-color)',
+          borderRadius: '16px',
+          padding: '16px 20px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 14,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {smtpStatus?.configured ? (
+            <CheckCircle2 size={18} color="var(--success)" />
+          ) : (
+            <AlertTriangle size={18} color="var(--warning)" />
+          )}
+          <div style={{ fontSize: '13px', color: 'var(--text-primary)' }}>
+            <strong>SMTP Mailer:</strong>{' '}
+            {smtpStatus?.configured ? (
+              <span style={{ color: 'var(--success)' }}>
+                Configured ({smtpStatus.host}:{smtpStatus.port} &bull; From {smtpStatus.from_email})
+              </span>
+            ) : (
+              <span style={{ color: 'var(--warning)' }}>
+                Not configured — set <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code> to send direct emails.
+              </span>
+            )}
+          </div>
+        </div>
+
+        <form onSubmit={handleTestSmtp} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input
+            type="email"
+            placeholder="Test email recipient..."
+            value={testRecipient}
+            onChange={(e) => setTestRecipient(e.target.value)}
+            style={{
+              height: 36, padding: '0 12px', borderRadius: '9999px',
+              background: 'var(--bg-elevated)', border: '1px solid var(--border-color)',
+              color: 'var(--text-primary)', fontSize: '12.5px',
+            }}
+          />
+          <button
+            type="submit"
+            disabled={testingSmtp}
+            style={{
+              height: 36, padding: '0 14px', borderRadius: '9999px',
+              background: 'var(--primary)', border: 'none', color: 'var(--text-inverse)',
+              fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+            }}
+          >
+            {testingSmtp ? 'Testing...' : 'Test SMTP'}
+          </button>
+        </form>
+      </div>
+
       {feedback && (
         <div
           style={{
-            background: 'rgba(0, 240, 181, 0.1)',
-            border: '1px solid rgba(0, 240, 181, 0.3)',
+            background: feedback.type === 'success' ? 'var(--success-glow)' : feedback.type === 'warning' ? 'var(--warning-glow)' : 'var(--error-glow)',
+            border: `1px solid ${feedback.type === 'success' ? 'var(--success)' : feedback.type === 'warning' ? 'var(--warning)' : 'var(--error)'}`,
+            color: feedback.type === 'success' ? 'var(--success)' : feedback.type === 'warning' ? 'var(--warning)' : 'var(--error)',
             borderRadius: '14px',
             padding: '12px 16px',
-            color: '#00f0b5',
             fontSize: '13.5px',
           }}
         >
-          {feedback}
+          {feedback.text}
         </div>
       )}
 
-      {loading ? (
-        <div style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>Loading tickets...</div>
-      ) : tickets.length === 0 ? (
-        <div
-          className="card-glass"
-          style={{ padding: '40px', textAlign: 'center', borderRadius: '20px', color: 'var(--text-secondary)' }}
-        >
-          No support tickets or complaints have been submitted yet.
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {tickets.map((t) => (
-            <div
-              key={t.id}
-              className="card-glass"
+      {/* Filter & Search Bar */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 6, background: 'var(--bg-surface)', border: '1px solid var(--border-color)', padding: 4, borderRadius: '9999px' }}>
+          {(['all', 'open', 'replied'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setStatusFilter(tab)}
               style={{
-                padding: '24px',
-                borderRadius: '20px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 14,
-                border: '1px solid rgba(255, 255, 255, 0.1)',
+                padding: '6px 14px',
+                borderRadius: '9999px',
+                border: 'none',
+                background: statusFilter === tab ? 'var(--primary)' : 'transparent',
+                color: statusFilter === tab ? 'var(--text-inverse)' : 'var(--text-secondary)',
+                fontSize: '12px',
+                fontWeight: 600,
+                textTransform: 'capitalize',
+                cursor: 'pointer',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '16px', fontWeight: 600, color: '#ffffff' }}>
-                      #{t.id} &mdash; {t.subject}
-                    </span>
-                    <span
-                      style={{
-                        padding: '3px 10px',
-                        borderRadius: '9999px',
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        background: t.status === 'replied' ? 'rgba(0, 240, 181, 0.12)' : 'rgba(251, 191, 36, 0.12)',
-                        color: t.status === 'replied' ? '#00f0b5' : '#fbbf24',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                    >
-                      {t.status === 'replied' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
-                      {t.status.toUpperCase()}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: 4 }}>
-                    From: <strong>{t.name}</strong> ({t.email}) &bull; Topic: <code>{t.category}</code>
-                    {t.license_key ? <> &bull; Key: <code>{t.license_key}</code></> : null}
-                    {t.ip_address ? <> &bull; IP: <code>{t.ip_address}</code></> : null}
-                  </div>
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                  {t.created_at ? new Date(t.created_at).toLocaleString() : ''}
-                </div>
-              </div>
+              {tab}
+            </button>
+          ))}
+        </div>
 
+        <div style={{ flex: '1 1 260px', display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: '9999px', padding: '0 14px', height: 38 }}>
+          <Search size={14} color="var(--text-muted)" />
+          <input
+            type="text"
+            placeholder="Search tickets by user, email, subject, or key..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent', color: 'var(--text-primary)', fontSize: '13px' }}
+          />
+        </div>
+      </div>
+
+      {/* Tickets List */}
+      {loading ? (
+        <div style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>Loading tickets...</div>
+      ) : filteredTickets.length === 0 ? (
+        <div
+          style={{
+            background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
+            padding: '40px', textAlign: 'center', borderRadius: '18px', color: 'var(--text-secondary)',
+          }}
+        >
+          No support tickets match this filter.
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {filteredTickets.map((t) => {
+            const mailtoFallback = `mailto:${encodeURIComponent(t.email)}?subject=${encodeURIComponent(
+              `Re: ${t.subject} [Phishtra Support]`
+            )}&body=${encodeURIComponent(replyDrafts[t.id] || t.admin_reply || '')}`;
+
+            return (
               <div
+                key={t.id}
                 style={{
-                  background: 'rgba(13, 14, 16, 0.85)',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '14px',
-                  padding: '14px 16px',
-                  color: '#e2e8f0',
-                  fontSize: '13.5px',
-                  lineHeight: 1.55,
-                  whiteSpace: 'pre-wrap',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: '18px',
+                  padding: '22px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 14,
                 }}
               >
-                {t.message}
-              </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span
+                        style={{
+                          padding: '3px 9px',
+                          borderRadius: '9999px',
+                          fontSize: '11px',
+                          fontFamily: 'var(--font-mono)',
+                          fontWeight: 600,
+                          textTransform: 'uppercase',
+                          background: t.status === 'replied' ? 'var(--success-glow)' : 'var(--warning-glow)',
+                          color: t.status === 'replied' ? 'var(--success)' : 'var(--warning)',
+                        }}
+                      >
+                        {t.status === 'replied' ? 'Replied' : 'Open'}
+                      </span>
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                        #{t.id} &bull; {t.category}
+                      </span>
+                    </div>
+                    <h3 style={{ margin: '8px 0 0', fontSize: '17px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {t.subject}
+                    </h3>
+                  </div>
 
-              {t.admin_reply && (
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textAlign: 'right' }}>
+                    <div><strong style={{ color: 'var(--text-primary)' }}>{t.name}</strong> ({t.email})</div>
+                    <div style={{ marginTop: 2, fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)' }}>
+                      {t.created_at ? new Date(t.created_at).toLocaleString() : ''}
+                      {t.ip_address ? ` · IP ${t.ip_address}` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                {t.license_key && (
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
+                    License Key: <strong style={{ color: 'var(--primary)' }}>{t.license_key}</strong>
+                  </div>
+                )}
+
                 <div
                   style={{
-                    background: 'rgba(0, 240, 181, 0.07)',
-                    border: '1px solid rgba(0, 240, 181, 0.25)',
-                    borderRadius: '14px',
-                    padding: '12px 16px',
-                    fontSize: '13px',
-                    color: '#d1fae5',
+                    background: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '12px',
+                    padding: '14px 16px',
+                    color: 'var(--text-primary)',
+                    fontSize: '13.5px',
+                    lineHeight: 1.6,
+                    whiteSpace: 'pre-wrap',
                   }}
                 >
-                  <strong style={{ color: '#00f0b5' }}>Admin Reply ({t.replied_by || 'admin'}):</strong> {t.admin_reply}
+                  {t.message}
                 </div>
-              )}
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <textarea
-                  rows={2}
-                  value={replyDrafts[t.id] || ''}
-                  onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [t.id]: e.target.value }))}
-                  placeholder={`Write an email reply to ${t.email}...`}
-                  style={{
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    borderRadius: '12px',
-                    padding: '10px 14px',
-                    background: '#0d0e10',
-                    border: '1px solid rgba(255, 255, 255, 0.14)',
-                    color: '#ffffff',
-                    fontSize: '13px',
-                    outline: 'none',
-                  }}
-                />
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    disabled={sendingId === t.id}
-                    onClick={() => handleSendReply(t)}
+                {t.admin_reply && (
+                  <div
                     style={{
-                      padding: '8px 18px',
-                      borderRadius: '9999px',
-                      background: '#ffffff',
-                      color: '#000000',
-                      border: 'none',
-                      fontSize: '12.5px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
+                      background: 'var(--success-glow)',
+                      border: '1px solid var(--success)',
+                      borderRadius: '12px',
+                      padding: '12px 16px',
+                      fontSize: '13px',
+                      color: 'var(--text-primary)',
                     }}
                   >
-                    <Send size={13} /> {sendingId === t.id ? 'Sending...' : 'Save & Send Email Reply'}
-                  </button>
+                    <div style={{ fontWeight: 600, color: 'var(--success)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <CheckCircle2 size={14} /> Admin Reply ({t.replied_at ? new Date(t.replied_at).toLocaleString() : ''})
+                    </div>
+                    <div style={{ whiteSpace: 'pre-wrap' }}>{t.admin_reply}</div>
+                  </div>
+                )}
 
-                  <a
-                    href={`mailto:${encodeURIComponent(t.email)}?subject=${encodeURIComponent(`Re: ${t.subject} [Phishtra Support]`)}&body=${encodeURIComponent(replyDrafts[t.id] || t.admin_reply || '')}`}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <textarea
+                    rows={3}
+                    placeholder={`Write a direct email reply to ${t.email}...`}
+                    value={replyDrafts[t.id] || ''}
+                    onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [t.id]: e.target.value }))}
                     style={{
-                      padding: '8px 16px',
-                      borderRadius: '9999px',
-                      background: 'rgba(255, 255, 255, 0.08)',
-                      border: '1px solid rgba(255, 255, 255, 0.14)',
-                      color: '#ffffff',
-                      fontSize: '12.5px',
-                      textDecoration: 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
+                      width: '100%',
+                      padding: '12px 14px',
+                      borderRadius: '12px',
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-color)',
+                      color: 'var(--text-primary)',
+                      fontSize: '13.5px',
+                      resize: 'vertical',
                     }}
-                  >
-                    <Mail size={13} /> Open Email Client <ExternalLink size={12} />
-                  </a>
+                  />
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      disabled={sendingId === t.id || !(replyDrafts[t.id] || '').trim()}
+                      onClick={() => handleSendReply(t)}
+                      style={{
+                        padding: '9px 18px',
+                        borderRadius: '9999px',
+                        background: 'var(--primary)',
+                        color: 'var(--text-inverse)',
+                        border: 'none',
+                        fontWeight: 600,
+                        fontSize: '13px',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 7,
+                      }}
+                    >
+                      <Send size={13} /> {sendingId === t.id ? 'Sending...' : 'Send Reply & Email'}
+                    </button>
+
+                    <a
+                      href={mailtoFallback}
+                      style={{
+                        padding: '9px 16px',
+                        borderRadius: '9999px',
+                        background: 'var(--bg-elevated)',
+                        border: '1px solid var(--border-color)',
+                        color: 'var(--text-primary)',
+                        textDecoration: 'none',
+                        fontSize: '12.5px',
+                        fontWeight: 500,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <Mail size={13} /> Open Email Client <ExternalLink size={12} />
+                    </a>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
