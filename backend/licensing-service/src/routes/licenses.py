@@ -12,8 +12,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import hashlib
+from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from pydantic import BaseModel
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -245,6 +247,134 @@ async def unbind_device(
     return result
 
 
+class PauseLicenseRequest(BaseModel):
+    license_key: str
+    reason: str | None = None
+
+
+class ExtendLicenseRequest(BaseModel):
+    license_key: str
+    days: int = 30
+
+
+@router.post("/pause", status_code=status.HTTP_200_OK, summary="Temporarily pause a license (admin)")
+async def pause_license_route(
+    request: Request,
+    req: PauseLicenseRequest,
+    session: AsyncSession = Depends(get_session),
+    _admin = Depends(require_role(AdminRole.ADMIN)),
+):
+    res = await license_service.pause_license(req.license_key, req.reason, session)
+    if res.get("success"):
+        record_audit_event(
+            AuditEvent.LICENSE_REVOKED,
+            {"action": "pause_license", "license_key": req.license_key, "reason": req.reason},
+        )
+    return res
+
+
+@router.post("/resume", status_code=status.HTTP_200_OK, summary="Resume a paused license (admin)")
+async def resume_license_route(
+    request: Request,
+    req: PauseLicenseRequest,
+    session: AsyncSession = Depends(get_session),
+    _admin = Depends(require_role(AdminRole.ADMIN)),
+):
+    res = await license_service.resume_license(req.license_key, session)
+    if res.get("success"):
+        record_audit_event(
+            AuditEvent.LICENSE_VALIDATED,
+            {"action": "resume_license", "license_key": req.license_key},
+        )
+    return res
+
+
+@router.post("/extend", status_code=status.HTTP_200_OK, summary="Extend license expiration (admin)")
+async def extend_license_route(
+    request: Request,
+    req: ExtendLicenseRequest,
+    session: AsyncSession = Depends(get_session),
+    _admin = Depends(require_role(AdminRole.ADMIN)),
+):
+    if req.days < 1 or req.days > 3650:
+        raise HTTPException(status_code=400, detail="Days must be between 1 and 3650.")
+    res = await license_service.extend_license(req.license_key, req.days, session)
+    if res.get("success"):
+        record_audit_event(
+            AuditEvent.LICENSE_VALIDATED,
+            {"action": "extend_license", "license_key": req.license_key, "days": req.days},
+        )
+    return res
+
+
+class SelfUnbindRequest(BaseModel):
+    license_key: str = Field(..., min_length=36, max_length=36)
+
+
+@router.post(
+    "/self-unbind",
+    status_code=status.HTTP_200_OK,
+    summary="Self-service device transfer for authenticated license owner",
+)
+@limiter.limit("5/minute")
+async def self_unbind_device(
+    request: Request,
+    response: Response,
+    req: SelfUnbindRequest,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Allow a verified user to unbind their own license (max 3 transfers per license) when reinstalling or changing devices."""
+    res = await session.execute(select(License).where(License.license_key == req.license_key))
+    lic = res.scalar_one_or_none()
+    if lic is None:
+        raise HTTPException(status_code=404, detail="License key not found.")
+
+    owner = (lic.username or "").lower()
+    if owner not in {current_user.username.lower(), current_user.email.lower()}:
+        raise HTTPException(status_code=403, detail="This license key does not belong to your account.")
+
+    if lic.status != "active":
+        raise HTTPException(status_code=400, detail=f"Cannot unbind a {lic.status} license.")
+
+    if lic.device_fingerprint_hash is None:
+        return {
+            "success": True,
+            "transfers_remaining": max(0, lic.regeneration_limit - lic.regeneration_count),
+            "message": "This license is already unbound and ready to activate on your device.",
+        }
+
+    if lic.regeneration_count >= lic.regeneration_limit:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Self-service device transfer limit ({lic.regeneration_limit}) reached. Please contact support for manual assistance.",
+        )
+
+    lic.device_fingerprint_hash = None
+    lic.device_name = None
+    lic.activation_date = None
+    lic.regeneration_count += 1
+    await session.commit()
+
+    record_audit_event(
+        AuditEvent.LICENSE_DEVICE_UNBOUND,
+        {
+            "action": "self_unbind",
+            "license_key": lic.license_key,
+            "username": current_user.username,
+            "transfers_used": lic.regeneration_count,
+            "ip_address": request.client.host if request.client else None,
+        },
+    )
+
+    remaining = max(0, lic.regeneration_limit - lic.regeneration_count)
+    return {
+        "success": True,
+        "transfers_remaining": remaining,
+        "message": f"Device unbound successfully ({remaining} transfer(s) remaining). You can now activate on your new browser/device.",
+    }
+
+
 @router.get(
     "",
     response_model=list[LicenseResponse],
@@ -351,6 +481,58 @@ async def claim_developer_trial(
         "ip_logged": client_ip,
         "message": "7-day developer trial license issued. Fair use terms recorded.",
     }
+
+
+@router.get(
+    "/download-extension",
+    status_code=status.HTTP_200_OK,
+    summary="Authenticated & IP-logged extension package download",
+)
+@limiter.limit("10/minute")
+async def download_extension(
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Serve the Chromium extension ZIP only to authenticated users with an active license, logging IP."""
+    res = await session.execute(
+        select(License).where(
+            or_(License.username == current_user.username, License.username == current_user.email),
+            License.status == "active",
+        )
+    )
+    active_lic = res.scalars().first()
+    if active_lic is None:
+        raise HTTPException(
+            status_code=403,
+            detail="An active license or 7-day developer trial is required to download the extension.",
+        )
+
+    forwarded = request.headers.get("x-forwarded-for", "")
+    client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+    ua_raw = request.headers.get("user-agent", "")
+
+    record_audit_event(
+        AuditEvent.LICENSE_VALIDATED,
+        {
+            "action": "extension_zip_download",
+            "license_key": active_lic.license_key,
+            "username": current_user.username,
+            "ip_address": client_ip,
+            "user_agent": ua_raw[:160],
+        },
+    )
+
+    zip_path = Path(__file__).resolve().parents[2] / "releases" / "phishtra-chrome.zip"
+    if not zip_path.exists():
+        raise HTTPException(status_code=404, detail="Extension release package not found on server.")
+
+    return FileResponse(
+        path=str(zip_path),
+        media_type="application/zip",
+        filename="phishtra-chrome.zip",
+    )
 
 
 
