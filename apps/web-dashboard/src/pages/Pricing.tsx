@@ -218,6 +218,7 @@ export default function Pricing() {
                 boxShadow: tier.highlight ? '0 20px 60px rgba(0, 240, 255, 0.18)' : '0 10px 40px rgba(0, 0, 0, 0.3)',
                 background: tier.highlight ? 'rgba(7, 16, 32, 0.85)' : 'rgba(7, 12, 20, 0.75)',
                 position: 'relative',
+                overflow: 'visible',
               }}
             >
               {tier.highlight && (
