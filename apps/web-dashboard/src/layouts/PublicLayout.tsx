@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, X, Download } from 'lucide-react';
+import { LogOut, Menu, X, Download, Shield } from 'lucide-react';
 import Chatbot from '../components/Chatbot';
 import { AnimatePresence } from 'framer-motion';
 import AnimatedPage from '../components/animations/AnimatedPage';
@@ -141,8 +141,8 @@ export default function PublicLayout() {
         {/* Logo */}
         <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: '#ffffff' }}>
           <img src="/phishtra-android-icon.png" alt="Phishtra Icon" width={32} height={32} style={{ objectFit: 'contain' }} />
-          <span style={{ fontFamily: 'var(--font-logo)', fontWeight: 800, fontSize: '22px', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-            Phish<span style={{ color: 'var(--primary)' }}>tra</span>
+          <span style={{ fontFamily: 'var(--font-logo)', fontWeight: 800, fontSize: '22px', letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1, display: 'inline-flex', alignItems: 'baseline' }}>
+            Phish<span style={{ color: 'var(--primary)', lineHeight: 1 }}>tra</span>
           </span>
         </Link>
 
@@ -150,61 +150,42 @@ export default function PublicLayout() {
         <nav className="desktop-nav" style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '28px',
           height: '48px',
-          padding: '0 24px',
+          padding: '4px 8px',
           background: 'rgba(255, 255, 255, 0.03)',
           border: '1px solid rgba(255, 255, 255, 0.1)',
           borderRadius: '999px',
           backdropFilter: 'blur(16px)',
+          gap: '4px',
         }}>
-          <Link to="/" style={{ 
-            textDecoration: 'none', 
-            color: location.pathname === '/' ? '#ffffff' : 'rgba(255, 255, 255, 0.7)',
-            fontWeight: 500,
-            fontSize: '13.5px',
-            transition: 'color 0.2s ease'
-          }}>
-            Overview
-          </Link>
-          <Link to="/threat-lab" style={{ 
-            textDecoration: 'none', 
-            color: location.pathname === '/threat-lab' ? '#ffffff' : 'rgba(255, 255, 255, 0.7)',
-            fontWeight: 500,
-            fontSize: '13.5px',
-            transition: 'color 0.2s ease'
-          }}>
-            Threat Lab
-          </Link>
-          <Link to="/features" style={{ 
-            textDecoration: 'none', 
-            color: location.pathname === '/features' ? '#ffffff' : 'rgba(255, 255, 255, 0.7)',
-            fontWeight: 500,
-            fontSize: '13.5px',
-            transition: 'color 0.2s ease'
-          }}>
-            Architecture
-          </Link>
-          <Link to="/pricing" style={{ 
-            textDecoration: 'none', 
-            color: location.pathname === '/pricing' ? '#ffffff' : 'rgba(255, 255, 255, 0.7)',
-            fontWeight: 500,
-            fontSize: '13.5px',
-            transition: 'color 0.2s ease'
-          }}>
-            Pricing
-          </Link>
-          {isLoggedIn && (
-            <Link to="/portal" style={{ 
-              textDecoration: 'none', 
-              color: location.pathname === '/portal' ? 'var(--primary)' : 'rgba(255, 255, 255, 0.7)',
-              fontWeight: 500,
-              fontSize: '13.5px',
-              transition: 'color 0.2s ease'
-            }}>
-              Portal
-            </Link>
-          )}
+          {[
+            { to: '/', label: 'Overview' },
+            { to: '/threat-lab', label: 'Threat Lab' },
+            { to: '/features', label: 'Architecture' },
+            { to: '/pricing', label: 'Pricing' },
+            ...(isLoggedIn ? [{ to: '/portal', label: 'Portal' }] : []),
+          ].map(({ to, label }) => {
+            const active = location.pathname === to;
+            return (
+              <Link
+                key={to}
+                to={to}
+                style={{
+                  textDecoration: 'none',
+                  color: active ? '#00e1ff' : 'rgba(255, 255, 255, 0.7)',
+                  background: active ? 'rgba(0, 225, 255, 0.14)' : 'transparent',
+                  border: active ? '1px solid rgba(0, 225, 255, 0.35)' : '1px solid transparent',
+                  padding: '6px 14px',
+                  borderRadius: '999px',
+                  fontWeight: active ? 600 : 500,
+                  fontSize: '13.5px',
+                  transition: 'all 0.2s ease',
+                }}
+              >
+                {label}
+              </Link>
+            );
+          })}
         </nav>
 
         {/* Right Auth Pill (Apogee 3px Outer Margin Standard) */}
@@ -222,6 +203,30 @@ export default function PublicLayout() {
               gap: '4px',
             }}
           >
+            {isAdmin && (
+              <Link
+                to="/admin"
+                style={{
+                  height: '42px',
+                  padding: '0 14px',
+                  borderRadius: '9999px',
+                  background: 'rgba(0, 225, 255, 0.12)',
+                  border: '1px solid rgba(0, 225, 255, 0.35)',
+                  color: '#00e1ff',
+                  fontFamily: 'var(--font-sans)',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  transition: 'all 0.2s ease',
+                }}
+              >
+                <Shield size={13} /> Admin Portal
+              </Link>
+            )}
+
             {isLoggedIn ? (
               <button
                 onClick={handleLogout}
@@ -269,15 +274,16 @@ export default function PublicLayout() {
             <button
               onClick={() => setIsInstallModalOpen(true)}
               style={{
-                height: '42px',
-                padding: '0 20px',
-                borderRadius: '11px',
-                background: '#E9E9E9',
-                color: '#0A0707',
+                height: '38px',
+                padding: '0 18px',
+                borderRadius: '9999px',
+                background: '#00e1ff',
+                color: '#040812',
                 fontFamily: 'var(--font-sans)',
-                fontSize: '13px',
+                fontSize: '12.5px',
                 fontWeight: 700,
                 border: 'none',
+                boxShadow: '0 0 18px rgba(0, 225, 255, 0.28)',
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -392,6 +398,20 @@ export default function PublicLayout() {
             <Download size={16} /> Install Free Extension
           </button>
           
+          {isAdmin && (
+            <Link to="/admin" onClick={() => setMenuOpen(false)} style={{ 
+              textDecoration: 'none', 
+              color: '#00e1ff',
+              fontWeight: 700,
+              fontSize: '16px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}>
+              <Shield size={16} /> Admin Portal
+            </Link>
+          )}
+
           {isLoggedIn && (
             <Link to="/portal" onClick={() => setMenuOpen(false)} style={{ 
               textDecoration: 'none', 
