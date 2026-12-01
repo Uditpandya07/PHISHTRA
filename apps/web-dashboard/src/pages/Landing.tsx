@@ -2,7 +2,8 @@ import Viewport1Hero from '../components/scenes/v3/Viewport1Hero';
 import ArchitecturalStatsStrip from '../components/landing/ArchitecturalStatsStrip';
 import ThreatMarqueeManifesto from '../components/landing/ThreatMarqueeManifesto';
 import Testimonials from '../components/landing/Testimonials';
-import FAQ from '../components/landing/FAQ';
+import PlatformEcosystemStrip from '../components/landing/PlatformEcosystemStrip';
+import ComparisonMatrix from '../components/landing/ComparisonMatrix';
 import CallToAction from '../components/landing/CallToAction';
 import Viewport8Trust from '../components/scenes/v3/Viewport8Trust';
 import SEO from '../components/SEO';
@@ -24,11 +25,14 @@ export default function Landing() {
       {/* 3. Plain-English Threat & Privacy Manifesto */}
       <ThreatMarqueeManifesto />
 
+      {/* 4. Supported Browsers & Platforms */}
+      <PlatformEcosystemStrip />
+
+      {/* 5. Phishtra vs Cloud Blocklists */}
+      <ComparisonMatrix />
+
       {/* 4. Verifiable Security Guarantees */}
       <Testimonials />
-
-      {/* 5. Frequently Asked Questions */}
-      <FAQ />
 
       {/* 6. Call to Action */}
       <CallToAction />
