@@ -91,7 +91,7 @@ export default function Sitemap() {
                 borderRadius: '9999px',
                 background: 'rgba(0, 240, 181, 0.1)',
                 border: '1px solid rgba(0, 240, 181, 0.25)',
-                color: '#00f0b5',
+                color: '#00e1ff',
                 fontSize: '12px',
                 fontWeight: 500,
                 marginBottom: 14,
@@ -170,7 +170,7 @@ export default function Sitemap() {
                     borderRadius: '12px',
                     background: 'rgba(0, 240, 181, 0.1)',
                     border: '1px solid rgba(0, 240, 181, 0.25)',
-                    color: '#00f0b5',
+                    color: '#00e1ff',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -220,7 +220,7 @@ export default function Sitemap() {
                       <div style={{ color: '#ffffff', fontSize: '14px', fontWeight: 500 }}>{item.label}</div>
                       <div style={{ color: '#8f96a3', fontSize: '12px', marginTop: 2 }}>{item.note}</div>
                     </div>
-                    <ArrowUpRight size={15} color="#00f0b5" style={{ flexShrink: 0 }} />
+                    <ArrowUpRight size={15} color="#00e1ff" style={{ flexShrink: 0 }} />
                   </Link>
                 ))}
               </div>
