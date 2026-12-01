@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Shield, UserPlus, KeyRound, Eye, EyeOff, ArrowRight, CheckCircle2, MailCheck
+  UserPlus, KeyRound, Eye, EyeOff, ArrowRight, CheckCircle2, MailCheck
 } from 'lucide-react';
 import { api } from '../api';
 import { motion } from 'framer-motion';
@@ -81,7 +81,12 @@ export default function Login() {
   const [devOtpPreview, setDevOtpPreview] = useState<string | null>(null);
 
   // UI feedback
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('expired') === '1') {
+      return 'Your session expired. Please sign in again to continue.';
+    }
+    return null;
+  });
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -222,7 +227,7 @@ export default function Login() {
         localStorage.setItem('isLoggedIn', 'true');
         localStorage.setItem('userEmail', email.trim());
         window.dispatchEvent(new Event('auth-change'));
-        navigate('/admin');
+        navigate('/');
         return;
       }
 
@@ -293,12 +298,12 @@ export default function Login() {
               border: '1px solid rgba(0, 240, 181, 0.3)',
               borderRadius: '16px',
               padding: '12px',
-              color: '#00f0b5',
+              color: '#00e1ff',
               display: 'flex',
-              background: 'rgba(0, 240, 181, 0.1)',
+              background: 'rgba(0, 225, 255, 0.1)',
             }}
           >
-            {mode === 'register' ? <UserPlus size={24} /> : mode === 'forgot' ? <KeyRound size={24} /> : <Shield size={24} />}
+            {mode === 'register' ? <UserPlus size={24} /> : mode === 'forgot' ? <KeyRound size={24} /> : <img src="/phishtra-android-icon.png" alt="Phishtra" width={28} height={28} style={{ objectFit: 'contain' }} />}
           </div>
           <div style={{ textAlign: 'center' }}>
             <h2
@@ -392,7 +397,7 @@ export default function Login() {
               border: '1px solid rgba(0, 240, 181, 0.3)',
               borderRadius: '14px',
               padding: '12px 16px',
-              color: '#00f0b5',
+              color: '#00e1ff',
               fontSize: '13px',
               display: 'flex',
               flexDirection: 'column',
@@ -489,7 +494,7 @@ export default function Login() {
                   style={{
                     background: 'transparent',
                     border: 'none',
-                    color: '#00f0b5',
+                    color: '#00e1ff',
                     fontSize: '12px',
                     fontWeight: 500,
                     cursor: 'pointer',
@@ -555,7 +560,7 @@ export default function Login() {
                         background:
                           pwScore >= lvl
                             ? pwScore >= 4
-                              ? '#00f0b5'
+                              ? '#00e1ff'
                               : '#ec7e00'
                             : 'rgba(255,255,255,0.1)',
                       }}
@@ -616,7 +621,7 @@ export default function Login() {
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                 <span style={{ fontSize: '13px', fontWeight: 500, color: '#ffffff', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <MailCheck size={15} color="#00f0b5" />
+                  <MailCheck size={15} color="#00e1ff" />
                   Email OTP verification
                 </span>
                 <button
@@ -664,16 +669,16 @@ export default function Login() {
                 type="checkbox"
                 checked={acceptedTerms}
                 onChange={(e) => setAcceptedTerms(e.target.checked)}
-                style={{ marginTop: 3, accentColor: '#00f0b5' }}
+                style={{ marginTop: 3, accentColor: '#00e1ff' }}
                 required
               />
               <span>
                 I agree to the{' '}
-                <Link to="/terms" style={{ color: '#00f0b5', textDecoration: 'none' }}>
+                <Link to="/terms" style={{ color: '#00e1ff', textDecoration: 'none' }}>
                   Terms of Service
                 </Link>{' '}
                 and{' '}
-                <Link to="/privacy" style={{ color: '#00f0b5', textDecoration: 'none' }}>
+                <Link to="/privacy" style={{ color: '#00e1ff', textDecoration: 'none' }}>
                   Zero-Telemetry Privacy Policy
                 </Link>
                 .
