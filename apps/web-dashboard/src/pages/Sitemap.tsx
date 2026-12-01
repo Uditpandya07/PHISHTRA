@@ -49,7 +49,6 @@ const SECTIONS: SitemapSection[] = [
     links: [
       { label: 'Sign In & Register', to: '/login', note: 'Account login, CAPTCHA/OTP registration & reset' },
       { label: 'User Portal', to: '/portal', note: 'License keys, profile & account security' },
-      { label: 'Admin Console Login', to: '/admin-login', note: 'Enterprise fleet & diagnostics sign in' },
     ],
   },
   {
@@ -89,7 +88,7 @@ export default function Sitemap() {
                 gap: 6,
                 padding: '6px 14px',
                 borderRadius: '9999px',
-                background: 'rgba(0, 240, 181, 0.1)',
+                background: 'rgba(0, 225, 255, 0.12)',
                 border: '1px solid rgba(0, 240, 181, 0.25)',
                 color: '#00e1ff',
                 fontSize: '12px',
@@ -168,7 +167,7 @@ export default function Sitemap() {
                     width: 38,
                     height: 38,
                     borderRadius: '12px',
-                    background: 'rgba(0, 240, 181, 0.1)',
+                    background: 'rgba(0, 225, 255, 0.12)',
                     border: '1px solid rgba(0, 240, 181, 0.25)',
                     color: '#00e1ff',
                     display: 'flex',
