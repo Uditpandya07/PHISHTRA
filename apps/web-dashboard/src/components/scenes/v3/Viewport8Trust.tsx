@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { Star, MessageSquare, Clock, ShieldCheck, HelpCircle, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 const pillars = [
   {
@@ -44,6 +45,7 @@ const faqs = [
 
 export default function Viewport8Trust() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const navigate = useNavigate();
 
   return (
     <div style={{ position: 'relative', minHeight: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', padding: '40px 24px 60px', zIndex: 10 }}>
@@ -112,9 +114,14 @@ export default function Viewport8Trust() {
                 When you're under attack, every second counts. Our dedicated Security Operations Center guarantees a 30-minute response time for critical incidents for all Enterprise tier customers.
               </p>
               <div style={{ display: 'flex', gap: '16px' }}>
-                <a href="mailto:support@phishtra.com" className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '8px', textDecoration: 'none' }}>
+                <button
+                  type="button"
+                  onClick={() => navigate('/?contact=1')}
+                  className="btn-secondary"
+                  style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '8px', cursor: 'pointer' }}
+                >
                   <MessageSquare size={16} /> Contact Support
-                </a>
+                </button>
               </div>
             </div>
           </div>
