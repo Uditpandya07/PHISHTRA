@@ -542,6 +542,10 @@ const ERROR_MESSAGES: ReadonlyMap<string, string> = new Map([
   // ── Activation errors ──────────────────────────────────────────────────
   ['Device fingerprint mismatch — license is bound to another device', 'This license is already activated on another device. Please deactivate it there first, or contact support for help.'],
   ['Device mismatch — this license is already bound to another device', 'This license is already activated on another device. Please deactivate it there first, or contact support for help.'],
+  ['does not match the registered license owner', 'The name or email you entered does not match the registered owner of this license key. Please verify your credentials and try again.'],
+  ['Failed to fetch', 'Unable to reach the Phishtra licensing server. Please ensure the licensing service is running and try again.'],
+  ['NetworkError', 'Network error while contacting the Phishtra licensing server. Please check your connection and try again.'],
+  ['timed out', 'The licensing server took too long to respond. Please try again.'],
 
   // ── Regeneration errors ────────────────────────────────────────────────
   ['No eligible license found for regeneration (limit reached or none exist)', 'No license was found for regeneration. Please check your email or license key and try again.'],
@@ -748,6 +752,7 @@ export async function activateLicense(
 
     if (result.success) {
       // Store the key and cache the result
+      clearInMemoryTrialCache();
       await setStoredLicenseKey(licenseKey);
       if (name) {
         await chrome.storage.local.set({ phishtra_license_user_name: name });
@@ -757,6 +762,7 @@ export async function activateLicense(
         days_remaining: result.days_remaining,
         product_tier: result.product_tier,
         message: result.message,
+        valid: true,
       });
     } else {
       // L3.2.2: Server returned success=false with a message — map it to user-friendly
