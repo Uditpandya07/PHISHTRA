@@ -69,7 +69,7 @@ import {
 import type { ScanHistoryEntry } from './scan-history';
 import * as scanHistory from './scan-history';
 import { checkScanAllowed } from '../shared/license-client';
-import { LicenseState } from '../shared/license-constants';
+import { LicenseState, LICENSE_STORAGE_KEYS } from '../shared/license-constants';
 
 // ── Tab-scoped dedup cache ─────────────────────────────────────────────────
 
@@ -128,9 +128,6 @@ export class ScannerService {
     return ScannerService._instance;
   }
 
-  /**
-   * Reset the singleton instance (for testing only).
-   */
   public static resetInstance(): void {
     ScannerService._instance = null;
   }
@@ -139,6 +136,16 @@ export class ScannerService {
 
   private constructor() {
     this._config = { ...DEFAULT_SCANNER_CONFIG };
+    if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+      chrome.storage.onChanged.addListener((changes, areaName) => {
+        if (
+          areaName === 'local' &&
+          (changes[LICENSE_STORAGE_KEYS.LICENSE_KEY] || changes[LICENSE_STORAGE_KEYS.CACHED_RESULT])
+        ) {
+          this._lastLicenseCheck = null;
+        }
+      });
+    }
   }
 
   // ── Initialization ─────────────────────────────────────────────────────
@@ -209,7 +216,7 @@ export class ScannerService {
    */
   private async _verifyLicense(): Promise<{ valid: boolean; error?: string }> {
     const now = Date.now();
-    if (this._lastLicenseCheck && (now - this._lastLicenseCheck.timestamp < 60_000)) {
+    if (this._lastLicenseCheck && this._lastLicenseCheck.valid && (now - this._lastLicenseCheck.timestamp < 15_000)) {
       return this._lastLicenseCheck;
     }
     try {
@@ -283,6 +290,30 @@ export class ScannerService {
         error: `URL length ${url.length} exceeds maximum of 8192 characters`,
         errorType: WasmErrorType.InputInvalid,
       };
+    }
+
+    // Fast-path: local loopback hosts (127.0.0.1, localhost, ::1) are always Safe
+    try {
+      const parsed = new URL(url);
+      const h = parsed.hostname.toLowerCase();
+      if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1' || h === '0.0.0.0') {
+        return {
+          ok: true,
+          result: {
+            decision: {
+              risk_level: 'Safe',
+              numeric_score: 0,
+              normalized_host: h,
+              registrable_domain: h,
+              is_allowlisted: true,
+              reasons: [],
+            },
+            duration_ms: 0,
+          } as any,
+        };
+      }
+    } catch {
+      // ignore
     }
 
     // Build dedup key
@@ -518,6 +549,37 @@ export class ScannerService {
         results: [],
         total_duration_ms: 0,
         success_count: 0,
+        error_count: 0,
+      };
+    }
+
+    // Fast-path: if all entries in batch are local loopback, return Safe immediately
+    const isLoopback = (rawUrl: string): boolean => {
+      try {
+        const h = new URL(rawUrl).hostname.toLowerCase();
+        return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1' || h === '0.0.0.0';
+      } catch {
+        return false;
+      }
+    };
+    if (entries.every((e) => isLoopback(e.url))) {
+      return {
+        results: entries.map((e) => ({
+          ok: true as const,
+          result: {
+            decision: {
+              risk_level: 'Safe',
+              numeric_score: 0,
+              normalized_host: new URL(e.url).hostname.toLowerCase(),
+              registrable_domain: new URL(e.url).hostname.toLowerCase(),
+              is_allowlisted: true,
+              reasons: [],
+            },
+            duration_ms: 0,
+          } as any,
+        })),
+        total_duration_ms: 0,
+        success_count: entries.length,
         error_count: 0,
       };
     }
