@@ -82,7 +82,7 @@ export default function Status() {
                 borderRadius: '9999px',
                 background: 'rgba(0, 240, 181, 0.1)',
                 border: '1px solid rgba(0, 240, 181, 0.25)',
-                color: '#00f0b5',
+                color: '#00e1ff',
                 fontSize: '12px',
                 fontWeight: 500,
                 marginBottom: 14,
@@ -154,7 +154,7 @@ export default function Status() {
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 {svc.status === 'operational' ? (
-                  <CheckCircle2 size={16} color="#00f0b5" />
+                  <CheckCircle2 size={16} color="#00e1ff" />
                 ) : svc.status === 'degraded' ? (
                   <AlertTriangle size={16} color="#ff5c6a" />
                 ) : (
@@ -166,7 +166,7 @@ export default function Status() {
                     fontWeight: 500,
                     color:
                       svc.status === 'operational'
-                        ? '#00f0b5'
+                        ? '#00e1ff'
                         : svc.status === 'degraded'
                         ? '#ff5c6a'
                         : '#c9c9cd',
