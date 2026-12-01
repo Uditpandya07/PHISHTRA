@@ -582,6 +582,24 @@ export class LinkShield {
     }
     elSet.add(element);
 
+    // Skip same-origin internal navigation links and local loopback hosts
+    try {
+      const parsed = new URL(url, window.location.href);
+      const h = parsed.hostname.toLowerCase();
+      if (
+        parsed.origin === window.location.origin ||
+        h === 'localhost' ||
+        h === '127.0.0.1' ||
+        h === '[::1]' ||
+        h === '::1' ||
+        h === '0.0.0.0'
+      ) {
+        return false;
+      }
+    } catch {
+      // Ignore URL parse error and let riskLevel guard handle it
+    }
+
     // Only create a badge if the risk is explicitly Medium, High, or Critical.
     // Anything else (Pending, Safe, Low, Unknown, Error) does not get a badge.
     if (riskLevel !== 'Medium' && riskLevel !== 'High' && riskLevel !== 'Critical') {
