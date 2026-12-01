@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, ShieldCheck, KeyRound, Copy, Check, AlertTriangle, Lock } from 'lucide-react';
+import { X, ShieldCheck, KeyRound, Copy, Check, AlertTriangle, Lock, Download } from 'lucide-react';
 import { api } from '../api';
 
 interface DeveloperTrialModalProps {
@@ -17,9 +17,28 @@ export default function DeveloperTrialModal({ isOpen, onClose }: DeveloperTrialM
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  if (!isOpen) return null;
-
   const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true' && !!localStorage.getItem('token');
+  const userEmail = localStorage.getItem('userEmail') || '';
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (isLoggedIn && userEmail) {
+      api
+        .getUserLicenses(userEmail)
+        .then((licenses) => {
+          const active = (licenses || []).find(
+            (l: any) => l.status === 'active' && (l.product_tier === 'browser' || !l.product_tier)
+          );
+          if (active) {
+            setIssuedKey(active.license_key);
+            setExpiresAt(active.expiry_date || null);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [isOpen, isLoggedIn, userEmail]);
+
+  if (!isOpen) return null;
 
   const handleClaim = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,7 +113,7 @@ export default function DeveloperTrialModal({ isOpen, onClose }: DeveloperTrialM
                 borderRadius: '12px',
                 background: 'rgba(0, 240, 181, 0.12)',
                 border: '1px solid rgba(0, 240, 181, 0.3)',
-                color: '#00f0b5',
+                color: '#00e1ff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -106,7 +125,7 @@ export default function DeveloperTrialModal({ isOpen, onClose }: DeveloperTrialM
               <h2 style={{ margin: 0, fontSize: '19px', fontWeight: 500, color: '#ffffff', fontFamily: 'var(--font-heading)' }}>
                 Limited-Time Developer Free Trial
               </h2>
-              <p style={{ margin: '2px 0 0 0', fontSize: '12.5px', color: '#00f0b5' }}>
+              <p style={{ margin: '2px 0 0 0', fontSize: '12.5px', color: '#00e1ff' }}>
                 7-Day Evaluation Access &bull; Test &amp; Rate Phishtra
               </p>
             </div>
@@ -145,7 +164,7 @@ export default function DeveloperTrialModal({ isOpen, onClose }: DeveloperTrialM
                 alignItems: 'flex-start',
               }}
             >
-              <Lock size={20} color="#00f0b5" style={{ flexShrink: 0, marginTop: 2 }} />
+              <Lock size={20} color="#00e1ff" style={{ flexShrink: 0, marginTop: 2 }} />
               <div style={{ fontSize: '13.5px', color: '#c9c9cd', lineHeight: 1.55 }}>
                 To prevent abuse and keep the <strong>7-day free developer trial</strong> fair, please register and verify your account first. One free trial is permitted per IP address and account.
               </div>
@@ -184,7 +203,7 @@ export default function DeveloperTrialModal({ isOpen, onClose }: DeveloperTrialM
                 gap: 10,
               }}
             >
-              <div style={{ fontSize: '13px', color: '#00f0b5', fontWeight: 600 }}>
+              <div style={{ fontSize: '13px', color: '#00e1ff', fontWeight: 600 }}>
                 7-Day Developer License Issued
               </div>
               <div
@@ -219,7 +238,7 @@ export default function DeveloperTrialModal({ isOpen, onClose }: DeveloperTrialM
                     flexShrink: 0,
                   }}
                 >
-                  {copied ? <Check size={13} color="#00f0b5" /> : <Copy size={13} />} {copied ? 'Copied' : 'Copy'}
+                  {copied ? <Check size={13} color="#00e1ff" /> : <Copy size={13} />} {copied ? 'Copied' : 'Copy'}
                 </button>
               </div>
               {expiresAt && (
@@ -229,11 +248,34 @@ export default function DeveloperTrialModal({ isOpen, onClose }: DeveloperTrialM
               )}
             </div>
 
+            {error && (
+              <div
+                style={{
+                  background: 'rgba(226, 59, 74, 0.14)',
+                  border: '1px solid rgba(226, 59, 74, 0.35)',
+                  borderRadius: '12px',
+                  padding: '10px 14px',
+                  color: '#ff5c6a',
+                  fontSize: '13px',
+                }}
+              >
+                {error}
+              </div>
+            )}
+
             <button
               type="button"
-              onClick={() => {
-                onClose();
-                navigate('/extension');
+              disabled={loading}
+              onClick={async () => {
+                setError('');
+                setLoading(true);
+                try {
+                  await api.downloadExtension();
+                } catch (err: any) {
+                  setError(err?.message || 'Download failed.');
+                } finally {
+                  setLoading(false);
+                }
               }}
               style={{
                 height: 44,
@@ -243,6 +285,29 @@ export default function DeveloperTrialModal({ isOpen, onClose }: DeveloperTrialM
                 border: 'none',
                 fontWeight: 500,
                 fontSize: '13.5px',
+                cursor: loading ? 'not-allowed' : 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+              }}
+            >
+              <Download size={15} /> {loading ? 'Preparing Secure Download...' : 'Download Phishtra Extension (.zip)'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                navigate('/extension');
+              }}
+              style={{
+                height: 40,
+                borderRadius: '9999px',
+                background: 'transparent',
+                color: '#9ca3af',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                fontWeight: 500,
+                fontSize: '13px',
                 cursor: 'pointer',
               }}
             >
@@ -296,7 +361,7 @@ export default function DeveloperTrialModal({ isOpen, onClose }: DeveloperTrialM
                 type="checkbox"
                 checked={acceptedTerms}
                 onChange={(e) => setAcceptedTerms(e.target.checked)}
-                style={{ marginTop: 3, accentColor: '#00f0b5' }}
+                style={{ marginTop: 3, accentColor: '#00e1ff' }}
               />
               <span>
                 I accept the Fair Use, 7-Day Trial Limit, and Anti-Reverse-Engineering Terms.
