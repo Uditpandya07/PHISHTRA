@@ -31,7 +31,7 @@ export default function UserPortal() {
   const [phone, setPhone] = useState(localStorage.getItem('phone') || '');
   const [organization, setOrganization] = useState('');
   const [country, setCountry] = useState('India');
-  const [timezone, setTimezone] = useState(localStorage.getItem('timezone') || 'UTC (Coordinated Universal Time)');
+  const [timezone] = useState(localStorage.getItem('timezone') || 'UTC (Coordinated Universal Time)');
   const [isSaving, setIsSaving] = useState(false);
 
   // Change Password State
@@ -62,6 +62,7 @@ export default function UserPortal() {
   // License State
   const [licenses, setLicenses] = useState<ActiveLicense[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
+  const [expandedLicense, setExpandedLicense] = useState<string | null>(null);
   
   // Settings State
   const [notifications, setNotifications] = useState(true);
@@ -326,7 +327,7 @@ export default function UserPortal() {
           </div>
           <div>
             <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }}>Email Address</label>
-            <input type="email" className="input-minimalist" defaultValue={userEmail} disabled style={{ marginTop: 6, opacity: 0.5 }} />
+            <input type="email" className="input-minimalist" value={userEmail} disabled style={{ marginTop: 6, opacity: 0.6 }} />
           </div>
           <div>
             <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }}>Phone Number</label>
@@ -336,22 +337,6 @@ export default function UserPortal() {
                 MUST BE EXACTLY 10 DIGITS
               </span>
             )}
-          </div>
-          <div>
-            <CustomSelect
-              label="Timezone"
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              options={[
-                { value: 'UTC (Coordinated Universal Time)', label: 'UTC (Coordinated Universal Time)' },
-                { value: 'PST (Pacific Standard Time)', label: 'PST (Pacific Standard Time)' },
-                { value: 'EST (Eastern Standard Time)', label: 'EST (Eastern Standard Time)' },
-                { value: 'IST (Indian Standard Time)', label: 'IST (Indian Standard Time)' },
-                { value: 'GMT (Greenwich Mean Time)', label: 'GMT (Greenwich Mean Time)' },
-                { value: 'CET (Central European Time)', label: 'CET (Central European Time)' },
-                { value: 'JST (Japan Standard Time)', label: 'JST (Japan Standard Time)' },
-              ]}
-            />
           </div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
@@ -373,61 +358,119 @@ export default function UserPortal() {
             <button onClick={() => loadLicenses(userEmail)} className="btn-cyber" style={{ marginTop: 12 }}>RELOAD_STATE</button>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            {licenses.map(lic => {
-              const isRevoked = lic.status === 'revoked';
-              return (
-              <div key={lic.license_key} style={{ background: 'var(--bg-sidebar)', padding: 20, border: `1px solid ${isRevoked ? 'var(--error)' : 'var(--success)'}`, display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: isRevoked ? 'var(--error)' : 'var(--success)', fontWeight: 800, fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
-                    <ShieldCheck size={16} /> {isRevoked ? 'LICENSE REVOKED BY ADMIN' : 'ACTIVE_PROTECTION'}
-                  </div>
-                  <span className={`badge-glowing ${lic.status === 'active' ? 'success' : 'error'}`} style={{ fontSize: '9px', padding: '2px 6px' }}>{lic.status.toUpperCase()}</span>
-                </div>
-
-                {isRevoked && (
-                  <div style={{ background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div style={{ fontSize: '13px', color: '#fca5a5', lineHeight: 1.5 }}>
-                      This license was revoked by an administrator. Review our Terms &amp; Conditions, contact support, or renew your plan.
-                    </div>
-                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                      <a href="/terms" style={{ padding: '6px 14px', borderRadius: '9999px', background: 'rgba(255,255,255,0.08)', color: '#fff', fontSize: '12px', textDecoration: 'none' }}>Terms &amp; Conditions</a>
-                      <button
-                        type="button"
-                        onClick={() => window.dispatchEvent(new CustomEvent('open-contact-modal', { detail: { category: 'license_revoked', subject: `License Revoked Appeal (${lic.license_key})` } }))}
-                        style={{ padding: '6px 14px', borderRadius: '9999px', background: 'rgba(255,255,255,0.08)', border: 'none', color: '#fff', fontSize: '12px', cursor: 'pointer' }}
+          <div style={{ overflowX: 'auto', border: '1px solid var(--border-color)', background: 'var(--bg-sidebar)' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid var(--border-color)', textAlign: 'left', color: 'var(--text-muted)', fontSize: '10px' }}>
+                  <th style={{ padding: '12px 14px' }}>LICENSE KEY</th>
+                  <th style={{ padding: '12px 14px' }}>TIER</th>
+                  <th style={{ padding: '12px 14px' }}>STATUS</th>
+                  <th style={{ padding: '12px 14px' }}>DEVICE</th>
+                  <th style={{ padding: '12px 14px' }}>DAYS LEFT</th>
+                  <th style={{ padding: '12px 14px', textAlign: 'right' }}>DETAILS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {licenses.map(lic => {
+                  const isRevoked = lic.status === 'revoked';
+                  const isExpanded = expandedLicense === lic.license_key;
+                  return (
+                    <>
+                      <tr
+                        key={lic.license_key}
+                        onClick={() => setExpandedLicense(isExpanded ? null : lic.license_key)}
+                        style={{
+                          borderBottom: '1px solid var(--border-color)',
+                          cursor: 'pointer',
+                          background: isExpanded ? 'rgba(0, 225, 255, 0.05)' : 'transparent',
+                        }}
                       >
-                        Contact Support
-                      </button>
-                      <a href="/pricing" style={{ padding: '6px 14px', borderRadius: '9999px', background: '#ffffff', color: '#000', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}>Renew License</a>
-                    </div>
-                  </div>
-                )}
-                
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                  <code style={{ fontSize: '12px', background: 'transparent', padding: '10px', border: '1px solid var(--border-color)', flex: 1, color: 'var(--primary)' }}>{lic.license_key}</code>
-                  <button onClick={() => handleCopy(lic.license_key)} className="btn-cyber" style={{ padding: '10px' }}>
-                    {copied === lic.license_key ? <Check size={14} /> : <Copy size={14} />}
-                  </button>
-                </div>
+                        <td style={{ padding: '12px 14px', color: 'var(--primary)', fontWeight: 600 }}>
+                          {lic.license_key.slice(0, 14)}...
+                        </td>
+                        <td style={{ padding: '12px 14px', textTransform: 'uppercase' }}>{lic.product_tier}</td>
+                        <td style={{ padding: '12px 14px' }}>
+                          <span className={`badge-glowing ${lic.status === 'active' ? 'success' : 'error'}`} style={{ fontSize: '9px', padding: '2px 6px' }}>
+                            {lic.status.toUpperCase()}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px 14px', color: 'var(--text-secondary)' }}>
+                          {lic.device_name ? lic.device_name.toUpperCase() : 'UNBOUND'}
+                        </td>
+                        <td style={{ padding: '12px 14px' }}>{lic.days_remaining} D</td>
+                        <td style={{ padding: '12px 14px', textAlign: 'right', color: 'var(--primary)', fontSize: '11px' }}>
+                          {isExpanded ? 'HIDE ▲' : 'VIEW ▼'}
+                        </td>
+                      </tr>
+                      {isExpanded && (
+                        <tr key={`${lic.license_key}-details`} style={{ borderBottom: '1px solid var(--border-color)', background: 'rgba(0, 0, 0, 0.15)' }}>
+                          <td colSpan={6} style={{ padding: '18px' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: isRevoked ? 'var(--error)' : 'var(--success)', fontWeight: 800, fontSize: '11px' }}>
+                                  <ShieldCheck size={16} /> {isRevoked ? 'LICENSE REVOKED BY ADMIN' : 'ACTIVE_PROTECTION'}
+                                </div>
+                              </div>
 
-                <div className="grid-container grid-cols-3" style={{ gap: 12 }}>
-                  <div style={{ background: 'transparent', padding: 10, border: '1px solid var(--border-color)' }}>
-                    <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginBottom: 4, fontFamily: 'var(--font-mono)' }}>PRODUCT TIER</div>
-                    <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '12px', fontFamily: 'var(--font-mono)' }}>{lic.product_tier}</div>
-                  </div>
-                  <div style={{ background: 'transparent', padding: 10, border: '1px solid var(--border-color)' }}>
-                    <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginBottom: 4, fontFamily: 'var(--font-mono)' }}>DAYS REMAINING</div>
-                    <div style={{ fontWeight: 700, fontSize: '12px', fontFamily: 'var(--font-mono)' }}>{lic.days_remaining} D</div>
-                  </div>
-                  <div style={{ background: 'transparent', padding: 10, border: '1px solid var(--border-color)' }}>
-                    <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginBottom: 4, fontFamily: 'var(--font-mono)' }}>DEVICE</div>
-                    <div style={{ fontWeight: 700, fontSize: '12px', fontFamily: 'var(--font-mono)' }}>{lic.device_name ? lic.device_name.toUpperCase() : 'UNBOUND'}</div>
-                  </div>
-                </div>
-              </div>
-              );
-            })}
+                              {isRevoked && (
+                                <div style={{ background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                  <div style={{ fontSize: '13px', color: '#fca5a5', lineHeight: 1.5, fontFamily: 'var(--font-sans)' }}>
+                                    This license was revoked by an administrator. Review our Terms &amp; Conditions, contact support, or renew your plan.
+                                  </div>
+                                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                                    <a href="/terms" style={{ padding: '6px 14px', borderRadius: '9999px', background: 'rgba(255,255,255,0.08)', color: '#fff', fontSize: '12px', textDecoration: 'none' }}>Terms &amp; Conditions</a>
+                                    <button
+                                      type="button"
+                                      onClick={() => window.dispatchEvent(new CustomEvent('open-contact-modal', { detail: { category: 'license_revoked', subject: `License Revoked Appeal (${lic.license_key})` } }))}
+                                      style={{ padding: '6px 14px', borderRadius: '9999px', background: 'rgba(255,255,255,0.08)', border: 'none', color: '#fff', fontSize: '12px', cursor: 'pointer' }}
+                                    >
+                                      Contact Support
+                                    </button>
+                                    <a href="/pricing" style={{ padding: '6px 14px', borderRadius: '9999px', background: '#ffffff', color: '#000', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}>Renew License</a>
+                                  </div>
+                                </div>
+                              )}
+
+                              <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                                <code style={{ fontSize: '12px', background: 'transparent', padding: '10px', border: '1px solid var(--border-color)', flex: 1, color: 'var(--primary)' }}>{lic.license_key}</code>
+                                <button onClick={() => handleCopy(lic.license_key)} className="btn-cyber" style={{ padding: '10px' }}>
+                                  {copied === lic.license_key ? <Check size={14} /> : <Copy size={14} />}
+                                </button>
+                              </div>
+
+                              {lic.status === 'active' && (lic.device_name || (lic as any).device_fingerprint_hash) && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTop: '1px solid var(--border-color)' }}>
+                                  <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>
+                                    Reinstalled browser or switched device? ({Math.max(0, (lic.regeneration_limit ?? 3) - (lic.regeneration_count ?? 0))} of {lic.regeneration_limit ?? 3} transfers left)
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      if (!confirm('Unbind your current device so you can activate this license on a new browser or device?')) return;
+                                      try {
+                                        const res = await api.selfUnbindDevice(lic.license_key);
+                                        alert(res.message);
+                                        loadLicenses(userEmail);
+                                      } catch (err: any) {
+                                        alert(err?.message || 'Unable to reset device binding.');
+                                      }
+                                    }}
+                                    className="btn-secondary"
+                                    style={{ fontSize: '11.5px', padding: '6px 14px', borderRadius: '9999px', cursor: 'pointer' }}
+                                  >
+                                    Reset / Transfer Device
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
 
@@ -505,7 +548,7 @@ export default function UserPortal() {
                   />
                 </div>
                 {pwFeedback && (
-                  <span style={{ fontSize: '12px', color: pwFeedback.type === 'ok' ? '#00f0b5' : 'var(--error)' }}>
+                  <span style={{ fontSize: '12px', color: pwFeedback.type === 'ok' ? '#00e1ff' : 'var(--error)' }}>
                     {pwFeedback.text}
                   </span>
                 )}
@@ -581,7 +624,7 @@ export default function UserPortal() {
                 </div>
 
                 {delDevOtp && (
-                  <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: '#00f0b5' }}>
+                  <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: '#00e1ff' }}>
                     Local Dev Delete OTP: <strong>{delDevOtp}</strong>
                   </span>
                 )}
@@ -724,7 +767,7 @@ export default function UserPortal() {
   );
 
   return (
-    <div style={{ minHeight: 'calc(100vh - 80px)', paddingTop: '60px', paddingBottom: '80px', position: 'relative', overflowX: 'hidden' }}>
+    <div style={{ minHeight: 'calc(100vh - 80px)', paddingTop: '60px', paddingBottom: '120px', position: 'relative', overflowX: 'hidden' }}>
       <SEO title="User Portal - Phishtra" description="Manage your Phishtra account and settings." />
 
       <StaggerContainer style={{ position: 'relative', zIndex: 10, display: 'flex', gap: 32, padding: '0 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }} id="user-account-manager">
