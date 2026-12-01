@@ -68,9 +68,9 @@
     const w = canvas.width;
     const h = canvas.height;
 
-    // Check body theme class dynamically — Electric Purple and Forest Emerald
+    // Check body theme class dynamically — Instrument Green & Authentic Brand Cyan
     const isLight = document.body.classList.contains('light-theme');
-    const color = isLight ? { r: 45, g: 106, b: 79 } : { r: 134, g: 59, b: 255 };
+    const color = isLight ? { r: 46, g: 173, b: 107 } : { r: 0, g: 240, b: 181 };
 
     // Update and draw particles
     for (const p of particles) {
