@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -102,6 +102,11 @@ async def generate_license(
     )
 
 
+def _is_admin_dev_license(lic: License) -> bool:
+    """Return True if this license is the permanent Admin Development Master key."""
+    return lic.payment_txn_id == "ADMIN-DEV-MASTER"
+
+
 # ── Validate ───────────────────────────────────────────────────────────────
 
 
@@ -136,11 +141,28 @@ async def validate_license(
             message="License key has been revoked",
         )
 
+    if lic.status == LicenseStatus.paused.value:
+        return ValidateLicenseResponse(
+            valid=False,
+            status=LicenseStatus.paused,
+            message="Subscription temporarily paused by administrator",
+        )
+
     if lic.status == LicenseStatus.regenerated.value:
         return ValidateLicenseResponse(
             valid=False,
             status=LicenseStatus.regenerated,
             message="License key has been regenerated (old key is invalid)",
+        )
+
+    if _is_admin_dev_license(lic) and lic.status == LicenseStatus.active.value:
+        return ValidateLicenseResponse(
+            valid=True,
+            status=LicenseStatus.active,
+            product_tier=ProductTier(lic.product_tier),
+            days_remaining=9999,
+            trial_state=TrialState.active,
+            message="Admin Developer Master License (Unlimited)",
         )
 
     if lic.is_expired():
@@ -211,6 +233,17 @@ async def activate_license(
             message="License key has been revoked",
         )
 
+    if lic.status == LicenseStatus.paused.value:
+        return ActivateLicenseResponse(
+            success=False,
+            license_key=req.license_key,
+            product_tier=ProductTier(lic.product_tier),
+            status=LicenseStatus.paused,
+            days_remaining=0,
+            trial_state=TrialState.locked,
+            message="Subscription temporarily paused by administrator",
+        )
+
     # Name matching validation
     if req.name and req.name.strip():
         req_name = req.name.strip().lower()
@@ -242,6 +275,24 @@ async def activate_license(
                 )
         else:
             lic.username = req.name.strip()
+
+    # Admin Developer Master License override: unlimited reinstalls & no expiry
+    if _is_admin_dev_license(lic):
+        lic.device_fingerprint_hash = _hash_fingerprint(req.device_fingerprint)
+        lic.device_name = req.device_name or "Admin Dev Browser"
+        lic.activation_date = datetime.now(timezone.utc).replace(tzinfo=None)
+        lic.expiry_date = datetime(2099, 12, 31, 23, 59, 59)
+        lic.status = "active"
+        await session.flush()
+        return ActivateLicenseResponse(
+            success=True,
+            license_key=lic.license_key,
+            product_tier=ProductTier(lic.product_tier),
+            status=LicenseStatus.active,
+            days_remaining=9999,
+            trial_state=TrialState.active,
+            message="Admin Developer Master License activated (Unlimited)",
+        )
 
     # First activation
     if lic.device_fingerprint_hash is None:
@@ -485,13 +536,74 @@ async def unbind_device(
 # ── Admin: list licenses ───────────────────────────────────────────────────
 
 
+async def pause_license(
+    license_key: str,
+    reason: str | None,
+    session: AsyncSession,
+) -> dict:
+    """Temporarily pause an active license (admin action)."""
+    result = await session.execute(select(License).where(License.license_key == license_key))
+    lic: License | None = result.scalar_one_or_none()
+    if lic is None:
+        return {"success": False, "message": "License key not found"}
+    if lic.status != LicenseStatus.active.value:
+        return {"success": False, "message": f"Only active licenses can be paused (current: {lic.status})"}
+    lic.status = LicenseStatus.paused.value
+    if reason:
+        lic.notes = f"{lic.notes + ' | ' if lic.notes else ''}Paused: {reason}"
+    await session.flush()
+    return {"success": True, "message": "Subscription temporarily paused"}
+
+
+async def resume_license(
+    license_key: str,
+    session: AsyncSession,
+) -> dict:
+    """Resume a paused license back to active (admin action)."""
+    result = await session.execute(select(License).where(License.license_key == license_key))
+    lic: License | None = result.scalar_one_or_none()
+    if lic is None:
+        return {"success": False, "message": "License key not found"}
+    if lic.status != LicenseStatus.paused.value:
+        return {"success": False, "message": f"Only paused licenses can be resumed (current: {lic.status})"}
+    lic.status = LicenseStatus.active.value
+    await session.flush()
+    return {"success": True, "message": "Subscription resumed successfully"}
+
+
+async def extend_license(
+    license_key: str,
+    days: int,
+    session: AsyncSession,
+) -> dict:
+    """Extend a license's expiry date by N days (admin action)."""
+    result = await session.execute(select(License).where(License.license_key == license_key))
+    lic: License | None = result.scalar_one_or_none()
+    if lic is None:
+        return {"success": False, "message": "License key not found"}
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    base_date = lic.expiry_date if (lic.expiry_date and lic.expiry_date > now) else now
+    lic.expiry_date = base_date + timedelta(days=days)
+    if lic.status == LicenseStatus.expired.value:
+        lic.status = LicenseStatus.active.value
+    await session.flush()
+    return {
+        "success": True,
+        "expiry_date": lic.expiry_date.isoformat() + "Z",
+        "days_remaining": lic.days_remaining(),
+        "message": f"License extended by {days} days",
+    }
+
+
 async def list_licenses(
     session: AsyncSession,
     skip: int = 0,
     limit: int = 100,
     status_filter: str | None = None,
 ) -> list[LicenseResponse]:
-    """List licenses with optional status filter and pagination."""
+    """List licenses with optional status filter, joined user & trial IP metadata."""
+    from src.models import DeveloperTrialClaim
+
     query = select(License).order_by(License.created_at.desc()).offset(skip).limit(limit)
 
     if status_filter:
@@ -499,4 +611,35 @@ async def list_licenses(
 
     result = await session.execute(query)
     licenses = result.scalars().all()
-    return [_license_to_response(lic) for lic in licenses]
+
+    users_res = await session.execute(select(User))
+    users = users_res.scalars().all()
+    user_map: dict[str, User] = {}
+    for u in users:
+        if u.username:
+            user_map[u.username.lower()] = u
+        if u.email:
+            user_map[u.email.lower()] = u
+
+    claims_res = await session.execute(select(DeveloperTrialClaim))
+    claims_map = {c.license_key: c for c in claims_res.scalars().all()}
+
+    enriched: list[LicenseResponse] = []
+    for lic in licenses:
+        base = _license_to_response(lic)
+        u = user_map.get((lic.username or "").lower())
+        claim = claims_map.get(lic.license_key)
+        enriched.append(
+            base.model_copy(
+                update={
+                    "username": lic.username,
+                    "user_email": u.email if u else (lic.username if lic.username and "@" in lic.username else None),
+                    "user_full_name": u.full_name if u else None,
+                    "user_organization": u.organization if u else None,
+                    "user_country": u.country if u else None,
+                    "payment_txn_id": lic.payment_txn_id,
+                    "trial_ip_address": claim.ip_address if claim else None,
+                }
+            )
+        )
+    return enriched
