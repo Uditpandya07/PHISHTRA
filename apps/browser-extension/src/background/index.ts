@@ -616,10 +616,18 @@ function updateTabThreatBadge(
       for (const t of threats) {
         if (!existingUrls.has(t.url)) {
           existingUrls.add(t.url);
+          let host = t.normalizedHost;
+          if (!host || host === 'unknown') {
+            try {
+              host = new URL(t.url).hostname;
+            } catch {
+              host = t.url;
+            }
+          }
           existingDetails.push({
             url: t.url,
             riskLevel: t.riskLevel,
-            normalizedHost: t.normalizedHost,
+            normalizedHost: host,
           });
           if (existingDetails.length >= 50) break;
         }
