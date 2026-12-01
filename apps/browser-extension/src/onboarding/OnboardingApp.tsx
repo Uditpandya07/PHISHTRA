@@ -58,28 +58,35 @@ export const OnboardingApp: React.FC = () => {
 
   const handleActivateLicense = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userName.trim()) {
-      setActivationError('Please enter your registered Name or Email.');
+    const trimmedName = userName.trim();
+    const trimmedKey = licenseKey.trim();
+
+    if (!trimmedName) {
+      setActivationError('Please enter your registered Name or Email address.');
       return;
     }
-    if (!licenseKey.trim()) {
-      setActivationError('Please enter your license key.');
+    if (!trimmedKey) {
+      setActivationError('Please enter your cryptographic License Key.');
+      return;
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedKey)) {
+      setActivationError('Invalid license key format. Expected a UUID (e.g. ea397f57-220a-4ca1-978b-ef453ed61862).');
       return;
     }
 
     setIsActivating(true);
     setActivationError(null);
     try {
-      const res = await activateLicense(licenseKey.trim(), undefined, userName.trim());
+      const res = await activateLicense(trimmedKey, undefined, trimmedName);
       if (res.success) {
         setIsActivated(true);
         setActivatedTier(res.product_tier || 'pro');
-        setActivatedDays(res.days_remaining || 30);
+        setActivatedDays(res.days_remaining ?? 7);
       } else {
-        setActivationError(res.message || 'Activation failed: Name and License Key do not match database records.');
+        setActivationError(res.message || 'Verification failed. Name and License Key do not match our records.');
       }
     } catch (err) {
-      setActivationError(err instanceof Error ? err.message : 'Activation error. Please verify backend is reachable.');
+      setActivationError(err instanceof Error ? err.message : 'Unable to reach licensing server. Please verify the service is running.');
     } finally {
       setIsActivating(false);
     }
@@ -280,7 +287,7 @@ export const OnboardingApp: React.FC = () => {
 
               {isActivated ? (
                 <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#00f0b5', marginTop: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#00e1ff', marginTop: '16px' }}>
                     <CheckCircle2 size={20} />
                     <span style={{ fontFamily: 'var(--pg-font-mono)', fontSize: '12px', fontWeight: 700, letterSpacing: '0.08em' }}>
                       LICENSE BOUND &middot; CORE WASM ENGINE ARMED
@@ -299,7 +306,7 @@ export const OnboardingApp: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#00f0b5', marginTop: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#00e1ff', marginTop: '16px' }}>
                     <KeyRound size={20} />
                     <span style={{ fontFamily: 'var(--pg-font-mono)', fontSize: '12px', fontWeight: 700, letterSpacing: '0.08em' }}>
                       STAGE 05: MANDATORY LICENSE ACTIVATION
@@ -391,7 +398,7 @@ export const OnboardingApp: React.FC = () => {
                         href="http://localhost:5173/pricing"
                         target="_blank"
                         rel="noopener noreferrer"
-                        style={{ fontSize: '11.5px', color: '#00f0b5', textDecoration: 'none' }}
+                        style={{ fontSize: '11.5px', color: '#00e1ff', textDecoration: 'none' }}
                       >
                         Don't have a license? Claim 7-Day Free Developer Trial &rarr;
                       </a>
