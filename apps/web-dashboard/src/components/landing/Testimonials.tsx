@@ -75,7 +75,7 @@ export default function Testimonials() {
                       borderRadius: '12px',
                       background: 'rgba(0, 240, 181, 0.1)',
                       border: '1px solid rgba(0, 240, 181, 0.25)',
-                      color: '#00f0b5',
+                      color: '#00e1ff',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -85,7 +85,7 @@ export default function Testimonials() {
                   </div>
                   <div>
                     <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '17px' }}>{item.title}</div>
-                    <div style={{ fontSize: '12.5px', color: '#00f0b5', marginTop: 2 }}>{item.subtitle}</div>
+                    <div style={{ fontSize: '12.5px', color: '#00e1ff', marginTop: 2 }}>{item.subtitle}</div>
                   </div>
                   <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.6, margin: 0, flex: 1 }}>
                     {item.text}
