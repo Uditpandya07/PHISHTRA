@@ -669,7 +669,16 @@ export class NavigationInterceptor {
      * domains (google.com, paypal.com, etc.) bypass WASM scanning entirely.
      */
     try {
-      const hostname = new URL(url).hostname;
+      const hostname = new URL(url).hostname.toLowerCase();
+      if (
+        hostname === 'localhost' ||
+        hostname === '127.0.0.1' ||
+        hostname === '[::1]' ||
+        hostname === '::1' ||
+        hostname === '0.0.0.0'
+      ) {
+        return; // Skip local loopback navigation
+      }
       // Check exact match and subdomain match
       if (this._prewarmedSafeDomains.has(hostname)) {
         return; // Skip scanning — known safe brand
