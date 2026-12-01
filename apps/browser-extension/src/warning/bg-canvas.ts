@@ -24,24 +24,9 @@
   const PARTICLE_SPEED = 0.4;
   const MOUSE_ATTRACT_RADIUS = 200;
 
-  // Risk-level color detection from body style background
+  // Risk-level color detection: Signal Orange & Vermilion Red
   function getRiskColor(): { r: number; g: number; b: number } {
-    const bg = document.body.style.background || '';
-
-    if (bg.includes('f5dcd9') || bg.includes('245, 220, 217') || bg.includes('critical')) {
-      return { r: 255, g: 89, b: 100 }; // Coral Shade
-    }
-    if (bg.includes('fce8e6') || bg.includes('252, 232, 230') || bg.includes('high')) {
-      return { r: 255, g: 111, b: 89 }; // Warm Coral
-    }
-    if (bg.includes('fef0d9') || bg.includes('254, 240, 217') || bg.includes('medium')) {
-      return { r: 233, g: 223, b: 206 }; // Sand Gold
-    }
-    if (bg.includes('e0ebe8') || bg.includes('224, 235, 232') || bg.includes('safe')) {
-      return { r: 82, g: 183, b: 136 }; // Forest Emerald
-    }
-    // Default: Electric Purple for Phishtra brand cyber state
-    return { r: 134, g: 59, b: 255 };
+    return { r: 255, g: 77, b: 0 }; // Precision Signal Orange
   }
 
   // ── Particle System ──────────────────────────────────────────────────
