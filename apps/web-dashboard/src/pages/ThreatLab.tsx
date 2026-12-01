@@ -19,7 +19,7 @@ export default function ThreatLab() {
             borderRadius: '9999px',
             background: 'rgba(0, 240, 181, 0.1)',
             border: '1px solid rgba(0, 240, 181, 0.25)',
-            color: '#00f0b5',
+            color: '#00e1ff',
             fontSize: '12px',
             fontWeight: 500,
             marginBottom: 14,
