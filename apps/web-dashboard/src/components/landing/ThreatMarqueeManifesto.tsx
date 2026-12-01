@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ShieldCheck, ShieldAlert, Lock } from 'lucide-react';
 
 const THREAT_ROW_1 = [
@@ -22,15 +22,6 @@ const SAFE_ROW_2 = [
 
 export default function ThreatMarqueeManifesto() {
   const sectionRef = useRef<HTMLDivElement>(null);
-
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start end', 'end start'],
-  });
-
-  // Bi-directional marquee offsets (from Jack #2)
-  const xRow1 = useTransform(scrollYProgress, [0, 1], [-40, 40]);
-  const xRow2 = useTransform(scrollYProgress, [0, 1], [40, -40]);
 
   // Character-by-character scrub text
   const manifestoText = "Every link you click is evaluated in local memory in under 2 milliseconds. Your passwords, private messages, and browsing history never leave your device. Ever.";
@@ -84,12 +75,13 @@ export default function ThreatMarqueeManifesto() {
 
       {/* Marquee Wrapper Container (Prevents Document Horizon Expansion & Video Background Zooming) */}
       <div style={{ width: '100%', overflow: 'hidden', position: 'relative' }}>
-        {/* Row 1: Deflected Threats (Glides Right on scroll) */}
+        {/* Row 1: Deflected Threats (Continuously revolves right) */}
         <motion.div
+          animate={{ x: ['-50%', '0%'] }}
+          transition={{ duration: 32, ease: 'linear', repeat: Infinity }}
           style={{
             display: 'flex',
             gap: '16px',
-            x: xRow1,
             width: 'max-content',
             marginBottom: '16px',
           }}
@@ -139,12 +131,13 @@ export default function ThreatMarqueeManifesto() {
           ))}
         </motion.div>
 
-        {/* Row 2: Verified Safe Allowlist (Glides Left on scroll) */}
+        {/* Row 2: Verified Safe Allowlist (Continuously revolves left) */}
         <motion.div
+          animate={{ x: ['0%', '-50%'] }}
+          transition={{ duration: 32, ease: 'linear', repeat: Infinity }}
           style={{
             display: 'flex',
             gap: '16px',
-            x: xRow2,
             width: 'max-content',
             marginBottom: '40px',
           }}
