@@ -7,7 +7,7 @@ import {
 import { getActiveTheme, setActiveTheme } from '../shared/theme-utils';
 import { LicenseState } from '../shared/license-constants';
 import type { LicenseValidationResult } from '../shared/license-constants';
-import { activateLicense, removeStoredLicenseKey, clearLicenseCache } from '../shared/license-client';
+import { activateLicense, removeStoredLicenseKey, clearLicenseCache, checkScanAllowed, getStoredLicenseKey } from '../shared/license-client';
 import { SCAN_MESSAGE_TYPES } from '../shared/messages';
 import type { GetHistoryPageResponse, HistoryPageEntry, PackImportResponse } from '../shared/messages';
 import { getUserRules, addUserRule, removeUserRule } from '../storage/user-rules';
@@ -37,6 +37,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
   const [rulesSearch, setRulesSearch] = useState('');
   const [newDomain, setNewDomain] = useState('');
   const [newRuleType, setNewRuleType] = useState<'allow' | 'block'>('allow');
+  const [ruleDropdownOpen, setRuleDropdownOpen] = useState(false);
   const [rulesFeedback, setRulesFeedback] = useState<string | null>(null);
 
   // History State
@@ -52,6 +53,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
   const [licenseResult, setLicenseResult] = useState<LicenseValidationResult | null>(null);
   const [activationKey, setActivationKey] = useState('');
   const [activationName, setActivationName] = useState('');
+  const [storedLicenseKeyPreview, setStoredLicenseKeyPreview] = useState<string | null>(null);
   const [licenseFeedback, setLicenseFeedback] = useState<string | null>(null);
 
   // Diagnostics State
@@ -101,40 +103,33 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
     // Load user rules
     loadRules();
 
-    // Load license status
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      chrome.storage.local.get(['pg_license_cache', 'phishtra_license_key', 'phishtra_license_user_name'], (res) => {
-        try {
-          const cache = res?.pg_license_cache;
-          const key = res?.phishtra_license_key;
-          if (cache && key) {
-            setLicenseResult({
-              state: cache.state,
-              days_remaining: cache.days_remaining,
-              product_tier: cache.product_tier,
-              message: cache.message,
-            });
-            if (res?.phishtra_license_user_name) {
-              setActivationName(res.phishtra_license_user_name);
-            }
-          } else {
-            setLicenseResult({
-              state: LicenseState.Unlicensed,
-              days_remaining: 0,
-              product_tier: 'free',
-              message: 'Extension not activated. Enter your Name and License Key to activate protection.',
-            });
-          }
-        } catch {
-          setLicenseResult({
-            state: LicenseState.Unlicensed,
-            days_remaining: 0,
-            product_tier: 'free',
-            message: 'Extension not activated. Enter your Name and License Key to activate protection.',
+    // Load live license status
+    Promise.all([
+      checkScanAllowed(),
+      getStoredLicenseKey(),
+      new Promise<string | null>((resolve) => {
+        if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+          chrome.storage.local.get('phishtra_license_user_name', (res) => {
+            resolve((res?.phishtra_license_user_name as string) || null);
           });
+        } else {
+          resolve(null);
         }
+      }),
+    ])
+      .then(([scanStatus, storedKey, storedName]) => {
+        setLicenseResult(scanStatus.result);
+        if (storedName) setActivationName(storedName);
+        if (storedKey && scanStatus.canScan) setStoredLicenseKeyPreview(storedKey);
+      })
+      .catch(() => {
+        setLicenseResult({
+          state: LicenseState.Unlicensed,
+          days_remaining: 0,
+          product_tier: 'free',
+          message: 'Extension not activated. Enter your Name and License Key to activate protection.',
+        });
       });
-    }
 
     // Load history page 0
     fetchHistory(0);
@@ -284,32 +279,40 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
   // License handlers
   const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activationName.trim()) {
-      setLicenseFeedback('Please enter your registered Name or Email.');
+    const trimmedName = activationName.trim();
+    const trimmedKey = activationKey.trim();
+    if (!trimmedName) {
+      setLicenseFeedback('Please enter your registered Name or Email address.');
       return;
     }
-    if (!activationKey.trim()) {
-      setLicenseFeedback('Please enter your license key.');
+    if (!trimmedKey) {
+      setLicenseFeedback('Please enter your cryptographic License Key.');
+      return;
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedKey)) {
+      setLicenseFeedback('Invalid license key format. Expected a UUID (e.g. ea397f57-220a-4ca1-978b-ef453ed61862).');
       return;
     }
 
     try {
       setLicenseFeedback('Verifying cryptographic token & owner identity...');
-      const res = await activateLicense(activationKey.trim(), undefined, activationName.trim());
+      const res = await activateLicense(trimmedKey, undefined, trimmedName);
       if (res.success) {
         setLicenseResult({
           state: res.state,
           days_remaining: res.days_remaining,
           product_tier: res.product_tier,
           message: res.message,
+          valid: true,
         });
-        setLicenseFeedback('Device key verified & activated.');
+        setLicenseFeedback(`License verified and bound to this device (${res.days_remaining} day${res.days_remaining === 1 ? '' : 's'} remaining).`);
+        setStoredLicenseKeyPreview(trimmedKey);
         setActivationKey('');
       } else {
-        setLicenseFeedback(`Activation failed: ${res.message}`);
+        setLicenseFeedback(res.message || 'Verification failed. Please check your Name and License Key.');
       }
     } catch (err) {
-      setLicenseFeedback(err instanceof Error ? err.message : 'Activation error');
+      setLicenseFeedback(err instanceof Error ? err.message : 'Unable to reach licensing server.');
     }
     setTimeout(() => setLicenseFeedback(null), 5000);
   };
@@ -319,6 +322,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
       setLicenseFeedback('Purging local device activation...');
       await removeStoredLicenseKey();
       await clearLicenseCache();
+      setStoredLicenseKeyPreview(null);
       setLicenseResult({
         state: LicenseState.Unlicensed,
         days_remaining: 0,
@@ -671,14 +675,34 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
                   onChange={(e) => setNewDomain(e.target.value)}
                   className="cyber-rule-form__input"
                 />
-                <select 
-                  value={newRuleType}
-                  onChange={(e) => setNewRuleType(e.target.value as 'allow' | 'block')}
-                  className="cyber-rule-form__select"
-                >
-                  <option value="allow">ALLOWLIST (TRUST)</option>
-                  <option value="block">BLOCKLIST (DANGER)</option>
-                </select>
+                <div className="cyber-custom-select">
+                  <button
+                    type="button"
+                    className="cyber-custom-select__trigger"
+                    onClick={() => setRuleDropdownOpen((o) => !o)}
+                  >
+                    <span>{newRuleType === 'allow' ? 'ALLOWLIST (TRUST)' : 'BLOCKLIST (DANGER)'}</span>
+                    <ChevronDown size={14} style={{ color: '#00e1ff', transform: ruleDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
+                  </button>
+                  {ruleDropdownOpen && (
+                    <div className="cyber-custom-select__menu">
+                      <button
+                        type="button"
+                        className={`cyber-custom-select__option ${newRuleType === 'allow' ? 'active' : ''}`}
+                        onClick={() => { setNewRuleType('allow'); setRuleDropdownOpen(false); }}
+                      >
+                        ALLOWLIST (TRUST)
+                      </button>
+                      <button
+                        type="button"
+                        className={`cyber-custom-select__option ${newRuleType === 'block' ? 'active' : ''}`}
+                        onClick={() => { setNewRuleType('block'); setRuleDropdownOpen(false); }}
+                      >
+                        BLOCKLIST (DANGER)
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <button type="submit" className="cyber-btn cyber-btn--primary">
                   <Plus size={14} /> ADD RULE
                 </button>
@@ -838,7 +862,20 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
                           <span className={`cyber-badge cyber-badge--${entry.riskLevel.toLowerCase()}`}>
                             {entry.riskLevel}
                           </span>
-                          <span className="cyber-log-entry__host" title={entry.normalizedHost}>
+                          <span
+                            className="cyber-log-entry__host"
+                            title={entry.normalizedHost}
+                            style={{
+                              color:
+                                entry.riskLevel.toLowerCase() === 'critical'
+                                  ? '#ef4444'
+                                  : entry.riskLevel.toLowerCase() === 'high'
+                                  ? '#f97316'
+                                  : entry.riskLevel.toLowerCase() === 'medium'
+                                  ? '#f59e0b'
+                                  : undefined,
+                            }}
+                          >
                             {entry.normalizedHost}
                           </span>
                           <span className="cyber-log-entry__latency">
@@ -992,45 +1029,55 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
             {licenseResult && (
               <div className="cyber-license-card">
                 <div className="cyber-license-card__badge-row">
-                  <span className={`cyber-license-card__tier ${licenseResult.state === LicenseState.Unlicensed ? 'text-amber' : ''}`}>
+                  <span className={`cyber-license-card__tier ${!LicenseState.canScan(licenseResult.state) ? 'text-amber' : ''}`}>
                     {licenseResult.state === LicenseState.Unlicensed
                       ? 'UNLICENSED'
                       : `${(licenseResult.product_tier || 'pro').toUpperCase()} TIER`}
                   </span>
                   <span className="cyber-license-card__days">
-                    {licenseResult.state === LicenseState.Unlicensed ? '0 Days' : `${licenseResult.days_remaining} Days Remaining`}
+                    {!LicenseState.canScan(licenseResult.state) ? '0 Days' : `${licenseResult.days_remaining} Days Remaining`}
                   </span>
                 </div>
-                <p className="cyber-license-card__msg">{licenseResult.message}</p>
+                <p className="cyber-license-card__msg">
+                  {licenseResult.message}
+                  {LicenseState.canScan(licenseResult.state) && activationName ? ` · Bound to ${activationName}` : ''}
+                </p>
+                {LicenseState.canScan(licenseResult.state) && storedLicenseKeyPreview && (
+                  <div style={{ marginTop: 8, fontSize: '11.5px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                    Key: {storedLicenseKeyPreview.slice(0, 8)}••••••••{storedLicenseKeyPreview.slice(-6)}
+                  </div>
+                )}
               </div>
             )}
 
-            <form onSubmit={handleActivate} className="cyber-license-form" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <input 
-                type="text" 
-                placeholder="Registered Name or Email (e.g. Alex Morgan / dev@example.com)" 
-                value={activationName}
-                onChange={(e) => setActivationName(e.target.value)}
-                className="cyber-terminal-input"
-              />
-              <div style={{ display: 'flex', gap: '8px' }}>
+            {(!licenseResult || !LicenseState.canScan(licenseResult.state)) ? (
+              <form onSubmit={handleActivate} className="cyber-license-form" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <input 
                   type="text" 
-                  placeholder="License Key (UUID e.g. ea397f57-220a-...)" 
-                  value={activationKey}
-                  onChange={(e) => setActivationKey(e.target.value)}
+                  placeholder="Registered Name or Email (e.g. Alex Morgan / dev@example.com)" 
+                  value={activationName}
+                  onChange={(e) => setActivationName(e.target.value)}
                   className="cyber-terminal-input"
-                  style={{ flex: 1 }}
                 />
-                <button type="submit" className="cyber-btn cyber-btn--primary">
-                  ACTIVATE
-                </button>
-              </div>
-            </form>
-
-            <button onClick={handleDeactivate} className="cyber-btn cyber-btn--ghost text-crimson">
-              Deactivate Device
-            </button>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input 
+                    type="text" 
+                    placeholder="License Key (UUID e.g. ea397f57-220a-...)" 
+                    value={activationKey}
+                    onChange={(e) => setActivationKey(e.target.value)}
+                    className="cyber-terminal-input"
+                    style={{ flex: 1 }}
+                  />
+                  <button type="submit" className="cyber-btn cyber-btn--primary">
+                    ACTIVATE
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <button onClick={handleDeactivate} className="cyber-btn cyber-btn--ghost text-crimson">
+                Deactivate Device (Switch Key)
+              </button>
+            )}
 
             {licenseFeedback && (
               <div className="cyber-feedback-toast">{licenseFeedback}</div>
