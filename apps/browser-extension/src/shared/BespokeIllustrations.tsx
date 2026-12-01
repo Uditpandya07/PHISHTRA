@@ -28,11 +28,11 @@ export const BlueprintShieldIllustration: React.FC<IllustrationProps> = ({ size 
     <path
       d="M48 23L31 29.5V46C31 58.6 38.3 69.5 48 73.2C57.7 69.5 65 58.6 65 46V29.5L48 23Z"
       fill="rgba(0, 240, 181, 0.08)"
-      stroke="#00f0b5"
+      stroke="#00e1ff"
       strokeWidth="1.25"
     />
     {/* Checkmark / Signal node */}
-    <path d="M40 48L45.5 53.5L57 41" stroke="#00f0b5" strokeWidth="2.2" strokeLinecap="square" />
+    <path d="M40 48L45.5 53.5L57 41" stroke="#00e1ff" strokeWidth="2.2" strokeLinecap="square" />
     <circle cx="48" cy="16" r="2.5" fill="#ff4d00" />
   </svg>
 );
@@ -43,8 +43,8 @@ export const OfflineVaultIllustration: React.FC<IllustrationProps> = ({ size = 9
     <rect x="24" y="28" width="48" height="40" rx="2" fill="var(--pg-bg-elevated, #21211e)" stroke="var(--pg-border-strong, rgba(244, 241, 234, 0.18))" strokeWidth="1.5" />
     <rect x="30" y="34" width="36" height="28" rx="1" fill="#111110" stroke="var(--pg-border, rgba(244, 241, 234, 0.12))" strokeWidth="1" />
     {/* Padlock / Vault dial */}
-    <circle cx="48" cy="48" r="9" stroke="#00f0b5" strokeWidth="1.75" />
-    <circle cx="48" cy="48" r="3" fill="#00f0b5" />
+    <circle cx="48" cy="48" r="9" stroke="#00e1ff" strokeWidth="1.75" />
+    <circle cx="48" cy="48" r="3" fill="#00e1ff" />
     <path d="M48 39V36M48 60V57M39 48H36M60 48H57" stroke="var(--pg-text-muted, #7e7a70)" strokeWidth="1.5" />
     {/* Severed cloud connection indicator */}
     <path d="M14 22L22 14M74 82L82 74" stroke="#ff4d00" strokeWidth="1.5" />
@@ -67,12 +67,12 @@ export const SignalWaveformIllustration: React.FC<IllustrationProps> = ({ size =
     <line x1="12" y1="48" x2="84" y2="48" stroke="var(--pg-border, rgba(244, 241, 234, 0.12))" strokeWidth="1" />
     <path
       d="M18 48H28L34 32L42 64L50 26L58 58L64 42L70 48H78"
-      stroke="#00f0b5"
+      stroke="#00e1ff"
       strokeWidth="2"
       strokeLinecap="square"
       strokeLinejoin="miter"
     />
-    <circle cx="50" cy="26" r="2.5" fill="#00f0b5" />
+    <circle cx="50" cy="26" r="2.5" fill="#00e1ff" />
     <circle cx="42" cy="64" r="2.5" fill="#ff4d00" />
   </svg>
 );
