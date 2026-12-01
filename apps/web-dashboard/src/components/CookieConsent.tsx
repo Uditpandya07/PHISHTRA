@@ -65,7 +65,7 @@ export default function CookieConsent() {
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Shield size={18} color="#00f0b5" />
+          <Shield size={18} color="#00e1ff" />
           <span style={{ color: '#ffffff', fontSize: '14px', fontWeight: 600 }}>Privacy &amp; Storage Notice</span>
         </div>
         <button
@@ -87,7 +87,7 @@ export default function CookieConsent() {
       <p style={{ color: '#c9c9cd', fontSize: '13px', lineHeight: 1.5, margin: 0 }}>
         Phishtra uses <strong>zero advertising or third-party tracking cookies</strong>. Only essential local storage is used
         for authentication sessions and your UI preferences. Read our{' '}
-        <Link to="/cookies" style={{ color: '#00f0b5', textDecoration: 'underline' }}>Cookie Policy</Link>.
+        <Link to="/cookies" style={{ color: '#00e1ff', textDecoration: 'underline' }}>Cookie Policy</Link>.
       </p>
 
       {showPrefs && (
@@ -105,7 +105,7 @@ export default function CookieConsent() {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#ffffff' }}>
             <span>Essential Auth &amp; Security</span>
-            <span style={{ color: '#00f0b5', fontWeight: 500 }}>Always Active</span>
+            <span style={{ color: '#00e1ff', fontWeight: 500 }}>Always Active</span>
           </div>
           <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#c9c9cd', cursor: 'pointer' }}>
             <span>UI Preferences (Language / Layout)</span>
@@ -113,7 +113,7 @@ export default function CookieConsent() {
               type="checkbox"
               checked={prefsEnabled}
               onChange={(e) => setPrefsEnabled(e.target.checked)}
-              style={{ accentColor: '#00f0b5' }}
+              style={{ accentColor: '#00e1ff' }}
             />
           </label>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#717173' }}>
