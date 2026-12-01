@@ -79,10 +79,12 @@ export const PopupApp: React.FC = () => {
 
   // Licensing State
   const [licenseResult, setLicenseResult] = useState<LicenseValidationResult | null>(null);
-  const [canScan, setCanScan] = useState(true);
+  const [canScan, setCanScan] = useState(false);
   const [licenseKey, setLicenseKey] = useState('');
   const [userName, setUserName] = useState('');
+  const [isActivating, setIsActivating] = useState(false);
   const [activationError, setActivationError] = useState<string | null>(null);
+  const [activationSuccess, setActivationSuccess] = useState<string | null>(null);
 
   // Tab & Live Protection State
   const [currentTabHost, setCurrentTabHost] = useState('Browser Session');
@@ -120,12 +122,12 @@ export const PopupApp: React.FC = () => {
       }
     });
 
-    // Force live license check on popup open so admin revocations take effect immediately
+    // Force live license check on popup open so admin revocations/activations take effect immediately
     clearLicenseCache()
       .then(() => checkScanAllowed())
       .then((res) => {
-        setLicenseResult(res);
-        setCanScan(LicenseState.canScan(res.state));
+        setLicenseResult(res.result);
+        setCanScan(res.canScan);
       })
       .catch(() => {
         setCanScan(false);
@@ -325,31 +327,55 @@ export const PopupApp: React.FC = () => {
   // Inline license activation handler
   const handleActivateLicense = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userName.trim()) {
-      setActivationError('Please enter your registered Name or Email.');
+    const trimmedName = userName.trim();
+    const trimmedKey = licenseKey.trim();
+
+    setActivationError(null);
+    setActivationSuccess(null);
+
+    if (!trimmedName) {
+      setActivationError('Please enter your registered Name or Email address.');
       return;
     }
-    if (!licenseKey.trim()) {
-      setActivationError('Please enter your license key.');
+    if (!trimmedKey) {
+      setActivationError('Please enter your cryptographic License Key.');
+      return;
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedKey)) {
+      setActivationError('Invalid license key format. Expected a UUID (e.g. ea397f57-220a-4ca1-978b-ef453ed61862).');
       return;
     }
 
+    setIsActivating(true);
     try {
-      const result = await activateLicense(licenseKey.trim(), undefined, userName.trim());
+      const result = await activateLicense(trimmedKey, undefined, trimmedName);
       if (result.success) {
         setLicenseResult({
           state: result.state,
           days_remaining: result.days_remaining,
           product_tier: result.product_tier,
           message: result.message,
+          valid: true,
         });
-        setCanScan(LicenseState.canScan(result.state) && result.state !== LicenseState.Unlicensed);
-        setView('scanner');
+        setCanScan(true);
+        setActivationSuccess(
+          `License verified! Protection is now active (${result.days_remaining} day${result.days_remaining === 1 ? '' : 's'} remaining).`
+        );
+        setTimeout(() => {
+          setActivationSuccess(null);
+          setView('scanner');
+        }, 1100);
       } else {
-        setActivationError(result.message);
+        setActivationError(result.message || 'Verification failed. Please check your Name and License Key.');
       }
     } catch (err) {
-      setActivationError(err instanceof Error ? err.message : 'Activation failed');
+      setActivationError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to reach the licensing server. Please verify the service is running.'
+      );
+    } finally {
+      setIsActivating(false);
     }
   };
 
@@ -378,10 +404,17 @@ export const PopupApp: React.FC = () => {
 
         <div className="cyber-header__right">
           {/* Active Protection Beacon */}
-          <div className="cyber-beacon" title="All scans run 100% on-device with Rust WASM">
-            <span className="cyber-beacon__radar" />
-            <span className="cyber-beacon__dot" />
-            <span className="cyber-beacon__label">ARMED</span>
+          <div
+            className="cyber-beacon"
+            style={!canScan ? { borderColor: 'rgba(255, 89, 100, 0.35)', background: 'rgba(255, 89, 100, 0.1)', color: '#ff6b78' } : undefined}
+            title={canScan ? 'All scans run 100% on-device with Rust WASM' : 'Protection locked — activate license to arm engine'}
+          >
+            {canScan && <span className="cyber-beacon__radar" />}
+            <span
+              className="cyber-beacon__dot"
+              style={!canScan ? { background: '#ff5964', boxShadow: '0 0 8px rgba(255, 89, 100, 0.8)' } : undefined}
+            />
+            <span className="cyber-beacon__label">{canScan ? 'ARMED' : 'LOCKED'}</span>
           </div>
 
           {/* Theme switcher */}
@@ -393,11 +426,18 @@ export const PopupApp: React.FC = () => {
             {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
           </button>
 
-          {/* Settings gear */}
+          {/* Settings gear — opens full-page Settings tab */}
           <button
-            className={`cyber-header__btn ${view === 'settings' ? 'cyber-header__btn--active' : ''}`}
-            onClick={() => setView(view === 'settings' ? 'scanner' : 'settings')}
+            className="cyber-header__btn"
+            onClick={() => {
+              if (typeof chrome !== 'undefined' && chrome.runtime?.openOptionsPage) {
+                chrome.runtime.openOptionsPage();
+              } else {
+                window.open('settings.html', '_blank');
+              }
+            }}
             aria-label="Open Command Center Settings"
+            title="Open Settings in full page"
           >
             <Settings size={15} />
           </button>
@@ -416,6 +456,65 @@ export const PopupApp: React.FC = () => {
             </div>
             <SettingsApp isInline={true} />
           </div>
+        ) : view === 'activation' ? (
+          <div className="cyber-activation-panel glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Activate Phishtra License</h3>
+              <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>
+                Enter the exact Name/Email and UUID License Key from your account.
+              </p>
+            </div>
+            <form onSubmit={handleActivateLicense} className="cyber-activation-form" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <input
+                type="text"
+                placeholder="Registered Name or Email (e.g. dev@example.com)"
+                value={userName}
+                onChange={(e) => setUserName(e.target.value)}
+                className="cyber-terminal-input"
+              />
+              <input
+                type="text"
+                placeholder="License Key (e.g. ea397f57-220a-4ca1-...)"
+                value={licenseKey}
+                onChange={(e) => setLicenseKey(e.target.value)}
+                className="cyber-terminal-input"
+              />
+              {activationError && (
+                <div style={{
+                  padding: '8px 12px',
+                  borderRadius: '10px',
+                  background: 'rgba(255, 89, 100, 0.12)',
+                  border: '1px solid rgba(255, 89, 100, 0.3)',
+                  color: '#ff6b78',
+                  fontSize: '12px',
+                  lineHeight: 1.45,
+                }}>
+                  {activationError}
+                </div>
+              )}
+              {activationSuccess && (
+                <div style={{
+                  padding: '8px 12px',
+                  borderRadius: '10px',
+                  background: 'rgba(0, 240, 181, 0.12)',
+                  border: '1px solid rgba(0, 240, 181, 0.3)',
+                  color: '#00e1ff',
+                  fontSize: '12px',
+                  lineHeight: 1.45,
+                }}>
+                  {activationSuccess}
+                </div>
+              )}
+              <div className="cyber-form-actions" style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+                <button type="submit" disabled={isActivating} className="cyber-btn cyber-btn--primary" style={{ flex: 1 }}>
+                  {isActivating ? 'Verifying...' : 'Validate & Activate'}
+                </button>
+                <button type="button" className="cyber-btn cyber-btn--ghost" onClick={() => setView('scanner')}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
         ) : !canScan ? (
           <div className="cyber-locked-card glass-panel">
             <Lock className="cyber-locked-card__icon text-crimson" size={40} />
@@ -432,7 +531,7 @@ export const PopupApp: React.FC = () => {
                   : licenseResult?.message || 'Enter your Phishtra cryptographic license key to resume scanning.'}
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
-              <button className="cyber-btn cyber-btn--primary" onClick={() => setView('activation')}>
+              <button className="cyber-btn cyber-btn--primary" onClick={() => { setActivationError(null); setView('activation'); }}>
                 Activate New License Key
               </button>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 4 }}>
@@ -465,31 +564,6 @@ export const PopupApp: React.FC = () => {
                 </a>
               </div>
             </div>
-          </div>
-        ) : view === 'activation' ? (
-          <div className="cyber-activation-panel glass-panel">
-            <h3>License Key Activation</h3>
-            <form onSubmit={handleActivateLicense} className="cyber-activation-form" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <input
-                type="text"
-                placeholder="Registered Name or Email"
-                value={userName}
-                onChange={(e) => setUserName(e.target.value)}
-                className="cyber-input"
-              />
-              <input
-                type="text"
-                placeholder="License Key (UUID)"
-                value={licenseKey}
-                onChange={(e) => setLicenseKey(e.target.value)}
-                className="cyber-input"
-              />
-              {activationError && <p className="cyber-error-msg">{activationError}</p>}
-              <div className="cyber-form-actions">
-                <button type="submit" className="cyber-btn cyber-btn--primary">Validate &amp; Activate</button>
-                <button type="button" className="cyber-btn cyber-btn--ghost" onClick={() => setView('scanner')}>Cancel</button>
-              </div>
-            </form>
           </div>
         ) : (
           /* ── Main Scanner View ─────────────────────────────────────────── */
