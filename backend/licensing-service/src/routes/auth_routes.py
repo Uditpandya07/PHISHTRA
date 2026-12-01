@@ -20,6 +20,18 @@ class RefreshTokenRequest(BaseModel):
     refresh_token: str
 
 
+def _set_session_cookie(response: Response, access_token: str) -> None:
+    """Set an HttpOnly, SameSite=Lax session cookie for browser clients."""
+    response.set_cookie(
+        key="phishtra_session",
+        value=access_token,
+        httponly=True,
+        samesite="lax",
+        path="/",
+        max_age=3600 * 24,
+    )
+
+
 @router.post(
     "/login",
     response_model=TokenResponse,
@@ -35,7 +47,9 @@ async def login_endpoint(
     req: LoginRequest,
 ) -> TokenResponse:
     """Authenticate admin user and return JWT access and refresh tokens."""
-    return await login(request, req)
+    tokens = await login(request, req)
+    _set_session_cookie(response, tokens.access_token)
+    return tokens
 
 
 @router.post(
@@ -47,7 +61,22 @@ async def login_endpoint(
 )
 async def refresh_endpoint(
     request: Request,
+    response: Response,
     req: RefreshTokenRequest,
 ) -> TokenResponse:
     """Refresh an expired access token using a valid refresh token."""
-    return await refresh_token(req.refresh_token)
+    tokens = await refresh_token(req.refresh_token)
+    _set_session_cookie(response, tokens.access_token)
+    return tokens
+
+
+@router.post(
+    "/logout",
+    status_code=status.HTTP_200_OK,
+    summary="Logout",
+    description="Clear the HttpOnly session cookie.",
+)
+async def logout_endpoint(response: Response) -> dict[str, str]:
+    """Clear the browser session cookie."""
+    response.delete_cookie(key="phishtra_session", path="/", samesite="lax")
+    return {"status": "logged_out"}
