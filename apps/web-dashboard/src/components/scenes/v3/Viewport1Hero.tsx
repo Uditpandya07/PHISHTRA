@@ -86,65 +86,35 @@ export default function Viewport1Hero() {
             backdropFilter: 'blur(16px)',
           }}
         >
-          {/* Overlapping Avatar Rings */}
-          <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px' }}>
-            <div
+          {/* Unique two-part telemetry micro-badge */}
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '3px 9px',
+              borderRadius: '9999px',
+              background: 'rgba(0, 225, 255, 0.14)',
+              border: '1px solid rgba(0, 225, 255, 0.35)',
+              color: '#00e1ff',
+              fontSize: '10.5px',
+              fontFamily: 'var(--font-mono)',
+              fontWeight: 700,
+              letterSpacing: '0.06em',
+              marginRight: '10px',
+            }}
+          >
+            <span
               style={{
-                width: '26px',
-                height: '26px',
+                width: '6px',
+                height: '6px',
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, #00d2ff, #0070f3)',
-                border: '2px solid #080A19',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '10px',
-                fontWeight: 800,
-                color: '#fff',
-                zIndex: 3,
+                background: '#00e1ff',
+                boxShadow: '0 0 8px #00e1ff',
               }}
-            >
-              P
-            </div>
-            <div
-              style={{
-                width: '26px',
-                height: '26px',
-                borderRadius: '50%',
-                background: 'linear-gradient(135deg, #7928ca, #ff0080)',
-                border: '2px solid #080A19',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '10px',
-                fontWeight: 800,
-                color: '#fff',
-                marginLeft: '-8px',
-                zIndex: 2,
-              }}
-            >
-              W
-            </div>
-            <div
-              style={{
-                width: '26px',
-                height: '26px',
-                borderRadius: '50%',
-                background: 'linear-gradient(135deg, #10b981, #059669)',
-                border: '2px solid #080A19',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '10px',
-                fontWeight: 800,
-                color: '#fff',
-                marginLeft: '-8px',
-                zIndex: 1,
-              }}
-            >
-              ✓
-            </div>
-          </div>
+            />
+            WASM &lt;2ms
+          </span>
 
           <span
             style={{
