@@ -41,31 +41,57 @@ class ReplyTicketRequest(BaseModel):
     reply_message: str = Field(..., min_length=2, max_length=4000)
 
 
-def _send_reply_email_if_configured(recipient: str, subject: str, reply_body: str) -> bool:
+def _get_smtp_config() -> dict:
     smtp_host = os.getenv("SMTP_HOST", "").strip()
-    if not smtp_host:
-        return False
     smtp_port = int(os.getenv("SMTP_PORT", "587"))
     smtp_user = os.getenv("SMTP_USER", "").strip()
     smtp_pass = os.getenv("SMTP_PASS", "").strip()
-    smtp_from = os.getenv("SMTP_FROM", smtp_user or "support@phishtra.com")
+    smtp_from = os.getenv("SMTP_FROM", smtp_user or "support@phishtra.com").strip()
+    return {
+        "configured": bool(smtp_host),
+        "host": smtp_host,
+        "port": smtp_port,
+        "user": smtp_user,
+        "from_email": smtp_from,
+        "has_credentials": bool(smtp_user and smtp_pass),
+    }
+
+
+def _send_reply_email_if_configured(recipient: str, subject: str, reply_body: str) -> tuple[bool, str]:
+    smtp_host = os.getenv("SMTP_HOST", "").strip()
+    if not smtp_host:
+        return False, "SMTP_HOST is not configured in the backend environment."
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_pass = os.getenv("SMTP_PASS", "").strip()
+    smtp_from = os.getenv("SMTP_FROM", smtp_user or "support@phishtra.com").strip()
 
     msg = EmailMessage()
     msg["Subject"] = f"Re: {subject} [Phishtra Support]"
     msg["From"] = smtp_from
     msg["To"] = recipient
+    msg["Reply-To"] = smtp_from
     msg.set_content(reply_body)
 
     try:
-        with smtplib.SMTP(smtp_host, smtp_port, timeout=8) as server:
-            server.starttls()
-            if smtp_user and smtp_pass:
-                server.login(smtp_user, smtp_pass)
-            server.send_message(msg)
-        return True
-    except Exception:
-        logger.warning("Failed to send support reply email via SMTP", exc_info=True)
-        return False
+        if smtp_port == 465:
+            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=10) as server:
+                if smtp_user and smtp_pass:
+                    server.login(smtp_user, smtp_pass)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
+                server.ehlo()
+                if server.has_extn("starttls"):
+                    server.starttls()
+                    server.ehlo()
+                if smtp_user and smtp_pass:
+                    server.login(smtp_user, smtp_pass)
+                server.send_message(msg)
+        return True, f"Email dispatched via {smtp_host}:{smtp_port}"
+    except Exception as exc:
+        logger.warning("Failed to send support reply email via SMTP: %s", exc, exc_info=True)
+        return False, f"SMTP error: {exc}"
 
 
 def _serialize_ticket(t: SupportTicket) -> dict:
@@ -123,14 +149,40 @@ async def submit_support_ticket(
     }
 
 
+@router.get("/smtp-status")
+async def get_smtp_status(
+    _admin=Depends(require_role(AdminRole.ADMIN, AdminRole.SUPPORT)),
+):
+    """Return current SMTP configuration status (without exposing password)."""
+    return _get_smtp_config()
+
+
+@router.post("/smtp-test")
+async def test_smtp_delivery(
+    payload: dict,
+    _admin=Depends(require_role(AdminRole.ADMIN)),
+):
+    """Send a test email to verify SMTP credentials and connectivity."""
+    recipient = (payload.get("to") or "").strip()
+    if not recipient or "@" not in recipient:
+        raise HTTPException(status_code=400, detail="Provide a valid recipient email address.")
+    sent, detail = _send_reply_email_if_configured(
+        recipient,
+        "SMTP Configuration Verification",
+        "This is an automated verification email from the Phishtra Admin Support Portal.",
+    )
+    return {"success": sent, "detail": detail}
+
+
 @router.get("/tickets")
 async def list_support_tickets(
     session: AsyncSession = Depends(get_session),
     _admin=Depends(require_role(AdminRole.ADMIN, AdminRole.SUPPORT, AdminRole.READ_ONLY)),
 ):
-    """List all user support tickets and complaints (admin)."""
+    """List all user support tickets and complaints (admin), open tickets first."""
     res = await session.execute(select(SupportTicket).order_by(desc(SupportTicket.created_at)))
-    tickets = res.scalars().all()
+    tickets = list(res.scalars().all())
+    tickets.sort(key=lambda t: (0 if t.status == "open" else 1))
     return [_serialize_ticket(t) for t in tickets]
 
 
@@ -154,7 +206,7 @@ async def reply_to_ticket(
     await session.commit()
     await session.refresh(ticket)
 
-    email_sent = _send_reply_email_if_configured(ticket.email, ticket.subject, ticket.admin_reply)
+    email_sent, smtp_detail = _send_reply_email_if_configured(ticket.email, ticket.subject, ticket.admin_reply)
     mailto_url = (
         f"mailto:{quote(ticket.email)}"
         f"?subject={quote(f'Re: {ticket.subject} [Phishtra Support]')}"
@@ -164,6 +216,7 @@ async def reply_to_ticket(
     return {
         "success": True,
         "email_sent": email_sent,
+        "smtp_detail": smtp_detail,
         "mailto_url": mailto_url,
         "ticket": _serialize_ticket(ticket),
     }
