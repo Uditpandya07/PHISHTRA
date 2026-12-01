@@ -37,20 +37,20 @@
  * - No data is stored, logged, or transmitted by this module.
  */
 
+import { SCAN_MESSAGE_TYPES } from '../shared/messages';
+
 // ── Constants ────────────────────────────────────────────────────────────────
 
 /** Map risk levels to visual color codes (satisfies RISK_COLORS constant) */
 export const RISK_COLORS: Record<string, string> = {
-  critical: '#ff5964', // Coral Shade
-  high: '#ff7b72',     // Warm Coral
-  medium: '#e9dfce',   // Sand Gold
-  safe: '#52b788',     // Forest Emerald
+  critical: '#e53935', // Vermilion Red
+  high: '#ff524f',     // Sharp Coral
+  medium: '#e09124',   // Instrument Amber
+  safe: '#2ead6b',     // Instrument Green
 };
 
 /** CSS styles injected into the Shadow DOM root. */
 const DIALOG_SHADOW_CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
   :host {
     all: initial;
     display: block;
@@ -60,7 +60,7 @@ const DIALOG_SHADOW_CSS = `
     right: 0;
     bottom: 0;
     z-index: 2147483647;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }
 
   *, *::before, *::after {
@@ -72,402 +72,540 @@ const DIALOG_SHADOW_CSS = `
   .overlay {
     position: fixed;
     inset: 0;
-    background: rgba(6, 18, 11, 0.78);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 16px;
-    animation: overlayFadeIn 0.2s ease-out forwards;
+    animation: overlayFadeIn 0.25s cubic-bezier(0.15, 0.5, 0.5, 1) forwards;
   }
 
   .dialog {
-    background: linear-gradient(160deg, #07150d 0%, #0c2015 60%, #06120b 100%);
-    border: 1px solid rgba(213, 199, 179, 0.18);
+    background: #191c1f;
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 20px;
     box-shadow:
-      0 0 0 1px rgba(251, 247, 238, 0.05) inset,
-      0 32px 80px rgba(0,0,0,0.8),
-      0 0 60px rgba(134, 59, 255, 0.15),
-      0 0 40px rgba(255, 89, 100, 0.15);
-    max-width: 470px;
+      0 24px 64px rgba(0, 0, 0, 0.75);
+    max-width: 480px;
     width: 100%;
-    max-height: 90vh;
-    overflow-y: auto;
-    animation: dialogSlideUp 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(213, 199, 179, 0.2) transparent;
+    max-height: min(88vh, 720px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: dialogSlideUp 0.3s cubic-bezier(0.15, 0.5, 0.5, 1) forwards;
     position: relative;
+    color: #ffffff;
   }
 
-  .dialog::-webkit-scrollbar { width: 5px; }
-  .dialog::-webkit-scrollbar-track { background: transparent; }
-  .dialog::-webkit-scrollbar-thumb { background: rgba(213, 199, 179, 0.2); border-radius: 4px; }
-
-  /* ── Animated top gradient bar (Coral / Electric Purple) ── */
   .threat-bar {
-    height: 4px;
-    width: 100%;
-    border-radius: 20px 20px 0 0;
-    background: linear-gradient(90deg, var(--bar-color-a), var(--bar-color-b));
-    animation: barPulse 2.5s ease-in-out infinite alternate;
+    display: none;
   }
 
-  .threat-bar.critical {
-    --bar-color-a: #ff5964;
-    --bar-color-b: #863bff;
-  }
-  .threat-bar.high {
-    --bar-color-a: #ff7b72;
-    --bar-color-b: #ff5964;
-  }
-  .threat-bar.medium {
-    --bar-color-a: #e9dfce;
-    --bar-color-b: #ff7b72;
-  }
-
-  @keyframes barPulse {
-    from { opacity: 0.8; }
-    to   { opacity: 1; }
-  }
-
-  /* ── Header ── */
+  /* ── Sticky Header ── */
   .dialog-header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    padding: 20px 20px 16px;
-    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(0, 0, 0, 0.35);
+    flex-shrink: 0;
   }
 
   .header-left {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
     flex: 1;
     min-width: 0;
   }
 
-  .header-icon-wrap {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
+  .header-logo-wrap {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
+    background: rgba(0, 240, 181, 0.08);
+    border: 1px solid rgba(0, 240, 181, 0.28);
     flex-shrink: 0;
-    font-size: 22px;
-    position: relative;
-    overflow: hidden;
   }
-  .header-icon-wrap.critical { background: rgba(255, 89, 100, 0.18); border: 1.5px solid rgba(255, 89, 100, 0.45); }
-  .header-icon-wrap.high     { background: rgba(255, 123, 114, 0.18); border: 1.5px solid rgba(255, 123, 114, 0.45); }
-  .header-icon-wrap.medium   { background: rgba(233, 223, 206, 0.18); border: 1.5px solid rgba(233, 223, 206, 0.45); }
 
-  .header-text { flex: 1; min-width: 0; }
+  .header-text {
+    flex: 1;
+    min-width: 0;
+  }
 
-  .header-title {
-    font-size: 16px;
-    font-weight: 700;
-    color: #fbf7ee; /* Sand Beige */
-    line-height: 1.3;
-    letter-spacing: -0.01em;
+  .header-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .header-brand-title {
+    font-family: 'Space Grotesk', -apple-system, sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    line-height: 1.2;
+  }
+
+  .header-brand-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    background: rgba(0, 240, 181, 0.12);
+    color: #00e1ff;
+    text-transform: uppercase;
   }
 
   .header-host {
     font-size: 12px;
-    color: #d5c7b3; /* Muted Sand */
-    margin-top: 2px;
-    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    font-weight: 400;
+    color: #c9c9cd;
+    margin-top: 3px;
+    font-family: 'JetBrains Mono', Consolas, monospace;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 270px;
+    max-width: 290px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .header-host-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #e23b4a;
+    display: inline-block;
   }
 
   .dialog-close {
-    background: rgba(213, 199, 179, 0.08);
-    border: 1px solid rgba(213, 199, 179, 0.15);
-    color: #d5c7b3;
-    font-size: 16px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #c9c9cd;
+    font-size: 13px;
     cursor: pointer;
-    padding: 0;
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
+    width: 32px;
+    height: 32px;
+    border-radius: 9999px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    transition: background 0.15s, color 0.15s, border-color 0.15s;
-    line-height: 1;
+    transition: background-color 0.2s cubic-bezier(0.15, 0.5, 0.5, 1), color 0.2s ease, transform 0.2s ease;
   }
   .dialog-close:hover {
-    background: rgba(213, 199, 179, 0.2);
-    color: #fbf7ee;
-    border-color: rgba(213, 199, 179, 0.35);
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    transform: translateY(-1px);
   }
 
-  /* ── Divider ── */
-  .divider {
-    height: 1px;
-    background: rgba(213, 199, 179, 0.1);
-    margin: 0 20px;
+  /* ── Scrollable Body ── */
+  .dialog-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(244, 241, 234, 0.2) transparent;
   }
 
-  /* ── Body ── */
-  .dialog-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; }
+  .dialog-body::-webkit-scrollbar { width: 5px; }
+  .dialog-body::-webkit-scrollbar-thumb { background: rgba(244, 241, 234, 0.2); border-radius: 2px; }
 
-  /* ── Risk pill ── */
-  .risk-pill {
+  /* ── Tactical Telemetry Strip ── */
+  .hud-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+
+  .hud-banner-left {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .hud-risk-badge {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 5px 13px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     width: fit-content;
   }
-  .risk-pill.critical { background: rgba(255, 89, 100, 0.16); color: #ff858d; border: 1px solid rgba(255, 89, 100, 0.4); }
-  .risk-pill.high     { background: rgba(255, 123, 114, 0.16); color: #ffa49c; border: 1px solid rgba(255, 123, 114, 0.4); }
-  .risk-pill.medium   { background: rgba(233, 223, 206, 0.16); color: #fbf7ee; border: 1px solid rgba(233, 223, 206, 0.4); }
 
-  .risk-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    animation: dotPulse 1.8s ease-in-out infinite;
-  }
-  .risk-pill.critical .risk-dot { background: #ff5964; }
-  .risk-pill.high .risk-dot     { background: #ff7b72; }
-  .risk-pill.medium .risk-dot   { background: #e9dfce; }
-
-  @keyframes dotPulse {
-    0%, 100% { transform: scale(1); opacity: 1; }
-    50%       { transform: scale(1.4); opacity: 0.7; }
+  .hud-risk-badge.critical,
+  .hud-risk-badge.high {
+    background: rgba(226, 59, 74, 0.16);
+    color: #ff5c6a;
   }
 
-  /* ── Severity meter ── */
-  .severity-wrap {
-    background: rgba(12, 30, 20, 0.6);
-    border: 1px solid rgba(213, 199, 179, 0.12);
-    border-radius: 12px;
-    padding: 12px 14px;
+  .hud-risk-badge.medium {
+    background: rgba(236, 126, 0, 0.16);
+    color: #ec7e00;
   }
-  .severity-label-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 8px;
-  }
-  .severity-label {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #d5c7b3;
-  }
-  .severity-score {
-    font-size: 12px;
-    font-weight: 700;
-    color: #fbf7ee;
-  }
-  .meter-track {
+
+  .hud-dot {
+    width: 6px;
     height: 6px;
-    background: rgba(213, 199, 179, 0.1);
-    border-radius: 99px;
-    overflow: hidden;
+    border-radius: 50%;
+    background: currentColor;
   }
-  .meter-fill {
-    height: 100%;
-    border-radius: 99px;
-    transition: width 0.6s cubic-bezier(0.34, 1.2, 0.64, 1);
-  }
-  .meter-fill.critical { background: linear-gradient(90deg, #ff7b72, #ff5964); box-shadow: 0 0 10px rgba(255, 89, 100, 0.5); }
-  .meter-fill.high     { background: linear-gradient(90deg, #ff7b72, #ff5964); }
-  .meter-fill.medium   { background: linear-gradient(90deg, #e9dfce, #ff7b72); }
 
-  /* ── Plain English card ── */
-  .explanation-card {
-    background: rgba(12, 30, 20, 0.65);
-    border: 1px solid rgba(213, 199, 179, 0.14);
-    border-radius: 12px;
-    padding: 14px;
-  }
-  .explanation-card-title {
+  .hud-score-label {
     font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #d5c7b3;
-    margin-bottom: 8px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .explanation-card-title svg {
-    width: 13px;
-    height: 13px;
-    opacity: 0.8;
-    color: #863bff;
-    flex-shrink: 0;
-  }
-  .explanation-text {
-    font-size: 14px;
-    color: #fbf7ee;
-    line-height: 1.6;
-    font-weight: 400;
+    font-weight: 500;
+    color: #717173;
   }
 
-  /* ── Domain row ── */
-  .domain-row {
+  .hud-banner-right {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+  }
+
+  .hud-score-big {
+    font-size: 30px;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    font-family: 'Space Grotesk', sans-serif;
+  }
+  .hud-score-big.critical,
+  .hud-score-big.high { color: #ff5c6a; }
+  .hud-score-big.medium { color: #ec7e00; }
+
+  .hud-score-max {
+    font-size: 12px;
+    font-weight: 500;
+    color: #717173;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .gauge-track {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  .gauge-seg {
+    height: 4px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.1);
+    transition: background 0.25s cubic-bezier(0.15, 0.5, 0.5, 1);
+  }
+
+  .gauge-seg.active-critical,
+  .gauge-seg.active-high { background: #e23b4a; }
+  .gauge-seg.active-medium { background: #ec7e00; }
+
+  .bento-card {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+
+  .bento-header {
     display: flex;
     align-items: center;
-    gap: 10px;
-    background: rgba(12, 30, 20, 0.65);
-    border: 1px solid rgba(213, 199, 179, 0.12);
-    border-radius: 10px;
-    padding: 10px 14px;
+    gap: 8px;
+    margin-bottom: 6px;
   }
-  .domain-icon {
-    font-size: 16px;
+
+  .bento-icon {
+    width: 14px;
+    height: 14px;
+    color: #00e1ff;
     flex-shrink: 0;
   }
-  .domain-details { min-width: 0; flex: 1; }
-  .domain-label {
-    font-size: 10px;
+
+  .bento-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11.5px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #9e917d;
-    margin-bottom: 2px;
+    color: #c9c9cd;
   }
-  .domain-value {
+
+  .bento-desc {
     font-size: 13px;
-    font-weight: 600;
-    color: #fbf7ee;
-    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    color: #ffffff;
+    line-height: 1.55;
+  }
+
+  /* ── Flagged destination ── */
+  .dest-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #0d0e10;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .dest-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .dest-glyph {
+    color: #00e1ff;
+    display: flex;
+    align-items: center;
+  }
+
+  .dest-val {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #ffffff;
+    font-family: 'JetBrains Mono', Consolas, monospace;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  /* ── Signals ── */
-  .section-header {
-    font-size: 11px;
-    font-weight: 700;
+  .dest-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #d5c7b3;
-    margin-bottom: 8px;
+    padding: 3px 9px;
+    border-radius: 9999px;
+    background: rgba(226, 59, 74, 0.16);
+    color: #ff5c6a;
+    flex-shrink: 0;
   }
-  .signal-list {
+
+  /* ── Signals Matrix ── */
+  .signals-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .signals-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .signals-count-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    color: #c9c9cd;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 9px;
+    border-radius: 9999px;
+  }
+
+  .signals-grid {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
   }
+
   .signal-chip {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 4px 11px;
-    border-radius: 999px;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 9999px;
     font-size: 11.5px;
-    font-weight: 600;
-    background: rgba(134, 59, 255, 0.12);
-    color: #fbf7ee;
-    border: 1px solid rgba(134, 59, 255, 0.28);
-    letter-spacing: 0.01em;
+    font-weight: 500;
+    background: rgba(255, 255, 255, 0.07);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.1);
   }
-  .signal-chip::before {
-    content: '';
+
+  .signal-chip-dot {
     width: 5px;
     height: 5px;
     border-radius: 50%;
-    background: currentColor;
-    opacity: 0.7;
+    background: #00e1ff;
     flex-shrink: 0;
   }
+
   .signal-chip.danger {
-    background: rgba(255, 89, 100, 0.14);
-    color: #ff858d;
-    border-color: rgba(255, 89, 100, 0.35);
+    background: rgba(226, 59, 74, 0.14);
+    color: #ff5c6a;
+    border-color: rgba(226, 59, 74, 0.3);
+  }
+  .signal-chip.danger .signal-chip-dot {
+    background: #e23b4a;
   }
 
-  /* ── Action advice ── */
-  .action-card {
+  /* ── Advisory Callout ── */
+  .advisory-callout {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
-    background: rgba(233, 223, 206, 0.08);
-    border: 1px solid rgba(233, 223, 206, 0.18);
-    border-radius: 12px;
-    padding: 13px 14px;
+    gap: 10px;
+    background: rgba(226, 59, 74, 0.1);
+    border: 1px solid rgba(226, 59, 74, 0.3);
+    border-radius: 14px;
+    padding: 12px 14px;
   }
-  .action-card.critical-action {
-    background: rgba(255, 89, 100, 0.1);
-    border-color: rgba(255, 89, 100, 0.28);
+
+  .advisory-callout.medium-advisory {
+    background: rgba(236, 126, 0, 0.1);
+    border-color: rgba(236, 126, 0, 0.3);
   }
-  .action-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
-  .action-text { flex: 1; }
-  .action-title {
+
+  .advisory-icon-wrap {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    margin-top: 2px;
+  }
+
+  .advisory-content { flex: 1; }
+
+  .advisory-headline {
+    font-family: 'Space Grotesk', sans-serif;
     font-size: 13px;
-    font-weight: 700;
-    color: #fbf7ee;
-    margin-bottom: 3px;
+    font-weight: 600;
+    color: #ff5c6a;
+    margin-bottom: 2px;
   }
-  .action-card.critical-action .action-title { color: #ff858d; }
-  .action-desc {
-    font-size: 12.5px;
-    color: #d5c7b3;
+  .advisory-callout.medium-advisory .advisory-headline { color: #ec7e00; }
+
+  .advisory-subtext {
+    font-size: 12px;
+    color: #c9c9cd;
     line-height: 1.5;
   }
 
-  /* ── Footer ── */
+  /* ── Sticky Pill Footer ── */
   .dialog-footer {
-    padding: 14px 20px 18px;
+    padding: 14px 20px 16px;
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(0, 0, 0, 0.35);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    flex-shrink: 0;
+  }
+
+  .footer-footnote {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: #717173;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .footer-footnote-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #00e1ff;
+  }
+
+  .btn-dismiss-wrap {
+    display: flex;
+    align-items: center;
     gap: 8px;
-    border-top: 1px solid rgba(213, 199, 179, 0.1);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .btn-rule {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 14px;
+    border-radius: 9999px;
+    font-family: 'Space Grotesk', -apple-system, sans-serif;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    background: transparent;
+    transition: all 0.2s ease;
+  }
+  .btn-rule--allow {
+    border: 1px solid rgba(0, 240, 181, 0.35);
+    color: #00e1ff;
+    background: rgba(0, 240, 181, 0.08);
+  }
+  .btn-rule--allow:hover {
+    background: rgba(0, 240, 181, 0.16);
+  }
+  .btn-rule--block {
+    border: 1px solid rgba(229, 57, 53, 0.38);
+    color: #ff6b78;
+    background: rgba(229, 57, 53, 0.08);
+  }
+  .btn-rule--block:hover {
+    background: rgba(229, 57, 53, 0.16);
+  }
+  .btn-rule:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 
   .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     padding: 10px 22px;
-    border-radius: 999px;
-    font-size: 13px;
-    font-weight: 700;
+    border-radius: 9999px;
+    font-family: 'Space Grotesk', -apple-system, sans-serif;
+    font-size: 13.5px;
+    font-weight: 500;
     cursor: pointer;
     border: none;
-    transition: all 0.2s cubic-bezier(0.25, 1, 0.5, 1);
-    letter-spacing: 0.02em;
-    font-family: inherit;
+    background: #ffffff;
+    color: #000000;
+    transition: background-color 0.3s cubic-bezier(0.15, 0.5, 0.5, 1), transform 0.2s cubic-bezier(0.15, 0.5, 0.5, 1);
   }
-  .btn:active { transform: scale(0.97); }
+  .btn:hover { background: #ececef; transform: translateY(-1px); }
+  .btn:active { transform: scale(0.985); }
 
-  .btn-dismiss {
-    background: linear-gradient(135deg, #863bff 0%, #2d6a4f 100%);
-    color: #fbf7ee;
-    border: 1px solid rgba(251, 247, 238, 0.2);
-    box-shadow: 0 4px 18px rgba(134, 59, 255, 0.35);
-  }
-  .btn-dismiss:hover {
-    box-shadow: 0 6px 24px rgba(134, 59, 255, 0.55);
-    transform: translateY(-1px);
-  }
-
-  .btn-danger {
-    background: linear-gradient(135deg, #ff5964, #e76f51);
-    color: #fbf7ee;
-    box-shadow: 0 4px 14px rgba(255, 89, 100, 0.35);
-  }
-  .btn-danger:hover {
-    background: linear-gradient(135deg, #ff7b72, #ff5964);
-    box-shadow: 0 4px 20px rgba(255, 89, 100, 0.5);
+  .kbd-hint {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 9999px;
+    background: rgba(0, 0, 0, 0.1);
+    color: #1f1f1f;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 600;
   }
 
   @keyframes overlayFadeIn {
@@ -476,12 +614,12 @@ const DIALOG_SHADOW_CSS = `
   }
 
   @keyframes dialogSlideUp {
-    from { opacity: 0; transform: translateY(24px) scale(0.96); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .overlay, .dialog, .risk-dot, .threat-bar { animation: none; }
+    .overlay, .dialog { animation: none; }
   }
 `;
 
@@ -565,19 +703,31 @@ export class ThreatDialog {
 
     this.ensureHost();
     if (this.hostElement) {
-      this.hostElement.style.display = 'block';
-      this.hostElement.style.pointerEvents = 'auto';
+      this.hostElement.style.cssText = 'all: initial !important; display: block !important; position: fixed !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 2147483647 !important; pointer-events: auto !important;';
+    }
+    document.documentElement.classList.add('phishtra-threatbox-open');
+    if (document.body) {
+      document.body.classList.add('phishtra-threatbox-open');
     }
     if (!this.shadowRoot) return;
 
     const riskClass = options.riskLevel.toLowerCase();
     const scorePercent = Math.round(options.numericScore * 100);
-    const domain = options.registrableDomain || options.normalizedHost;
+    let parsedHost = options.normalizedHost || '';
+    const rawUrl = options.url || '';
+    if (!parsedHost || parsedHost === 'unknown') {
+      try {
+        parsedHost = rawUrl ? (new URL(rawUrl).hostname || rawUrl) : 'unknown';
+      } catch {
+        parsedHost = rawUrl || 'unknown';
+      }
+    }
+    const domain =
+      options.registrableDomain && options.registrableDomain !== 'unknown'
+        ? options.registrableDomain
+        : parsedHost;
 
-    // ── Icon & labels ─────────────────────────────────────────────────
-    const iconMap: Record<string, string> = { critical: '🚨', high: '⚠️', medium: '⚡' };
-    const icon = iconMap[riskClass] ?? '⚠️';
-
+    // ── Labels ───────────────────────────────────────────────────────
     const riskLabel = riskClass === 'critical' ? 'Critical Threat'
       : riskClass === 'high' ? 'High Risk'
       : 'Suspicious Link';
@@ -603,84 +753,155 @@ export class ThreatDialog {
         }).join('')
       : '<span class="signal-chip">No specific signals</span>';
 
+    // ── Build Segmented Gauge Ticks ──────────────────────────────────
+    const activeSegmentsCount = Math.min(10, Math.max(1, Math.round(scorePercent / 10)));
+    let gaugeSegmentsHtml = '';
+    for (let i = 1; i <= 10; i++) {
+      const isActive = i <= activeSegmentsCount;
+      gaugeSegmentsHtml += `<div class="gauge-seg${isActive ? ` active-${riskClass}` : ''}"></div>`;
+    }
+
     // ── Build HTML ────────────────────────────────────────────────────
     this.overlay = document.createElement('div');
     this.overlay.className = 'overlay';
     this.overlay.innerHTML = `
       <div class="dialog" role="dialog" aria-modal="true" aria-label="Phishing URL Threat Details">
 
-        <div class="threat-bar ${riskClass}"></div>
+        <div class="threat-bar"></div>
 
         <div class="dialog-header">
           <div class="header-left">
-            <div class="header-icon-wrap ${riskClass}">${icon}</div>
+            <div class="header-logo-wrap">
+              <svg width="24" height="24" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <polygon points="50,6 88.1,28 88.1,72 50,94 11.9,72 11.9,28" stroke="#00e1ff" stroke-width="3" stroke-linejoin="round" fill="#080e18" />
+                <polygon points="50,16 79.5,33 79.5,67 50,84 20.5,67 20.5,33" stroke="#00e1ff" stroke-width="2" stroke-linejoin="round" fill="none" />
+                <line x1="50" y1="16" x2="50" y2="36" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+                <line x1="50" y1="64" x2="50" y2="84" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+                <path d="M23 37 L33 42 L37 42" stroke="#00e1ff" stroke-width="1.5" fill="none" />
+                <path d="M77 37 L67 42 L63 42" stroke="#00e1ff" stroke-width="1.5" fill="none" />
+                <polygon points="50,17 52,19 50,21 48,19" fill="#00e1ff" />
+                <polygon points="50,81 52,83 50,85 48,83" fill="#00e1ff" />
+                <path d="M50 36 L63 41 C63 52 57 60 50 64 C43 60 37 52 37 41 Z" stroke="#00e1ff" stroke-width="2.6" stroke-linejoin="round" fill="#040a12" />
+                <line x1="50" y1="38.5" x2="50" y2="61.5" stroke="#00e1ff" stroke-width="1.5" />
+              </svg>
+            </div>
             <div class="header-text">
-              <div class="header-title-container" style="display: flex; align-items: center; gap: 8px;">
-                <svg width="20" height="19" viewBox="0 0 48 46" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;" aria-hidden="true">
-                  <path fill="#863bff" d="M25.946 44.938c-.664.845-2.021.375-2.021-.698V33.937a2.26 2.26 0 0 0-2.262-2.262H10.287c-.92 0-1.456-1.04-.92-1.788l7.48-10.471c1.07-1.497 0-3.578-1.842-3.578H1.237c-.92 0-1.456-1.04-.92-1.788L10.013.474c.214-.297.556-.474.92-.474h28.894c.92 0 1.456 1.04.92 1.788l-7.48 10.471c-1.07 1.498 0 3.579 1.842 3.579h11.377c.943 0 1.473 1.088.89 1.83L25.947 44.94z"/>
-                </svg>
-                <div class="header-title">PHISHTRA &nbsp;·&nbsp; Unsafe Link</div>
+              <div class="header-brand-row">
+                <span class="header-brand-title">PHISHTRA</span>
+                <span class="header-brand-pill">Zero-Trust Shield</span>
               </div>
-              <div class="header-host">${this.escapeHtml(domain)}</div>
+              <div class="header-host">
+                <span class="header-host-dot"></span>
+                <span>${this.escapeHtml(domain)}</span>
+              </div>
             </div>
           </div>
-          <button class="dialog-close" id="phishtra-close-btn" aria-label="Close">✕</button>
+          <button class="dialog-close" id="phishtra-close-btn" aria-label="Close dialog">✕</button>
         </div>
-
-        <div class="divider"></div>
 
         <div class="dialog-body">
 
-          <div class="risk-pill ${riskClass}">
-            <span class="risk-dot"></span>
-            ${riskLabel} &nbsp;·&nbsp; ${scorePercent}/100
+          <!-- Threat HUD Banner -->
+          <div class="hud-banner">
+            <div class="hud-banner-left">
+              <div class="hud-risk-badge ${riskClass}">
+                <span class="hud-dot"></span>
+                <span>${riskLabel}</span>
+              </div>
+              <span class="hud-score-label">Algorithmic Risk Index</span>
+            </div>
+            <div class="hud-banner-right">
+              <span class="hud-score-big ${riskClass}">${scorePercent}</span>
+              <span class="hud-score-max">/100</span>
+            </div>
           </div>
 
-          <div class="severity-wrap">
-            <div class="severity-label-row">
-              <span class="severity-label">Threat Level</span>
-              <span class="severity-score">${scorePercent}%</span>
-            </div>
-            <div class="meter-track">
-              <div class="meter-fill ${riskClass}" style="width: ${scorePercent}%"></div>
+          <!-- Segmented Calibrated Meter -->
+          <div style="margin-top: -6px;">
+            <div class="gauge-track">
+              ${gaugeSegmentsHtml}
             </div>
           </div>
 
-          <div class="explanation-card">
-            <div class="explanation-card-title">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          <!-- Explanation Bento Card -->
+          <div class="bento-card">
+            <div class="bento-header">
+              <svg class="bento-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
               </svg>
-              Why is this unsafe?
+              <span class="bento-title">Why was this intercepted?</span>
             </div>
-            <div class="explanation-text">${this.escapeHtml(explanationText)}</div>
+            <p class="bento-desc">${this.escapeHtml(explanationText)}</p>
           </div>
 
-          <div class="domain-row">
-            <div class="domain-icon">🌐</div>
-            <div class="domain-details">
-              <div class="domain-label">Flagged Website</div>
-              <div class="domain-value">${this.escapeHtml(options.normalizedHost)}</div>
+          <!-- Flagged Destination Row -->
+          <div class="dest-box">
+            <div class="dest-left">
+              <span class="dest-glyph">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="2" y1="12" x2="22" y2="12"></line>
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                </svg>
+              </span>
+              <span class="dest-val">${this.escapeHtml(parsedHost)}</span>
+            </div>
+            <span class="dest-tag">${riskClass}</span>
+          </div>
+
+          <!-- Signals Matrix -->
+          <div class="signals-container">
+            <div class="signals-header-row">
+              <span class="bento-title">Telemetry Signals</span>
+              <span class="signals-count-pill">${options.matchedSignalNames.length} Detected</span>
+            </div>
+            <div class="signals-grid">
+              ${signals}
             </div>
           </div>
 
-          <div>
-            <div class="section-header">What was detected (${options.matchedSignalNames.length} signals)</div>
-            <div class="signal-list">${signals}</div>
-          </div>
-
-          <div class="action-card ${isCritical ? 'critical-action' : ''}">
-            <div class="action-icon">${isCritical ? '🛑' : '⚠️'}</div>
-            <div class="action-text">
-              <div class="action-title">${actionTitle}</div>
-              <div class="action-desc">${actionDesc}</div>
+          <!-- Advisory Callout -->
+          <div class="advisory-callout ${!isCritical ? 'medium-advisory' : ''}">
+            <div class="advisory-icon-wrap">
+              ${isCritical ? `
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e53935" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"></polygon>
+                  <line x1="12" y1="8" x2="12" y2="12"></line>
+                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+              ` : `
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e09124" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                  <line x1="12" y1="9" x2="12" y2="13"></line>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+              `}
+            </div>
+            <div class="advisory-content">
+              <div class="advisory-headline">${actionTitle}</div>
+              <div class="advisory-subtext">${actionDesc}</div>
             </div>
           </div>
 
         </div>
 
         <div class="dialog-footer">
-          <button class="btn btn-dismiss" id="phishtra-dismiss-btn">Got it, I'll avoid it</button>
+          <div class="footer-footnote">
+            <span class="footer-footnote-dot"></span>
+            <span id="phishtra-rule-status">Offline WASM Protection</span>
+          </div>
+          <div class="btn-dismiss-wrap">
+            <button class="btn-rule btn-rule--allow" id="phishtra-allow-btn" type="button">
+              Always Allow
+            </button>
+            <button class="btn-rule btn-rule--block" id="phishtra-block-btn" type="button">
+              Always Block
+            </button>
+            <button class="btn btn-dismiss" id="phishtra-dismiss-btn" type="button">
+              <span>Got it, I'll avoid it</span>
+              <span class="kbd-hint">Esc</span>
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -695,6 +916,38 @@ export class ThreatDialog {
 
     const dismissBtn = this.overlay.querySelector('#phishtra-dismiss-btn');
     if (dismissBtn) dismissBtn.addEventListener('click', () => this.close());
+
+    const allowBtn = this.overlay.querySelector('#phishtra-allow-btn') as HTMLButtonElement | null;
+    const blockBtn = this.overlay.querySelector('#phishtra-block-btn') as HTMLButtonElement | null;
+    const ruleStatusEl = this.overlay.querySelector('#phishtra-rule-status');
+
+    const applyUserRule = (action: 'allow' | 'block') => {
+      if (allowBtn) allowBtn.disabled = true;
+      if (blockBtn) blockBtn.disabled = true;
+      if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+        chrome.runtime.sendMessage(
+          {
+            type: SCAN_MESSAGE_TYPES.ADD_USER_RULE,
+            version: '1.0',
+            domain,
+            action,
+          },
+          () => {
+            if (ruleStatusEl) {
+              ruleStatusEl.textContent = action === 'allow'
+                ? `Always allowed: ${domain}`
+                : `Always blocked: ${domain}`;
+            }
+            setTimeout(() => this.close(), 650);
+          },
+        );
+      } else {
+        this.close();
+      }
+    };
+
+    if (allowBtn) allowBtn.addEventListener('click', () => applyUserRule('allow'));
+    if (blockBtn) blockBtn.addEventListener('click', () => applyUserRule('block'));
 
     // Click outside
     this.overlay.addEventListener('click', (e) => {
@@ -725,8 +978,12 @@ export class ThreatDialog {
     }
 
     if (this.hostElement) {
-      this.hostElement.style.display = 'none';
-      this.hostElement.style.pointerEvents = 'none';
+      this.hostElement.style.cssText = 'all: initial !important; display: none !important; position: fixed !important; inset: 0 !important; z-index: -1 !important; pointer-events: none !important;';
+    }
+
+    document.documentElement.classList.remove('phishtra-threatbox-open');
+    if (document.body) {
+      document.body.classList.remove('phishtra-threatbox-open');
     }
 
     this.isOpen = false;
@@ -759,7 +1016,7 @@ export class ThreatDialog {
 
     this.hostElement = document.createElement('div');
     this.hostElement.id = 'phishtra-threat-dialog-host';
-    this.hostElement.style.cssText = 'all: initial; display: none; position: fixed; inset: 0; z-index: 2147483647 !important; pointer-events: none;';
+    this.hostElement.style.cssText = 'all: initial !important; display: none !important; position: fixed !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 2147483647 !important; pointer-events: none !important;';
 
     this.shadowRoot = this.hostElement.attachShadow({ mode: 'closed' });
 
