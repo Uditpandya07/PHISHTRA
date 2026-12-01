@@ -211,7 +211,7 @@ export default function InfoPage() {
                 gap: 16
               }}>
                 <div>
-                  <h4 style={{ margin: '0 0 6px', color: '#00f0b5', fontSize: '16px', fontWeight: 700 }}>
+                  <h4 style={{ margin: '0 0 6px', color: '#00e1ff', fontSize: '16px', fontWeight: 700 }}>
                     Limited-Time Developer Evaluation (Free 7 Days)
                   </h4>
                   <p style={{ margin: 0, fontSize: '13px', color: '#c9c9cd' }}>
@@ -224,7 +224,7 @@ export default function InfoPage() {
                   style={{
                     padding: '10px 20px',
                     borderRadius: '9999px',
-                    background: '#00f0b5',
+                    background: '#00e1ff',
                     color: '#000000',
                     border: 'none',
                     fontWeight: 700,
@@ -239,78 +239,36 @@ export default function InfoPage() {
                 </button>
               </div>
 
-              {/* Direct Package Downloads */}
+              {/* Verified Package Download */}
               <div>
                 <h4 style={{ margin: '0 0 12px', color: '#ffffff', fontSize: '15px', fontWeight: 700 }}>
-                  Offline Extension Packages
+                  Authenticated Extension Package
                 </h4>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
-                  <a
-                    href="/downloads/phishtra-chrome.zip"
-                    download="phishtra-chrome.zip"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '16px',
-                      borderRadius: '12px',
-                      background: '#0d0e10',
-                      border: '1px solid rgba(255, 255, 255, 0.12)',
-                      color: '#ffffff',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '14px' }}>Google Chrome &amp; Brave</div>
-                      <div style={{ fontSize: '12px', color: '#8e8e93' }}>Manifest V3 (WASM Core) &bull; 8.4 MB</div>
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('open-install-modal'))}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '18px 20px',
+                    borderRadius: '14px',
+                    background: '#0d0e10',
+                    border: '1px solid rgba(255, 255, 255, 0.14)',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '14.5px' }}>Phishtra for Chromium (Chrome, Edge, Brave, Arc)</div>
+                    <div style={{ fontSize: '12.5px', color: '#8e8e93', marginTop: '2px' }}>
+                      Manifest V3 (WASM Core) &bull; Requires registration &amp; 7-day trial consent
                     </div>
-                    <Download size={18} color="#00f0b5" />
-                  </a>
-
-                  <a
-                    href="/downloads/phishtra-edge.zip"
-                    download="phishtra-edge.zip"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '16px',
-                      borderRadius: '12px',
-                      background: '#0d0e10',
-                      border: '1px solid rgba(255, 255, 255, 0.12)',
-                      color: '#ffffff',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '14px' }}>Microsoft Edge</div>
-                      <div style={{ fontSize: '12px', color: '#8e8e93' }}>Chromium Package &bull; 2.3 MB</div>
-                    </div>
-                    <Download size={18} color="#00f0b5" />
-                  </a>
-
-                  <a
-                    href="/downloads/phishtra-extension.zip"
-                    download="phishtra-firefox.zip"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '16px',
-                      borderRadius: '12px',
-                      background: '#0d0e10',
-                      border: '1px solid rgba(255, 255, 255, 0.12)',
-                      color: '#ffffff',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '14px' }}>Mozilla Firefox</div>
-                      <div style={{ fontSize: '12px', color: '#8e8e93' }}>WebExtension Package &bull; 6.5 MB</div>
-                    </div>
-                    <Download size={18} color="#00f0b5" />
-                  </a>
-                </div>
+                  </div>
+                  <Download size={18} color="#00e1ff" />
+                </button>
               </div>
 
               {/* Step-by-Step Installation Instructions */}
