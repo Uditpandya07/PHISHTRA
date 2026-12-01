@@ -239,6 +239,38 @@ export class ToastNotification {
    * @param options - The toast configuration.
    */
   show(options: ToastOptions): void {
+    // Never show false-positive toast on local development pages (e.g. Phishtra landing page demo URLs)
+    const pageHost = window.location.hostname.toLowerCase();
+    if (
+      pageHost === 'localhost' ||
+      pageHost === '127.0.0.1' ||
+      pageHost === '[::1]' ||
+      pageHost === '::1' ||
+      pageHost === '0.0.0.0'
+    ) {
+      return;
+    }
+
+    // Never show false-positive toast for same-origin or local loopback URLs
+    if (options.url) {
+      try {
+        const parsed = new URL(options.url, window.location.href);
+        const h = parsed.hostname.toLowerCase();
+        if (
+          parsed.origin === window.location.origin ||
+          h === 'localhost' ||
+          h === '127.0.0.1' ||
+          h === '[::1]' ||
+          h === '::1' ||
+          h === '0.0.0.0'
+        ) {
+          return;
+        }
+      } catch {
+        // ignore
+      }
+    }
+
     this.ensureHost();
     if (!this.shadowRoot) return;
 
