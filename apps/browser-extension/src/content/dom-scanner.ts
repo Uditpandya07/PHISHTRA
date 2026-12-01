@@ -685,17 +685,26 @@ export class DomScanner {
 
     try {
       // Use the anchor's built-in URL resolution
-      const resolved = anchor.href;
-      if (resolved && (resolved.startsWith('http://') || resolved.startsWith('https://'))) {
-        return resolved;
-      }
-
-      // Fallback: resolve against current page URL
-      const fallback = new URL(trimmed, window.location.href);
-      if (fallback.protocol !== 'http:' && fallback.protocol !== 'https:') {
+      const resolved = anchor.href || new URL(trimmed, window.location.href).href;
+      const parsed = new URL(resolved);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
         return null;
       }
-      return fallback.href;
+
+      // Skip same-origin internal navigation links and local loopback hosts
+      const host = parsed.hostname.toLowerCase();
+      if (
+        parsed.origin === window.location.origin ||
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host === '[::1]' ||
+        host === '::1' ||
+        host === '0.0.0.0'
+      ) {
+        return null;
+      }
+
+      return parsed.href;
     } catch {
       return null;
     }
