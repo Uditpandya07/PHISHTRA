@@ -29,7 +29,8 @@ export default function DashboardLayout() {
 
   useEffect(() => {
     const token = localStorage.getItem('token');
-    if (!token) {
+    const userEmail = (localStorage.getItem('userEmail') || '').toLowerCase();
+    if (!token || userEmail !== 'admin@phishtra.com') {
       navigate('/login');
     }
   }, [navigate]);
@@ -43,6 +44,9 @@ export default function DashboardLayout() {
 
   const handleLogout = () => {
     localStorage.removeItem('token');
+    localStorage.removeItem('isLoggedIn');
+    localStorage.removeItem('userEmail');
+    window.dispatchEvent(new Event('auth-change'));
     navigate('/');
   };
 
@@ -53,7 +57,7 @@ export default function DashboardLayout() {
   }, [location.pathname]);
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: 'transparent', position: 'relative', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-base)', color: 'var(--text-primary)', position: 'relative', overflow: 'hidden' }}>
       <div className="noise-overlay" />
       <div className="aurora-bg" />
                   
@@ -71,7 +75,9 @@ export default function DashboardLayout() {
           justifyContent: 'space-between',
           padding: '0 40px',
           zIndex: 40,
-          background: 'linear-gradient(to bottom, rgba(10,10,12,0.8) 0%, rgba(10,10,12,0) 100%)',
+          background: darkMode
+            ? 'linear-gradient(to bottom, rgba(10,10,12,0.85) 0%, rgba(10,10,12,0) 100%)'
+            : 'linear-gradient(to bottom, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0) 100%)',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <img src="/phishtra-android-icon.png" alt="Phishtra Icon" width={24} height={24} style={{ objectFit: 'contain' }} />
@@ -84,12 +90,31 @@ export default function DashboardLayout() {
           </div>
 
           {/* User Section */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <Link
+              to="/"
+              style={{
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-color)',
+                padding: '8px 14px',
+                borderRadius: '24px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
+                color: 'var(--text-primary)',
+                textDecoration: 'none',
+                fontSize: '12px',
+                fontWeight: 600,
+              }}
+            >
+              <Globe size={14} /> Main Website
+            </Link>
+
             <button 
               onClick={() => setDarkMode(!darkMode)}
               style={{
-                background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.1)',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-color)',
                 cursor: 'pointer',
                 color: 'var(--text-primary)',
                 display: 'flex',
@@ -109,8 +134,8 @@ export default function DashboardLayout() {
               <button
                 onClick={() => setProfileOpen(!profileOpen)}
                 style={{
-                  background: 'rgba(255,255,255,0.05)',
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-color)',
                   backdropFilter: 'blur(10px)',
                   padding: '8px 16px',
                   borderRadius: '24px',
@@ -148,17 +173,6 @@ export default function DashboardLayout() {
                       zIndex: 100
                     }}
                   >
-                    <button
-                      onClick={() => navigate('/')}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
-                        borderRadius: '8px', border: 'none', background: 'none',
-                        color: 'var(--text-primary)', width: '100%', textAlign: 'left',
-                        cursor: 'pointer', fontSize: '14px', transition: 'var(--transition-smooth)'
-                      }}
-                    >
-                      <Globe size={16} /> Website
-                    </button>
                     <button
                       onClick={handleLogout}
                       style={{
@@ -203,15 +217,15 @@ export default function DashboardLayout() {
         zIndex: 50,
       }}>
         <div style={{
-          background: 'rgba(0, 0, 0, 0.4)',
+          background: 'var(--card-glass-bg)',
           backdropFilter: 'blur(24px)',
-          border: '1px solid rgba(255, 255, 255, 0.1)',
+          border: '1px solid var(--border-color)',
           borderRadius: '32px',
           padding: '8px',
           display: 'flex',
           alignItems: 'center',
           gap: 16,
-          boxShadow: '0 20px 40px rgba(0,0,0,0.5)'
+          boxShadow: darkMode ? '0 20px 40px rgba(0,0,0,0.5)' : '0 12px 32px rgba(15, 23, 42, 0.12)'
         }}>
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -228,7 +242,7 @@ export default function DashboardLayout() {
                     padding: '10px 20px',
                     borderRadius: '24px',
                     textDecoration: 'none',
-                    color: isActive ? '#000' : 'var(--text-secondary)',
+                    color: isActive ? 'var(--text-inverse)' : 'var(--text-secondary)',
                     position: 'relative',
                     overflow: 'hidden',
                     whiteSpace: 'nowrap',
