@@ -1,26 +1,28 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldAlert, KeyRound, Clock, AlertOctagon } from 'lucide-react';
+import { Clock, ShieldAlert, KeyRound, AlertTriangle } from 'lucide-react';
 import { getActiveTheme } from '../shared/theme-utils';
-import { PhishtraBrandLogo, PhishtraBrandHeader } from '../shared/PhishtraLogo';
+import { PhishtraBrandHeader, PhishtraBrandLogo } from '../shared/PhishtraLogo';
+import { InterceptionCrosshairIllustration } from '../shared/BespokeIllustrations';
+import { DecryptedText } from '../shared/motion-bits';
 
 export const WarningApp: React.FC = () => {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-  
+
   // Scanned Tab Context
   const [url, setUrl] = useState('');
   const [riskLevel, setRiskLevel] = useState('Critical');
   const [displayHost, setDisplayHost] = useState('');
-  const [riskScore, setRiskScore] = useState('N/A');
-  const [explanation, setExplanation] = useState('Critical security risk detected. Access has been blocked.');
+  const [riskScore, setRiskScore] = useState('90');
+  const [explanation, setExplanation] = useState('Critical security risk detected. Access has been intercepted before credentials could be transmitted.');
   const [signals, setSignals] = useState<string[]>([]);
-  
+
   // UI states (synced from hidden #app DOM)
   const [isLoading, setIsLoading] = useState(true);
   const [cooldown, setCooldown] = useState<number | null>(5);
   const [isCheckboxChecked, setIsCheckboxChecked] = useState(false);
   const [confirmTextInput, setConfirmTextInput] = useState('');
   const [continueBtnDisabled, setContinueBtnDisabled] = useState(true);
-  
+
   // Token phase states
   const [inTokenPhase, setInTokenPhase] = useState(false);
   const [tokenTimeLeft, setTokenTimeLeft] = useState<string>('30.0');
@@ -58,7 +60,7 @@ export const WarningApp: React.FC = () => {
       if (hostEl) setDisplayHost(hostEl.textContent || '');
 
       const scoreEl = appEl.querySelector('#risk-score');
-      if (scoreEl) setRiskScore(scoreEl.textContent?.trim() || 'N/A');
+      if (scoreEl) setRiskScore(scoreEl.textContent?.trim() || '90');
 
       const expEl = appEl.querySelector('.warning-explanation p');
       if (expEl) setExplanation(expEl.textContent || '');
@@ -101,10 +103,7 @@ export const WarningApp: React.FC = () => {
       if (tokenEl) setTokenId(tokenEl.textContent || '');
     });
 
-    // Start observer
     observer.observe(appEl, { childList: true, subtree: true });
-
-    // Initial check
     setIsLoading(!!appEl.querySelector('.warning-loading'));
 
     return () => observer.disconnect();
@@ -134,11 +133,9 @@ export const WarningApp: React.FC = () => {
   const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const checked = e.target.checked;
     setIsCheckboxChecked(checked);
-    // Sync to hidden input
     const hiddenChk = document.getElementById('chk-understand') as HTMLInputElement | null;
     if (hiddenChk) {
       hiddenChk.checked = checked;
-      // Trigger change event to notify vanilla index.ts
       hiddenChk.dispatchEvent(new Event('change', { bubbles: true }));
     }
   };
@@ -146,93 +143,109 @@ export const WarningApp: React.FC = () => {
   const handleTextConfirmInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setConfirmTextInput(val);
-    // Sync to hidden input
     const hiddenTxt = document.getElementById('txt-confirm') as HTMLInputElement | null;
     if (hiddenTxt) {
       hiddenTxt.value = val;
-      // Trigger input event to notify vanilla index.ts
       hiddenTxt.dispatchEvent(new Event('input', { bubbles: true }));
     }
   };
 
-  const isSevereRisk = riskLevel === 'High' || riskLevel === 'Critical';
+  const isSevereRisk = riskLevel.toLowerCase() === 'high' || riskLevel.toLowerCase() === 'critical';
 
   return (
     <div className={`warning-root ${theme}-theme`}>
-      {/* Official Phishtra Top Nav Banner */}
-      <div className="warning-brand-nav">
-        <PhishtraBrandHeader size={32} subtitle="Zero-Trust Endpoint Interception Engine" badge="DEFENSE ACTIVE" />
-      </div>
+      {/* Precision Brand Header */}
+      <header className="warning-brand-nav">
+        <PhishtraBrandHeader size={32} subtitle="Zero-Trust Endpoint Interception Engine" badge="Active Defense" />
+      </header>
 
-      {/* Threat Status Alert Strip */}
+      {/* Hardware Interception Status Bar */}
       <div className="warning-hud-bar">
         <span className="warning-hud-bar__ping" />
-        <span className="warning-hud-bar__title">PHISHTRA INTERCEPT &nbsp;·&nbsp; DECEPTIVE DESTINATION BLOCKED</span>
+        <span className="warning-hud-bar__title">HARDWARE INTERCEPT &nbsp;·&nbsp; DECEPTIVE DESTINATION BLOCKED</span>
       </div>
 
-      <div className="warning-hud-card glass-panel">
+      <main className="warning-hud-card">
         {isLoading ? (
           <div className="warning-hud-card__loading">
-            <PhishtraBrandLogo size={48} variant="purple" glow />
+            <PhishtraBrandLogo size={56} variant="cyan" glow />
             <div className="warning-hud-card__radar-line" />
-            <p>Gathering WebAssembly threat indicators...</p>
+            <p>Evaluating cryptographic indicators on device...</p>
           </div>
         ) : (
           <div className="warning-hud-content">
             
-            {/* Risk Title Indicator with Official Coral Sigil */}
+            {/* Header Hero Area */}
             <div className="warning-hud-header">
               <div className="warning-hud-header__icon-wrap">
-                <PhishtraBrandLogo size={44} variant="coral" glow />
+                <InterceptionCrosshairIllustration size={80} animated />
               </div>
               <div className="warning-hud-header__text">
-                <span className="risk-level-badge">{riskLevel.toUpperCase()} THREAT LEVEL</span>
+                <div className="risk-level-badge">
+                  <span className="badge-dot" />
+                  <span>{riskLevel.toUpperCase()} THREAT LEVEL</span>
+                </div>
                 <h2>Navigation Intercepted</h2>
+                <p className="warning-subheading">Phishtra halted this connection before credentials or session tokens could be exposed.</p>
               </div>
             </div>
 
-            {/* Destination URL */}
+            {/* Target Destination Dossier */}
             <div className="warning-destination-hud">
-              <p className="label">TARGET HOSTNAME:</p>
-              <h3 className="host text-coral">{displayHost}</h3>
+              <div className="destination-meta-row">
+                <span className="label">FLAGGED DESTINATION</span>
+                <span className="index-tag">RISK INDEX: <strong>{riskScore}/100</strong></span>
+              </div>
+              <h3 className="host">
+                {displayHost ? (
+                  <DecryptedText text={displayHost} speed={25} />
+                ) : (
+                  'Unknown Host'
+                )}
+              </h3>
               <p className="url">{url}</p>
             </div>
 
-            {/* Risk score */}
-            <div className="warning-hud-score">
-              <span>Risk Severity Index:</span>
-              <strong className="text-coral">{riskScore}</strong>
-            </div>
-
-            {/* Explanation box */}
+            {/* Explanation Dossier */}
             <div className="warning-hud-explanation">
+              <div className="explanation-title">
+                <ShieldAlert size={16} />
+                <span>Interception Assessment</span>
+              </div>
               <p>{explanation}</p>
             </div>
 
-            {/* Matched heuristics list */}
+            {/* Matched Indicators Matrix */}
             {signals.length > 0 && (
               <div className="warning-hud-signals">
-                <h4>Matched Indicators ({signals.length})</h4>
-                <ul>
+                <div className="signals-header">
+                  <h4>Telemetry Signals ({signals.length})</h4>
+                  <span className="signals-chip-count">WASM Local Match</span>
+                </div>
+                <ul className="signals-pill-list">
                   {signals.map((sig, idx) => (
-                    <li key={`sig-${idx}`}>{sig}</li>
+                    <li key={`sig-${idx}`} className="signal-pill">
+                      <span className="signal-dot" />
+                      <span>{sig}</span>
+                    </li>
                   ))}
                 </ul>
               </div>
             )}
 
-            {/* Interaction States */}
+            {/* Interaction Hardware Keycap Actions */}
             {!inTokenPhase && !isTokenExpired ? (
               <div className="warning-hud-actions">
-                {/* 1. Go back button */}
-                <button className="pg-btn-primary warning-hud-btn" onClick={triggerGoBack}>
-                  ← Return to Safety (Recommended)
+                {/* 1. Go back primary button */}
+                <button className="pg-key-btn pg-key-btn--safe warning-hud-btn--primary" onClick={triggerGoBack}>
+                  <span>← Return to Safety (Recommended)</span>
+                  <span className="keycap-hint">Esc</span>
                 </button>
 
-                {/* 2. Severe overrides */}
+                {/* 2. Severe risk override gating */}
                 {isSevereRisk && (
                   <div className="warning-hud-override-form">
-                    <p className="instruction">Enterprise security override &mdash; confirm deliberate intent:</p>
+                    <p className="instruction">Enterprise security override &mdash; deliberate intent required:</p>
                     
                     <label className="override-checkbox-label">
                       <input 
@@ -243,13 +256,13 @@ export const WarningApp: React.FC = () => {
                       <span>I understand this destination may harvest credentials or deploy malware.</span>
                     </label>
 
-                    <div className="divider-or"><span>or</span></div>
+                    <div className="divider-or"><span>OR</span></div>
 
                     <label className="override-text-label">
-                      <span>Type "continue" to proceed:</span>
+                      <span>Type "continue" to unlock override:</span>
                       <input 
                         type="text" 
-                        placeholder="Type 'continue'"
+                        placeholder="continue"
                         value={confirmTextInput}
                         onChange={handleTextConfirmInput}
                         className="override-text-input"
@@ -258,55 +271,55 @@ export const WarningApp: React.FC = () => {
 
                     {cooldown !== null && (
                       <div className="radial-timer-glow">
-                        <Clock size={16} />
-                        <span>Override lock releases in {cooldown}s</span>
+                        <Clock size={14} />
+                        <span>Override interlock unlocks in {cooldown}s</span>
                       </div>
                     )}
 
                     <button 
-                      className="pg-btn-secondary warning-hud-btn--danger"
+                      className="pg-key-btn pg-key-btn--danger"
                       disabled={continueBtnDisabled}
                       onClick={triggerContinue}
                     >
-                      Bypass Security Shield &rarr;
+                      Bypass Security Interlock &rarr;
                     </button>
                   </div>
                 )}
 
                 {/* Medium risk direct override */}
                 {!isSevereRisk && (
-                  <button className="pg-btn-secondary" onClick={triggerContinue}>
+                  <button className="pg-key-btn pg-key-btn--secondary" onClick={triggerContinue}>
                     Continue Anyway &rarr;
                   </button>
                 )}
               </div>
             ) : isTokenExpired ? (
               <div className="warning-hud-token-expired">
-                <AlertOctagon size={42} className="text-coral" />
-                <h3>Cryptographic Token Expired</h3>
+                <AlertTriangle size={36} color="#e53935" />
+                <h3>Cryptographic Interlock Expired</h3>
                 <p>The 30-second override validity window has closed. You must re-initialize the cooldown process to bypass.</p>
-                <button className="pg-btn-primary" onClick={triggerRetry}>
+                <button className="pg-key-btn pg-key-btn--primary" onClick={triggerRetry}>
                   Restart Cooldown Flow
                 </button>
               </div>
             ) : (
               /* Token phase active */
               <div className="warning-hud-token-active">
-                <KeyRound size={42} className="text-purple" />
-                <h3>Confirm Decrypt Override</h3>
+                <KeyRound size={36} color="#00e1ff" />
+                <h3>Confirm Decrypt Interlock</h3>
                 <p className="token-id-text">Session Token: <code>{tokenId}</code></p>
                 
                 <div className="token-timer-gauge">
                   <div className="token-timer-gauge__text">
-                    Override Countdown: <strong className="text-purple">{tokenTimeLeft}s</strong>
+                    Override Countdown: <strong className="text-cyan">{tokenTimeLeft}s</strong>
                   </div>
                 </div>
 
                 <div className="warning-hud-token-actions">
-                  <button className="pg-btn-primary" onClick={triggerConfirmOverride}>
+                  <button className="pg-key-btn pg-key-btn--safe" onClick={triggerConfirmOverride}>
                     Confirm Override Connection
                   </button>
-                  <button className="pg-btn-secondary" onClick={triggerGoBack}>
+                  <button className="pg-key-btn pg-key-btn--secondary" onClick={triggerGoBack}>
                     Return to Safety
                   </button>
                 </div>
@@ -315,7 +328,7 @@ export const WarningApp: React.FC = () => {
 
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 };
