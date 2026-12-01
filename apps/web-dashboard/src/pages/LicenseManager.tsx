@@ -1,53 +1,61 @@
 import { useState, useMemo, useEffect } from 'react';
-import { 
-  Plus, Search, Key, Check, Copy, X, ShieldAlert,
-  RefreshCw, Smartphone, Monitor, Globe, Calendar
+import {
+  Plus, Search, Check, Copy, X, ShieldAlert,
+  RefreshCw, Pause, Play, Eye, CalendarPlus, CreditCard, User as UserIcon,
 } from 'lucide-react';
 import { api } from '../api';
-import { motion, AnimatePresence } from 'framer-motion';
-import StaggerContainer from '../components/animations/StaggerContainer';
-import FadeIn from '../components/animations/FadeIn';
-import ScrambleText from '../components/animations/ScrambleText';
 import CustomSelect from '../components/CustomSelect';
 
 interface LicenseRecord {
   license_key: string;
-  product_tier: 'browser' | 'android' | 'desktop';
-  status: 'active' | 'expired' | 'revoked' | 'regenerated';
+  product_tier: 'browser' | 'android' | 'desktop' | 'ios';
+  status: 'active' | 'paused' | 'expired' | 'revoked' | 'regenerated';
   device_fingerprint_hash: string | null;
   device_name: string | null;
+  username: string | null;
+  user_email: string | null;
+  user_full_name: string | null;
+  user_organization: string | null;
+  user_country: string | null;
+  payment_txn_id: string | null;
+  trial_ip_address: string | null;
   activation_date: string | null;
   expiry_date: string | null;
+  days_remaining: number;
   regeneration_count: number;
   regeneration_limit: number;
-  payment_txn_id: string | null;
   notes: string | null;
   created_at: string;
 }
 
 export default function LicenseManager() {
-  const [licenses, setLicenses] = useState<any[]>([]);
+  const [licenses, setLicenses] = useState<LicenseRecord[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'expired' | 'revoked'>('all');
-  const [tierFilter, setTierFilter] = useState<'all' | 'browser' | 'android' | 'desktop'>('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [tierFilter, setTierFilter] = useState('all');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  
-  const [sortField] = useState<keyof LicenseRecord>('created_at');
-  const [sortDirection] = useState<'asc' | 'desc'>('desc');
+  const [feedback, setFeedback] = useState<string | null>(null);
 
+  // Inspect Details Modal
+  const [selectedLicense, setSelectedLicense] = useState<LicenseRecord | null>(null);
+
+  // Generate License Modal
   const [wizardOpen, setWizardOpen] = useState(false);
-  const [wizardStep, setWizardStep] = useState<1 | 2>(1);
   const [wizardTier, setWizardTier] = useState<'browser' | 'android' | 'desktop'>('browser');
+  const [wizardPaymentId, setWizardPaymentId] = useState('');
   const [wizardNotes, setWizardNotes] = useState('');
-  const [wizardDuration, setWizardDuration] = useState('30');
-  const [generatedKeyPreview, setGeneratedKeyPreview] = useState<string | null>(null);
+  const [generatedKey, setGeneratedKey] = useState<string | null>(null);
 
   const loadLicenses = async () => {
+    setLoading(true);
     try {
-      const data = await api.listLicenses(statusFilter);
+      const data = await api.listLicenses(statusFilter === 'all' ? undefined : statusFilter);
       setLicenses(data || []);
     } catch (err) {
-      console.error('Backend API listLicenses failed', err);
+      console.error('Failed to load licenses:', err);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -55,440 +63,545 @@ export default function LicenseManager() {
     loadLicenses();
   }, [statusFilter]);
 
+  const showToast = (msg: string) => {
+    setFeedback(msg);
+    setTimeout(() => setFeedback(null), 4000);
+  };
+
   const handleCopyKey = (key: string) => {
     navigator.clipboard.writeText(key);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const handleRevoke = async (key: string) => {
-    if (confirm('Are you sure you want to revoke this license? The user will instantly lose access.')) {
-      try {
-        await api.revokeLicense(key, 'Revoked by admin');
-        await api.createAuditLog({ action: "REVOKE_LICENSE", details: `Revoked license: ${key}` }).catch(() => {});
-        loadLicenses();
-      } catch (err) {
-        console.error('Failed to revoke license:', err);
-        alert('Failed to revoke license via API.');
-      }
+  const handlePause = async (lic: LicenseRecord) => {
+    const reason = prompt('Optional reason for pausing this subscription:', 'Temporary admin hold');
+    if (reason === null) return;
+    try {
+      const res = await api.pauseLicense(lic.license_key, reason || undefined);
+      showToast(res.message);
+      loadLicenses();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to pause license.');
     }
   };
 
-  const handleUnbind = async (key: string) => {
-    if (confirm('Are you sure you want to unbind the device from this license? This is a manual override.')) {
-      try {
-        await api.unbindDevice(key, 'Unbound by admin override');
-        await api.createAuditLog({ action: "UNBIND_DEVICE", details: `Unbound device from license: ${key}` }).catch(() => {});
-        loadLicenses();
-      } catch (err) {
-        console.error('Failed to unbind device:', err);
-        alert('Failed to unbind device via API.');
-      }
+  const handleResume = async (lic: LicenseRecord) => {
+    try {
+      const res = await api.resumeLicense(lic.license_key);
+      showToast(res.message);
+      loadLicenses();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to resume license.');
     }
   };
 
-  const handleGenerateLicense = async (e: React.FormEvent) => {
+  const handleExtend = async (lic: LicenseRecord, days: number) => {
+    try {
+      const res = await api.extendLicense(lic.license_key, days);
+      showToast(res.message);
+      loadLicenses();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to extend license.');
+    }
+  };
+
+  const handleUnbind = async (lic: LicenseRecord) => {
+    if (!confirm('Reset device binding so the user can activate on a new device?')) return;
+    try {
+      const res = await api.unbindDevice(lic.license_key, 'Admin manual override');
+      showToast(res.message);
+      loadLicenses();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to unbind device.');
+    }
+  };
+
+  const handleRevoke = async (lic: LicenseRecord) => {
+    if (!confirm('Permanently revoke this license? The user device will lock immediately.')) return;
+    try {
+      const res = await api.revokeLicense(lic.license_key, 'Revoked by administrator');
+      showToast(res.message);
+      loadLicenses();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to revoke license.');
+    }
+  };
+
+  const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const response = await api.generateLicense({
+      const res = await api.generateLicense({
         product_tier: wizardTier,
-        notes: wizardNotes || undefined
+        payment_txn_id: wizardPaymentId.trim() || undefined,
+        notes: wizardNotes.trim() || undefined,
       });
-      await api.createAuditLog({ action: "GENERATE_LICENSE", details: `Generated ${wizardTier} license: ${response.license_key}` }).catch(() => {});
-      setGeneratedKeyPreview(response.license_key);
-      setWizardStep(2);
+      setGeneratedKey(res.license_key);
       loadLicenses();
-    } catch (err) {
-      alert('Failed to generate license via API.');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to generate license.');
     }
   };
 
-  const closeWizard = () => {
-    setWizardOpen(false);
-    setTimeout(() => {
-      setWizardStep(1);
-      setGeneratedKeyPreview(null);
-      setWizardNotes('');
-    }, 500);
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return licenses.filter((l) => {
+      const matchesTier = tierFilter === 'all' || l.product_tier === tierFilter;
+      if (!matchesTier) return false;
+      if (!q) return true;
+      return (
+        l.license_key.toLowerCase().includes(q) ||
+        (l.username || '').toLowerCase().includes(q) ||
+        (l.user_email || '').toLowerCase().includes(q) ||
+        (l.user_full_name || '').toLowerCase().includes(q) ||
+        (l.payment_txn_id || '').toLowerCase().includes(q) ||
+        (l.device_name || '').toLowerCase().includes(q) ||
+        (l.notes || '').toLowerCase().includes(q)
+      );
+    });
+  }, [licenses, search, tierFilter]);
+
+  const statusBadge = (status: LicenseRecord['status']) => {
+    const cfg = {
+      active: { color: 'var(--success)', bg: 'var(--success-glow)' },
+      paused: { color: 'var(--warning)', bg: 'var(--warning-glow)' },
+      revoked: { color: 'var(--error)', bg: 'var(--error-glow)' },
+      expired: { color: 'var(--text-muted)', bg: 'var(--bg-elevated)' },
+      regenerated: { color: 'var(--text-muted)', bg: 'var(--bg-elevated)' },
+    }[status] || { color: 'var(--text-muted)', bg: 'var(--bg-elevated)' };
+
+    return (
+      <span
+        style={{
+          display: 'inline-block',
+          padding: '3px 9px',
+          borderRadius: '9999px',
+          fontSize: '11px',
+          fontWeight: 600,
+          fontFamily: 'var(--font-mono)',
+          textTransform: 'uppercase',
+          color: cfg.color,
+          background: cfg.bg,
+        }}
+      >
+        {status}
+      </span>
+    );
   };
 
-  const filteredLicenses = useMemo(() => {
-    return licenses.filter(lic => {
-      const matchesSearch = 
-        lic.license_key.toLowerCase().includes(search.toLowerCase()) || 
-        (lic.notes && lic.notes.toLowerCase().includes(search.toLowerCase())) ||
-        (lic.device_name && lic.device_name.toLowerCase().includes(search.toLowerCase()));
-      
-      const matchesStatus = statusFilter === 'all' || lic.status === statusFilter;
-      const matchesTier = tierFilter === 'all' || lic.product_tier === tierFilter;
-
-      return matchesSearch && matchesStatus && matchesTier;
-    }).sort((a, b) => {
-      const valA = a[sortField];
-      const valB = b[sortField];
-      if (valA === null || valA === undefined) return 1;
-      if (valB === null || valB === undefined) return -1;
-      if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
-      if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
-      return 0;
-    });
-  }, [licenses, search, statusFilter, tierFilter, sortField, sortDirection]);
-
   return (
-    <StaggerContainer style={{ display: 'flex', flexDirection: 'column', gap: 40, position: 'relative' }} id="license-manager-view">
-      
-      {/* Editorial Header */}
-      <FadeIn>
-        <h1 style={{ 
-          fontSize: '80px', 
-          fontWeight: 900, 
-          fontFamily: 'var(--font-heading)', 
-          lineHeight: 0.9, 
-          letterSpacing: '-0.03em',
-          margin: 0,
-          color: 'var(--text-primary)',
-          textTransform: 'uppercase'
-        }}>
-          Identity<br/><span style={{ color: 'var(--primary)' }}>Matrix</span>
-        </h1>
-        <p style={{ marginTop: '16px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '2px', fontSize: '13px' }}>
-          Node Access Protocol & Provisioning
-        </p>
-      </FadeIn>
-
-      {/* Top Controls (Floating Glass) */}
-      <FadeIn style={{ 
-        display: 'flex', flexWrap: 'wrap', gap: 16, justifyContent: 'space-between', alignItems: 'center',
-        background: 'rgba(255,255,255,0.02)', padding: '16px 24px', borderRadius: '24px',
-        backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.05)'
-      }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, flex: 1, maxWidth: '800px' }}>
-          <div style={{ position: 'relative', minWidth: '300px' }}>
-            <input 
-              type="text" 
-              placeholder="Query by key, device hash, or notes..." 
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{
-                width: '100%',
-                background: 'rgba(0,0,0,0.4)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                color: 'var(--text-primary)',
-                padding: '12px 16px 12px 48px',
-                borderRadius: '12px',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '13px'
-              }}
-            />
-            <Search size={18} style={{ position: 'absolute', left: 16, top: 12, color: 'var(--text-muted)' }} />
-          </div>
-
-          <div style={{ width: 170 }}>
-            <CustomSelect 
-              value={statusFilter} 
-              onChange={(e: any) => setStatusFilter(e.target.value)}
-              options={[
-                { value: 'all', label: 'ANY STATUS' },
-                { value: 'active', label: 'ACTIVE NODES' },
-                { value: 'expired', label: 'EXPIRED' },
-                { value: 'revoked', label: 'REVOKED' },
-              ]}
-              style={{ fontFamily: 'var(--font-mono)', fontSize: '12px' }}
-            />
-          </div>
-
-          <div style={{ width: 160 }}>
-            <CustomSelect 
-              value={tierFilter} 
-              onChange={(e: any) => setTierFilter(e.target.value)}
-              options={[
-                { value: 'all', label: 'ALL TIERS' },
-                { value: 'browser', label: 'BROWSER' },
-                { value: 'android', label: 'ANDROID' },
-                { value: 'desktop', label: 'DESKTOP' },
-              ]}
-              style={{ fontFamily: 'var(--font-mono)', fontSize: '12px' }}
-            />
-          </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 22, maxWidth: 1380, margin: '0 auto', paddingBottom: 40 }}>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
+        <div>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--primary)', letterSpacing: '0.08em' }}>
+            CRYPTOGRAPHIC KEY &amp; SUBSCRIPTION CONTROL
+          </span>
+          <h1 style={{ margin: '6px 0 0', fontSize: '30px', fontWeight: 700, fontFamily: 'var(--font-heading)', color: 'var(--text-primary)' }}>
+            License Management
+          </h1>
         </div>
 
-        <button 
-          onClick={() => setWizardOpen(true)} 
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button
+            type="button"
+            onClick={loadLicenses}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 7,
+              padding: '10px 16px', borderRadius: '9999px',
+              background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
+              color: 'var(--text-primary)', fontSize: '13px', fontWeight: 500, cursor: 'pointer',
+            }}
+          >
+            <RefreshCw size={14} /> Refresh
+          </button>
+          <button
+            type="button"
+            onClick={() => { setGeneratedKey(null); setWizardOpen(true); }}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 7,
+              padding: '10px 18px', borderRadius: '9999px',
+              background: 'var(--primary)', border: 'none',
+              color: 'var(--text-inverse)', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+            }}
+          >
+            <Plus size={15} /> Issue License Key
+          </button>
+        </div>
+      </div>
+
+      {feedback && (
+        <div
           style={{
-            background: 'var(--primary)', color: 'var(--text-inverse)', border: 'none', padding: '12px 24px',
-            borderRadius: '12px', display: 'flex', alignItems: 'center', gap: 8,
-            fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '13px', cursor: 'pointer',
-            textTransform: 'uppercase', letterSpacing: '1px'
+            padding: '12px 16px',
+            borderRadius: '12px',
+            background: 'var(--success-glow)',
+            border: '1px solid var(--success)',
+            color: 'var(--success)',
+            fontSize: '13px',
+            fontWeight: 500,
           }}
         >
-          <Plus size={16} /> Init Sequence
-        </button>
-      </FadeIn>
-
-      {/* The Node Access Matrix List */}
-      <FadeIn>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {filteredLicenses.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '80px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-              NO ACTIVE RECORDS FOUND
-            </div>
-          ) : (
-            filteredLicenses.map((lic) => (
-              <div 
-                key={lic.license_key} 
-                style={{ 
-                  background: 'rgba(10,10,12,0.6)', 
-                  border: '1px solid rgba(255,255,255,0.05)', 
-                  borderRadius: '16px',
-                  padding: '24px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '32px',
-                  position: 'relative',
-                  overflow: 'hidden'
-                }}
-              >
-                {/* Node Status Indicator */}
-                <div style={{ 
-                  position: 'absolute', left: 0, top: 0, bottom: 0, width: '4px',
-                  background: lic.status === 'active' ? 'var(--success)' : lic.status === 'expired' ? 'var(--warning)' : 'var(--error)' 
-                }} />
-
-                {/* Key Section */}
-                <div style={{ flex: 2, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <Key size={16} style={{ color: 'var(--primary)' }} />
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                      {lic.license_key}
-                    </span>
-                    <button 
-                      onClick={() => handleCopyKey(lic.license_key)} 
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 4 }}
-                    >
-                      {copiedKey === lic.license_key ? <Check size={14} style={{ color: 'var(--success)' }} /> : <Copy size={14} />}
-                    </button>
-                  </div>
-                  <div style={{ display: 'flex', gap: 12, fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
-                    <span style={{ textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      {lic.product_tier === 'browser' && <Globe size={12} color="var(--primary)" />}
-                      {lic.product_tier === 'android' && <Smartphone size={12} color="var(--success)" />}
-                      {lic.product_tier === 'desktop' && <Monitor size={12} color="var(--secondary)" />}
-                      {lic.product_tier}
-                    </span>
-                    <span>•</span>
-                    <span style={{ color: lic.status === 'active' ? 'var(--success)' : 'var(--error)' }}>
-                      {lic.status.toUpperCase()}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Device Binding */}
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>NODE BINDING</span>
-                  {lic.device_name ? (
-                    <>
-                      <span style={{ fontWeight: 700, fontSize: '14px', fontFamily: 'var(--font-heading)' }}>{lic.device_name.toUpperCase()}</span>
-                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-                        {lic.device_fingerprint_hash?.substring(0, 16)}...
-                      </span>
-                    </>
-                  ) : (
-                    <span style={{ color: 'var(--text-muted)', fontSize: '14px', fontFamily: 'var(--font-mono)' }}>UNBOUND</span>
-                  )}
-                </div>
-
-                {/* Expiry */}
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>EXPIRY</span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '14px', fontFamily: 'var(--font-mono)' }}>
-                    <Calendar size={14} style={{ color: 'var(--text-muted)' }} />
-                    <span>{lic.expiry_date ? new Date(lic.expiry_date).toLocaleDateString() : 'NEVER'}</span>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flex: 1 }}>
-                  {lic.device_name && (
-                    <button 
-                      onClick={() => handleUnbind(lic.license_key)}
-                      style={{ 
-                        background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)',
-                        padding: '8px 12px', borderRadius: '8px', cursor: 'pointer',
-                        color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '11px',
-                        display: 'flex', alignItems: 'center', gap: 6, textTransform: 'uppercase'
-                      }}
-                    >
-                      <RefreshCw size={12} /> Unbind
-                    </button>
-                  )}
-                  {lic.status !== 'revoked' && (
-                    <button 
-                      onClick={() => handleRevoke(lic.license_key)}
-                      style={{ 
-                        background: 'rgba(255,0,0,0.1)', border: '1px solid var(--error)',
-                        padding: '8px 12px', borderRadius: '8px', cursor: 'pointer',
-                        color: 'var(--error)', fontFamily: 'var(--font-mono)', fontSize: '11px',
-                        display: 'flex', alignItems: 'center', gap: 6, textTransform: 'uppercase'
-                      }}
-                    >
-                      <ShieldAlert size={12} /> Revoke
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))
-          )}
+          {feedback}
         </div>
-      </FadeIn>
+      )}
 
-      {/* Decryption Wizard Modal */}
-      <AnimatePresence>
-        {wizardOpen && (
-          <div style={{
-            position: 'fixed', inset: 0,
-            background: 'rgba(0, 0, 0, 0.9)', backdropFilter: 'blur(20px)',
-            display: 'flex', justifyContent: 'center', alignItems: 'center',
-            zIndex: 1000
-          }}>
-            <motion.div 
-              initial={{ scale: 0.9, opacity: 0, y: 40 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 20 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              style={{ 
-                width: '100%', maxWidth: '600px', 
-                background: 'var(--bg-surface)', 
-                border: '1px solid rgba(0,255,255,0.2)',
-                borderRadius: '24px', padding: '40px',
-                position: 'relative', display: 'flex', flexDirection: 'column', gap: 32,
-                boxShadow: '0 40px 100px rgba(0,255,255,0.1)'
-              }}
-            >
-              <button 
-                onClick={closeWizard} 
-                style={{ position: 'absolute', right: 24, top: 24, background: 'rgba(255,255,255,0.05)', border: 'none', borderRadius: '50%', padding: '8px', cursor: 'pointer', color: 'var(--text-primary)' }}
-              >
+      {/* Search & Filters */}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 12,
+          alignItems: 'center',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border-color)',
+          borderRadius: '16px',
+          padding: '14px 16px',
+        }}
+      >
+        <div style={{ flex: '1 1 280px', display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg-elevated)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0 12px', height: 40 }}>
+          <Search size={15} color="var(--text-muted)" />
+          <input
+            type="text"
+            placeholder="Search by key, email, full name, payment ID, or device..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{
+              width: '100%', border: 'none', outline: 'none', background: 'transparent',
+              color: 'var(--text-primary)', fontSize: '13px',
+            }}
+          />
+        </div>
+
+        <div style={{ width: 170 }}>
+          <CustomSelect
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            options={[
+              { value: 'all', label: 'All Statuses' },
+              { value: 'active', label: 'Active' },
+              { value: 'paused', label: 'Paused' },
+              { value: 'revoked', label: 'Revoked' },
+              { value: 'expired', label: 'Expired' },
+            ]}
+          />
+        </div>
+
+        <div style={{ width: 170 }}>
+          <CustomSelect
+            value={tierFilter}
+            onChange={(e) => setTierFilter(e.target.value)}
+            options={[
+              { value: 'all', label: 'All Tiers' },
+              { value: 'browser', label: 'Browser Extension' },
+              { value: 'android', label: 'Android' },
+              { value: 'desktop', label: 'Desktop' },
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Tabular License Directory */}
+      <div
+        style={{
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border-color)',
+          borderRadius: '16px',
+          overflowX: 'auto',
+        }}
+      >
+        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: 980 }}>
+          <thead>
+            <tr style={{ borderBottom: '1px solid var(--border-color)', background: 'var(--bg-elevated)', fontSize: '11.5px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+              <th style={{ padding: '14px 16px' }}>License Key / Tier</th>
+              <th style={{ padding: '14px 16px' }}>Registered User</th>
+              <th style={{ padding: '14px 16px' }}>Status &amp; Term</th>
+              <th style={{ padding: '14px 16px' }}>Device</th>
+              <th style={{ padding: '14px 16px' }}>Payment / Origin</th>
+              <th style={{ padding: '14px 16px', textAlign: 'right' }}>Admin Controls</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '13.5px' }}>
+                  Loading license directory...
+                </td>
+              </tr>
+            ) : filtered.length === 0 ? (
+              <tr>
+                <td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '13.5px' }}>
+                  No licenses match your current filter.
+                </td>
+              </tr>
+            ) : (
+              filtered.map((lic) => (
+                <tr key={lic.license_key} style={{ borderBottom: '1px solid var(--border-color)', fontSize: '13px', color: 'var(--text-primary)' }}>
+                  <td style={{ padding: '14px 16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <code style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-primary)' }}>
+                        {lic.license_key.slice(0, 14)}...
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyKey(lic.license_key)}
+                        title="Copy full license key"
+                        style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 2 }}
+                      >
+                        {copiedKey === lic.license_key ? <Check size={13} color="var(--success)" /> : <Copy size={13} />}
+                      </button>
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 3, textTransform: 'uppercase', fontFamily: 'var(--font-mono)' }}>
+                      {lic.product_tier}
+                    </div>
+                  </td>
+
+                  <td style={{ padding: '14px 16px' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {lic.user_full_name || lic.username || 'Unassigned'}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                      {lic.user_email || '—'}
+                    </div>
+                    {lic.trial_ip_address && (
+                      <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                        Trial IP: {lic.trial_ip_address}
+                      </div>
+                    )}
+                  </td>
+
+                  <td style={{ padding: '14px 16px' }}>
+                    {statusBadge(lic.status)}
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 4 }}>
+                      {lic.expiry_date
+                        ? `${lic.days_remaining}d left (${new Date(lic.expiry_date).toLocaleDateString()})`
+                        : 'Starts on activation'}
+                    </div>
+                  </td>
+
+                  <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', fontSize: '12.5px' }}>
+                    {lic.device_name || (lic.device_fingerprint_hash ? 'Bound Device' : 'Unbound')}
+                  </td>
+
+                  <td style={{ padding: '14px 16px', fontSize: '12px' }}>
+                    {lic.payment_txn_id ? (
+                      <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--success)' }}>{lic.payment_txn_id}</span>
+                    ) : (
+                      <span style={{ color: 'var(--text-muted)' }}>
+                        {lic.notes?.includes('trial') ? '7-Day Dev Trial' : 'Admin / Manual'}
+                      </span>
+                    )}
+                  </td>
+
+                  <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+                    <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLicense(lic)}
+                        title="View full user & payment details"
+                        style={{ padding: '6px 10px', borderRadius: '8px', background: 'var(--bg-elevated)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                      >
+                        <Eye size={12} /> Details
+                      </button>
+
+                      {lic.status === 'active' && (
+                        <button
+                          type="button"
+                          onClick={() => handlePause(lic)}
+                          title="Temporarily pause subscription"
+                          style={{ padding: '6px 10px', borderRadius: '8px', background: 'var(--warning-glow)', border: '1px solid var(--warning)', color: 'var(--warning)', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                        >
+                          <Pause size={12} /> Pause
+                        </button>
+                      )}
+
+                      {lic.status === 'paused' && (
+                        <button
+                          type="button"
+                          onClick={() => handleResume(lic)}
+                          title="Resume subscription"
+                          style={{ padding: '6px 10px', borderRadius: '8px', background: 'var(--success-glow)', border: '1px solid var(--success)', color: 'var(--success)', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                        >
+                          <Play size={12} /> Resume
+                        </button>
+                      )}
+
+                      {lic.status !== 'revoked' && (
+                        <button
+                          type="button"
+                          onClick={() => handleExtend(lic, 30)}
+                          title="Extend by +30 days"
+                          style={{ padding: '6px 10px', borderRadius: '8px', background: 'var(--bg-elevated)', border: '1px solid var(--border-color)', color: 'var(--primary)', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                        >
+                          <CalendarPlus size={12} /> +30d
+                        </button>
+                      )}
+
+                      {lic.device_fingerprint_hash && lic.status !== 'revoked' && (
+                        <button
+                          type="button"
+                          onClick={() => handleUnbind(lic)}
+                          style={{ padding: '6px 10px', borderRadius: '8px', background: 'var(--bg-elevated)', border: '1px solid var(--border-color)', color: 'var(--text-secondary)', fontSize: '11.5px', cursor: 'pointer' }}
+                        >
+                          Unbind
+                        </button>
+                      )}
+
+                      {lic.status !== 'revoked' && (
+                        <button
+                          type="button"
+                          onClick={() => handleRevoke(lic)}
+                          style={{ padding: '6px 10px', borderRadius: '8px', background: 'var(--error-glow)', border: '1px solid var(--error)', color: 'var(--error)', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                        >
+                          <ShieldAlert size={12} /> Revoke
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Inspect User & Payment Details Modal */}
+      {selectedLicense && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: 'fixed', inset: 0, zIndex: 10060,
+            background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(10px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
+          }}
+        >
+          <div onClick={() => setSelectedLicense(null)} style={{ position: 'absolute', inset: 0 }} />
+          <div
+            style={{
+              position: 'relative', zIndex: 1, width: '100%', maxWidth: 580,
+              background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
+              borderRadius: '20px', padding: '26px', display: 'flex', flexDirection: 'column', gap: 16,
+              maxHeight: '90vh', overflowY: 'auto',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ margin: 0, fontSize: '19px', color: 'var(--text-primary)' }}>License &amp; Subscriber Details</h2>
+              <button type="button" onClick={() => setSelectedLicense(null)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
                 <X size={18} />
               </button>
+            </div>
 
-              <div>
-                <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '28px', fontWeight: 800, margin: 0, textTransform: 'uppercase' }}>
-                  Protocol_Init
-                </h2>
-                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--primary)', marginTop: 8, letterSpacing: '2px' }}>
-                  SECURE NODE GENERATION
-                </p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: '13px' }}>
+              <div style={{ background: 'var(--bg-elevated)', padding: 14, borderRadius: 12, border: '1px solid var(--border-color)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--primary)', fontWeight: 600, marginBottom: 8 }}>
+                  <UserIcon size={14} /> User Profile
+                </div>
+                <div><strong>Name:</strong> {selectedLicense.user_full_name || '—'}</div>
+                <div><strong>Email:</strong> {selectedLicense.user_email || selectedLicense.username || '—'}</div>
+                <div><strong>Org:</strong> {selectedLicense.user_organization || '—'}</div>
+                <div><strong>Country:</strong> {selectedLicense.user_country || '—'}</div>
+                <div><strong>Trial IP:</strong> {selectedLicense.trial_ip_address || '—'}</div>
               </div>
 
-              {wizardStep === 1 ? (
-                <form onSubmit={handleGenerateLicense} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
-                    <div>
-                      <CustomSelect 
-                        label="PRODUCT TIER"
-                        value={wizardTier} 
-                        onChange={(e: any) => setWizardTier(e.target.value)} 
-                        options={[
-                          { value: 'browser', label: 'Browser Extension' },
-                          { value: 'android', label: 'Android Relay' },
-                          { value: 'desktop', label: 'Desktop Core' },
-                        ]}
-                        style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }}
-                      />
-                    </div>
-                    <div>
-                      <CustomSelect 
-                        label="DURATION (DAYS)"
-                        value={wizardDuration} 
-                        onChange={(e) => setWizardDuration(e.target.value)} 
-                        options={[
-                          { value: '30', label: '30 Standard' },
-                          { value: '90', label: '90 Extended' },
-                          { value: '365', label: '365 Annual' },
-                        ]}
-                        style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: 8 }}>ADMINISTRATIVE METADATA</label>
-                    <textarea 
-                      placeholder="Customer ID, requisition notes..." 
-                      value={wizardNotes}
-                      onChange={(e) => setWizardNotes(e.target.value)}
-                      style={{
-                        width: '100%', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.1)',
-                        color: 'var(--text-primary)', padding: '14px', borderRadius: '12px',
-                        fontFamily: 'var(--font-mono)', fontSize: '13px', minHeight: '100px', resize: 'vertical'
-                      }}
-                    />
-                  </div>
-
-                  <button 
-                    type="submit" 
-                    style={{
-                      background: 'var(--primary)', color: 'var(--text-inverse)', border: 'none', padding: '16px',
-                      borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                      fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '14px', cursor: 'pointer',
-                      textTransform: 'uppercase', letterSpacing: '2px', marginTop: '16px'
-                    }}
-                  >
-                    Execute Generation
-                  </button>
-                </form>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 32, alignItems: 'center', padding: '20px 0' }}>
-                  <div style={{ textAlign: 'center' }}>
-                    <span style={{ fontSize: '14px', color: 'var(--primary)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '2px' }}>
-                      <ScrambleText triggerOnMount>KEY_DISPATCHED</ScrambleText>
-                    </span>
-                  </div>
-                  
-                  <div style={{ 
-                    background: 'rgba(0, 255, 255, 0.05)', 
-                    border: '1px solid rgba(0,255,255,0.3)', 
-                    padding: '24px', 
-                    borderRadius: '16px',
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    alignItems: 'center', 
-                    gap: 16,
-                    width: '100%'
-                  }}>
-                    <code style={{ fontSize: '24px', fontWeight: 300, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', wordBreak: 'break-all', textAlign: 'center' }}>
-                      <ScrambleText triggerOnMount>{generatedKeyPreview || ''}</ScrambleText>
-                    </code>
-                    <button 
-                      onClick={() => handleCopyKey(generatedKeyPreview!)}
-                      style={{
-                        background: 'rgba(255,255,255,0.1)', color: 'var(--text-primary)', border: 'none', padding: '8px 16px',
-                        borderRadius: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                        fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '11px', cursor: 'pointer',
-                        textTransform: 'uppercase', letterSpacing: '1px'
-                      }}
-                    >
-                      {copiedKey === generatedKeyPreview ? <><Check size={14} color="var(--success)" /> Copied</> : <><Copy size={14} /> Copy to Clipboard</>}
-                    </button>
-                  </div>
-
-                  <button 
-                    onClick={closeWizard} 
-                    style={{
-                      background: 'none', color: 'var(--text-muted)', border: '1px solid rgba(255,255,255,0.1)', padding: '12px 32px',
-                      borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                      fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '13px', cursor: 'pointer',
-                      textTransform: 'uppercase', letterSpacing: '1px'
-                    }}
-                  >
-                    Finish Protocol
-                  </button>
+              <div style={{ background: 'var(--bg-elevated)', padding: 14, borderRadius: 12, border: '1px solid var(--border-color)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--success)', fontWeight: 600, marginBottom: 8 }}>
+                  <CreditCard size={14} /> Payment &amp; Lifecycle
                 </div>
-              )}
-            </motion.div>
+                <div><strong>Tier:</strong> {selectedLicense.product_tier}</div>
+                <div><strong>Status:</strong> {selectedLicense.status}</div>
+                <div><strong>Payment Txn:</strong> {selectedLicense.payment_txn_id || 'Trial / Manual'}</div>
+                <div><strong>Created:</strong> {new Date(selectedLicense.created_at).toLocaleString()}</div>
+                <div><strong>Expires:</strong> {selectedLicense.expiry_date ? new Date(selectedLicense.expiry_date).toLocaleString() : 'On first activation'}</div>
+              </div>
+            </div>
+
+            <div style={{ background: 'var(--bg-elevated)', padding: 14, borderRadius: 12, border: '1px solid var(--border-color)', fontSize: '12.5px' }}>
+              <div><strong>Full License Key:</strong> <code style={{ fontFamily: 'var(--font-mono)' }}>{selectedLicense.license_key}</code></div>
+              <div style={{ marginTop: 6 }}><strong>Device Fingerprint Hash:</strong> <code style={{ fontFamily: 'var(--font-mono)' }}>{selectedLicense.device_fingerprint_hash || 'Not bound yet'}</code></div>
+              <div style={{ marginTop: 6 }}><strong>Notes:</strong> {selectedLicense.notes || 'None'}</div>
+            </div>
           </div>
-        )}
-      </AnimatePresence>
-    </StaggerContainer>
+        </div>
+      )}
+
+      {/* Issue New License Modal */}
+      {wizardOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: 'fixed', inset: 0, zIndex: 10060,
+            background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(10px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
+          }}
+        >
+          <div onClick={() => setWizardOpen(false)} style={{ position: 'absolute', inset: 0 }} />
+          <div
+            style={{
+              position: 'relative', zIndex: 1, width: '100%', maxWidth: 460,
+              background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
+              borderRadius: '20px', padding: '26px', display: 'flex', flexDirection: 'column', gap: 16,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ margin: 0, fontSize: '19px', color: 'var(--text-primary)' }}>Issue New License Key</h2>
+              <button type="button" onClick={() => setWizardOpen(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
+                <X size={18} />
+              </button>
+            </div>
+
+            {generatedKey ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ padding: 14, borderRadius: 12, background: 'var(--success-glow)', border: '1px solid var(--success)', color: 'var(--success)', fontSize: '13px' }}>
+                  <strong>Generated Key:</strong><br />
+                  <code style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>{generatedKey}</code>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { handleCopyKey(generatedKey); setWizardOpen(false); }}
+                  style={{ height: 42, borderRadius: '9999px', background: 'var(--primary)', color: 'var(--text-inverse)', border: 'none', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Copy Key &amp; Close
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleGenerate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <label style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Product Tier</label>
+                <CustomSelect
+                  value={wizardTier}
+                  onChange={(e) => setWizardTier(e.target.value as any)}
+                  options={[
+                    { value: 'browser', label: 'Browser Extension' },
+                    { value: 'android', label: 'Android Companion' },
+                    { value: 'desktop', label: 'Desktop' },
+                  ]}
+                />
+                <input
+                  type="text"
+                  placeholder="Payment Transaction ID (optional)"
+                  value={wizardPaymentId}
+                  onChange={(e) => setWizardPaymentId(e.target.value)}
+                  style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--bg-elevated)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', fontSize: '13px' }}
+                />
+                <textarea
+                  placeholder="Admin Notes / Recipient Email (optional)"
+                  rows={3}
+                  value={wizardNotes}
+                  onChange={(e) => setWizardNotes(e.target.value)}
+                  style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--bg-elevated)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', fontSize: '13px' }}
+                />
+                <button
+                  type="submit"
+                  style={{ height: 42, borderRadius: '9999px', background: 'var(--primary)', color: 'var(--text-inverse)', border: 'none', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Generate Cryptographic Key
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
