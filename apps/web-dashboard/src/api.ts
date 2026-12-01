@@ -24,6 +24,16 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     } catch {
       // JSON parse failed, use default message
     }
+    if (response.status === 401 && token && !path.includes('/login')) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('isLoggedIn');
+      localStorage.removeItem('userEmail');
+      window.dispatchEvent(new Event('auth-change'));
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login?expired=1';
+      }
+      throw new Error('Session expired. Please sign in again.');
+    }
     throw new Error(errorMsg);
   }
 
@@ -49,7 +59,7 @@ export const api = {
     return request<any[]>(`/api/v1/trials?skip=${skip}&limit=${limit}`);
   },
 
-  generateLicense: async (data: { product_tier: string; notes?: string }) => {
+  generateLicense: async (data: { product_tier: string; payment_txn_id?: string; notes?: string }) => {
     return request<{ license_key: string; product_tier: string; status: string }>('/api/v1/licenses/generate', {
       method: 'POST',
       body: JSON.stringify(data),
@@ -67,6 +77,30 @@ export const api = {
     return request<{ success: boolean; message: string }>('/api/v1/licenses/unbind', {
       method: 'POST',
       body: JSON.stringify({ license_key: licenseKey, reason }),
+    });
+  },
+  pauseLicense: async (licenseKey: string, reason?: string) => {
+    return request<{ success: boolean; message: string }>('/api/v1/licenses/pause', {
+      method: 'POST',
+      body: JSON.stringify({ license_key: licenseKey, reason }),
+    });
+  },
+  resumeLicense: async (licenseKey: string) => {
+    return request<{ success: boolean; message: string }>('/api/v1/licenses/resume', {
+      method: 'POST',
+      body: JSON.stringify({ license_key: licenseKey }),
+    });
+  },
+  extendLicense: async (licenseKey: string, days: number) => {
+    return request<{ success: boolean; expiry_date: string; days_remaining: number; message: string }>('/api/v1/licenses/extend', {
+      method: 'POST',
+      body: JSON.stringify({ license_key: licenseKey, days }),
+    });
+  },
+  selfUnbindDevice: async (licenseKey: string) => {
+    return request<{ success: boolean; transfers_remaining: number; message: string }>('/api/v1/licenses/self-unbind', {
+      method: 'POST',
+      body: JSON.stringify({ license_key: licenseKey }),
     });
   },
 
@@ -89,6 +123,15 @@ export const api = {
       feed: Array<any>;
       performance: Array<any>;
       volume: Array<any>;
+      summary?: {
+        total_users: number;
+        total_licenses: number;
+        active_licenses: number;
+        paused_licenses: number;
+        open_tickets: number;
+        trial_claims: number;
+      };
+      is_mock_telemetry?: boolean;
     }>('/api/v1/admin/telemetry/dashboard');
   },
 
@@ -286,6 +329,36 @@ export const api = {
     });
   },
 
+  downloadExtension: async () => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      throw new Error('Please sign in to download the extension.');
+    }
+    const response = await fetch(`${API_BASE_URL}/api/v1/licenses/download-extension`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) {
+      let errorMsg = 'Download failed. Ensure you have an active license.';
+      try {
+        const errData = await response.json();
+        errorMsg = errData.detail || errorMsg;
+      } catch {
+        // ignore
+      }
+      throw new Error(errorMsg);
+    }
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'phishtra-chrome.zip';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  },
+
   // Support & Complaints
   submitSupportTicket: async (data: {
     name: string;
@@ -312,11 +385,28 @@ export const api = {
     return request<{
       success: boolean;
       email_sent: boolean;
+      smtp_detail?: string;
       mailto_url: string;
       ticket: any;
     }>(`/api/v1/support/tickets/${ticketId}/reply`, {
       method: 'POST',
       body: JSON.stringify({ reply_message }),
+    });
+  },
+  getSmtpStatus: async () => {
+    return request<{
+      configured: boolean;
+      host: string;
+      port: number;
+      user: string;
+      from_email: string;
+      has_credentials: boolean;
+    }>('/api/v1/support/smtp-status');
+  },
+  testSmtp: async (to: string) => {
+    return request<{ success: boolean; detail: string }>('/api/v1/support/smtp-test', {
+      method: 'POST',
+      body: JSON.stringify({ to }),
     });
   },
 };
