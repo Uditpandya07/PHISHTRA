@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     stripe_api_key: str = "sk_test_..."
     stripe_webhook_secret: str = "whsec_..."
 
-    model_config = {"env_prefix": "PG_LICENSING_", "env_file": ".env"}
+    model_config = {"env_prefix": "PG_LICENSING_", "env_file": ".env", "extra": "ignore"}
 
 
 settings = Settings()
