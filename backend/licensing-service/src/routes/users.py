@@ -185,13 +185,13 @@ async def _verify_and_consume_otp(
 
 
 def _send_otp_email_if_configured(recipient: str, code: str, purpose: str) -> bool:
-    smtp_host = os.environ.get("PG_LICENSING_SMTP_HOST", "").strip()
+    smtp_host = (os.environ.get("PG_LICENSING_SMTP_HOST") or os.environ.get("SMTP_HOST") or "").strip()
     if not smtp_host:
         return False
-    smtp_port = int(os.environ.get("PG_LICENSING_SMTP_PORT", "587"))
-    smtp_user = os.environ.get("PG_LICENSING_SMTP_USER", "")
-    smtp_pass = os.environ.get("PG_LICENSING_SMTP_PASSWORD", "")
-    sender = os.environ.get("PG_LICENSING_SMTP_FROM", smtp_user or "no-reply@phishtra.com")
+    smtp_port = int(os.environ.get("PG_LICENSING_SMTP_PORT") or os.environ.get("SMTP_PORT") or "587")
+    smtp_user = os.environ.get("PG_LICENSING_SMTP_USER") or os.environ.get("SMTP_USER") or ""
+    smtp_pass = os.environ.get("PG_LICENSING_SMTP_PASSWORD") or os.environ.get("SMTP_PASS") or ""
+    sender = os.environ.get("PG_LICENSING_SMTP_FROM") or smtp_user or "phishtra.security@gmail.com"
 
     msg = EmailMessage()
     msg["Subject"] = f"Phishtra Verification Code: {code}"
