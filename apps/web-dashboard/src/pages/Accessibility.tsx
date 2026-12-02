@@ -60,7 +60,7 @@ export default function Accessibility() {
             <h2 style={{ color: '#ffffff', fontSize: '19px', fontWeight: 500, marginBottom: '8px' }}>Feedback</h2>
             <p style={{ margin: 0 }}>
               If you encounter an accessibility barrier on any Phishtra page, please contact{' '}
-              <a href="/?contact=1" style={{ color: '#00e1ff', textDecoration: 'underline' }}>Contact Support</a>.
+              <a href="/?contact=1" style={{ color: '#00e1ff', textDecoration: 'underline' }}>Contact Support</a> or <a href="mailto:phishtra.security@gmail.com" style={{ color: '#00e1ff', textDecoration: 'underline' }}>phishtra.security@gmail.com</a>.
             </p>
           </section>
         </div>

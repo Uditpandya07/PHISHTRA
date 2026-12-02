@@ -138,6 +138,10 @@ export default function SecurityCenter() {
               <a href="/?contact=1" style={{ color: '#00e1ff', textDecoration: 'underline' }}>
                 Contact Support
               </a>{' '}
+              or{' '}
+              <a href="mailto:phishtra.security@gmail.com" style={{ color: '#00e1ff', textDecoration: 'underline' }}>
+                phishtra.security@gmail.com
+              </a>{' '}
               or inspect our RFC 9116 disclosure file at{' '}
               <a href="/.well-known/security.txt" style={{ color: '#00e1ff', textDecoration: 'underline' }}>
                 /.well-known/security.txt

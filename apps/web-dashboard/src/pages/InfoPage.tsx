@@ -134,7 +134,7 @@ export default function InfoPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
               <p>We are always looking for talented Rust engineers, ML researchers, and frontend developers.</p>
               <div style={{ background: 'var(--bg-sidebar)', padding: '16px', border: '1px solid var(--border-color)' }}>
-                Reach out to our team via <a href="/?contact=1" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>Contact Support</a>.
+                Reach out to our team via <a href="/?contact=1" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>Contact Support</a> or <a href="mailto:phishtra.security@gmail.com" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>phishtra.security@gmail.com</a>.
               </div>
             </div>
           ),

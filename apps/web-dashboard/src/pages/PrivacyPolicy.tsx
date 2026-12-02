@@ -120,7 +120,7 @@ export default function PrivacyPolicy() {
             </p>
             <div style={{ marginTop: '12px', padding: '16px', background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '8px' }}>
               <p style={{ color: '#f8fafc', fontWeight: 600 }}>Phishtra Legal & Compliance Directorate</p>
-              <p>Reach us anytime via <a href="/?contact=1" style={{ color: '#00e1ff', textDecoration: 'underline' }}>Contact Support</a>.</p>
+              <p>Reach us anytime via <a href="/?contact=1" style={{ color: '#00e1ff', textDecoration: 'underline' }}>Contact Support</a> or email <a href="mailto:phishtra.security@gmail.com" style={{ color: '#00e1ff', textDecoration: 'underline' }}>phishtra.security@gmail.com</a>.</p>
               <p>Response SLA: Within 48 business hours for enterprise security requests.</p>
             </div>
           </section>

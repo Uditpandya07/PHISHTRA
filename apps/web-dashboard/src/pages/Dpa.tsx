@@ -68,7 +68,7 @@ export default function Dpa() {
             <p style={{ margin: 0 }}>
               Authenticated users may update profile fields or permanently delete their account and associated records directly
               from the User Portal, or submit data subject requests to{' '}
-              <a href="/?contact=1" style={{ color: '#00e1ff', textDecoration: 'underline' }}>Contact Support</a>.
+              <a href="/?contact=1" style={{ color: '#00e1ff', textDecoration: 'underline' }}>Contact Support</a> or <a href="mailto:phishtra.security@gmail.com" style={{ color: '#00e1ff', textDecoration: 'underline' }}>phishtra.security@gmail.com</a>.
             </p>
           </section>
         </div>
