@@ -194,13 +194,66 @@ def _send_otp_email_if_configured(recipient: str, code: str, purpose: str) -> bo
     sender = os.environ.get("PG_LICENSING_SMTP_FROM") or smtp_user or "phishtra.security@gmail.com"
 
     msg = EmailMessage()
-    msg["Subject"] = f"Phishtra Verification Code: {code}"
-    msg["From"] = sender
+    purpose_label = purpose.replace("_", " ").title()
+    msg["Subject"] = f"Phishtra Security — Your Verification Code: {code}"
+    msg["From"] = f"Phishtra Security <{sender}>"
     msg["To"] = recipient
     msg.set_content(
-        f"Your Phishtra verification code for {purpose.replace('_', ' ')} is: {code}\n\n"
-        f"This code expires in {OTP_EXPIRE_MINUTES} minutes. Do not share it with anyone."
+        f"Hello,\n\n"
+        f"Your Phishtra verification code for {purpose_label} is: {code}\n\n"
+        f"This code expires in {OTP_EXPIRE_MINUTES} minutes. Do not share it with anyone.\n\n"
+        f"Stay safe online,\nPhishtra Security Team"
     )
+    html_body = f"""<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:0;background-color:#050a14;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#e2e8f0;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#050a14;padding:36px 16px;">
+    <tr>
+      <td align="center">
+        <table width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:linear-gradient(180deg,#0b1324 0%,#080d18 100%);border:1px solid rgba(0,225,255,0.28);border-radius:18px;overflow:hidden;">
+          <tr>
+            <td style="padding:28px 32px 20px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center;">
+              <img src="https://phishtra.amplify.app/phishtra-android-icon.png" alt="Phishtra" width="44" height="44" style="display:inline-block;vertical-align:middle;border-radius:10px;" />
+              <div style="margin-top:10px;font-size:20px;font-weight:800;letter-spacing:2px;color:#ffffff;">
+                PHISH<span style="color:#00e1ff;">TRA</span>
+              </div>
+              <div style="margin-top:4px;font-size:11px;letter-spacing:1.6px;color:#00e1ff;text-transform:uppercase;">
+                Zero-Trust On-Device Protection
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:30px 32px;">
+              <p style="margin:0 0 12px;font-size:16px;font-weight:600;color:#ffffff;">Hello,</p>
+              <p style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#94a3b8;">
+                We received a request for <strong style="color:#e2e8f0;">{purpose_label}</strong> on your Phishtra account. Use the one-time verification code below to continue:
+              </p>
+              <div style="margin:0 0 22px;padding:18px 20px;background:rgba(0,225,255,0.08);border:1px solid rgba(0,225,255,0.4);border-radius:12px;text-align:center;">
+                <div style="font-size:11px;letter-spacing:1.4px;color:#00e1ff;text-transform:uppercase;margin-bottom:6px;">Verification Code</div>
+                <div style="font-size:32px;font-weight:800;letter-spacing:8px;color:#ffffff;font-family:'Courier New',monospace;">{code}</div>
+              </div>
+              <p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#94a3b8;">
+                This code expires in <strong style="color:#ffffff;">{OTP_EXPIRE_MINUTES} minutes</strong>.
+              </p>
+              <div style="padding:12px 14px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.28);border-radius:10px;font-size:12px;line-height:1.5;color:#fca5a5;">
+                <strong>Security Notice:</strong> Phishtra will never ask for your password or verification code via phone or chat. If you did not request this, you can safely ignore this email.
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 32px;background:rgba(255,255,255,0.02);border-top:1px solid rgba(255,255,255,0.07);text-align:center;font-size:12px;color:#64748b;">
+              Stay safe online,<br />
+              <strong style="color:#cbd5e1;">Phishtra Security Team</strong> &bull;
+              <a href="https://phishtra.amplify.app" style="color:#00e1ff;text-decoration:none;">phishtra.amplify.app</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
+    msg.add_alternative(html_body, subtype="html")
     with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
         server.starttls()
         if smtp_user and smtp_pass:
