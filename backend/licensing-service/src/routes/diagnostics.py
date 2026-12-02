@@ -240,3 +240,32 @@ async def fix_diagnostics(
         status_code=status.HTTP_400_BAD_REQUEST,
         detail=f"Unknown or non-automatable actionId: {action_id}",
     )
+
+
+@router.get(
+    "/db-tables",
+    summary="Inspect database tables (Admin DBMS view)",
+    description="Returns table schemas, row counts, and recent rows for the Admin Portal Database Explorer.",
+)
+async def get_db_tables(
+    session: AsyncSession = Depends(get_session),
+    _admin=Depends(require_role(AdminRole.ADMIN)),
+) -> dict[str, Any]:
+    """Return read-only table snapshots for the Admin DBMS Explorer."""
+    table_names = ["users", "licenses", "developer_trial_claims", "support_tickets"]
+    result: list[dict[str, Any]] = []
+
+    for tbl in table_names:
+        try:
+            count_res = await session.execute(text(f"SELECT COUNT(*) FROM {tbl}"))
+            total = int(count_res.scalar() or 0)
+            rows_res = await session.execute(text(f"SELECT * FROM {tbl} LIMIT 50"))
+            cols = [c for c in rows_res.keys() if c != "password_hash"]
+            rows = []
+            for r in rows_res.mappings().all():
+                rows.append({k: (str(v) if v is not None else None) for k, v in r.items() if k != "password_hash"})
+            result.append({"name": tbl, "count": total, "columns": cols, "rows": rows})
+        except Exception as exc:
+            result.append({"name": tbl, "count": 0, "columns": [], "rows": [], "error": str(exc)})
+
+    return {"tables": result}
