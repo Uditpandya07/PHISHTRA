@@ -969,3 +969,17 @@ html, body, #root {
     max-width: 100%;
   }
 }
+
+@media (max-width: 768px) {
+  .liquid-glass,
+  nav,
+  button,
+  a {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  button, a, input, select, textarea {
+    transition: opacity 0.15s ease, transform 0.15s ease !important;
+  }
+}
