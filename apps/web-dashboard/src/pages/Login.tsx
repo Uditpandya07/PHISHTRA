@@ -142,7 +142,6 @@ export default function Login() {
       setOtpCooldown(60);
       setDevOtpPreview(res.dev_otp_preview || null);
       setSuccessMsg(res.message);
-      setCaptchaRefresh((c) => c + 1);
     } catch (err: any) {
       setError(err.message || 'Failed to send verification code.');
       setCaptchaRefresh((c) => c + 1);
