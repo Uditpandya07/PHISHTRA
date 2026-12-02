@@ -201,6 +201,6 @@ export const CACHE_TTL_MS = 15 * 1000;
 export const LICENSING_SERVICE_URL: string =
   (typeof LICENSING_SERVICE_URL_BUILD !== 'undefined' && LICENSING_SERVICE_URL_BUILD
     ? LICENSING_SERVICE_URL_BUILD
-    : 'http://127.0.0.1:8081');
+    : 'https://16.178.181.11.sslip.io');
 
 
