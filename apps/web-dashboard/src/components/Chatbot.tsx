@@ -242,11 +242,11 @@ export default function Chatbot() {
         aria-label="Open Phishtra Help Assistant"
         style={{
           position: 'fixed',
-          bottom: 28,
-          right: 28,
-          zIndex: 9990,
-          height: 46,
-          padding: '0 18px',
+          bottom: 18,
+          right: 18,
+          zIndex: 900,
+          height: 36,
+          padding: '0 13px',
           borderRadius: '9999px',
           background: 'linear-gradient(135deg, rgba(7, 18, 30, 0.92) 0%, rgba(11, 28, 46, 0.95) 100%)',
           backdropFilter: 'blur(14px)',
@@ -256,22 +256,22 @@ export default function Chatbot() {
           display: isOpen ? 'none' : 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 8,
+          gap: 6,
           fontFamily: 'var(--font-sans)',
-          fontSize: '13px',
+          fontSize: '12px',
           fontWeight: 600,
-          boxShadow: '0 8px 28px rgba(0, 0, 0, 0.55), 0 0 20px rgba(0, 225, 255, 0.22)',
+          boxShadow: '0 6px 20px rgba(0, 0, 0, 0.45), 0 0 14px rgba(0, 225, 255, 0.2)',
         }}
       >
-        <Sparkles size={16} color="#00e1ff" />
+        <Sparkles size={14} color="#00e1ff" />
         <span>Ask Phishtra</span>
         <span
           style={{
-            width: 8,
-            height: 8,
+            width: 6,
+            height: 6,
             borderRadius: '50%',
             background: '#00e1ff',
-            boxShadow: '0 0 8px #00e1ff',
+            boxShadow: '0 0 6px #00e1ff',
           }}
         />
       </button>
