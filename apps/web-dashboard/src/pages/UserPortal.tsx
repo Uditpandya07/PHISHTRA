@@ -228,6 +228,8 @@ export default function UserPortal() {
   };
 
   const handleLogout = () => {
+    const base = (import.meta as any).env?.VITE_API_URL || 'http://127.0.0.1:8081';
+    fetch(`${base}/api/v1/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
     localStorage.removeItem('isLoggedIn');
     localStorage.removeItem('userEmail');
     localStorage.removeItem('token');

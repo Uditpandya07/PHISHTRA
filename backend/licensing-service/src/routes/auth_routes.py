@@ -21,12 +21,13 @@ class RefreshTokenRequest(BaseModel):
 
 
 def _set_session_cookie(response: Response, access_token: str) -> None:
-    """Set an HttpOnly, SameSite=Lax session cookie for browser clients."""
+    """Set an HttpOnly, Secure, SameSite=None session cookie for cross-origin HTTPS clients."""
     response.set_cookie(
         key="phishtra_session",
         value=access_token,
         httponly=True,
-        samesite="lax",
+        secure=True,
+        samesite="none",
         path="/",
         max_age=3600 * 24,
     )
@@ -78,5 +79,5 @@ async def refresh_endpoint(
 )
 async def logout_endpoint(response: Response) -> dict[str, str]:
     """Clear the browser session cookie."""
-    response.delete_cookie(key="phishtra_session", path="/", samesite="lax")
+    response.delete_cookie(key="phishtra_session", path="/", secure=True, samesite="none")
     return {"status": "logged_out"}
