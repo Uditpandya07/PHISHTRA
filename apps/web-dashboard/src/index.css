@@ -983,3 +983,12 @@ html, body, #root {
     transition: opacity 0.15s ease, transform 0.15s ease !important;
   }
 }
+
+@keyframes pageFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+main {
+  animation: pageFadeIn 0.22s ease-out;
+}
