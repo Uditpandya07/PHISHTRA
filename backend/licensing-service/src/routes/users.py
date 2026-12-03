@@ -195,8 +195,8 @@ def _send_otp_email_if_configured(recipient: str, code: str, purpose: str) -> bo
 
     msg = EmailMessage()
     purpose_label = purpose.replace("_", " ").title()
-    msg["Subject"] = f"Phishtra Security — Your Verification Code: {code}"
-    msg["From"] = f"Phishtra Security <{sender}>"
+    msg["Subject"] = f"Your Phishtra verification code: {code}"
+    msg["From"] = f"Phishtra <{sender}>"
     msg["To"] = recipient
     msg.set_content(
         f"Hello,\n\n"
@@ -213,12 +213,8 @@ def _send_otp_email_if_configured(recipient: str, code: str, purpose: str) -> bo
         <table width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:linear-gradient(180deg,#0b1324 0%,#080d18 100%);border:1px solid rgba(0,225,255,0.28);border-radius:18px;overflow:hidden;">
           <tr>
             <td style="padding:28px 32px 20px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center;">
-              <img src="https://phishtra.amplify.app/phishtra-android-icon.png" alt="Phishtra" width="44" height="44" style="display:inline-block;vertical-align:middle;border-radius:10px;" />
-              <div style="margin-top:10px;font-size:20px;font-weight:800;letter-spacing:2px;color:#ffffff;">
+              <div style="font-size:20px;font-weight:800;letter-spacing:2px;color:#ffffff;">
                 PHISH<span style="color:#00e1ff;">TRA</span>
-              </div>
-              <div style="margin-top:4px;font-size:11px;letter-spacing:1.6px;color:#00e1ff;text-transform:uppercase;">
-                Zero-Trust On-Device Protection
               </div>
             </td>
           </tr>
