@@ -156,6 +156,59 @@ export default function InfoPage() {
                   B.Tech CSE at KIIT University, Bhubaneswar. Focused on AI Engineering, Cybersecurity, and offline-first threat intelligence systems (Rust, WASM, ML inference, and full-stack cloud architecture).
                 </p>
               </div>
+
+              <div>
+                <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#ffffff', fontFamily: 'var(--font-heading)', margin: '0 0 12px' }}>
+                  Our Products
+                </h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                  <a
+                    href="https://phishtra.amplify.app"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      background: 'var(--bg-sidebar)',
+                      border: '1px solid rgba(0, 225, 255, 0.25)',
+                      borderRadius: 14,
+                      padding: 16,
+                      textDecoration: 'none',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                    }}
+                  >
+                    <div style={{ fontSize: '15px', fontWeight: 700, color: '#00e1ff', fontFamily: 'var(--font-heading)' }}>
+                      Phishtra &rarr;
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                      On-device Rust/WASM phishing &amp; zero-day threat shield.
+                    </div>
+                  </a>
+
+                  <a
+                    href="https://phyloc.vercel.app"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      background: 'var(--bg-sidebar)',
+                      border: '1px solid rgba(255, 255, 255, 0.14)',
+                      borderRadius: 14,
+                      padding: 16,
+                      textDecoration: 'none',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                    }}
+                  >
+                    <div style={{ fontSize: '15px', fontWeight: 700, color: '#ffffff', fontFamily: 'var(--font-heading)' }}>
+                      Phyloc &rarr;
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                      Next-gen security &amp; intelligence platform.
+                    </div>
+                  </a>
+                </div>
+              </div>
             </div>
           ),
         };
