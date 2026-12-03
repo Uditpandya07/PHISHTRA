@@ -1,4 +1,5 @@
 import { HashRouter, Routes, Route } from 'react-router-dom';
+import ServiceStatusPage from './pages/ServiceStatusPage';
 import PublicLayout from './layouts/PublicLayout';
 import DashboardLayout from './layouts/DashboardLayout';
 import Landing from './pages/Landing';
@@ -69,6 +70,9 @@ export default function App() {
             <Route path="extension" element={<InfoPage />} />
             <Route path="mobile" element={<InfoPage />} />
             <Route path="thank-you" element={<ThankYou />} />
+            <Route path="server-down" element={<ServiceStatusPage kind="server-down" />} />
+            <Route path="payment-down" element={<ServiceStatusPage kind="payment-down" />} />
+            <Route path="maintenance" element={<ServiceStatusPage kind="maintenance" />} />
             <Route path="*" element={<NotFound />} />
           </Route>
 
