@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { initGA, trackPageView } from '../utils/analytics';
 import { LogOut, Menu, X, Download, Shield } from 'lucide-react';
 import Chatbot from '../components/Chatbot';
 import { AnimatePresence } from 'framer-motion';
@@ -48,6 +49,11 @@ export default function PublicLayout() {
   }, []);
 
   const location = useLocation();
+
+  useEffect(() => {
+    initGA();
+    trackPageView(location.pathname + location.search);
+  }, [location.pathname, location.search]);
   const navigate = useNavigate();
 
   useEffect(() => {
