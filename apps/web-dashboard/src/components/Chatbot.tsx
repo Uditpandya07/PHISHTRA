@@ -16,6 +16,34 @@ interface KnowledgeEntry {
 
 const KNOWLEDGE_BASE: KnowledgeEntry[] = [
   {
+    id: 'extension-install',
+    keywords: [
+      'how to install', 'install extension', 'load unpacked', 'chrome extensions',
+      'download extension', 'zip', 'developer mode', 'setup extension',
+    ],
+    answer:
+      'To install the Phishtra extension: (1) Sign in and claim your 7-day trial, then download phishtra-chrome.zip. (2) Extract the zip folder. (3) Open chrome://extensions, turn ON Developer mode (top right), and click "Load unpacked" to select the extracted folder.',
+  },
+  {
+    id: 'activation-issues',
+    keywords: [
+      'key not found', 'license not found', 'cannot activate', 'activation failed',
+      'verify and arm', 'arm extension', 'device limit', 'unbind', 'transfer device',
+    ],
+    answer:
+      'If extension activation says "license key not found", make sure you downloaded the latest phishtra-chrome.zip and copied your exact key from /#/portal → Product Licenses. If your key is bound to an old browser, click "Reset / Transfer Device" in Product Licenses.',
+    showContactCta: true,
+  },
+  {
+    id: 'browser-support',
+    keywords: [
+      'which browser', 'supported browsers', 'edge', 'brave', 'opera', 'firefox',
+      'safari', 'android', 'ios', 'mobile app', 'desktop app',
+    ],
+    answer:
+      'Phishtra works natively on Google Chrome, Microsoft Edge, Brave, and Opera (Chromium Manifest V3). Dedicated Android, iOS, and Desktop apps are currently in development (Coming Soon).',
+  },
+  {
     id: 'login-troubleshooting',
     keywords: [
       'not able to login', 'cant login', "can't login", 'cannot login', 'login issue',
@@ -177,7 +205,9 @@ function resolveReply(cleanText: string): { text: string; showContactCta?: boole
   for (const entry of KNOWLEDGE_BASE) {
     let score = 0;
     for (const kw of entry.keywords) {
-      if (lower.includes(kw)) score += 1;
+      if (lower.includes(kw)) {
+        score += kw.includes(' ') ? 3 : 1;
+      }
     }
     if (score > bestScore) {
       bestScore = score;
