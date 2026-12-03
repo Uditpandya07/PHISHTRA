@@ -41,7 +41,7 @@ const isDev = process.argv.includes('--dev') || isWatch;
  *
  *   LICENSING_SERVICE_URL=https://your-server.com npm run build
  */
-const licensingServiceUrl = process.env.LICENSING_SERVICE_URL || 'http://127.0.0.1:8081';
+const licensingServiceUrl = process.env.LICENSING_SERVICE_URL || 'https://16.178.181.11.sslip.io';
 
 // ── Shared esbuild options ─────────────────────────────────────────────────
 
