@@ -16,11 +16,24 @@ interface KnowledgeEntry {
 
 const KNOWLEDGE_BASE: KnowledgeEntry[] = [
   {
+    id: 'login-troubleshooting',
+    keywords: [
+      'not able to login', 'cant login', "can't login", 'cannot login', 'login issue',
+      'unable to login', 'sign in issue', 'invalid password', 'wrong password',
+      'forgot password', 'reset password', 'otp not received', 'didnt receive otp',
+      "didn't receive otp", 'captcha', 'login', 'sign in', 'signin',
+    ],
+    answer:
+      'If you are having trouble signing in: (1) Double-check your email and password, or click "Forgot password?" on the Sign In page to reset it via 6-digit OTP. (2) If you didn\'t receive the OTP, check your Spam/Promotions folder (sent from phishtra.security@gmail.com). (3) If the CAPTCHA looks stale, click Refresh. Still stuck? Use Contact Support below.',
+    showContactCta: true,
+  },
+  {
     id: 'detection-engine',
     keywords: [
-      'how', 'work', 'wasm', 'rust', 'phishing', 'detect', 'detection', 'engine', 'algorithm',
-      'homoglyph', 'punycode', 'cyrillic', 'typosquatting', 'lookalike', 'entropy', 'evilginx',
-      '2fa', 'proxy', 'dom', 'form', 'login', 'speed', 'ms', '2ms', 'qr', 'sms', 'score', 'risk',
+      'how does phishtra work', 'how it works', 'wasm', 'rust', 'phishing detection',
+      'detection engine', 'algorithm', 'homoglyph', 'punycode', 'cyrillic',
+      'typosquatting', 'lookalike', 'entropy', 'evilginx', '2fa proxy',
+      'fake login', 'credential harvesting', '2ms', 'qr phishing', 'sms phishing',
     ],
     answer:
       'Phishtra runs a local-first Rust/WebAssembly (pg_core) + TypeScript detection engine directly in your browser in under 2ms. It evaluates URLs across multiple layers: Cyrillic/Unicode homoglyph & Punycode attacks, brand typosquatting, Shannon entropy & obfuscation, Evilginx 2FA reverse-proxy kits, suspicious TLDs/IP literals, and live DOM credential-harvesting forms.',
