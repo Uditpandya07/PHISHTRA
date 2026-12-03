@@ -7,6 +7,7 @@ import { api } from '../api';
 import { motion } from 'framer-motion';
 import SEO from '../components/SEO';
 import CaptchaField from '../components/CaptchaField';
+import CountryCodeSelect from '../components/CountryCodeSelect';
 import CustomSelect from '../components/CustomSelect';
 
 type AuthMode = 'login' | 'register' | 'forgot';
@@ -436,26 +437,7 @@ export default function Login() {
                 <div>
                   <label style={labelStyle}>Phone number (10 digits)</label>
                   <div style={{ display: 'flex', gap: '8px' }}>
-                    <select
-                      value={countryCode}
-                      onChange={(e) => setCountryCode(e.target.value)}
-                      style={{
-                        ...inputStyle,
-                        width: '92px',
-                        flexShrink: 0,
-                        padding: '0 8px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <option value="+91">+91 (IN)</option>
-                      <option value="+1">+1 (US)</option>
-                      <option value="+44">+44 (UK)</option>
-                      <option value="+61">+61 (AU)</option>
-                      <option value="+65">+65 (SG)</option>
-                      <option value="+971">+971 (AE)</option>
-                      <option value="+81">+81 (JP)</option>
-                      <option value="+49">+49 (DE)</option>
-                    </select>
+                    <CountryCodeSelect value={countryCode} onChange={setCountryCode} />
                     <input
                       type="tel"
                       inputMode="numeric"
