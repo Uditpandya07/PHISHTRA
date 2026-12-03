@@ -217,12 +217,6 @@ export default function PhishtraCockpitMockup() {
         >
           {/* Traffic Lights & Active Shield Tab */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <div style={{ display: 'flex', gap: '7px' }}>
-              <div style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: '#ff5f56' }} />
-              <div style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: '#ffbd2e' }} />
-              <div style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: '#27c93f' }} />
-            </div>
-
             <div
               style={{
                 display: 'inline-flex',
