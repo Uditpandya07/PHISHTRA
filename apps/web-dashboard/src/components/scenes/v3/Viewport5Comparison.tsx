@@ -20,9 +20,8 @@ export default function Viewport5Comparison() {
         flexDirection: 'column',
         alignItems: 'center', 
         justifyContent: 'flex-start', 
-        padding: '40px 24px 50px',
+        padding: '40px 24px 80px',
         overflow: 'hidden',
-        borderBottom: '1px solid var(--border-color)'
       }}
     >
       <style>{`
@@ -35,13 +34,13 @@ export default function Viewport5Comparison() {
       `}</style>
 
       <div style={{ width: '100%', maxWidth: '1100px', marginBottom: '36px', textAlign: 'left' }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>
-          <EyeOff size={14} /> PRIVACY ARCHITECTURE COMPARISON
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#00e1ff', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 500, marginBottom: '12px' }}>
+          <EyeOff size={14} /> Privacy Architecture Comparison
         </div>
-        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 900, color: 'var(--text-primary)', margin: 0, textTransform: 'uppercase', letterSpacing: '-1.5px' }}>
+        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(1.85rem, 3.8vw, 2.75rem)', fontWeight: 500, color: '#ffffff', margin: 0, letterSpacing: '-0.03em' }}>
           On-Device Speed vs. Cloud Telemetry.
         </h2>
-        <p style={{ fontFamily: 'var(--font-sans)', fontSize: '15px', color: 'var(--text-secondary)', marginTop: '8px', maxWidth: '650px', lineHeight: 1.6 }}>
+        <p style={{ fontFamily: 'var(--font-sans)', fontSize: '15px', color: '#c9c9cd', marginTop: '10px', maxWidth: '650px', lineHeight: 1.6 }}>
           Traditional security products upload your full browsing history to remote servers for scanning. Phishtra executes all security logic inside local browser memory.
         </p>
       </div>
@@ -51,32 +50,33 @@ export default function Viewport5Comparison() {
         
         {/* Desktop Table View */}
         <div className="comparison-desktop-table" style={{ 
-          background: 'var(--bg-surface)', 
-          border: '1px solid var(--border-color)', 
-          borderRadius: '16px', 
+          background: 'rgba(25, 28, 31, 0.86)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          border: '1px solid rgba(255, 255, 255, 0.1)', 
+          borderRadius: '24px', 
           overflow: 'hidden',
-          boxShadow: '0 12px 40px rgba(0,0,0,0.12)'
         }}>
           
           {/* Table Header */}
           <div style={{ 
             display: 'grid', 
             gridTemplateColumns: '1.5fr 1fr 1fr', 
-            background: 'transparent', 
-            borderBottom: '1px solid var(--border-color)', 
+            background: 'rgba(255, 255, 255, 0.02)', 
+            borderBottom: '1px solid rgba(255, 255, 255, 0.08)', 
             padding: '20px 24px',
             alignItems: 'center'
           }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>
-              SECURITY ARCHITECTURE METRIC
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 500, color: '#c9c9cd' }}>
+              Security Architecture Metric
             </span>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '16px' }}>
-              <Cpu size={18} /> PHISHTRA (LOCAL AI)
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#00e1ff', fontFamily: 'var(--font-heading)', fontWeight: 500, fontSize: '15px' }}>
+              <Cpu size={18} /> Phishtra (Local AI)
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '16px' }}>
-              <Cloud size={18} /> TRADITIONAL CLOUD APIs
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#c9c9cd', fontFamily: 'var(--font-heading)', fontWeight: 500, fontSize: '15px' }}>
+              <Cloud size={18} /> Traditional Cloud APIs
             </div>
           </div>
 
