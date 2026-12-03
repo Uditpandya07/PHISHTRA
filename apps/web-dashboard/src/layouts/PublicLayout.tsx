@@ -486,14 +486,25 @@ export default function PublicLayout() {
               href="https://phishx-app.vercel.app/"
               target="_blank"
               rel="noreferrer"
-              aria-label="PhishX"
-              style={{ display: 'inline-flex', alignItems: 'center', width: 'fit-content', marginTop: 4 }}
+              aria-label="Also explore PhishX"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 10,
+                width: 'fit-content',
+                marginTop: 6,
+                textDecoration: 'none',
+                color: 'var(--text-secondary)',
+                fontSize: '13px',
+              }}
             >
+              <span>Also explore</span>
               <img
                 src="/phishx-logo.png"
                 alt="PhishX"
-                style={{ height: 42, width: 'auto', objectFit: 'contain', display: 'block' }}
+                style={{ height: 34, width: 'auto', objectFit: 'contain', display: 'block' }}
               />
+              <span style={{ color: '#00e1ff', fontSize: '14px' }}>&rarr;</span>
             </a>
           </div>
 
