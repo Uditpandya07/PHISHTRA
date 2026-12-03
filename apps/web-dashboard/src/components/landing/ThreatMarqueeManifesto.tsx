@@ -91,12 +91,12 @@ export default function ThreatMarqueeManifesto() {
               key={idx}
               className="liquid-glass"
               style={{
-                padding: '12px 18px',
-                borderRadius: '14px',
+                padding: '8px 13px',
+                borderRadius: '11px',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '12px',
-                minWidth: '270px',
+                gap: '10px',
+                minWidth: '215px',
                 border: '1px solid rgba(239, 68, 68, 0.25)',
                 background: 'rgba(10, 14, 24, 0.7)',
               }}
@@ -147,12 +147,12 @@ export default function ThreatMarqueeManifesto() {
               key={idx}
               className="liquid-glass"
               style={{
-                padding: '12px 18px',
-                borderRadius: '14px',
+                padding: '8px 13px',
+                borderRadius: '11px',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '12px',
-                minWidth: '270px',
+                gap: '10px',
+                minWidth: '215px',
                 border: '1px solid rgba(16, 185, 129, 0.25)',
                 background: 'rgba(10, 14, 24, 0.7)',
               }}

@@ -274,7 +274,9 @@ export default function PhishtraCockpitMockup() {
             marginBottom: '24px',
             display: 'flex',
             alignItems: 'center',
-            gap: '12px',
+            flexWrap: 'wrap',
+            gap: '8px 10px',
+            overflow: 'hidden',
             fontFamily: 'var(--font-mono)',
             fontSize: '13px',
           }}
@@ -286,7 +288,7 @@ export default function PhishtraCockpitMockup() {
           )}
 
           <span style={{ color: 'var(--text-muted)' }}>https://</span>
-          <span style={{ color: activeScenario.isThreat ? 'var(--error)' : 'var(--text-primary)', fontWeight: 600 }}>
+          <span style={{ color: activeScenario.isThreat ? 'var(--error)' : 'var(--text-primary)', fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', wordBreak: 'break-all', flex: '1 1 140px' }}>
             {activeScenario.url.replace('https://', '')}
           </span>
 
