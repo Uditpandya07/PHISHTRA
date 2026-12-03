@@ -482,6 +482,19 @@ export default function PublicLayout() {
             <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: '1.6', margin: 0 }}>
               The next-generation on-device phishing defense system. Protecting your digital life without compromising your privacy.
             </p>
+            <a
+              href="https://phishx-app.vercel.app/"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="PhishX"
+              style={{ display: 'inline-flex', alignItems: 'center', width: 'fit-content', marginTop: 4 }}
+            >
+              <img
+                src="/phishx-logo.png"
+                alt="PhishX"
+                style={{ height: 42, width: 'auto', objectFit: 'contain', display: 'block' }}
+              />
+            </a>
           </div>
 
           {/* Links Section */}
