@@ -244,7 +244,7 @@ export default function Login() {
       localStorage.setItem('userEmail', loginResp.email || email.trim());
       if (loginResp.full_name) localStorage.setItem('fullName', loginResp.full_name);
       window.dispatchEvent(new Event('auth-change'));
-      navigate('/portal');
+      navigate('/');
     } catch (err: any) {
       setError(err.message || 'Authentication failed');
       setCaptchaRefresh((c) => c + 1);
