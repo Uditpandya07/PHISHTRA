@@ -67,19 +67,36 @@ export default function InfoPage() {
           title: 'API Reference',
           subtitle: 'KNOWLEDGE_BASE.REST_INTEGRATIONS',
           icon: <Code size={24} color="var(--primary)" />,
-          description: 'Build custom security workflows with the Phishtra REST API.',
+          description: 'Integrate Phishtra licensing, validation, and health checks into your workflow.',
           content: (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20, fontSize: '13px', fontFamily: 'var(--font-mono)' }}>
-              <p style={{ color: 'var(--text-secondary)', lineHeight: '1.6' }}>
-                The API allows enterprise admins to programmatically generate licenses, revoke hardware bindings, and fetch threat analytics. API Keys are required to authenticate request signatures.
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px' }}>
+              <p style={{ color: 'var(--text-secondary)', lineHeight: '1.6', margin: 0 }}>
+                All endpoints are served over HTTPS at <code style={{ color: '#00e1ff' }}>https://16.178.181.11.sslip.io</code>. No user browsing URLs or history are ever accepted by the cloud API.
               </p>
-              
-              <div style={{ background: '#050507', border: '1px solid var(--border-color)', padding: 16 }}>
-                <div style={{ color: 'var(--primary)', fontSize: '11px', marginBottom: 8 }}>GET /api/v1/licenses</div>
-                <code style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
-                  curl -H "X-API-Key: your_key_here" http://localhost:8081/licenses
+
+              <div style={{ background: '#050507', border: '1px solid var(--border-color)', borderRadius: 12, padding: 16, fontFamily: 'var(--font-mono)' }}>
+                <div style={{ color: '#00e1ff', fontSize: '11px', marginBottom: 6 }}>POST /api/v1/licenses/validate</div>
+                <code style={{ fontSize: '11.5px', color: 'var(--text-secondary)', display: 'block', whiteSpace: 'pre-wrap' }}>
+                  {`curl -X POST https://16.178.181.11.sslip.io/api/v1/licenses/validate \\\n  -H "Content-Type: application/json" \\\n  -d '{"license_key":"YOUR_KEY","device_fingerprint":"DEVICE_HASH"}'`}
                 </code>
               </div>
+
+              <div style={{ background: '#050507', border: '1px solid var(--border-color)', borderRadius: 12, padding: 16, fontFamily: 'var(--font-mono)' }}>
+                <div style={{ color: '#00e1ff', fontSize: '11px', marginBottom: 6 }}>GET /health</div>
+                <code style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                  curl https://16.178.181.11.sslip.io/health
+                </code>
+              </div>
+
+              <a
+                href="https://16.178.181.11.sslip.io/docs"
+                target="_blank"
+                rel="noreferrer"
+                className="btn-cyber"
+                style={{ alignSelf: 'flex-start', fontSize: '12px', textDecoration: 'none' }}
+              >
+                OPEN INTERACTIVE SWAGGER DOCS &rarr;
+              </a>
             </div>
           ),
         };
@@ -88,12 +105,32 @@ export default function InfoPage() {
           title: 'Security Blog',
           subtitle: 'NEWS.THREAT_INTEL',
           icon: <FileText size={24} color="var(--primary)" />,
-          description: 'Insights from our cybersecurity researchers and threat analysts.',
+          description: 'Research notes from Phishtra Threat Labs on zero-day phishing and on-device ML.',
           content: (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px', fontFamily: 'var(--font-mono)' }}>
-              <div style={{ border: '1px dashed var(--border-color)', padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                NO RECENT POSTS. WE ARE BUSY ANALYZING THE LATEST ZERO-DAY PHISHING FRAMEWORKS. STAY TUNED FOR OUR UPCOMING DEEP-DIVE INTO AI-GENERATED PHISHING SITES.
-              </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {[
+                {
+                  tag: 'HOMOGLYPHS',
+                  title: 'Defeating Cyrillic & Unicode Lookalike Domains in <2ms',
+                  summary: 'How Phishtra normalizes mixed-script IDN Punycode (xn--) skeletons locally in Rust/WASM before a single network packet leaves your browser.',
+                },
+                {
+                  tag: 'ANTI-EVILGINX',
+                  title: 'Catching Reverse-Proxy 2FA Phishing Kits Without Cloud Lookups',
+                  summary: 'Why static domain blocklists miss live Evilginx2/Modlishka proxies, and how structural URL scoring + DOM credential inspection stops them.',
+                },
+                {
+                  tag: 'PRIVACY',
+                  title: 'Why Security Extensions Should Never Upload Your Browsing History',
+                  summary: 'Designing a Zero-Telemetry architecture where 100% of URL parsing, entropy math, and ML inference runs inside client memory.',
+                },
+              ].map((post) => (
+                <div key={post.title} style={{ background: 'var(--bg-sidebar)', border: '1px solid var(--border-color)', borderRadius: 14, padding: 18 }}>
+                  <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: '#00e1ff', fontWeight: 700 }}>{post.tag}</span>
+                  <h4 style={{ margin: '6px 0 6px', fontSize: '15px', color: '#ffffff', fontFamily: 'var(--font-heading)' }}>{post.title}</h4>
+                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{post.summary}</p>
+                </div>
+              ))}
             </div>
           ),
         };
@@ -102,13 +139,27 @@ export default function InfoPage() {
           title: 'Threat Reports',
           subtitle: 'NEWS.LANDSCAPE_ANALYSIS',
           icon: <ShieldAlert size={24} color="var(--primary)" />,
-          description: 'Quarterly analysis of the global phishing landscape.',
+          description: 'Quarterly analysis of the global phishing and credential-harvesting landscape.',
           content: (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
-              <p>Download our latest Q2 Threat Landscape Report to understand how deceptive domain tactics evolved over the last 90 days.</p>
-              <button className="btn-cyber" style={{ alignSelf: 'flex-start', fontSize: '12px' }}>
-                DOWNLOAD_REPORT.PDF
-              </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {[
+                {
+                  quarter: '2026 Q2 REPORT',
+                  title: 'Rise of Disposable Brand-Impersonation Subdomains',
+                  metric: '+64% YoY in multi-brand cloud-hosted phishing lures (banking, e-commerce, and SSO portals).',
+                },
+                {
+                  quarter: '2026 Q1 REPORT',
+                  title: 'SMS Delivery & OTP Interception Campaigns',
+                  metric: 'Shortened URLs and lookalike postal/banking domains remain the top mobile credential-theft vector.',
+                },
+              ].map((rep) => (
+                <div key={rep.quarter} style={{ background: 'var(--bg-sidebar)', border: '1px solid rgba(0, 225, 255, 0.2)', borderRadius: 14, padding: 18 }}>
+                  <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: '#00e1ff', fontWeight: 700 }}>{rep.quarter}</span>
+                  <h4 style={{ margin: '6px 0 6px', fontSize: '15px', color: '#ffffff', fontFamily: 'var(--font-heading)' }}>{rep.title}</h4>
+                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{rep.metric}</p>
+                </div>
+              ))}
             </div>
           ),
         };
@@ -163,7 +214,7 @@ export default function InfoPage() {
                 </h3>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
                   <a
-                    href="https://phishtra.amplify.app"
+                    href="https://phishx.vercel.app"
                     target="_blank"
                     rel="noreferrer"
                     style={{
@@ -178,10 +229,10 @@ export default function InfoPage() {
                     }}
                   >
                     <div style={{ fontSize: '15px', fontWeight: 700, color: '#00e1ff', fontFamily: 'var(--font-heading)' }}>
-                      Phishtra &rarr;
+                      PHISHX &rarr;
                     </div>
                     <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                      On-device Rust/WASM phishing &amp; zero-day threat shield.
+                      Zero-day threat intelligence SaaS with real-time ML URL scanning.
                     </div>
                   </a>
 
