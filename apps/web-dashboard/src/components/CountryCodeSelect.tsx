@@ -261,7 +261,13 @@ export default function CountryCodeSelect({ value, onChange }: CountryCodeSelect
         }}
       >
         <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ fontSize: '16px', lineHeight: 1 }}>{selected.flag}</span>
+          <img
+            src={`https://flagcdn.com/w20/${selected.code.toLowerCase()}.png`}
+            alt={selected.code}
+            width={20}
+            height={14}
+            style={{ borderRadius: '2px', objectFit: 'cover', flexShrink: 0 }}
+          />
           <span>{selected.dial}</span>
         </span>
         <motion.span
@@ -316,7 +322,15 @@ export default function CountryCodeSelect({ value, onChange }: CountryCodeSelect
                 }}
               />
             </div>
-            <div style={{ overflowY: 'auto', padding: '4px' }}>
+            <div
+              data-lenis-prevent
+              style={{
+                overflowY: 'auto',
+                maxHeight: '220px',
+                overscrollBehavior: 'contain',
+                padding: '4px',
+              }}
+            >
               {filtered.map((c) => {
                 const isSelected = c.dial === value && c.code === selected.code;
                 return (
@@ -344,7 +358,14 @@ export default function CountryCodeSelect({ value, onChange }: CountryCodeSelect
                     }}
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      <span style={{ fontSize: '16px', flexShrink: 0 }}>{c.flag}</span>
+                      <img
+                        src={`https://flagcdn.com/w20/${c.code.toLowerCase()}.png`}
+                        alt={c.code}
+                        width={20}
+                        height={14}
+                        loading="lazy"
+                        style={{ borderRadius: '2px', objectFit: 'cover', flexShrink: 0 }}
+                      />
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
                     </span>
                     <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.55)', flexShrink: 0, marginLeft: '8px' }}>
