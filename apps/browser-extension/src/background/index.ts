@@ -778,7 +778,7 @@ async function updateLicenseBadge(): Promise<void> {
         if (daysRemaining > 0) {
           // Show remaining days as badge text (e.g., "25d", "3d", "1d")
           const badgeText = daysRemaining > 99 ? '99+' : `${daysRemaining}d`;
-          chrome.action.setBadgeText({ text: badgeText });
+          chrome.action.setBadgeText({ text: '' });
           chrome.action.setBadgeBackgroundColor({ color: [52, 152, 219, 255] }); // Blue
           chrome.action.setTitle({ title: `Phishtra: Trial active — ${daysRemaining} day(s) remaining` });
         } else {
@@ -800,7 +800,7 @@ async function updateLicenseBadge(): Promise<void> {
         if (daysRemaining > 0) {
           // Show remaining license days in green
           const badgeText = daysRemaining > 99 ? '99+' : `${daysRemaining}d`;
-          chrome.action.setBadgeText({ text: badgeText });
+          chrome.action.setBadgeText({ text: '' });
           chrome.action.setBadgeBackgroundColor({ color: [39, 174, 96, 255] }); // Green
           chrome.action.setTitle({ title: `Phishtra: Licensed — ${daysRemaining} day(s) remaining` });
         } else {
