@@ -303,7 +303,20 @@ export default function DeveloperTrialModal({ isOpen, onClose }: DeveloperTrialM
                 gap: 8,
               }}
             >
-              <Download size={15} /> {loading ? 'Preparing Secure Download...' : 'Download Phishtra Extension (.zip)'}
+              {loading ? (
+                <>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style={{ animation: 'spin 0.8s linear infinite' }}>
+                    <circle cx="12" cy="12" r="9" stroke="rgba(0,0,0,0.2)" strokeWidth="3" />
+                    <path d="M12 3a9 9 0 0 1 9 9" stroke="#000000" strokeWidth="3" strokeLinecap="round" />
+                  </svg>
+                  <span>Preparing Secure Download...</span>
+                </>
+              ) : (
+                <>
+                  <Download size={15} />
+                  <span>Download Phishtra Extension (.zip)</span>
+                </>
+              )}
             </button>
             <button
               type="button"
