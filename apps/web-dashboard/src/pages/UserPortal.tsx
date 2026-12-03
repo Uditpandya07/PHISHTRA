@@ -334,7 +334,7 @@ export default function UserPortal() {
           <div>
             <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }}>Phone Number</label>
             <input type="text" className="input-minimalist" placeholder="10-digit number" value={phone} onChange={(e) => handlePhoneChange(e.target.value)} style={{ marginTop: 6 }} />
-            {phone && phone.length !== 10 && (
+            {phone && phone.replace(/\D/g, '').length < 10 && (
               <span style={{ display: 'block', fontSize: '9px', color: 'var(--error)', marginTop: 4, fontFamily: 'var(--font-mono)' }}>
                 MUST BE EXACTLY 10 DIGITS
               </span>
