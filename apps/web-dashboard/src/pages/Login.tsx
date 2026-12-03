@@ -434,14 +434,38 @@ export default function Login() {
                   />
                 </div>
                 <div>
-                  <label style={labelStyle}>Phone number</label>
-                  <input
-                    type="tel"
-                    placeholder="+91 98765 43210"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    style={inputStyle}
-                  />
+                  <label style={labelStyle}>Phone number (10 digits)</label>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <select
+                      value={countryCode}
+                      onChange={(e) => setCountryCode(e.target.value)}
+                      style={{
+                        ...inputStyle,
+                        width: '92px',
+                        flexShrink: 0,
+                        padding: '0 8px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <option value="+91">+91 (IN)</option>
+                      <option value="+1">+1 (US)</option>
+                      <option value="+44">+44 (UK)</option>
+                      <option value="+61">+61 (AU)</option>
+                      <option value="+65">+65 (SG)</option>
+                      <option value="+971">+971 (AE)</option>
+                      <option value="+81">+81 (JP)</option>
+                      <option value="+49">+49 (DE)</option>
+                    </select>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      placeholder="10-digit mobile no"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      style={{ ...inputStyle, flex: 1 }}
+                    />
+                  </div>
                 </div>
               </div>
 
