@@ -194,59 +194,47 @@ def _send_otp_email_if_configured(recipient: str, code: str, purpose: str) -> bo
     sender = os.environ.get("PG_LICENSING_SMTP_FROM") or smtp_user or "phishtra.security@gmail.com"
 
     msg = EmailMessage()
-    purpose_label = purpose.replace("_", " ").title()
+    purpose_map = {
+        "register": "creating your Phishtra account",
+        "reset_password": "resetting your Phishtra password",
+        "delete_account": "confirming your Phishtra account deletion",
+    }
+    purpose_phrase = purpose_map.get(purpose, "verifying your Phishtra account")
     msg["Subject"] = f"Your Phishtra verification code: {code}"
     msg["From"] = f"Phishtra <{sender}>"
     msg["To"] = recipient
     msg.set_content(
         f"Hello,\n\n"
-        f"Your Phishtra verification code for {purpose_label} is: {code}\n\n"
-        f"This code expires in {OTP_EXPIRE_MINUTES} minutes. Do not share it with anyone.\n\n"
-        f"Stay safe online,\nPhishtra Security Team"
+        f"We received a request for {purpose_phrase}. Please enter the verification code below to continue:\n\n"
+        f"{code}\n\n"
+        f"This code expires in {OTP_EXPIRE_MINUTES} minutes. If you did not request this, you can safely ignore this email.\n\n"
+        f"Best regards,\nThe Phishtra Team"
     )
     html_body = f"""<!DOCTYPE html>
 <html>
-<body style="margin:0;padding:0;background-color:#050a14;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#e2e8f0;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#050a14;padding:36px 16px;">
-    <tr>
-      <td align="center">
-        <table width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:linear-gradient(180deg,#0b1324 0%,#080d18 100%);border:1px solid rgba(0,225,255,0.28);border-radius:18px;overflow:hidden;">
-          <tr>
-            <td style="padding:28px 32px 20px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center;">
-              <div style="font-size:20px;font-weight:800;letter-spacing:2px;color:#ffffff;">
-                PHISH<span style="color:#00e1ff;">TRA</span>
-              </div>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:30px 32px;">
-              <p style="margin:0 0 12px;font-size:16px;font-weight:600;color:#ffffff;">Hello,</p>
-              <p style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#94a3b8;">
-                We received a request for <strong style="color:#e2e8f0;">{purpose_label}</strong> on your Phishtra account. Use the one-time verification code below to continue:
-              </p>
-              <div style="margin:0 0 22px;padding:18px 20px;background:rgba(0,225,255,0.08);border:1px solid rgba(0,225,255,0.4);border-radius:12px;text-align:center;">
-                <div style="font-size:11px;letter-spacing:1.4px;color:#00e1ff;text-transform:uppercase;margin-bottom:6px;">Verification Code</div>
-                <div style="font-size:32px;font-weight:800;letter-spacing:8px;color:#ffffff;font-family:'Courier New',monospace;">{code}</div>
-              </div>
-              <p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#94a3b8;">
-                This code expires in <strong style="color:#ffffff;">{OTP_EXPIRE_MINUTES} minutes</strong>.
-              </p>
-              <div style="padding:12px 14px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.28);border-radius:10px;font-size:12px;line-height:1.5;color:#fca5a5;">
-                <strong>Security Notice:</strong> Phishtra will never ask for your password or verification code via phone or chat. If you did not request this, you can safely ignore this email.
-              </div>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:18px 32px;background:rgba(255,255,255,0.02);border-top:1px solid rgba(255,255,255,0.07);text-align:center;font-size:12px;color:#64748b;">
-              Stay safe online,<br />
-              <strong style="color:#cbd5e1;">Phishtra Security Team</strong> &bull;
-              <a href="https://phishtra.amplify.app" style="color:#00e1ff;text-decoration:none;">phishtra.amplify.app</a>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
+<body style="margin:0;padding:24px 16px;background-color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+  <div style="max-width:480px;margin:0 auto;border:1px solid #e2e8f0;border-radius:10px;padding:28px;">
+    <div style="font-size:18px;font-weight:700;letter-spacing:1px;color:#0f172a;margin-bottom:16px;">
+      PHISHTRA
+    </div>
+    <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hello,</p>
+    <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#475569;">
+      We received a request for <strong>{purpose_phrase}</strong>. Enter the verification code below to continue:
+    </p>
+    <div style="margin:0 0 20px;padding:14px 18px;background-color:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;text-align:center;">
+      <span style="font-size:28px;font-weight:700;letter-spacing:6px;color:#0f172a;font-family:'Courier New',monospace;">{code}</span>
+    </div>
+    <p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#64748b;">
+      This code will expire in <strong>{OTP_EXPIRE_MINUTES} minutes</strong>. Never share this code with anyone.
+    </p>
+    <p style="margin:0;font-size:13px;line-height:1.6;color:#64748b;">
+      If you did not make this request, you can safely ignore this email.
+    </p>
+    <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;" />
+    <p style="margin:0;font-size:12px;color:#94a3b8;">
+      Best regards,<br />The Phishtra Team
+    </p>
+  </div>
 </body>
 </html>"""
     msg.add_alternative(html_body, subtype="html")

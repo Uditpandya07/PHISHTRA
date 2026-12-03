@@ -630,7 +630,13 @@ export default function Login() {
                   className="btn-secondary"
                   style={{ padding: '7px 16px', fontSize: '12px' }}
                 >
-                  {otpCooldown > 0 ? `Resend (${otpCooldown}s)` : otpSent ? 'Resend OTP' : 'Send 6-digit OTP'}
+                  {isLoading && !otpSent
+                    ? 'Sending OTP...'
+                    : otpCooldown > 0
+                    ? `Resend (${otpCooldown}s)`
+                    : otpSent
+                    ? 'OTP Sent · Resend'
+                    : 'Send 6-digit OTP'}
                 </button>
               </div>
 
