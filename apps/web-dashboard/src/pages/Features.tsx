@@ -4,7 +4,6 @@ import { Shield, Zap, Lock, Cpu, Eye, QrCode, HardDrive, ArrowRight } from 'luci
 import SEO from '../components/SEO';
 import Magnetic from '../components/animations/Magnetic';
 import Viewport5Comparison from '../components/scenes/v3/Viewport5Comparison';
-import Viewport7Deployment from '../components/scenes/v3/Viewport7Deployment';
 
 const features = [
   {
@@ -170,7 +169,6 @@ export default function Features() {
 
       {/* Side-by-Side Comparison & Multi-Platform Downloads */}
       <Viewport5Comparison />
-      <Viewport7Deployment />
     </div>
   );
 }
