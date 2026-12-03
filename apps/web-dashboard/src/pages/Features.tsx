@@ -64,18 +64,15 @@ export default function Features() {
           transition={{ duration: 0.6 }}
           style={{ textAlign: 'center', marginBottom: '72px' }}
         >
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: '20px', background: 'var(--primary-glow)', border: '1px solid var(--primary)', padding: '6px 16px', borderRadius: '999px' }}>
-            <Shield size={14} /> CORE ARCHITECTURE & CAPABILITIES
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#00e1ff', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 500, letterSpacing: '0.06em', marginBottom: '20px', background: 'rgba(0, 225, 255, 0.08)', border: '1px solid rgba(0, 225, 255, 0.22)', padding: '6px 14px', borderRadius: '9999px' }}>
+            <Shield size={14} /> Core Architecture &amp; Capabilities
           </div>
           
-          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(36px, 5.5vw, 64px)', fontWeight: 800, color: '#ffffff', textTransform: 'uppercase', margin: '0 0 20px 0', letterSpacing: '-0.03em', lineHeight: 1.08 }}>
-            How Phishtra{' '}
-            <span className="animate-shiny" style={{ display: 'inline-block' }}>
-              Protects You.
-            </span>
+          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(2.4rem, 5vw, 4rem)', fontWeight: 500, color: '#ffffff', margin: '0 0 20px 0', letterSpacing: '-0.03em', lineHeight: 1.08 }}>
+            How Phishtra Protects You.
           </h1>
 
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: '17px', color: 'rgba(255, 255, 255, 0.72)', maxWidth: '680px', margin: '0 auto', lineHeight: 1.65 }}>
+          <p style={{ fontFamily: 'var(--font-sans)', fontSize: '16px', color: '#c9c9cd', maxWidth: '640px', margin: '0 auto', lineHeight: 1.65 }}>
             Built to stop scams and fake websites right on your device—fast, private, and simple to use without sending your browsing history to the cloud.
           </p>
         </motion.div>
@@ -89,18 +86,18 @@ export default function Features() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: idx * 0.08 }}
-              className="liquid-glass"
               style={{ 
                 borderRadius: '24px', 
-                padding: '40px 32px',
+                padding: '32px 28px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
                 gap: '24px',
                 position: 'relative',
-                background: 'rgba(5, 9, 18, 0.88)',
+                background: 'rgba(25, 28, 31, 0.86)',
+                backdropFilter: 'blur(20px)',
+                WebkitBackdropFilter: 'blur(20px)',
                 border: '1px solid rgba(255, 255, 255, 0.1)',
-                boxShadow: '0 20px 60px rgba(0, 0, 0, 0.5)',
               }}
             >
               <div>
@@ -113,11 +110,11 @@ export default function Features() {
                   </span>
                 </div>
 
-                <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 700, color: '#ffffff', margin: '0 0 12px 0', letterSpacing: '-0.02em' }}>
+                <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '21px', fontWeight: 500, color: '#ffffff', margin: '0 0 10px 0', letterSpacing: '-0.02em' }}>
                   {feature.title}
                 </h3>
                 
-                <p style={{ fontFamily: 'var(--font-sans)', fontSize: '14.5px', color: 'rgba(255, 255, 255, 0.68)', lineHeight: 1.6, margin: 0 }}>
+                <p style={{ fontFamily: 'var(--font-sans)', fontSize: '14px', color: '#c9c9cd', lineHeight: 1.6, margin: 0 }}>
                   {feature.description}
                 </p>
               </div>
@@ -141,24 +138,39 @@ export default function Features() {
           viewport={{ once: true }}
           transition={{ duration: 0.6 }}
           style={{
-            marginTop: '80px',
+            marginTop: '64px',
             textAlign: 'center',
-            padding: '48px',
-            borderRadius: '28px',
-            background: 'rgba(5, 9, 18, 0.85)',
+            padding: '44px 32px',
+            borderRadius: '24px',
+            background: 'rgba(25, 28, 31, 0.86)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
             border: '1px solid rgba(255, 255, 255, 0.1)',
           }}
-          className="liquid-glass"
         >
-          <h3 style={{ fontSize: '28px', fontWeight: 800, color: '#ffffff', margin: '0 0 12px', fontFamily: 'var(--font-heading)' }}>
+          <h3 style={{ fontSize: '26px', fontWeight: 500, color: '#ffffff', margin: '0 0 12px', fontFamily: 'var(--font-heading)', letterSpacing: '-0.02em' }}>
             Want to see it catch a fake link live?
           </h3>
-          <p style={{ color: 'rgba(255, 255, 255, 0.65)', fontSize: '16px', maxWidth: '540px', margin: '0 auto 28px' }}>
+          <p style={{ color: '#c9c9cd', fontSize: '15px', maxWidth: '540px', margin: '0 auto 28px', lineHeight: 1.6 }}>
             Test real-world scam examples safely in our interactive Threat Lab, or install the free browser extension in seconds.
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
             <Magnetic strength={0.3}>
-              <Link to="/threat-lab" className="btn-apogee-primary">
+              <Link
+                to="/threat-lab"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '12px 24px',
+                  borderRadius: '9999px',
+                  background: '#ffffff',
+                  color: '#000000',
+                  fontSize: '14px',
+                  fontWeight: 500,
+                  textDecoration: 'none',
+                }}
+              >
                 Open Threat Lab <ArrowRight size={16} />
               </Link>
             </Magnetic>
