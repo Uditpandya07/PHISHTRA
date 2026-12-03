@@ -17,7 +17,18 @@ export default function DeveloperTrialModal({ isOpen, onClose }: DeveloperTrialM
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true' && !!localStorage.getItem('token');
+  const [authTick, setAuthTick] = useState(0);
+  useEffect(() => {
+    const sync = () => setAuthTick((t) => t + 1);
+    window.addEventListener('auth-change', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('auth-change', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  const isLoggedIn = (authTick >= 0) && localStorage.getItem('isLoggedIn') === 'true' && !!localStorage.getItem('token');
   const userEmail = localStorage.getItem('userEmail') || '';
 
   useEffect(() => {
