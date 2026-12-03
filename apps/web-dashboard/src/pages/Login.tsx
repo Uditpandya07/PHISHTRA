@@ -192,7 +192,7 @@ export default function Login() {
         localStorage.setItem('userEmail', res.email || email.trim());
         localStorage.setItem('fullName', res.full_name || fullName.trim());
         window.dispatchEvent(new Event('auth-change'));
-        navigate('/portal');
+        navigate('/');
         return;
       }
 
