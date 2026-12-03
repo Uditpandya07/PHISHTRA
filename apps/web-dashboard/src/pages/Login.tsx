@@ -63,6 +63,7 @@ export default function Login() {
 
   // Registration profile fields
   const [fullName, setFullName] = useState('');
+  const [countryCode, setCountryCode] = useState('+91');
   const [phone, setPhone] = useState('');
   const [organization, setOrganization] = useState('');
   const [country, setCountry] = useState('India');
@@ -174,7 +175,7 @@ export default function Login() {
         const res = await api.userRegister({
           full_name: fullName.trim(),
           email: email.trim(),
-          phone: phone.trim() || undefined,
+          phone: phone.length === 10 ? `${countryCode}${phone}` : undefined,
           organization: organization.trim() || undefined,
           country,
           password,
