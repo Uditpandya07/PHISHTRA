@@ -135,15 +135,15 @@ export default function SecurityCenter() {
             </div>
             <p style={{ color: '#c9c9cd', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>
               We welcome responsible security research. Report potential vulnerabilities via{' '}
-              <a href="/?contact=1" style={{ color: '#00e1ff', textDecoration: 'underline' }}>
+              <Link to="/?contact=1" style={{ color: '#00e1ff', textDecoration: 'underline' }}>
                 Contact Support
-              </a>{' '}
+              </Link>{' '}
               or{' '}
               <a href="mailto:phishtra.security@gmail.com" style={{ color: '#00e1ff', textDecoration: 'underline' }}>
                 phishtra.security@gmail.com
               </a>{' '}
               or inspect our RFC 9116 disclosure file at{' '}
-              <a href="/.well-known/security.txt" style={{ color: '#00e1ff', textDecoration: 'underline' }}>
+              <a href="/.well-known/security.txt" target="_blank" rel="noreferrer" style={{ color: '#00e1ff', textDecoration: 'underline' }}>
                 /.well-known/security.txt
               </a>.
             </p>
