@@ -172,12 +172,28 @@ export default function Viewport2Demo() {
             flexWrap: 'wrap',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#ff5f56' }} />
-            <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#ffbd2e' }} />
-            <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#27c93f' }} />
-            <span style={{ marginLeft: '10px', fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'rgba(255, 255, 255, 0.6)' }}>
-              PHISHTRA HEURISTIC SHIELD v3.4.2 // ENGINE: WASM
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <img src="/phishtra-android-icon.png" alt="Phishtra" width={20} height={20} style={{ objectFit: 'contain', borderRadius: '4px' }} />
+            <span style={{ fontSize: '12px', fontFamily: 'var(--font-heading)', fontWeight: 700, letterSpacing: '0.06em', color: '#ffffff' }}>
+              PHISHTRA <span style={{ color: '#00e1ff' }}>SHIELD</span>
+            </span>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '2px 8px',
+                borderRadius: '9999px',
+                background: 'rgba(0, 225, 255, 0.12)',
+                border: '1px solid rgba(0, 225, 255, 0.3)',
+                color: '#00e1ff',
+                fontSize: '10px',
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 700,
+              }}
+            >
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#00e1ff', boxShadow: '0 0 6px #00e1ff' }} />
+              WASM CORE
             </span>
           </div>
 
