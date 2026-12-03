@@ -83,7 +83,13 @@ export default function CaptchaField({
 
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         {svg ? (
-          <div style={boxStyle} dangerouslySetInnerHTML={{ __html: svg }} />
+          <div style={boxStyle}>
+            <img
+              src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`}
+              alt="Security CAPTCHA"
+              style={{ display: 'block', width: '100%', height: 'auto' }}
+            />
+          </div>
         ) : (
           <div style={boxStyle}>
             <span style={{ fontSize: '11px', color: '#717173', fontFamily: 'var(--font-mono)' }}>
