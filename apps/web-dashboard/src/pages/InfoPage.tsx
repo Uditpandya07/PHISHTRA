@@ -119,9 +119,44 @@ export default function InfoPage() {
           icon: <Users size={24} color="var(--primary)" />,
           description: 'We are on a mission to end phishing without sacrificing privacy, offering top-tier cyber threat intelligence and AI-powered security.',
           content: (
-            <p style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
-              Phishtra was founded by a team of security engineers who believed that sending private browsing data to the cloud for analysis was a flawed paradigm. We brought the defense directly to the device, creating a powerful enterprise anti-phishing solution.
-            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: '1.7', margin: 0 }}>
+                Phishtra was built on a simple principle: sending private browsing data to the cloud for inspection is a flawed paradigm. We brought the defense directly to the device using Rust, WebAssembly, and local ML inference.
+              </p>
+
+              <div style={{ background: 'var(--bg-sidebar)', border: '1px solid rgba(0, 225, 255, 0.25)', borderRadius: 16, padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <div style={{ fontSize: '17px', fontWeight: 700, color: '#ffffff', fontFamily: 'var(--font-heading)' }}>
+                      Udit Pandya
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#00e1ff', fontFamily: 'var(--font-mono)', marginTop: 2 }}>
+                      FOUNDER &amp; LEAD SECURITY ARCHITECT
+                    </div>
+                  </div>
+                  <a
+                    href="https://uditpandya.vercel.app"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      padding: '6px 14px',
+                      borderRadius: '9999px',
+                      background: 'rgba(0, 225, 255, 0.14)',
+                      border: '1px solid rgba(0, 225, 255, 0.35)',
+                      color: '#00e1ff',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Portfolio &rarr;
+                  </a>
+                </div>
+                <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
+                  B.Tech CSE at KIIT University, Bhubaneswar. Focused on AI Engineering, Cybersecurity, and offline-first threat intelligence systems (Rust, WASM, ML inference, and full-stack cloud architecture).
+                </p>
+              </div>
+            </div>
           ),
         };
       case '/careers':
