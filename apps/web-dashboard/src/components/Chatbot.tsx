@@ -281,6 +281,7 @@ export default function Chatbot() {
     <>
       <button
         type="button"
+        className="phishtra-chatbot-fab"
         onClick={() => setIsOpen(true)}
         aria-label="Open Phishtra Help Assistant"
         style={{

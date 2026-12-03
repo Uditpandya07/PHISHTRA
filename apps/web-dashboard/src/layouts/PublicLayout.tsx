@@ -460,7 +460,7 @@ export default function PublicLayout() {
       </main>
 
       {/* Professional Footer */}
-      <footer style={{
+      <footer className="site-footer" style={{
         position: 'relative',
         zIndex: 10,
         background: 'rgba(5, 8, 18, 0.65)',
@@ -509,7 +509,7 @@ export default function PublicLayout() {
           </div>
 
           {/* Links Section */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '60px', flex: '2 1 400px', justifyContent: 'flex-end' }}>
+          <div className="footer-links-grid" style={{ display: 'flex', flexWrap: 'wrap', gap: '60px', flex: '2 1 400px', justifyContent: 'flex-end' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <h4 style={{ color: 'var(--text-primary)', fontSize: '15px', fontWeight: 600, margin: '0 0 4px 0' }}>Product</h4>
               <Link to="/features" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '14px' }}>Features</Link>
@@ -570,10 +570,26 @@ export default function PublicLayout() {
       </footer>
       <Chatbot />
 
-      {/* Sticky Mobile CTA */}
+      {/* Sticky Mobile CTA & Mobile Layout */}
       <style>{`
         @media (min-width: 768px) {
           .mobile-sticky-cta { display: none !important; }
+        }
+        @media (max-width: 767px) {
+          .phishtra-chatbot-fab {
+            bottom: 84px !important;
+            right: 16px !important;
+          }
+          .site-footer {
+            padding: 40px 20px 96px !important;
+          }
+          .footer-links-grid {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 28px 20px !important;
+            justify-content: start !important;
+            width: 100% !important;
+          }
         }
       `}</style>
       <div className="mobile-sticky-cta" style={{
