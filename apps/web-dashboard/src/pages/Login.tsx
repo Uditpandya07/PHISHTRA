@@ -647,22 +647,85 @@ export default function Login() {
                 </button>
               </div>
 
-              <input
-                type="text"
-                maxLength={6}
-                placeholder="Enter 6-digit OTP"
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                style={{
-                  ...inputStyle,
-                  background: '#191c1f',
-                  fontFamily: 'var(--font-mono)',
-                  letterSpacing: '0.28em',
-                  textAlign: 'center',
-                  fontSize: '16px',
-                }}
-                required
-              />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '8px' }}>
+                {Array.from({ length: 6 }).map((_, idx) => {
+                  const digit = otpCode[idx] || '';
+                  return (
+                    <input
+                      key={idx}
+                      id={`otp-box-${idx}`}
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                      maxLength={6}
+                      value={digit}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/\D/g, '');
+                        if (!raw) {
+                          const arr = otpCode.padEnd(6, ' ').split('');
+                          arr[idx] = ' ';
+                          setOtpCode(arr.join('').replace(/\s+$/g, '').replace(/\s/g, ''));
+                          return;
+                        }
+                        if (raw.length > 1) {
+                          const next = raw.slice(0, 6);
+                          setOtpCode(next);
+                          const focusIdx = Math.min(next.length - 1, 5);
+                          document.getElementById(`otp-box-${focusIdx}`)?.focus();
+                          return;
+                        }
+                        const arr = Array.from({ length: 6 }, (_, i) => otpCode[i] || '');
+                        arr[idx] = raw;
+                        setOtpCode(arr.join(''));
+                        if (idx < 5) {
+                          document.getElementById(`otp-box-${idx + 1}`)?.focus();
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Backspace') {
+                          if (!digit && idx > 0) {
+                            e.preventDefault();
+                            const arr = Array.from({ length: 6 }, (_, i) => otpCode[i] || '');
+                            arr[idx - 1] = '';
+                            setOtpCode(arr.join(''));
+                            document.getElementById(`otp-box-${idx - 1}`)?.focus();
+                          } else if (digit) {
+                            e.preventDefault();
+                            const arr = Array.from({ length: 6 }, (_, i) => otpCode[i] || '');
+                            arr[idx] = '';
+                            setOtpCode(arr.join(''));
+                          }
+                        } else if (e.key === 'ArrowLeft' && idx > 0) {
+                          e.preventDefault();
+                          document.getElementById(`otp-box-${idx - 1}`)?.focus();
+                        } else if (e.key === 'ArrowRight' && idx < 5) {
+                          e.preventDefault();
+                          document.getElementById(`otp-box-${idx + 1}`)?.focus();
+                        }
+                      }}
+                      onPaste={(e) => {
+                        e.preventDefault();
+                        const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+                        if (!pasted) return;
+                        setOtpCode(pasted);
+                        const focusIdx = Math.min(pasted.length - 1, 5);
+                        document.getElementById(`otp-box-${focusIdx}`)?.focus();
+                      }}
+                      style={{
+                        ...inputStyle,
+                        height: '46px',
+                        padding: 0,
+                        background: '#191c1f',
+                        fontFamily: 'var(--font-mono)',
+                        textAlign: 'center',
+                        fontSize: '18px',
+                        fontWeight: 600,
+                        borderColor: digit ? 'rgba(0, 225, 255, 0.45)' : 'rgba(255, 255, 255, 0.12)',
+                      }}
+                    />
+                  );
+                })}
+              </div>
             </div>
           )}
 
