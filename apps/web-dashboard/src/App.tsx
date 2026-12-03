@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { HashRouter, Routes, Route } from 'react-router-dom';
 import PublicLayout from './layouts/PublicLayout';
 import DashboardLayout from './layouts/DashboardLayout';
 import Landing from './pages/Landing';
@@ -32,7 +32,7 @@ import YoutubePromo from './pages/YoutubePromo';
 export default function App() {
   return (
     <SmoothScrollProvider>
-      <BrowserRouter>
+      <HashRouter>
         <Routes>
           {/* YouTube Brand Promo Route */}
           <Route path="/youtube-promo" element={<YoutubePromo />} />
@@ -80,7 +80,7 @@ export default function App() {
             <Route path="support" element={<SupportInbox />} />
           </Route>
         </Routes>
-      </BrowserRouter>
+      </HashRouter>
     </SmoothScrollProvider>
   );
 }

@@ -30,7 +30,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       localStorage.removeItem('userEmail');
       window.dispatchEvent(new Event('auth-change'));
       if (window.location.pathname !== '/login') {
-        window.location.href = '/login?expired=1';
+        window.location.href = '/#/login?expired=1';
       }
       throw new Error('Session expired. Please sign in again.');
     }
