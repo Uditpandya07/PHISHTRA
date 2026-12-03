@@ -156,6 +156,17 @@ impl PolicyEngine {
                 "URL does not use HTTPS",
             ));
         }
+        if features.security.has_unusual_port {
+            let port_str = features.security.unusual_port.map(|p| p.to_string());
+            signals.push(self.scoring.create_signal(
+                decision::SignalSource::Security,
+                "unusual_port",
+                0.28,
+                false,
+                port_str,
+                "URL uses a non-standard or unusual port",
+            ));
+        }
         if features.security.is_file_download_like {
             let is_high_risk_archive = features.tokens.suspicious_host_token_count > 0
                 || features.tokens.suspicious_path_token_count > 0
