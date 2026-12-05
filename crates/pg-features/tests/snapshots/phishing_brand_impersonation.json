@@ -60,7 +60,7 @@
     "has_expected_path_keywords": true,
     "has_domain_aligned_keywords": false,
     "has_brand_domain_mismatch": true,
-    "mismatched_brand_count": 2,
+    "mismatched_brand_count": 1,
     "is_expected_behavior": false
   },
   "security": {

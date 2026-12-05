@@ -85,6 +85,7 @@ pub mod errors;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod graph;
 pub mod models;
+#[cfg(feature = "sandbox")]
 pub mod sandbox;
 pub mod scanner;
 pub mod security;

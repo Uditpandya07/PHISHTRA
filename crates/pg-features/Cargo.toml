@@ -8,15 +8,20 @@ repository.workspace = true
 [lib]
 path = "src/lib.rs"
 
+[features]
+default = []
+ast = ["dep:swc_common", "dep:swc_ecma_parser", "dep:swc_ecma_ast"]
+
 [dependencies]
 pg-url = { path = "../pg-url" }
+psl = "2"
 serde = { version = "1", features = ["derive"] }
 unicode-script = "0.5"
 idna = { version = "1", features = ["compiled_data"] }
 strsim = "0.10"
-swc_common = "23.0.1"
-swc_ecma_parser = "41.0.0"
-swc_ecma_ast = "25.0.0"
+swc_common = { version = "23.0.1", optional = true }
+swc_ecma_parser = { version = "41.0.0", optional = true }
+swc_ecma_ast = { version = "25.0.0", optional = true }
 img_hash = "3.2"
 base64 = "0.21"
 

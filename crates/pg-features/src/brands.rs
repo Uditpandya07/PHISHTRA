@@ -19,7 +19,8 @@
 //! 4. If brand keyword found AND registrable domain IS the official domain
 //!    → Safe (expected behavior)
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 
 // ---------------------------------------------------------------------------
 // Brand domain database
@@ -658,28 +659,201 @@ pub(crate) const BRAND_DATABASE: &[BrandEntry] = &[
 // Pre-computed lookup structures
 // ---------------------------------------------------------------------------
 
-/// Pre-computed map from brand keyword → brand name.
-/// Built once at first access.
-fn build_keyword_to_brand_map() -> HashMap<&'static str, &'static BrandEntry> {
-    let mut map = HashMap::new();
-    for entry in BRAND_DATABASE {
-        for keyword in entry.brand_keywords {
-            map.insert(*keyword, entry);
+/// Zero-allocation domain-or-subdomain match (both inputs must already be lowercase).
+#[inline]
+fn is_domain_or_sub(domain: &str, suffix: &str) -> bool {
+    domain == suffix
+        || (domain.len() > suffix.len()
+            && domain.ends_with(suffix)
+            && domain.as_bytes()[domain.len() - suffix.len() - 1] == b'.')
+}
+
+/// Check if `domain` or any parent suffix of `domain` is in `set` (O(labels), zero alloc).
+#[inline]
+fn has_domain_suffix_in_set(domain: &str, set: &HashSet<String>) -> bool {
+    if domain.is_empty() {
+        return false;
+    }
+    let mut cur = domain;
+    loop {
+        if set.contains(cur) {
+            return true;
+        }
+        match cur.find('.') {
+            Some(dot) => cur = &cur[dot + 1..],
+            None => return false,
         }
     }
-    map
+}
+
+/// Check if `domain` or any parent suffix of `domain` is in `set` of `'static str`.
+#[inline]
+fn has_static_suffix_in_set(domain: &str, set: &HashSet<&'static str>) -> bool {
+    if domain.is_empty() {
+        return false;
+    }
+    let mut cur = domain;
+    loop {
+        if set.contains(cur) {
+            return true;
+        }
+        match cur.find('.') {
+            Some(dot) => cur = &cur[dot + 1..],
+            None => return false,
+        }
+    }
+}
+
+/// Zero-allocation check for keyword bounded by `.`, `-`, or string start/end.
+#[inline]
+fn has_keyword_boundary(host_lower: &str, kw_lower: &str) -> bool {
+    let bytes = host_lower.as_bytes();
+    let kw_len = kw_lower.len();
+    for (idx, _) in host_lower.match_indices(kw_lower) {
+        let left_ok = idx == 0 || matches!(bytes[idx - 1], b'.' | b'-');
+        let end = idx + kw_len;
+        let right_ok = end == bytes.len() || matches!(bytes[end], b'.' | b'-');
+        if left_ok && right_ok {
+            return true;
+        }
+    }
+    false
+}
+
+/// Zero-allocation path-segment check matching `{kw}_`, `{kw}-`, `/{kw}/`, `/{kw}` prefix/suffix/exact.
+#[inline]
+fn has_kw_in_path(path_lower: &str, kw_lower: &str) -> bool {
+    let bytes = path_lower.as_bytes();
+    let kw_len = kw_lower.len();
+    for (idx, _) in path_lower.match_indices(kw_lower) {
+        let end = idx + kw_len;
+        let next = bytes.get(end).copied();
+        if matches!(next, Some(b'_') | Some(b'-')) {
+            return true;
+        }
+        if idx > 0 && bytes[idx - 1] == b'/' && (end == bytes.len() || bytes[end] == b'/') {
+            return true;
+        }
+        if idx == 1 && bytes[0] == b'/' {
+            return true;
+        }
+        if idx > 0 && bytes[idx - 1] == b'/' && end == bytes.len() {
+            return true;
+        }
+    }
+    false
+}
+
+struct CachedBrand {
+    entry: &'static BrandEntry,
+    name_lower: String,
+    official_domains_lower: Vec<String>,
+    keywords_lower: Vec<(&'static str, String)>,
+}
+
+fn cached_brands() -> &'static [CachedBrand] {
+    static CACHE: OnceLock<Vec<CachedBrand>> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        BRAND_DATABASE
+            .iter()
+            .map(|entry| CachedBrand {
+                entry,
+                name_lower: entry.name.to_lowercase(),
+                official_domains_lower: entry
+                    .official_domains
+                    .iter()
+                    .map(|d| d.to_lowercase())
+                    .collect(),
+                keywords_lower: entry
+                    .brand_keywords
+                    .iter()
+                    .map(|kw| (*kw, kw.to_lowercase()))
+                    .collect(),
+            })
+            .collect()
+    })
+}
+
+fn official_brand_domain_set() -> &'static HashSet<String> {
+    static SET: OnceLock<HashSet<String>> = OnceLock::new();
+    SET.get_or_init(|| {
+        let mut set = HashSet::with_capacity(1024);
+        for entry in BRAND_DATABASE {
+            for domain in entry.official_domains {
+                set.insert(domain.to_lowercase());
+            }
+        }
+        set
+    })
+}
+
+fn infra_domain_set() -> &'static HashSet<&'static str> {
+    static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
+    SET.get_or_init(|| {
+        [
+            "fbcdn.net", "facebook.net", "whatsapp.net", "cdninstagram.com", "akadns.net",
+            "azureedge.us", "azureedge.net", "azurefd.net", "tm-azurefd.net", "azure-dns.com",
+            "azure-api.net", "azuregov-dns.us", "azurestaticapps.net", "azure-devices.net",
+            "windowsazure.com", "azureserv.com", "windowsupdate.com", "xboxlive.com",
+            "office365.us", "microsoftpersonalcontent.com", "microsoftonline.us", "edgekey.net",
+            "edgesuite.net", "cloudfront.net", "aaplimg.com", "icloud-content.com",
+            "windows.net", "azure.net", "alibabadns.com", "alipaydns.com", "alibabacloud.com",
+            "mcas.ms", "hicloudcam.com", "googlevideo.com", "googletagmanager.com",
+            "youtube-nocookie.com", "nflxso.net", "nflxvideo.net", "netflix.net",
+            "amazon-adsystem.com", "aws.dev", "amazon.dev", "amazon.jobs", "a2z.com",
+            "telegram.me", "steamserver.net", "steamstatic.com", "adobe.net", "adobedc.net",
+            "adobedtm.com", "discord.media", "discordapp.net", "githubusercontent.com",
+            "githubcopilot.com", "capitalonegslbex.com", "dropbox-dns.com",
+            "dropboxusercontent.com", "adobestats.io", "adobess.com", "adobelogin.com",
+            "aws-prd.net", "nflxext.com", "azure-dns.net", "azurecontainerapps.io",
+            "alibabacorp.com", "slackb.com", "steamcontent.com", "ebayimg.com", "apple.news",
+            "att-idns.net", "slack-edge.com", "ads-twitter.com", "aliexpress-media.com",
+            "alibaba-inc.com", "app-analytics-services-att.com", "aws-thinq-prd.net",
+            "azure-dns.org", "azure-dns.info", "azure.us", "azure.cn", "sharepoint.us",
+            "github.blog", "akamaized.net", "akahost.net", "akamaihd.net", "akamai.net",
+            "akamaiedge.net", "trafficmanager.net", "fastly.net", "fastly-edge.com",
+            "fastlylb.net", "cloudflare.com", "cdn.cloudflare.net", "cloudflare-dns.com",
+            "cfapi.net", "cloudflareaccess.com", "cloudflare.net", "cloudflareresolve.com",
+            "cloudflare-gateway.com", "auth0.com", "auth0app.com", "okta.com",
+            "oktapreview.com", "oktacdn.com", "onelogin.com", "pingidentity.com",
+            "supabase.co", "firebaseapp.com", "pool.ntp.org", "ntp.org", "mzstatic.com",
+            "static.microsoft", "onecdn.static.microsoft", "openx.net", "msedge.net",
+            "ax-msedge.net", "dual-s-msedge.net", "a-msedge.net", "b-msedge.net",
+            "omtrdc.net", "appsflyersdk.com", "ttdns2.com",
+        ]
+        .into_iter()
+        .collect()
+    })
+}
+
+/// Pre-computed map from brand keyword → brand name.
+/// Built once at first access.
+fn build_keyword_to_brand_map() -> &'static HashMap<&'static str, &'static BrandEntry> {
+    static MAP: OnceLock<HashMap<&'static str, &'static BrandEntry>> = OnceLock::new();
+    MAP.get_or_init(|| {
+        let mut map = HashMap::new();
+        for entry in BRAND_DATABASE {
+            for keyword in entry.brand_keywords {
+                map.insert(*keyword, entry);
+            }
+        }
+        map
+    })
 }
 
 /// Pre-computed set of all official domains for fast lookup.
 /// Built once at first access.
-fn build_official_domain_set() -> HashMap<&'static str, &'static str> {
-    let mut map = HashMap::new();
-    for entry in BRAND_DATABASE {
-        for domain in entry.official_domains {
-            map.insert(*domain, entry.name);
+fn build_official_domain_set() -> &'static HashMap<&'static str, &'static str> {
+    static MAP: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    MAP.get_or_init(|| {
+        let mut map = HashMap::new();
+        for entry in BRAND_DATABASE {
+            for domain in entry.official_domains {
+                map.insert(*domain, entry.name);
+            }
         }
-    }
-    map
+        map
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -716,57 +890,54 @@ pub struct BrandCheckResult {
 ///
 /// A `BrandCheckResult` with detection details.
 pub fn check_brand_impersonation(host: &str, registrable_domain: Option<&str>) -> BrandCheckResult {
-    let keyword_map = build_keyword_to_brand_map();
-
     let host_lower = host.to_lowercase();
     let rd = registrable_domain.unwrap_or("").to_lowercase();
     let rd_first_label = rd.split('.').next().unwrap_or("");
+
+    if is_official_brand_domain(&host_lower, Some(&rd)) {
+        return BrandCheckResult {
+            is_impersonation: false,
+            impersonated_brand: None,
+            matched_keyword: None,
+            expected_domain: None,
+            mismatched_brands: Vec::new(),
+        };
+    }
 
     let mut mismatched_brands: Vec<String> = Vec::new();
     let mut matched_keyword: Option<String> = None;
     let mut impersonated_brand: Option<String> = None;
     let mut expected_domain: Option<String> = None;
 
-    for (_keyword, entry) in &keyword_map {
+    for brand in cached_brands() {
+        let entry = brand.entry;
+
         // 1. Check official domain exact or suffix match
-        let is_official_domain = entry.official_domains.iter().any(|d| {
-            let d_lower = d.to_lowercase();
-            if !rd.is_empty() {
-                rd == d_lower || rd.ends_with(&format!(".{}", d_lower))
-            } else {
-                host_lower == d_lower || host_lower.ends_with(&format!(".{}", d_lower))
-            }
-        }) || host_lower.ends_with(".google")
-            || host_lower.ends_with(".goog")
-            || host_lower.ends_with(".chrome")
-            || host_lower.ends_with(".microsoft")
-            || host_lower.ends_with(".apple")
-            || host_lower.ends_with(".amazon")
-            || host_lower.ends_with(".aws");
+        let target = if !rd.is_empty() { rd.as_str() } else { host_lower.as_str() };
+        let is_official_domain = brand
+            .official_domains_lower
+            .iter()
+            .any(|d_lower| is_domain_or_sub(target, d_lower));
 
         if is_official_domain {
             continue;
         }
 
         // 2. Allow country TLDs for global multinational brands (e.g. google.bg, amazon.it, ebay.de, yahoo.co.jp)
-        let is_country_tld = (rd_first_label == entry.name.to_lowercase())
+        let is_country_tld = (rd_first_label == brand.name_lower)
             && (entry.name == "Google" || entry.name == "Amazon" || entry.name == "eBay" || entry.name == "Apple" || entry.name == "Microsoft" || entry.name == "Visa" || entry.name == "Walmart" || entry.name == "Shopee" || entry.name == "Alibaba" || entry.name == "Yahoo");
         if is_country_tld {
-            continue;
-        }
-        if is_official_brand_domain(&host_lower, Some(&rd)) {
             continue;
         }
 
         // 3. Subdomain / Host Impersonation: Keyword present in host but NOT on official domain
         // Ensure keyword is bounded by hyphen or dot or label boundary (to avoid multicloud/installments FPs)
-        for kw in entry.brand_keywords {
-            let kw_lower = kw.to_lowercase();
+        for (kw, kw_lower) in &brand.keywords_lower {
             if kw_lower.len() < 3 {
                 continue; // Skip 1-2 char keywords
             }
 
-            if host_lower.contains(&kw_lower) {
+            if host_lower.contains(kw_lower.as_str()) {
                 // Check token boundary (prevent 'attacker' matching 'att' or 'installments' matching 'insta')
                 // Cloud region/deployment infrastructure exemption (e.g. europe-west-azure, us-east-aws)
                 let is_cloud_infrastructure_label = (kw_lower == "azure" || kw_lower == "aws")
@@ -782,28 +953,15 @@ pub fn check_brand_impersonation(host: &str, registrable_domain: Option<&str>) -
                     continue;
                 }
 
-                let is_exact_boundary = host_lower == kw_lower
-                    || host_lower.starts_with(&format!("{}.", kw_lower))
-                    || host_lower.starts_with(&format!("{}-", kw_lower))
-                    || host_lower.ends_with(&format!(".{}", kw_lower))
-                    || host_lower.ends_with(&format!("-{}", kw_lower))
-                    || host_lower.contains(&format!(".{}.", kw_lower))
-                    || host_lower.contains(&format!("-{}-", kw_lower))
-                    || host_lower.contains(&format!(".{}-", kw_lower))
-                    || host_lower.contains(&format!("-{}.", kw_lower));
-
-                if is_exact_boundary {
-                    let is_official_for_entry = entry.official_domains.iter().any(|off| {
-                        let off_lower = off.to_lowercase();
-                        rd == off_lower
-                            || host_lower == off_lower
-                            || host_lower.ends_with(&format!(".{}", off_lower))
+                if has_keyword_boundary(&host_lower, kw_lower) {
+                    let is_official_for_entry = brand.official_domains_lower.iter().any(|off_lower| {
+                        rd == *off_lower || is_domain_or_sub(&host_lower, off_lower)
                     });
 
                     if !is_official_for_entry {
                         mismatched_brands.push(entry.name.to_string());
                         if matched_keyword.is_none() {
-                            matched_keyword = Some(kw.to_string());
+                            matched_keyword = Some((*kw).to_string());
                             impersonated_brand = Some(entry.name.to_string());
                             expected_domain = Some(entry.official_domains[0].to_string());
                         }
@@ -822,6 +980,39 @@ pub fn check_brand_impersonation(host: &str, registrable_domain: Option<&str>) -
     }
 }
 
+/// True if `host` is under a PSL private suffix (e.g. `github.io`, `vercel.app`,
+/// `blogspot.com`, `blob.core.windows.net`, `sharepoint.com`).
+pub fn is_psl_private_suffix(host: &str) -> bool {
+    let host_lower = host.to_lowercase();
+    psl::suffix(host_lower.as_bytes())
+        .map(|s| s.typ() == Some(psl::Type::Private))
+        .unwrap_or(false)
+}
+
+/// True if `host`/`path` is user-controlled content hosting (PSL private suffix
+/// OR multi-tenant user-content endpoints on official domains such as
+/// `sites.google.com`, `forms.gle`, `docs.google.com/forms`, `storage.googleapis.com`,
+/// `*.sharepoint.com`, `*.blob.core.windows.net`).
+pub fn is_user_content_hosting(host: &str, path: &str) -> bool {
+    let host_lower = host.to_lowercase();
+    if is_psl_private_suffix(&host_lower) {
+        return true;
+    }
+    let path_lower = path.to_lowercase();
+    host_lower == "sites.google.com"
+        || host_lower == "forms.gle"
+        || host_lower == "storage.googleapis.com"
+        || (host_lower == "docs.google.com" && path_lower.starts_with("/forms"))
+        || is_domain_or_sub(&host_lower, "sharepoint.com")
+        || is_domain_or_sub(&host_lower, "blob.core.windows.net")
+}
+
+/// True if `host` is a known free-hosting / user-content platform (PSL private suffix
+/// or official-domain user-content host).
+pub fn is_free_hosting_domain(host: &str) -> bool {
+    is_user_content_hosting(host, "")
+}
+
 /// Check if a host or registrable domain belongs to any official brand in the database.
 pub fn is_official_brand_domain(host: &str, registrable_domain: Option<&str>) -> bool {
     let host_lower = host.to_lowercase();
@@ -838,147 +1029,13 @@ pub fn is_official_brand_domain(host: &str, registrable_domain: Option<&str>) ->
         return true;
     }
 
-    for entry in BRAND_DATABASE {
-        for official in entry.official_domains {
-            let off_lower = official.to_lowercase();
-            if !rd.is_empty() {
-                if rd == off_lower || rd.ends_with(&format!(".{}", off_lower)) {
-                    return true;
-                }
-            } else if host_lower == off_lower || host_lower.ends_with(&format!(".{}", off_lower)) {
-                return true;
-            }
-        }
+    let official_set = official_brand_domain_set();
+    let check_target = if !rd.is_empty() { rd.as_str() } else { host_lower.as_str() };
+    if has_domain_suffix_in_set(check_target, official_set) {
+        return true;
     }
 
-    // Also check known CDN and cloud infrastructure
-    let known_infrastructure = [
-        "fbcdn.net",
-        "facebook.net",
-        "whatsapp.net",
-        "cdninstagram.com",
-        "akadns.net",
-        "azureedge.us",
-        "azureedge.net",
-        "azurefd.net",
-        "tm-azurefd.net",
-        "azure-dns.com",
-        "azure-api.net",
-        "azuregov-dns.us",
-        "azurestaticapps.net",
-        "azure-devices.net",
-        "windowsazure.com",
-        "azureserv.com",
-        "windowsupdate.com",
-        "xboxlive.com",
-        "office365.us",
-        "microsoftpersonalcontent.com",
-        "microsoftonline.us",
-        "edgekey.net",
-        "edgesuite.net",
-        "cloudfront.net",
-        "aaplimg.com",
-        "icloud-content.com",
-        "windows.net",
-        "azure.net",
-        "alibabadns.com",
-        "alipaydns.com",
-        "alibabacloud.com",
-        "mcas.ms",
-        "hicloudcam.com",
-        "googlevideo.com",
-        "googletagmanager.com",
-        "youtube-nocookie.com",
-        "nflxso.net",
-        "nflxvideo.net",
-        "netflix.net",
-        "amazon-adsystem.com",
-        "aws.dev",
-        "amazon.dev",
-        "amazon.jobs",
-        "a2z.com",
-        "telegram.me",
-        "steamserver.net",
-        "steamstatic.com",
-        "adobe.net",
-        "adobedc.net",
-        "adobedtm.com",
-        "discord.media",
-        "discordapp.net",
-        "githubusercontent.com",
-        "githubcopilot.com",
-        "capitalonegslbex.com",
-        "dropbox-dns.com",
-        "dropboxusercontent.com",
-        "adobestats.io",
-        "adobess.com",
-        "adobelogin.com",
-        "aws-prd.net",
-        "nflxext.com",
-        "azure-dns.net",
-        "azurecontainerapps.io",
-        "alibabacorp.com",
-        "slackb.com",
-        "steamcontent.com",
-        "ebayimg.com",
-        "apple.news",
-        "att-idns.net",
-        "slack-edge.com",
-        "ads-twitter.com",
-        "aliexpress-media.com",
-        "alibaba-inc.com",
-        "app-analytics-services-att.com",
-        "aws-thinq-prd.net",
-        "azure-dns.org",
-        "azure-dns.info",
-        "azure.us",
-        "azure.cn",
-        "sharepoint.us",
-        "github.blog",
-        // Major CDN / Cloud / DNS infrastructure (prevent CNAME/delegated hostnames like apple.com.akamaized.net FPs)
-        "akamaized.net",
-        "akahost.net",
-        "akamaihd.net",
-        "akamai.net",
-        "akamaiedge.net",
-        "trafficmanager.net",
-        "fastly.net",
-        "fastly-edge.com",
-        "fastlylb.net",
-        "cloudflare.com",
-        "cdn.cloudflare.net",
-        "cloudflare-dns.com",
-        "cfapi.net",
-        "cloudflareaccess.com",
-        "cloudflare.net",
-        "cloudflareresolve.com",
-        "cloudflare-gateway.com",
-        "auth0.com",
-        "auth0app.com",
-        "okta.com",
-        "oktapreview.com",
-        "oktacdn.com",
-        "onelogin.com",
-        "pingidentity.com",
-        "supabase.co",
-        "firebaseapp.com",
-        "pool.ntp.org",
-        "ntp.org",
-        "mzstatic.com",
-        "static.microsoft",
-        "onecdn.static.microsoft",
-        "openx.net",
-        "msedge.net",
-        "ax-msedge.net",
-        "dual-s-msedge.net",
-        "a-msedge.net",
-        "b-msedge.net",
-        "omtrdc.net",
-        "appsflyersdk.com",
-        "ttdns2.com",
-    ];
-
-    known_infrastructure.iter().any(|d| host_lower == *d || host_lower.ends_with(&format!(".{}", d)))
+    has_static_suffix_in_set(&host_lower, infra_domain_set())
 }
 
 /// Check full URL (host, path, query) for brand impersonation.
@@ -1013,35 +1070,27 @@ pub fn check_url_brand_impersonation(
         || query_lower.contains("sso=")
         || query_lower.contains("oauth=");
 
-    let keyword_map = build_keyword_to_brand_map();
-    for (_keyword, entry) in &keyword_map {
-        let owns_domain = entry.official_domains.iter().any(|d| {
-            let d_lower = d.to_lowercase();
-            if let Some(rd) = registrable_domain {
-                let rd_lower = rd.to_lowercase();
-                rd_lower == d_lower || rd_lower.ends_with(&format!(".{}", d_lower))
-            } else {
-                let h_lower = host.to_lowercase();
-                h_lower == d_lower || h_lower.ends_with(&format!(".{}", d_lower))
-            }
-        });
+    let host_lower = host.to_lowercase();
+    let rd_lower = registrable_domain.map(|r| r.to_lowercase());
+    let target = rd_lower.as_deref().unwrap_or(&host_lower);
+
+    for brand in cached_brands() {
+        let entry = brand.entry;
+        let owns_domain = brand
+            .official_domains_lower
+            .iter()
+            .any(|d_lower| is_domain_or_sub(target, d_lower));
         if owns_domain {
             continue;
         }
 
-        for kw in entry.brand_keywords {
-            let kw_lower = kw.to_lowercase();
+        for (kw, kw_lower) in &brand.keywords_lower {
             if kw_lower.len() < 4 {
                 continue;
             }
 
             // Path-based brand impersonation: brand name appears as path segment or prefix/suffix in path
-            let kw_in_path = path_lower.contains(&format!("{}_", kw_lower))
-                || path_lower.contains(&format!("{}-", kw_lower))
-                || path_lower.contains(&format!("/{}/", kw_lower))
-                || path_lower.starts_with(&format!("/{}", kw_lower))
-                || path_lower.ends_with(&format!("/{}", kw_lower))
-                || path_lower == format!("/{}", kw_lower);
+            let kw_in_path = has_kw_in_path(&path_lower, kw_lower);
 
             if kw_in_path {
                 let has_sensitive_context = path_lower.contains("secure")
@@ -1219,7 +1268,7 @@ pub fn check_free_hosting_abuse(
     // 1. External Brand Spoofing in Subdomain or Path
     // An external brand (e.g. PayPal, Netflix, Chase, Apple, MetaMask) hosted on free SaaS
     let keyword_map = build_keyword_to_brand_map();
-    for (kw, entry) in &keyword_map {
+    for (kw, entry) in keyword_map {
         // Exclude the platform's own brand!
         if is_provider_own_brand(fh, entry.name, kw) {
             continue;
@@ -1324,7 +1373,7 @@ pub fn check_free_hosting_abuse(
         || sub.contains("security");
 
     if has_sub_auth {
-        for (kw, entry) in &keyword_map {
+        for (kw, entry) in keyword_map {
             if is_provider_own_brand(fh, entry.name, kw) {
                 continue;
             }

@@ -3128,6 +3128,7 @@ dependencies = [
  "idna",
  "img_hash",
  "pg-url",
+ "psl",
  "serde",
  "serde_json",
  "strsim 0.10.0",

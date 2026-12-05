@@ -21,6 +21,7 @@
 //! - No sensitive query parameter values are leaked in debug output.
 //! - All extraction is deterministic and local-only.
 
+#[cfg(feature = "ast")]
 pub mod ast;
 pub mod brands;
 pub mod context;
