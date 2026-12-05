@@ -190,4 +190,15 @@ fn test_accuracy_and_false_positive_negative_rates() {
     let report_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../accuracy_report.json");
     fs::write(report_path, serde_json::to_string_pretty(&report_json).unwrap()).expect("Failed to write accuracy_report.json");
     println!("Structured report saved to accuracy_report.json");
+
+    assert!(
+        tpr >= 32.7,
+        "True positive rate regressed: {:.2}% < 32.70%",
+        tpr
+    );
+    assert!(
+        fpr <= 0.95,
+        "False positive rate regressed: {:.2}% > 0.95%",
+        fpr
+    );
 }
