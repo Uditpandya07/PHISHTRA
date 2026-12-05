@@ -185,6 +185,17 @@ const OUTBOUND_REDIRECTOR_DOMAINS: &[&str] = &[
 /// Check if a host is a known outbound link redirector or platform interstitial.
 pub fn is_known_outbound_redirector(host: &str) -> bool {
     let host_lower = host.to_lowercase();
+    if host_lower == "sites.google.com"
+        || host_lower == "docs.google.com"
+        || host_lower == "forms.gle"
+        || host_lower == "storage.googleapis.com"
+        || host_lower == "sharepoint.com"
+        || host_lower.ends_with(".sharepoint.com")
+        || host_lower == "blob.core.windows.net"
+        || host_lower.ends_with(".blob.core.windows.net")
+    {
+        return false;
+    }
     OUTBOUND_REDIRECTOR_DOMAINS
         .iter()
         .any(|d| host_lower == *d || host_lower.ends_with(&format!(".{}", d)))

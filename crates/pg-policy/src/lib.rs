@@ -279,8 +279,24 @@ impl PolicyEngine {
         }
         if features.redirect.has_suspicious_redirect_mismatch {
             let rd = features.domain.registrable_domain.as_deref().unwrap_or("");
+            let after_scheme = input_url.split("://").nth(1).unwrap_or(input_url);
+            let (authority, rest) = after_scheme.split_once('/').unwrap_or((after_scheme, ""));
+            let req_host = authority
+                .split('@')
+                .next_back()
+                .unwrap_or(authority)
+                .split(':')
+                .next()
+                .unwrap_or(authority);
+            let req_path = if rest.is_empty() {
+                String::new()
+            } else {
+                format!("/{}", rest.split(&['?', '#'][..]).next().unwrap_or(rest))
+            };
+            let is_user_content = pg_features::brands::is_user_content_hosting(req_host, &req_path);
             let is_official = !rd.is_empty()
-                && pg_features::brands::is_official_brand_domain(rd, Some(rd));
+                && !is_user_content
+                && pg_features::brands::is_official_brand_domain(req_host, Some(rd));
 
             if !is_official {
                 let is_correlated_attack = features.tokens.suspicious_host_token_count > 0
@@ -783,5 +799,93 @@ mod tests {
             "iplt20 decision: risk_level={:?}, score={}, signals={:?}",
             decision_ipl.risk_level, decision_ipl.numeric_score, decision_ipl.matched_signals
         );
+    }
+
+    #[test]
+    fn test_redirect_mismatch_suppressed_for_official_brand_not_github_io() {
+        let engine = PolicyEngine::new(PolicyConfig::default());
+
+        let official = extract_from_raw(
+            "https://accounts.google.com/ServiceLogin?continue=https://mail.google.com",
+            Some(ScanContext::BrowserClick),
+        )
+        .expect("should parse");
+        let dec_official = engine.evaluate(
+            "https://accounts.google.com/ServiceLogin?continue=https://mail.google.com",
+            &official,
+            vec![],
+        );
+        assert!(
+            !dec_official
+                .matched_signals
+                .iter()
+                .any(|s| s.signal_id.contains("suspicious_redirect_mismatch")),
+            "official brand domain must not emit suspicious_redirect_mismatch"
+        );
+
+        let gh_pages = extract_from_raw(
+            "https://attacker-phish.github.io/redirect?url=https://evil-stealer.com/login",
+            Some(ScanContext::BrowserClick),
+        )
+        .expect("should parse");
+        let dec_gh = engine.evaluate(
+            "https://attacker-phish.github.io/redirect?url=https://evil-stealer.com/login",
+            &gh_pages,
+            vec![],
+        );
+        assert!(
+            dec_gh
+                .matched_signals
+                .iter()
+                .any(|s| s.signal_id.contains("suspicious_redirect_mismatch")),
+            "user-content github.io host must NOT be treated as a trusted official brand"
+        );
+    }
+
+    #[test]
+    fn test_user_content_on_official_domains_not_exempted_from_redirect_signal() {
+        let engine = PolicyEngine::new(PolicyConfig::default());
+        for url in [
+            "https://sites.google.com/view/phish/redirect?url=https://evil-stealer.com/login",
+            "https://forms.gle/abc123?url=https://evil-stealer.com/login",
+            "https://docs.google.com/forms/d/e/1FAIpQL/viewform?url=https://evil-stealer.com/login",
+            "https://tenant.sharepoint.com/sites/phish?url=https://evil-stealer.com/login",
+            "https://storage.googleapis.com/bucket/index.html?url=https://evil-stealer.com/login",
+            "https://acct.blob.core.windows.net/web/login.html?url=https://evil-stealer.com/login",
+        ] {
+            let feats = extract_from_raw(url, Some(ScanContext::BrowserClick)).expect("parse");
+            let dec = engine.evaluate(url, &feats, vec![]);
+            assert!(
+                dec.matched_signals
+                    .iter()
+                    .any(|s| s.signal_id.contains("suspicious_redirect_mismatch")),
+                "user-content URL must NOT be exempted: {}",
+                url
+            );
+        }
+    }
+
+    #[test]
+    fn test_legitimate_oauth_sso_corpus_stays_non_blocking() {
+        let engine = PolicyEngine::new(PolicyConfig::default());
+        let oauth_urls = [
+            "https://accounts.google.com/o/oauth2/v2/auth?client_id=123.apps.googleusercontent.com&redirect_uri=https://app.example.com/cb&response_type=code&scope=openid%20email&state=xyz",
+            "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=abc&redirect_uri=https://portal.contoso.com/auth&response_type=code&state=s1",
+            "https://appleid.apple.com/auth/authorize?client_id=com.example.web&redirect_uri=https://example.com/apple-cb&response_type=code&state=s2",
+            "https://github.com/login/oauth/authorize?client_id=Iv1.12345&redirect_uri=https://example.com/gh-cb&state=s3",
+            "https://www.facebook.com/v18.0/dialog/oauth?client_id=999&redirect_uri=https://example.com/fb-cb&state=s4",
+            "https://dev-12345.okta.com/oauth2/default/v1/authorize?client_id=0oa123&redirect_uri=https://example.com/okta-cb&response_type=code&state=s5",
+            "https://example.us.auth0.com/authorize?client_id=abc123&redirect_uri=https://example.com/auth0-cb&response_type=code&state=s6",
+        ];
+        for url in oauth_urls {
+            let feats = extract_from_raw(url, Some(ScanContext::BrowserClick)).expect("parse");
+            let dec = engine.evaluate(url, &feats, vec![]);
+            assert!(
+                !dec.risk_level.is_blocking(),
+                "legitimate OAuth URL must stay non-blocking ({:?}): {}",
+                dec.risk_level,
+                url
+            );
+        }
     }
 }

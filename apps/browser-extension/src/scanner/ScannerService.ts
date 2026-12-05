@@ -51,11 +51,11 @@
  * - This groups discovered URLs into larger, less frequent batches,
  *   reducing background service worker wake-ups by ~60%.
  */
-import { initWasm, scanUrl, batchScanUrl, isWasmReady, getDegradationMessage, loadPackWasm, loadRulesJsonWasm, setUserRulesWasm } from '../wasm/index';
+import { initWasm, scanUrl, batchScanUrl, isWasmReady, getDegradationMessage, loadPackWasm, loadRulesJsonWasm, setUserRulesWasm, applySignedPackWasm } from '../wasm/index';
 import { USER_RULES_STORAGE_KEY, getUserRules } from '../storage/user-rules';
 
 import type { ScanOutcome, BatchScanResult, BatchScanEntry } from '../wasm/wasm-types';
-import { WasmErrorType, RiskLevel, RiskAction } from '../wasm/wasm-types';
+import { WasmErrorType, RiskLevel } from '../wasm/wasm-types';
 import { scanUrlNative } from '../background/native-bridge';
 import type { ScannerConfig } from './scanner-config';
 import {
@@ -408,13 +408,18 @@ export class ScannerService {
     if (!this._packsLoaded) {
       try {
         // 1. Load verified signed packs via the pack management subsystem
-        const { loadBundledPacks, getPackById } = await import('../packs/index');
+        const { loadBundledPacks, getPackById, BUNDLED_PACK_PUBLIC_KEY_HEX } = await import('../packs/index');
         const status = await loadBundledPacks(false);
         let packCount = status.activePackCount;
         for (const meta of status.activePacks) {
           const pack = await getPackById(meta.pack_id);
           if (pack) {
-            loadPackWasm(pack.raw_data);
+            if (pack.manifest) {
+              const packBytes = new TextEncoder().encode(pack.raw_data);
+              applySignedPackWasm(packBytes, BUNDLED_PACK_PUBLIC_KEY_HEX);
+            } else {
+              loadPackWasm(pack.raw_data);
+            }
           }
         }
 
@@ -463,9 +468,6 @@ export class ScannerService {
       // Fallback to WASM
       outcome = await scanUrl(url, context);
     }
-    
-    // Mitigate false positives in the TypeScript layer
-    outcome = this._applyMitigations(url, outcome);
 
     const scanDurationMs = Math.round(performance.now() - startTime);
 
@@ -648,13 +650,18 @@ export class ScannerService {
     // ── Ensure rule packs are loaded into WASM engine ──────────────────
     if (!this._packsLoaded) {
       try {
-        const { loadBundledPacks, getPackById } = await import('../packs/index');
+        const { loadBundledPacks, getPackById, BUNDLED_PACK_PUBLIC_KEY_HEX } = await import('../packs/index');
         const status = await loadBundledPacks(false);
         let packCount = status.activePackCount;
         for (const meta of status.activePacks) {
           const pack = await getPackById(meta.pack_id);
           if (pack) {
-            loadPackWasm(pack.raw_data);
+            if (pack.manifest) {
+              const packBytes = new TextEncoder().encode(pack.raw_data);
+              applySignedPackWasm(packBytes, BUNDLED_PACK_PUBLIC_KEY_HEX);
+            } else {
+              loadPackWasm(pack.raw_data);
+            }
           }
         }
 
@@ -679,14 +686,8 @@ export class ScannerService {
 
     // ── Perform the batch scan ─────────────────────────────────────────
     const startTime = performance.now();
-    const batchOutcome = await batchScanUrl(entries);
-    
-    // Apply mitigations for false positives
-    const result = {
-      ...batchOutcome,
-      results: batchOutcome.results.map((res, i) => this._applyMitigations(entries[i]!.url, res))
-    };
-    
+    const result = await batchScanUrl(entries);
+
     const totalDurationMs = Math.round(performance.now() - startTime);
 
     // ── Record results in history (if enabled) ─────────────────────────
@@ -794,11 +795,7 @@ export class ScannerService {
       };
     }
 
-    const batchOutcome = await batchScanUrl(entries);
-    return {
-      ...batchOutcome,
-      results: batchOutcome.results.map((res, i) => this._applyMitigations(entries[i]!.url, res))
-    };
+    return batchScanUrl(entries);
   }
 
   // ── Load Pack ──────────────────────────────────────────────────────────
@@ -1052,117 +1049,4 @@ export class ScannerService {
   }
 
   // ── S15-T4: False Positive Mitigations ────────────────────────────────
-  
-  /**
-   * Applies client-side mitigations for known false positives that cannot
-   * be easily hotfixed in the WASM core.
-   */
-  private _applyMitigations(url: string, outcome: ScanOutcome): ScanOutcome {
-    if (!outcome.ok || !outcome.result?.decision) return outcome;
-    
-    try {
-      const u = new URL(url);
-      const host = u.hostname.toLowerCase();
-      
-      // Known trusted platforms where redirect parameters are standard navigation/OAuth/outbound links
-      const isTrustedPlatform = 
-        host === 'linkedin.com' || host.endsWith('.linkedin.com') ||
-        host === 'google.com' || host.endsWith('.google.com') ||
-        host === 'youtube.com' || host.endsWith('.youtube.com') ||
-        host === 'zoom.us' || host.endsWith('.zoom.us') ||
-        host === 'zoom.com' || host.endsWith('.zoom.com') ||
-        host === 'facebook.com' || host.endsWith('.facebook.com') ||
-        host === 'twitter.com' || host.endsWith('.twitter.com') ||
-        host === 'x.com' || host.endsWith('.x.com') ||
-        host === 'microsoft.com' || host.endsWith('.microsoft.com') ||
-        host === 'apple.com' || host.endsWith('.apple.com') ||
-        host === 'github.com' || host.endsWith('.github.com') ||
-        host === 'github.io' || host.endsWith('.github.io');
-
-      if (isTrustedPlatform) {
-        const originalDecision = outcome.result.decision;
-        const hasSuspiciousRedirect = originalDecision.matched_signals.some(
-          s => s.signal_id === 'sig-redirect-suspicious_redirect_mismatch' || s.signal_id === 'suspicious_redirect_mismatch'
-        );
-        
-        // If the only signal on this trusted platform is a redirect mismatch, ensure Safe decision
-        if (hasSuspiciousRedirect) {
-          const remainingSignals = originalDecision.matched_signals.filter(
-            s => s.signal_id !== 'sig-redirect-suspicious_redirect_mismatch' && s.signal_id !== 'suspicious_redirect_mismatch'
-          );
-          
-          if (remainingSignals.length === 0) {
-            const newDecision = { ...originalDecision };
-            newDecision.risk_level = RiskLevel.Safe;
-            newDecision.numeric_score = 0.0;
-            newDecision.action = RiskAction.Allow;
-            newDecision.reasons = [];
-            newDecision.matched_signals = [];
-            
-            return {
-              ...outcome,
-              result: {
-                ...outcome.result,
-                // @ts-ignore: Cast to bypass readonly
-                decision: newDecision,
-              }
-            };
-          }
-        }
-      }
-
-      // Mitigate OAuth2 / OIDC SSO false positives where a brand name (e.g. ?client=google)
-      // appears only in SSO query parameters and NOT in the destination hostname itself.
-      const originalDecision = outcome.result.decision;
-      const isOAuthFlow =
-        /\/(sso|oauth2?|oidc|auth)\b/i.test(u.pathname) ||
-        u.searchParams.has('client') ||
-        u.searchParams.has('client_id') ||
-        u.searchParams.has('redirect_uri') ||
-        u.searchParams.has('provider') ||
-        (u.searchParams.has('state') && u.searchParams.has('prompt'));
-
-      if (isOAuthFlow) {
-        const hasDomainBlockSignal = originalDecision.matched_signals.some((s) =>
-          ['exact_domain', 'blocklist', 'suffix_domain', 'homoglyph'].some((k) =>
-            s.signal_id.toLowerCase().includes(k)
-          )
-        );
-        if (!hasDomainBlockSignal) {
-          const filteredSignals = originalDecision.matched_signals.filter((s) => {
-            const id = s.signal_id.toLowerCase();
-            if (id.includes('brand_impersonation') || id.includes('suspicious_path_tokens') || id.includes('ml_model_score')) {
-              // Keep brand signal ONLY if the hostname itself actually contains the brand keyword
-              const brandMatch = s.description?.match(/'([^']+)'/);
-              const brand = brandMatch?.[1]?.toLowerCase();
-              if (brand && host.includes(brand)) return true;
-              return false;
-            }
-            return true;
-          });
-
-          if (filteredSignals.length === 0 && originalDecision.matched_signals.length > 0) {
-            const newDecision = { ...originalDecision };
-            newDecision.risk_level = RiskLevel.Safe;
-            newDecision.numeric_score = 0.0;
-            newDecision.action = RiskAction.Allow;
-            newDecision.reasons = [];
-            newDecision.matched_signals = [];
-            return {
-              ...outcome,
-              result: {
-                ...outcome.result,
-                // @ts-ignore: Cast to bypass readonly
-                decision: newDecision,
-              },
-            };
-          }
-        }
-      }
-    } catch (err) {
-      // Ignore URL parse errors
-    }
-    
-    return outcome;
-  }
 }
