@@ -41,7 +41,18 @@ const isDev = process.argv.includes('--dev') || isWatch;
  *
  *   LICENSING_SERVICE_URL=https://your-server.com npm run build
  */
-const licensingServiceUrl = process.env.LICENSING_SERVICE_URL || 'https://16.178.181.11.sslip.io';
+const licensingServiceUrl = process.env.LICENSING_SERVICE_URL || '';
+const packPublicKeyHex = process.env.PACK_PUBLIC_KEY_HEX || '';
+
+if (!isDev) {
+  if (!licensingServiceUrl) {
+    throw new Error('Production extension build requires LICENSING_SERVICE_URL environment variable.');
+  }
+  const DEV_PACK_KEY = '40d30dc96bd9314a84031d22ae7b06aa6757494f1eb8b66759e1d222c224a1fc';
+  if (!packPublicKeyHex || packPublicKeyHex === DEV_PACK_KEY) {
+    throw new Error('Production extension build requires a non-dev PACK_PUBLIC_KEY_HEX environment variable.');
+  }
+}
 
 // ── Shared esbuild options ─────────────────────────────────────────────────
 
@@ -59,6 +70,8 @@ const sharedOptions = {
   define: {
     'process.env.NODE_ENV': isDev ? '"development"' : '"production"',
     'LICENSING_SERVICE_URL_BUILD': JSON.stringify(licensingServiceUrl),
+    'PACK_PUBLIC_KEY_HEX_BUILD': JSON.stringify(packPublicKeyHex),
+    'ENABLE_DEV_PACK_IMPORT_BUILD': JSON.stringify(isDev),
   },
 };
 

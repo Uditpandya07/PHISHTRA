@@ -43,14 +43,29 @@ android {
     // ── Signing configuration (S14-T3) ────────────────────────────────────────
     signingConfigs {
         create("release") {
+            val isReleaseTask = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
             val ksPath = System.getenv("PHISHGUARD_KEYSTORE_PATH")
-                ?: (if (file("../phishtra-upload-keystore.jks").exists()) "../phishtra-upload-keystore.jks" else "phishtra-upload-keystore.jks")
-            val ksFile = file(ksPath)
-            if (ksFile.exists()) {
-                storeFile = ksFile
-                storePassword = System.getenv("PHISHGUARD_KEYSTORE_PASSWORD") ?: "phishtra-release-secure-key-2026"
-                keyAlias = System.getenv("PHISHGUARD_KEY_ALIAS") ?: "phishtra-upload"
-                keyPassword = System.getenv("PHISHGUARD_KEY_PASSWORD") ?: "phishtra-release-secure-key-2026"
+            val ksPass = System.getenv("PHISHGUARD_KEYSTORE_PASSWORD")
+            val ksAlias = System.getenv("PHISHGUARD_KEY_ALIAS")
+            val ksKeyPass = System.getenv("PHISHGUARD_KEY_PASSWORD")
+
+            if (isReleaseTask && (ksPath.isNullOrBlank() || ksPass.isNullOrBlank() || ksAlias.isNullOrBlank() || ksKeyPass.isNullOrBlank())) {
+                throw GradleException(
+                    "Release build requires PHISHGUARD_KEYSTORE_PATH, PHISHGUARD_KEYSTORE_PASSWORD, PHISHGUARD_KEY_ALIAS, and PHISHGUARD_KEY_PASSWORD environment variables."
+                )
+            }
+
+            if (!ksPath.isNullOrBlank()) {
+                val ksFile = file(ksPath)
+                if (isReleaseTask && !ksFile.exists()) {
+                    throw GradleException("Release keystore file not found at PHISHGUARD_KEYSTORE_PATH=$ksPath")
+                }
+                if (ksFile.exists()) {
+                    storeFile = ksFile
+                    storePassword = ksPass
+                    keyAlias = ksAlias
+                    keyPassword = ksKeyPass
+                }
             }
         }
     }

@@ -62,7 +62,8 @@ export default function InfoPage() {
             </div>
           ),
         };
-      case '/api-reference':
+      case '/api-reference': {
+        const licensingApiUrl = (import.meta as any).env?.VITE_LICENSING_API_URL || 'https://api.phishtra.com';
         return {
           title: 'API Reference',
           subtitle: 'KNOWLEDGE_BASE.REST_INTEGRATIONS',
@@ -71,25 +72,25 @@ export default function InfoPage() {
           content: (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px' }}>
               <p style={{ color: 'var(--text-secondary)', lineHeight: '1.6', margin: 0 }}>
-                All endpoints are served over HTTPS at <code style={{ color: '#00e1ff' }}>https://16.178.181.11.sslip.io</code>. No user browsing URLs or history are ever accepted by the cloud API.
+                All endpoints are served over HTTPS at <code style={{ color: '#00e1ff' }}>{licensingApiUrl}</code>. No user browsing URLs or history are ever accepted by the cloud API.
               </p>
 
               <div style={{ background: '#050507', border: '1px solid var(--border-color)', borderRadius: 12, padding: 16, fontFamily: 'var(--font-mono)' }}>
                 <div style={{ color: '#00e1ff', fontSize: '11px', marginBottom: 6 }}>POST /api/v1/licenses/validate</div>
                 <code style={{ fontSize: '11.5px', color: 'var(--text-secondary)', display: 'block', whiteSpace: 'pre-wrap' }}>
-                  {`curl -X POST https://16.178.181.11.sslip.io/api/v1/licenses/validate \\\n  -H "Content-Type: application/json" \\\n  -d '{"license_key":"YOUR_KEY","device_fingerprint":"DEVICE_HASH"}'`}
+                  {`curl -X POST ${licensingApiUrl}/api/v1/licenses/validate \\\n  -H "Content-Type: application/json" \\\n  -d '{"license_key":"YOUR_KEY","device_fingerprint":"DEVICE_HASH"}'`}
                 </code>
               </div>
 
               <div style={{ background: '#050507', border: '1px solid var(--border-color)', borderRadius: 12, padding: 16, fontFamily: 'var(--font-mono)' }}>
                 <div style={{ color: '#00e1ff', fontSize: '11px', marginBottom: 6 }}>GET /health</div>
                 <code style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
-                  curl https://16.178.181.11.sslip.io/health
+                  curl {licensingApiUrl}/health
                 </code>
               </div>
 
               <a
-                href="https://16.178.181.11.sslip.io/docs"
+                href={`${licensingApiUrl}/docs`}
                 target="_blank"
                 rel="noreferrer"
                 className="btn-cyber"
@@ -100,6 +101,7 @@ export default function InfoPage() {
             </div>
           ),
         };
+      }
       case '/blog':
         return {
           title: 'Security Blog',
