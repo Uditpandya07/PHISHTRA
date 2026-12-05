@@ -77,6 +77,8 @@ interface WasmModuleExports {
   load_pack: (pack_json: string) => string | null;
   /** Load a raw rules JSON (RulePack format) into the scanner. Returns null on success, error string on failure. */
   load_rules_json: (rules_json: string) => string | null;
+  /** Verify and apply a signed rule pack in Rust. Returns null on success, error string on failure. */
+  apply_signed_pack: (pack_bytes: Uint8Array, pubkey_hex: string) => string | null;
   /** Replace the user allow/block lists (JSON array). Returns report JSON or error. */
   set_user_rules: (rules_json: string) => { reportJson: string; error: null } | { reportJson: null; error: string };
   /** Return the pg-core API version as a semver string. */
@@ -121,6 +123,7 @@ function extractExports(): WasmModuleExports | null {
   const initScannerFn = wasmExports.init_scanner;
   const loadPackFn = (wasmExports as Record<string, unknown>).load_pack as ((json: string) => void) | undefined;
   const loadRulesJsonFn = (wasmExports as Record<string, unknown>).load_rules_json as ((json: string) => void) | undefined;
+  const applySignedPackFn = (wasmExports as Record<string, unknown>).apply_signed_pack as ((bytes: Uint8Array, pubkeyHex: string) => void) | undefined;
   const scanBatchFn = (wasmExports as Record<string, unknown>).scan_batch_wasm as ((json: string) => string) | undefined;
   const setUserRulesFn = (wasmExports as Record<string, unknown>).set_user_rules as ((json: string) => string) | undefined;
 
@@ -196,6 +199,17 @@ function extractExports(): WasmModuleExports | null {
           return null;
         }
         return 'load_rules_json function not found in WASM module';
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+      }
+    },
+    apply_signed_pack: (pack_bytes: Uint8Array, pubkey_hex: string): string | null => {
+      try {
+        if (typeof applySignedPackFn === 'function') {
+          applySignedPackFn(pack_bytes, pubkey_hex);
+          return null;
+        }
+        return 'apply_signed_pack function not found in WASM module';
       } catch (err) {
         return err instanceof Error ? err.message : String(err);
       }
@@ -531,6 +545,23 @@ export function setUserRulesWasm(rulesJson: string): UserRulesReport {
   }
 
   return JSON.parse(res.reportJson) as UserRulesReport;
+}
+
+/**
+ * Verify an Ed25519-signed rule pack inside Rust (`pg-update`) and load it
+ * into the WASM detection core.
+ */
+export function applySignedPackWasm(packBytes: Uint8Array, pubkeyHex: string): boolean {
+  if (_moduleStatus !== WasmModuleStatus.Ready || !_moduleExports) {
+    throw new Error('WASM core is not ready to apply signed pack');
+  }
+
+  const error = _moduleExports.apply_signed_pack(packBytes, pubkeyHex);
+  if (error !== null) {
+    throw new Error(error);
+  }
+
+  return true;
 }
 
 // ── Status API ──────────────────────────────────────────────────────────────

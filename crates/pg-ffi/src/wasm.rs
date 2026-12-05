@@ -293,7 +293,16 @@ pub fn apply_signed_pack(pack_bytes: &[u8], pubkey_hex: &str) -> Result<(), JsVa
         }
     }
 
-    load_rules_json(&rules_json)
+    let ruleset = pg_rules::compile_rules(&rules_json)
+        .map_err(|e| error_js(&format!("failed to compile rules: {}", e), "Internal"))?;
+    let state = rules_state();
+    let current_ver = option_env!("PHISHTRA_APP_VERSION").unwrap_or(pg_core::PG_CORE_API_VERSION);
+    state
+        .check_pack_update(&manifest, &ruleset, current_ver, pg_core::PG_CORE_API_VERSION)
+        .map_err(|e| error_js(&e, "InputInvalid"))?;
+    state.upsert_pack(ruleset);
+    install_scanner(state);
+    Ok(())
 }
 
 /// Apply signed rules provided as separate manifest and rules JSON strings.

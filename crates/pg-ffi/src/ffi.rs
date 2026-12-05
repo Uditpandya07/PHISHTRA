@@ -640,8 +640,21 @@ fn verify_and_activate(
         Err(_) => return -3,
     };
 
-    // 4. Activate (keeps other packs and the user lists)
-    activate_ruleset(ruleset)
+    // 4. Enforce min_app_version / compatibility and rollback protection, then activate
+    let mut rules = match RULES.lock() {
+        Ok(g) => g,
+        Err(_) => return -1,
+    };
+    let state = rules.get_or_insert_with(RulesState::default);
+    let current_ver = option_env!("PHISHTRA_APP_VERSION").unwrap_or(pg_core::PG_CORE_API_VERSION);
+    if state
+        .check_pack_update(&manifest, &ruleset, current_ver, pg_core::PG_CORE_API_VERSION)
+        .is_err()
+    {
+        return -6;
+    }
+    state.upsert_pack(ruleset);
+    install_state(state)
 }
 
 /// Helper: unpack pack bytes from envelope, combined JSON, or newline-delimited format.
@@ -1274,10 +1287,13 @@ mod tests {
         assert!(!is_block(&scan_json("https://evil-high.test/")), "High yields to allow");
     }
 
-    fn signed_apply(
+    fn signed_apply_with(
         pack_type: pg_update::manifest::PackType,
         with_checksum: bool,
         rules_json: &str,
+        override_signed_rules_json: Option<&str>,
+        min_app_version: &str,
+        wrong_verify_key: bool,
     ) -> i32 {
         use ed25519_dalek::{Signer, SigningKey};
         use pg_update::manifest::{CompatibilityRange, ResourceChecksum, SignedManifest};
@@ -1285,11 +1301,17 @@ mod tests {
         use sha2::{Digest, Sha256};
 
         let key = SigningKey::generate(&mut OsRng);
-        let pubkey_hex = hex::encode(key.verifying_key().to_bytes());
+        let verify_key = if wrong_verify_key {
+            SigningKey::generate(&mut OsRng)
+        } else {
+            key.clone()
+        };
+        let pubkey_hex = hex::encode(verify_key.verifying_key().to_bytes());
+        let hashed_rules = override_signed_rules_json.unwrap_or(rules_json);
         let checksums = if with_checksum {
             vec![ResourceChecksum {
                 path: "rules.json".to_string(),
-                sha256: hex::encode(Sha256::digest(rules_json.as_bytes())),
+                sha256: hex::encode(Sha256::digest(hashed_rules.as_bytes())),
             }]
         } else {
             vec![]
@@ -1299,7 +1321,7 @@ mod tests {
             "SecEng".to_string(),
             "2026-11-07T00:00:00Z".to_string(),
             CompatibilityRange {
-                min_app_version: "1.0.0".to_string(),
+                min_app_version: min_app_version.to_string(),
                 max_app_version: None,
                 min_core_version: "1.0.0".to_string(),
             },
@@ -1312,6 +1334,55 @@ mod tests {
         let r = CString::new(rules_json).unwrap();
         let k = CString::new(pubkey_hex).unwrap();
         pg_apply_signed_rules(m.as_ptr(), r.as_ptr(), k.as_ptr())
+    }
+
+    fn signed_apply(
+        pack_type: pg_update::manifest::PackType,
+        with_checksum: bool,
+        rules_json: &str,
+    ) -> i32 {
+        signed_apply_with(pack_type, with_checksum, rules_json, None, "1.0.0", false)
+    }
+
+    #[test]
+    fn test_signed_tampered_rules_and_wrong_key_rejected() {
+        pg_init_scanner();
+        let valid = r#"{"pack_id":"s","version":"1.0.0","schema_version":"1.0.0","rules":[{"id":"r","type":"exact_domain","category":"official_block","severity":"critical","description":"t","domain":"evil-tamper.test"}]}"#;
+        let tampered = r#"{"pack_id":"s","version":"1.0.0","schema_version":"1.0.0","rules":[{"id":"r","type":"exact_domain","category":"official_block","severity":"critical","description":"t","domain":"safe-tamper.test"}]}"#;
+
+        assert_eq!(
+            signed_apply_with(pg_update::manifest::PackType::RulePack, true, tampered, Some(valid), "1.0.0", false),
+            -5,
+            "tampered rules must fail checksum check"
+        );
+        assert_eq!(
+            signed_apply_with(pg_update::manifest::PackType::RulePack, true, valid, None, "1.0.0", true),
+            -4,
+            "wrong public key must fail signature check"
+        );
+    }
+
+    #[test]
+    fn test_signed_pack_enforces_min_app_version_and_rollback_protection() {
+        pg_init_scanner();
+        let v2 = r#"{"pack_id":"rb","version":"2.0.0","schema_version":"1.0.0","rules":[{"id":"r2","type":"exact_domain","category":"official_block","severity":"critical","description":"t","domain":"evil-v2.test"}]}"#;
+        let v1 = r#"{"pack_id":"rb","version":"1.0.0","schema_version":"1.0.0","rules":[{"id":"r1","type":"exact_domain","category":"official_block","severity":"critical","description":"t","domain":"evil-v1.test"}]}"#;
+
+        assert_eq!(
+            signed_apply_with(pg_update::manifest::PackType::RulePack, true, v2, None, "99.0.0", false),
+            -6,
+            "pack requiring newer app version must be rejected"
+        );
+
+        assert_eq!(signed_apply(pg_update::manifest::PackType::RulePack, true, v2), 0);
+        assert!(is_block(&scan_json("https://evil-v2.test/")));
+
+        assert_eq!(
+            signed_apply(pg_update::manifest::PackType::RulePack, true, v1),
+            -6,
+            "older version of active pack must be rejected (rollback protection)"
+        );
+        assert!(is_block(&scan_json("https://evil-v2.test/")), "v2 pack must remain active after rejected rollback");
     }
 
     const SIGNED_RULES: &str = r#"{"pack_id":"s","version":"1.0.0","schema_version":"1.0.0","rules":[{"id":"s1","type":"exact_domain","category":"official_block","severity":"critical","description":"x","domain":"signed-hardening.test"}]}"#;

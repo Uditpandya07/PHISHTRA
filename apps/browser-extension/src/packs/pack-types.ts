@@ -239,8 +239,15 @@ export const PACK_STORAGE_KEYS = {
  * Current development public key (hex, 64 chars):
  *   40d30dc96bd9314a84031d22ae7b06aa6757494f1eb8b66759e1d222c224a1fc
  */
-export const BUNDLED_PACK_PUBLIC_KEY_HEX =
+declare const PACK_PUBLIC_KEY_HEX_BUILD: string | undefined;
+
+const DEV_PACK_PUBLIC_KEY_HEX =
   '40d30dc96bd9314a84031d22ae7b06aa6757494f1eb8b66759e1d222c224a1fc';
+
+export const BUNDLED_PACK_PUBLIC_KEY_HEX =
+  typeof PACK_PUBLIC_KEY_HEX_BUILD !== 'undefined' && PACK_PUBLIC_KEY_HEX_BUILD
+    ? PACK_PUBLIC_KEY_HEX_BUILD
+    : DEV_PACK_PUBLIC_KEY_HEX;
 
 /** The list of pack source files bundled with the extension. */
 export const BUNDLED_PACK_SOURCES: string[] = [

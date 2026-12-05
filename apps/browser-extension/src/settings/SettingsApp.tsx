@@ -19,6 +19,10 @@ interface SettingsAppProps {
   isInline?: boolean;
 }
 
+declare const ENABLE_DEV_PACK_IMPORT_BUILD: boolean | undefined;
+const IS_DEV_PACK_IMPORT =
+  typeof ENABLE_DEV_PACK_IMPORT_BUILD !== 'undefined' ? ENABLE_DEV_PACK_IMPORT_BUILD : false;
+
 export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) => {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [activeTab, setActiveTab] = useState<'all' | 'shield' | 'rules' | 'logs' | 'packs' | 'diagnostics'>('all');
@@ -971,7 +975,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
         )}
 
         {/* ── CARD 4: SIGNATURE PACK COMPILER ──────────────────────────────── */}
-        {(activeTab === 'all' || activeTab === 'packs') && (
+        {IS_DEV_PACK_IMPORT && (activeTab === 'all' || activeTab === 'packs') && (
           <section className="bento-card glass-panel">
             <div className="bento-card__header">
               <div className="bento-card__icon-wrap">

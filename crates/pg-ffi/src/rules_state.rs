@@ -42,6 +42,40 @@ pub struct RulesState {
 }
 
 impl RulesState {
+    /// Validate `min_app_version` / `min_core_version` compatibility and
+    /// reject rollbacks (an incoming pack whose `pack_id` matches an active
+    /// pack with a strictly higher SemVer).
+    pub fn check_pack_update(
+        &self,
+        manifest: &pg_update::SignedManifest,
+        incoming: &RuleSet,
+        app_version: &str,
+        core_version: &str,
+    ) -> Result<(), String> {
+        pg_update::compatibility::check_range_compatibility(
+            &manifest.compatibility,
+            app_version,
+            core_version,
+            manifest.pack_type.clone(),
+        )
+        .map_err(|e| e.to_string())?;
+
+        if let Some(active) = self.packs.iter().find(|p| p.pack_id == incoming.pack_id) {
+            if let (Some(inc_v), Some(act_v)) = (
+                parse_semver_tuple(&incoming.version),
+                parse_semver_tuple(&active.version),
+            ) {
+                if inc_v < act_v {
+                    return Err(format!(
+                        "rollback rejected for pack '{}': {} < active {}",
+                        incoming.pack_id, incoming.version, active.version
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Add or replace a pack (matched by `pack_id`).
     pub fn upsert_pack(&mut self, rules: RuleSet) {
         match self.packs.iter_mut().find(|p| p.pack_id == rules.pack_id) {
@@ -92,6 +126,15 @@ impl RulesState {
             NoModelScoreProvider,
         )
     }
+}
+
+fn parse_semver_tuple(v: &str) -> Option<(u64, u64, u64)> {
+    let clean = v.trim().split('-').next()?.split('+').next()?;
+    let mut parts = clean.split('.');
+    let maj = parts.next()?.parse::<u64>().ok()?;
+    let min = parts.next()?.parse::<u64>().ok()?;
+    let pat = parts.next()?.parse::<u64>().ok()?;
+    Some((maj, min, pat))
 }
 
 fn is_valid_domain(domain: &str) -> bool {
