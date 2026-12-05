@@ -21,7 +21,9 @@
 //! - The compiler never performs network calls.
 
 use crate::errors::RuleError;
-use crate::models::{BrandEntry, CompiledRules, PatternEntry, RuleCategory, RuleSet, Severity};
+use crate::models::{
+    BrandEntry, CompiledRules, PatternEntry, RuleCategory, RuleMeta, RuleSet, Severity,
+};
 use crate::schema::{validate_rule_pack, RuleDefinition, RulePack};
 use regex::Regex;
 
@@ -108,13 +110,15 @@ fn compile_single_rule(
             id,
             domain,
             severity,
+            category,
             ..
         } => {
-            let sev = severity_from_str(severity);
-            compiled.exact_domains.push(domain.clone());
-            // Log: compiled exact_domain rule '{}' -> '{}' with severity {:?}
-            let _ = id; // used for logging in future
-            let _ = sev; // sev could be stored in a per-entry basis in future
+            compiled.exact_domains.push(domain.to_lowercase());
+            compiled.exact_meta.push(RuleMeta {
+                severity: severity_from_str(severity),
+                category: category_from_str(category),
+            });
+            let _ = id;
             Ok(())
         }
 
@@ -122,21 +126,32 @@ fn compile_single_rule(
             id,
             suffix_domain,
             severity,
+            category,
             ..
         } => {
-            let _sev = severity_from_str(severity);
-            // Normalize: remove leading dot if present, add for matching
-            let normalized = suffix_domain.trim_start_matches('.');
-            compiled.suffix_domains.push(normalized.to_string());
+            // Normalize: remove leading dot; the matcher enforces the label boundary.
+            let normalized = suffix_domain.trim_start_matches('.').to_lowercase();
+            compiled.suffix_domains.push(normalized);
+            compiled.suffix_meta.push(RuleMeta {
+                severity: severity_from_str(severity),
+                category: category_from_str(category),
+            });
             let _ = id;
             Ok(())
         }
 
         RuleDefinition::UrlHash {
-            id, hash, severity, ..
+            id,
+            hash,
+            severity,
+            category,
+            ..
         } => {
-            let _sev = severity_from_str(severity);
             compiled.url_hashes.push(hash.clone());
+            compiled.hash_meta.push(RuleMeta {
+                severity: severity_from_str(severity),
+                category: category_from_str(category),
+            });
             let _ = id;
             Ok(())
         }
@@ -275,6 +290,28 @@ pub fn compile_multiple(json_packs: &[&str]) -> Result<RuleSet, RuleError> {
 /// Returns the compiler version for debugging and compatibility checks.
 pub fn compiler_version() -> &'static str {
     "1.0.0"
+}
+
+#[cfg(test)]
+mod per_rule_meta_tests {
+    use super::*;
+
+    #[test]
+    fn test_per_rule_severity_and_category_are_preserved() {
+        let json = r#"{"pack_id":"m","version":"1.0.0","schema_version":"1.0.0","rules":[
+            {"id":"a","type":"exact_domain","category":"malware_download","severity":"critical","description":"x","domain":"mal.test"},
+            {"id":"b","type":"exact_domain","category":"official_block","severity":"medium","description":"y","domain":"med.test"},
+            {"id":"c","type":"suffix_domain","category":"official_block","severity":"high","description":"z","suffix_domain":".hi.test"}]}"#;
+        let rs = compile_rules(json).expect("compile");
+        let c = &rs.compiled_rules;
+        assert_eq!(c.exact_meta.len(), c.exact_domains.len());
+        assert_eq!(c.suffix_meta.len(), c.suffix_domains.len());
+        assert_eq!(c.exact_meta[0].severity, Severity::Critical);
+        assert_eq!(c.exact_meta[0].category, RuleCategory::MalwareDownload);
+        assert_eq!(c.exact_meta[1].severity, Severity::Medium);
+        assert_eq!(c.exact_meta[1].category, RuleCategory::OfficialBlock);
+        assert_eq!(c.suffix_meta[0].severity, Severity::High);
+    }
 }
 
 #[cfg(test)]

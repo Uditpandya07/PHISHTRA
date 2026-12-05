@@ -28,6 +28,9 @@ int32_t pg_init_scanner(void);
  */
 int32_t pg_load_rules_json(const char *rules_json);
 
+/// Replace the user allow/block lists (JSON array). 0 ok, -1 lock, -2 bad input, -3 validation failure.
+char *pg_set_user_rules(const char *rules_json);
+
 /**
  * Apply a cryptographically signed rule pack update (.pack bytes).
  * Returns 0 on success, negative on failure (-4 sig, -5 checksum, -3 compile).

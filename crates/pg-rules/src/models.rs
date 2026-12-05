@@ -85,6 +85,19 @@ impl Severity {
     }
 }
 
+/// Per-rule metadata kept alongside compiled domain/hash entries.
+///
+/// Parallel to `exact_domains` / `suffix_domains` / `url_hashes` (same index),
+/// so each rule keeps the severity and category it was authored with instead of
+/// inheriting one pack-wide category and a fixed severity.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RuleMeta {
+    /// Severity authored on the rule.
+    pub severity: Severity,
+    /// Category authored on the rule.
+    pub category: RuleCategory,
+}
+
 /// A compiled, immutable representation of a loaded rule pack.
 ///
 /// `CompiledRules` is the internal representation produced by the rule
@@ -108,6 +121,12 @@ pub struct CompiledRules {
     pub suffix_domains: Vec<String>,
     /// Compiled URL hash entries (populated by S3-T5).
     pub url_hashes: Vec<String>,
+    /// Per-rule metadata for `exact_domains` (same index).
+    pub exact_meta: Vec<RuleMeta>,
+    /// Per-rule metadata for `suffix_domains` (same index).
+    pub suffix_meta: Vec<RuleMeta>,
+    /// Per-rule metadata for `url_hashes` (same index).
+    pub hash_meta: Vec<RuleMeta>,
     /// Compiled brand entries with their official domains (populated by S3-T6).
     pub brand_entries: Vec<BrandEntry>,
     /// Compiled regex patterns with their severity (populated by S3-T7).
@@ -127,6 +146,9 @@ impl CompiledRules {
             exact_domains: Vec::new(),
             suffix_domains: Vec::new(),
             url_hashes: Vec::new(),
+            exact_meta: Vec::new(),
+            suffix_meta: Vec::new(),
+            hash_meta: Vec::new(),
             brand_entries: Vec::new(),
             patterns: Vec::new(),
             entropy_entries: Vec::new(),
@@ -308,6 +330,33 @@ pub struct UserListMatcher {
     blocklist_hashes: Vec<String>,
 }
 
+/// Normalise a domain entry: trim, lowercase, strip trailing dots and a
+/// leading "." or "*." wildcard marker.
+pub fn normalize_domain_entry(raw: &str) -> String {
+    let mut s = raw.trim().to_lowercase();
+    while s.ends_with('.') {
+        s.pop();
+    }
+    if let Some(rest) = s.strip_prefix("*.") {
+        s = rest.to_string();
+    }
+    s.trim_start_matches('.').to_string()
+}
+
+/// True if `domain` equals `suffix` or is a subdomain of it.
+/// Enforces a label boundary: "evilpaypal.com" is NOT under "paypal.com".
+pub fn is_domain_or_subdomain(domain: &str, suffix: &str) -> bool {
+    if suffix.is_empty() {
+        return false;
+    }
+    if domain == suffix {
+        return true;
+    }
+    domain.len() > suffix.len()
+        && domain.ends_with(suffix)
+        && domain.as_bytes()[domain.len() - suffix.len() - 1] == b'.'
+}
+
 impl UserListMatcher {
     /// Creates a new empty `UserListMatcher`.
     pub fn new() -> Self {
@@ -322,22 +371,34 @@ impl UserListMatcher {
 
     /// Add an exact domain to the user allowlist.
     pub fn add_allowlist_exact(&mut self, domain: String) {
-        self.allowlist_exact.push(domain);
+        let d = normalize_domain_entry(&domain);
+        if !d.is_empty() {
+            self.allowlist_exact.push(d);
+        }
     }
 
-    /// Add a suffix domain to the user allowlist.
+    /// Add a domain and all of its subdomains to the user allowlist.
     pub fn add_allowlist_suffix(&mut self, domain: String) {
-        self.allowlist_suffix.push(domain);
+        let d = normalize_domain_entry(&domain);
+        if !d.is_empty() {
+            self.allowlist_suffix.push(d);
+        }
     }
 
     /// Add an exact domain to the user blocklist.
     pub fn add_blocklist_exact(&mut self, domain: String) {
-        self.blocklist_exact.push(domain);
+        let d = normalize_domain_entry(&domain);
+        if !d.is_empty() {
+            self.blocklist_exact.push(d);
+        }
     }
 
-    /// Add a suffix domain to the user blocklist.
+    /// Add a domain and all of its subdomains to the user blocklist.
     pub fn add_blocklist_suffix(&mut self, domain: String) {
-        self.blocklist_suffix.push(domain);
+        let d = normalize_domain_entry(&domain);
+        if !d.is_empty() {
+            self.blocklist_suffix.push(d);
+        }
     }
 
     /// Add a URL hash to the user blocklist.
@@ -345,34 +406,28 @@ impl UserListMatcher {
         self.blocklist_hashes.push(hash);
     }
 
-    /// Check if a domain matches any allowlist entry.
-    ///
-    /// Returns `true` if the domain matches an exact or suffix entry.
+    /// Check if a domain matches any allowlist entry (label-boundary safe).
     pub fn matches_allowlist(&self, domain: &str) -> bool {
-        if self.allowlist_exact.iter().any(|d| d == domain) {
-            return true;
+        let host = normalize_domain_entry(domain);
+        if host.is_empty() {
+            return false;
         }
-        if self
-            .allowlist_suffix
-            .iter()
-            .any(|d| domain.ends_with(d) || domain == d)
-        {
-            return true;
-        }
-        false
+        self.allowlist_exact.iter().any(|d| *d == host)
+            || self
+                .allowlist_suffix
+                .iter()
+                .any(|d| is_domain_or_subdomain(&host, d))
     }
 
-    /// Check if a domain matches any blocklist entry.
-    ///
-    /// Returns `true` if the domain or URL hash matches a blocklist entry.
+    /// Check if a domain or URL hash matches any blocklist entry.
     pub fn matches_blocklist(&self, domain: &str, url_hash: Option<&str>) -> bool {
-        if self.blocklist_exact.iter().any(|d| d == domain) {
-            return true;
-        }
-        if self
-            .blocklist_suffix
-            .iter()
-            .any(|d| domain.ends_with(d) || domain == d)
+        let host = normalize_domain_entry(domain);
+        if !host.is_empty()
+            && (self.blocklist_exact.iter().any(|d| *d == host)
+                || self
+                    .blocklist_suffix
+                    .iter()
+                    .any(|d| is_domain_or_subdomain(&host, d)))
         {
             return true;
         }
@@ -386,14 +441,16 @@ impl UserListMatcher {
 
     /// Remove all allowlist entries for the given domain.
     pub fn remove_allowlist(&mut self, domain: &str) {
-        self.allowlist_exact.retain(|d| d != domain);
-        self.allowlist_suffix.retain(|d| d != domain);
+        let d = normalize_domain_entry(domain);
+        self.allowlist_exact.retain(|x| *x != d);
+        self.allowlist_suffix.retain(|x| *x != d);
     }
 
     /// Remove all blocklist entries for the given domain.
     pub fn remove_blocklist(&mut self, domain: &str) {
-        self.blocklist_exact.retain(|d| d != domain);
-        self.blocklist_suffix.retain(|d| d != domain);
+        let d = normalize_domain_entry(domain);
+        self.blocklist_exact.retain(|x| *x != d);
+        self.blocklist_suffix.retain(|x| *x != d);
     }
 
     /// Clear all allowlist entries.
@@ -431,5 +488,40 @@ impl UserListMatcher {
 impl Default for UserListMatcher {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod user_list_boundary_tests {
+    use super::*;
+
+    #[test]
+    fn test_suffix_requires_label_boundary() {
+        let mut m = UserListMatcher::new();
+        m.add_allowlist_suffix("paypal.com".to_string());
+        assert!(m.matches_allowlist("paypal.com"));
+        assert!(m.matches_allowlist("www.paypal.com"));
+        assert!(!m.matches_allowlist("evilpaypal.com"));
+        assert!(!m.matches_allowlist("paypal.com.evil.test"));
+    }
+
+    #[test]
+    fn test_blocklist_suffix_requires_label_boundary() {
+        let mut m = UserListMatcher::new();
+        m.add_blocklist_suffix(".evil.test".to_string());
+        assert!(m.matches_blocklist("a.evil.test", None));
+        assert!(m.matches_blocklist("evil.test", None));
+        assert!(!m.matches_blocklist("notevil.test", None));
+    }
+
+    #[test]
+    fn test_entries_are_normalised_and_empty_never_matches() {
+        let mut m = UserListMatcher::new();
+        m.add_allowlist_exact("  *.Example.COM. ".to_string());
+        assert!(m.matches_allowlist("EXAMPLE.com."));
+        m.add_allowlist_suffix("".to_string());
+        m.add_blocklist_suffix(".".to_string());
+        assert_eq!(m.entry_count(), 1);
+        assert!(!m.matches_blocklist("anything.test", None));
     }
 }

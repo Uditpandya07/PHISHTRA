@@ -197,3 +197,23 @@ pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nReadString(
         let _ = env.set_byte_array_region(&buffer, 0, &bytes);
     }
 }
+
+/// Replace the user allow/block lists. Returns a pointer (as jlong) to a
+/// null-terminated UTF-8 JSON report (`{"applied":N,"skipped":[...]}` or an
+/// error payload). The caller must free it via `nFreeString`.
+#[no_mangle]
+pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nSetUserRules(
+    mut env: JNIEnv,
+    _class: JClass,
+    rules_json: JString,
+) -> jlong {
+    let input: String = match env.get_string(&rules_json) {
+        Ok(s) => s.into(),
+        Err(_) => return 0,
+    };
+    let c_input = match std::ffi::CString::new(input) {
+        Ok(s) => s,
+        Err(_) => return 0,
+    };
+    ffi::pg_set_user_rules(c_input.as_ptr()) as jlong
+}

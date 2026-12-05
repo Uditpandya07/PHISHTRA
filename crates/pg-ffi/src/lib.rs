@@ -33,6 +33,8 @@
 //! All scanning is purely local computational work operating on the input
 //! URL string and returning a `ScanResult` JSON payload.
 
+pub mod rules_state;
+
 #[cfg(feature = "wasm")]
 pub mod wasm;
 

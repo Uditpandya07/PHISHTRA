@@ -406,6 +406,24 @@ impl PolicyEngine {
             }
         };
 
+        // A user allowlist match wins over everything except a user block and
+        // Critical official/malware rules (see `PrecedenceEngine::user_allow_overrides`).
+        // Rule-match signals and URL-feature heuristics were already folded into
+        // `final_risk_level` above, so the allow must be applied to the outcome,
+        // not just to the precedence flags.
+        let user_allowed = self.precedence.user_allow_overrides(&precedence_entries);
+        let final_risk_level = if user_allowed {
+            RiskLevel::Safe
+        } else {
+            final_risk_level
+        };
+        let action = if user_allowed { RiskAction::Allow } else { action };
+        let numeric_score = if user_allowed {
+            0.0
+        } else {
+            score_result.numeric_score
+        };
+
         // Phase 5: Determine override requirement
         let override_requirement = self
             .override_engine
@@ -434,7 +452,7 @@ impl PolicyEngine {
                 .unwrap_or_else(|| "unknown".to_string()),
             registrable_domain: features.domain.registrable_domain.clone(),
             risk_level: final_risk_level,
-            numeric_score: score_result.numeric_score,
+            numeric_score,
             action,
             reasons,
             matched_signals: score_result.signals,
@@ -605,6 +623,62 @@ mod tests {
         assert_eq!(decision.risk_level, RiskLevel::Critical);
         assert!(decision.reasons.len() >= 1);
         assert!(decision.override_requirement.is_some());
+    }
+
+    fn allow_match() -> MatchResult {
+        MatchResult::new(
+            "user_allow",
+            Severity::Safe,
+            1.0,
+            "user_allowlist_match",
+            "user-lists",
+            RuleCategory::UserAllow,
+            "User allowlist match",
+        )
+    }
+
+    #[test]
+    fn test_user_allow_turns_high_block_into_allow() {
+        let url = "https://secure-paypal-login.attacker.test/verify/password";
+        let features =
+            extract_from_raw(url, Some(ScanContext::BrowserClick)).expect("should parse");
+        let engine = PolicyEngine::new(PolicyConfig::default());
+
+        let block = MatchResult::new(
+            "exact_domain_block",
+            Severity::High,
+            0.9,
+            "exact_domain_block",
+            "pack",
+            RuleCategory::OfficialBlock,
+            "Domain is on the official blocklist",
+        );
+        let control = engine.evaluate(url, &features, vec![block.clone()]);
+        assert!(control.is_blocking(), "control: High block alone must block");
+
+        let allowed = engine.evaluate(url, &features, vec![allow_match(), block]);
+        assert!(!allowed.is_blocking());
+        assert_eq!(allowed.action, RiskAction::Allow);
+        assert_eq!(allowed.risk_level, RiskLevel::Safe);
+        assert!(allowed.override_requirement.is_none());
+    }
+
+    #[test]
+    fn test_user_block_beats_user_allow_in_policy() {
+        let features = extract_from_raw("https://example.com/", Some(ScanContext::BrowserClick))
+            .expect("should parse");
+        let engine = PolicyEngine::new(PolicyConfig::default());
+        let block = MatchResult::new(
+            "user_blocklist",
+            Severity::Critical,
+            1.0,
+            "user_blocklist_match",
+            "user",
+            RuleCategory::UserBlock,
+            "Domain matches your personal blocklist",
+        );
+        let d = engine.evaluate("https://example.com/", &features, vec![allow_match(), block]);
+        assert!(d.is_blocking());
     }
 
     #[test]

@@ -51,7 +51,8 @@
  * - This groups discovered URLs into larger, less frequent batches,
  *   reducing background service worker wake-ups by ~60%.
  */
-import { initWasm, scanUrl, batchScanUrl, isWasmReady, getDegradationMessage, loadPackWasm, loadRulesJsonWasm } from '../wasm/index';
+import { initWasm, scanUrl, batchScanUrl, isWasmReady, getDegradationMessage, loadPackWasm, loadRulesJsonWasm, setUserRulesWasm } from '../wasm/index';
+import { USER_RULES_STORAGE_KEY, getUserRules } from '../storage/user-rules';
 
 import type { ScanOutcome, BatchScanResult, BatchScanEntry } from '../wasm/wasm-types';
 import { WasmErrorType, RiskLevel, RiskAction } from '../wasm/wasm-types';
@@ -144,7 +145,49 @@ export class ScannerService {
         ) {
           this._lastLicenseCheck = null;
         }
+        if (areaName === 'local' && changes[USER_RULES_STORAGE_KEY]) {
+          void this._syncUserRulesToCore();
+        }
       });
+    }
+  }
+
+  /**
+   * Push the stored user allow/block rules into the Rust core.
+   *
+   * The core is the only place where user rules are weighed against official
+   * rules (user block > user allow > Critical official block). The core holds
+   * the lists in memory only, so this runs after every pack load and on every
+   * change to the stored rules. Domains are never logged.
+   */
+  private async _syncUserRulesToCore(): Promise<void> {
+    if (!isWasmReady()) return;
+    try {
+      const rules = await getUserRules();
+      const report = setUserRulesWasm(
+        JSON.stringify(rules.map((r) => ({ domain: r.domain, action: r.action }))),
+      );
+      if (report.skipped.length > 0) {
+        console.warn(
+          `[Phishtra] User rule sync applied ${report.applied} rule(s); skipped invalid/public-suffix rule index(es): ${report.skipped.join(', ')}`,
+        );
+      }
+      if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+        await chrome.storage.local.set({
+          phishtra_user_rules_sync_report: {
+            applied: report.applied,
+            skipped: report.skipped,
+            updatedAt: Date.now(),
+          },
+        }).catch(() => {});
+      }
+      // Cached verdicts predate the new rules.
+      this._dedupCache.clear();
+    } catch (err) {
+      console.error(
+        '[Phishtra] Failed to sync user rules to detection core:',
+        err instanceof Error ? err.message : 'unknown error',
+      );
     }
   }
 
@@ -397,6 +440,7 @@ export class ScannerService {
           console.warn('[Phishtra] Failed to load sample-rules.json:', rulesErr);
         }
 
+        await this._syncUserRulesToCore();
         this._packsLoaded = true;
         if (this._config.debugMode) {
           console.log(`[Phishtra] Loaded ${packCount} packs into WASM engine`);
@@ -626,6 +670,7 @@ export class ScannerService {
           // Non-fatal — sample rules may not be available
         }
 
+        await this._syncUserRulesToCore();
         this._packsLoaded = true;
       } catch (err) {
         console.error('[Phishtra] Failed to load packs for batch scan:', err);

@@ -188,16 +188,20 @@ impl RuleMatcher {
         results: &mut Vec<MatchResult>,
     ) {
         let host = &url.normalized_host;
-        for domain in &compiled.exact_domains {
+        for (i, domain) in compiled.exact_domains.iter().enumerate() {
             if host == domain {
+                let (severity, category) = match compiled.exact_meta.get(i) {
+                    Some(m) => (m.severity, m.category),
+                    None => (Severity::High, compiled.category),
+                };
                 results.push(
                     MatchResult::new(
                         "exact_domain_match",
-                        Severity::High,
+                        severity,
                         0.9,
                         "exact_domain_block",
                         &compiled.pack_id,
-                        compiled.category,
+                        category,
                         &format!("Exact domain match: {}", domain),
                     )
                     .with_matched_field("host"),
@@ -213,16 +217,20 @@ impl RuleMatcher {
         results: &mut Vec<MatchResult>,
     ) {
         let host = &url.normalized_host;
-        for suffix in &compiled.suffix_domains {
+        for (i, suffix) in compiled.suffix_domains.iter().enumerate() {
             if host == suffix || host.ends_with(&format!(".{}", suffix)) {
+                let (severity, category) = match compiled.suffix_meta.get(i) {
+                    Some(m) => (m.severity, m.category),
+                    None => (Severity::High, compiled.category),
+                };
                 results.push(
                     MatchResult::new(
                         "suffix_domain_match",
-                        Severity::High,
+                        severity,
                         0.85,
                         "suffix_domain_block",
                         &compiled.pack_id,
-                        compiled.category,
+                        category,
                         &format!("Suffix domain match: {}", suffix),
                     )
                     .with_matched_field("host"),
@@ -238,15 +246,19 @@ impl RuleMatcher {
         results: &mut Vec<MatchResult>,
     ) {
         let hash = compute_url_hash(url);
-        for entry in &compiled.url_hashes {
+        for (i, entry) in compiled.url_hashes.iter().enumerate() {
             if &hash == entry {
+                let (severity, category) = match compiled.hash_meta.get(i) {
+                    Some(m) => (m.severity, m.category),
+                    None => (Severity::Critical, compiled.category),
+                };
                 results.push(MatchResult::new(
                     "url_hash_match",
-                    Severity::Critical,
+                    severity,
                     1.0,
                     "url_hash_block",
                     &compiled.pack_id,
-                    compiled.category,
+                    category,
                     "URL matches blocked hash",
                 ));
             }

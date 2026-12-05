@@ -239,7 +239,7 @@ impl PrecedenceEngine {
     ///
     /// Not suppressed by: a user blocklist match, or a *Critical*
     /// OfficialBlock / MalwareDownload match.
-    fn user_allow_overrides(&self, entries: &[PrecedenceEntry]) -> bool {
+    pub fn user_allow_overrides(&self, entries: &[PrecedenceEntry]) -> bool {
         let has_user_allow = entries
             .iter()
             .any(|e| e.match_result.rule_category == RuleCategory::UserAllow);

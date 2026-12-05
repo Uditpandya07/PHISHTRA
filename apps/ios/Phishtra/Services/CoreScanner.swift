@@ -35,6 +35,16 @@ public enum CoreScannerError: Error, LocalizedError {
     }
 }
 
+public struct UserRulesReport: Codable, Equatable {
+    public let applied: Int
+    public let skipped: [Int]
+
+    public init(applied: Int, skipped: [Int]) {
+        self.applied = applied
+        self.skipped = skipped
+    }
+}
+
 /// UI-facing result, derived from the Rust `ScanResult` JSON.
 public struct ScanResult: Codable, Equatable {
     public let url: String
@@ -137,6 +147,41 @@ public class CoreScanner {
             throw CoreScannerError.rulesLoadFailed(status)
         }
         print("[CoreScanner] Successfully applied verified signed rulepack.")
+        #else
+        throw CoreScannerError.scannerUnavailable
+        #endif
+    }
+
+    /// Replace the user allow/block lists. `json` is an array of
+    /// `{"domain","action":"allow"|"block","match":"subdomains"|"exact"}`
+    /// (`match` defaults to "subdomains"). Invalid individual entries are
+    /// skipped and their 0-based indexes are returned in `UserRulesReport.skipped`.
+    @discardableResult
+    public func setUserRules(_ json: String) throws -> UserRulesReport {
+        lock.lock()
+        defer { lock.unlock() }
+
+        #if canImport(pg_ffi)
+        guard isInitialized else {
+            throw CoreScannerError.scannerUnavailable
+        }
+        guard let cResult = json.withCString({ pg_set_user_rules($0) }) else {
+            throw CoreScannerError.ffiError("Null response from pg_set_user_rules")
+        }
+        defer { pg_free_string(cResult) }
+
+        let data = Data(String(cString: cResult).utf8)
+        let decoder = JSONDecoder()
+
+        if let err = try? decoder.decode(CoreErrorPayload.self, from: data) {
+            throw CoreScannerError.ffiError(err.error)
+        }
+
+        do {
+            return try decoder.decode(UserRulesReport.self, from: data)
+        } catch {
+            throw CoreScannerError.serializationError
+        }
         #else
         throw CoreScannerError.scannerUnavailable
         #endif

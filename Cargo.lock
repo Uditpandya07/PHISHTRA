@@ -3152,6 +3152,7 @@ dependencies = [
  "pg-policy",
  "pg-rules",
  "pg-update",
+ "psl",
  "rand 0.8.6",
  "serde",
  "serde_json",

@@ -59,6 +59,11 @@ const WASM_VERSION_STORAGE_KEY = 'phishtra_wasm_version';
 
 // ── Module State ────────────────────────────────────────────────────────────
 
+export interface UserRulesReport {
+  applied: number;
+  skipped: number[];
+}
+
 interface WasmModuleExports {
   /** Initialize the panic hook for better debug messages. */
   init_panic_hook: () => void;
@@ -72,6 +77,8 @@ interface WasmModuleExports {
   load_pack: (pack_json: string) => string | null;
   /** Load a raw rules JSON (RulePack format) into the scanner. Returns null on success, error string on failure. */
   load_rules_json: (rules_json: string) => string | null;
+  /** Replace the user allow/block lists (JSON array). Returns report JSON or error. */
+  set_user_rules: (rules_json: string) => { reportJson: string; error: null } | { reportJson: null; error: string };
   /** Return the pg-core API version as a semver string. */
   pg_version: () => string;
 }
@@ -115,6 +122,7 @@ function extractExports(): WasmModuleExports | null {
   const loadPackFn = (wasmExports as Record<string, unknown>).load_pack as ((json: string) => void) | undefined;
   const loadRulesJsonFn = (wasmExports as Record<string, unknown>).load_rules_json as ((json: string) => void) | undefined;
   const scanBatchFn = (wasmExports as Record<string, unknown>).scan_batch_wasm as ((json: string) => string) | undefined;
+  const setUserRulesFn = (wasmExports as Record<string, unknown>).set_user_rules as ((json: string) => string) | undefined;
 
   if (typeof scanUrlFn !== 'function' || typeof pgVersionFn !== 'function') {
     return null;
@@ -190,6 +198,17 @@ function extractExports(): WasmModuleExports | null {
         return 'load_rules_json function not found in WASM module';
       } catch (err) {
         return err instanceof Error ? err.message : String(err);
+      }
+    },
+    set_user_rules: (rules_json: string) => {
+      try {
+        if (typeof setUserRulesFn === 'function') {
+          const reportJson = setUserRulesFn(rules_json);
+          return { reportJson: typeof reportJson === 'string' ? reportJson : JSON.stringify(reportJson), error: null };
+        }
+        return { reportJson: null, error: 'set_user_rules function not found in WASM module' };
+      } catch (err) {
+        return { reportJson: null, error: err instanceof Error ? err.message : String(err) };
       }
     },
     pg_version: (): string => {
@@ -488,6 +507,30 @@ export function loadRulesJsonWasm(rulesJson: string): boolean {
   }
 
   return true;
+}
+
+/**
+ * Replace the user allow/block lists inside the WASM detection core.
+ *
+ * All-or-nothing: invalid input leaves the previous lists in place. The core
+ * keeps the lists in memory only and clears them on `init_scanner`, so call
+ * this after every `initWasm()`. Precedence (user block > user allow >
+ * Critical official block) is decided inside the core.
+ *
+ * @param rulesJson - JSON array of `{ domain, action, match? }`.
+ * @returns `{ applied, skipped }` report on success, throws an Error if failed.
+ */
+export function setUserRulesWasm(rulesJson: string): UserRulesReport {
+  if (_moduleStatus !== WasmModuleStatus.Ready || !_moduleExports) {
+    throw new Error('WASM core is not ready to set user rules');
+  }
+
+  const res = _moduleExports.set_user_rules(rulesJson);
+  if (res.error !== null) {
+    throw new Error(res.error);
+  }
+
+  return JSON.parse(res.reportJson) as UserRulesReport;
 }
 
 // ── Status API ──────────────────────────────────────────────────────────────

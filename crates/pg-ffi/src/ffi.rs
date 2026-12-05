@@ -72,6 +72,9 @@ use pg_core::models::{BatchScanInput, ScannerConfig};
 use pg_core::scanner::Scanner;
 use pg_model::NoModelScoreProvider;
 use pg_policy::{PolicyConfig, PolicyEngine};
+use pg_rules::RuleSet;
+
+use crate::rules_state::{parse_user_rules, RulesState};
 use sha2::{Digest, Sha256};
 
 // ---------------------------------------------------------------------------
@@ -83,6 +86,10 @@ use sha2::{Digest, Sha256};
 /// Initialised once via `pg_init_scanner()`. All public FFI functions
 /// acquire a lock on this mutex before accessing the scanner.
 static SCANNER: Mutex<Option<Scanner<NoModelScoreProvider>>> = Mutex::new(None);
+
+/// Rule packs + user lists. The scanner is rebuilt from this on every change.
+/// Lock order is always RULES, then SCANNER.
+static RULES: Mutex<Option<RulesState>> = Mutex::new(None);
 
 // ---------------------------------------------------------------------------
 // Public C ABI — exported functions
@@ -100,17 +107,24 @@ static SCANNER: Mutex<Option<Scanner<NoModelScoreProvider>>> = Mutex::new(None);
 /// - `-1` if initialisation fails
 #[no_mangle]
 pub extern "C" fn pg_init_scanner() -> i32 {
-    let config = ScannerConfig::default();
-    let policy = PolicyEngine::new(PolicyConfig::default());
-    let scanner = Scanner::new(config, policy, None, NoModelScoreProvider);
+    let scanner = Scanner::new(
+        ScannerConfig::default(),
+        PolicyEngine::new(PolicyConfig::default()),
+        None,
+        NoModelScoreProvider,
+    );
 
-    match SCANNER.lock() {
-        Ok(mut guard) => {
-            *guard = Some(scanner);
-            0
-        }
-        Err(_) => -1,
-    }
+    let mut rules = match RULES.lock() {
+        Ok(g) => g,
+        Err(_) => return -1,
+    };
+    let mut guard = match SCANNER.lock() {
+        Ok(g) => g,
+        Err(_) => return -1,
+    };
+    *rules = Some(RulesState::default());
+    *guard = Some(scanner);
+    0
 }
 
 /// Scan a URL and return the result as a JSON string.
@@ -325,21 +339,7 @@ pub extern "C" fn pg_load_rules_json(rules_json: *const c_char) -> i32 {
         Ok(r) => r,
         Err(_) => return -3,
     };
-    let mut matcher = pg_rules::RuleMatcher::new();
-    matcher.activate(ruleset);
-    let scanner = Scanner::new(
-        ScannerConfig::default(),
-        PolicyEngine::new(PolicyConfig::default()),
-        Some(matcher),
-        NoModelScoreProvider,
-    );
-    match SCANNER.lock() {
-        Ok(mut guard) => {
-            *guard = Some(scanner);
-            0
-        }
-        Err(_) => -1,
-    }
+    activate_ruleset(ruleset)
 }
 
 /// Apply a cryptographically signed rule pack update (`.pack` format).
@@ -429,6 +429,73 @@ pub extern "C" fn pg_apply_signed_rules(
         Err(_) => return -2,
     };
     verify_and_activate(&manifest, r_str, &pubkey)
+}
+
+/// Add or replace a pack in the shared state and rebuild the scanner.
+fn activate_ruleset(ruleset: RuleSet) -> i32 {
+    let mut rules = match RULES.lock() {
+        Ok(g) => g,
+        Err(_) => return -1,
+    };
+    let state = rules.get_or_insert_with(RulesState::default);
+    state.upsert_pack(ruleset);
+    install_state(state)
+}
+
+/// Rebuild the global scanner from `state`. Caller holds the RULES lock.
+fn install_state(state: &RulesState) -> i32 {
+    let scanner = state.build_scanner();
+    match SCANNER.lock() {
+        Ok(mut guard) => {
+            *guard = Some(scanner);
+            0
+        }
+        Err(_) => -1,
+    }
+}
+
+/// Replace the user allow/block lists.
+///
+/// Input is a JSON array: `[{"domain","action":"allow"|"block",
+/// "match":"subdomains"|"exact"}]` (`match` defaults to "subdomains"). An empty
+/// array clears the lists. Invalid individual entries (e.g. public suffixes)
+/// are skipped rather than rejecting the whole call. Lists survive rule-pack
+/// updates but not `pg_init_scanner`.
+///
+/// # Returns
+///
+/// A C-owned JSON string freed via `pg_free_string`:
+/// - Success: `{"applied": N, "skipped": [indexes...]}`
+/// - Error (null, invalid UTF-8, malformed top-level JSON, or lock error):
+///   `{"error": "...", "error_type": "InputInvalid"|"Internal"}`
+#[no_mangle]
+pub extern "C" fn pg_set_user_rules(rules_json: *const c_char) -> *mut c_char {
+    if rules_json.is_null() {
+        return error_string_to_ptr("null rules_json pointer", "InputInvalid");
+    }
+    let json = match unsafe { CStr::from_ptr(rules_json) }.to_str() {
+        Ok(s) => s,
+        Err(_) => return error_string_to_ptr("invalid UTF-8 in rules_json", "InputInvalid"),
+    };
+    let (lists, report) = match parse_user_rules(json) {
+        Ok(r) => r,
+        Err(msg) => return error_string_to_ptr(&msg, "InputInvalid"),
+    };
+
+    let mut rules = match RULES.lock() {
+        Ok(g) => g,
+        Err(_) => return error_string_to_ptr("rules mutex poisoned", "Internal"),
+    };
+    let state = rules.get_or_insert_with(RulesState::default);
+    state.set_user_lists(lists);
+    if install_state(state) != 0 {
+        return error_string_to_ptr("scanner mutex poisoned", "Internal");
+    }
+    let report_json = match serde_json::to_string(&report) {
+        Ok(j) => j,
+        Err(e) => return error_string_to_ptr(&e.to_string(), "Internal"),
+    };
+    string_to_ptr(&report_json)
 }
 
 // ---------------------------------------------------------------------------
@@ -544,8 +611,17 @@ fn verify_and_activate(
         _ => return -4,
     }
 
-    // 2. Verify rules checksum against manifest.checksums if non-empty
-    if !manifest.checksums.is_empty() {
+    // 1b. Only rule packs may replace the rule set.
+    if manifest.pack_type != pg_update::PackType::RulePack {
+        return -2;
+    }
+
+    // 2. The signature covers the manifest only; the rules are bound to it
+    //    through the checksums, so a manifest without checksums is rejected.
+    if manifest.checksums.is_empty() {
+        return -5;
+    }
+    {
         let mut hasher = Sha256::new();
         hasher.update(rules_json.as_bytes());
         let hash_hex = hex::encode(hasher.finalize());
@@ -564,23 +640,8 @@ fn verify_and_activate(
         Err(_) => return -3,
     };
 
-    // 4. Activate in scanner
-    let mut matcher = pg_rules::RuleMatcher::new();
-    matcher.activate(ruleset);
-    let scanner = Scanner::new(
-        ScannerConfig::default(),
-        PolicyEngine::new(PolicyConfig::default()),
-        Some(matcher),
-        NoModelScoreProvider,
-    );
-
-    match SCANNER.lock() {
-        Ok(mut guard) => {
-            *guard = Some(scanner);
-            0
-        }
-        Err(_) => -1,
-    }
+    // 4. Activate (keeps other packs and the user lists)
+    activate_ruleset(ruleset)
 }
 
 /// Helper: unpack pack bytes from envelope, combined JSON, or newline-delimited format.
@@ -1120,5 +1181,160 @@ mod tests {
         let tampered_rules = CString::new(r#"{"pack_id":"tampered","version":"1.0.0","schema_version":"1.0.0","rules":[]}"#).unwrap();
         let mismatch_res = pg_apply_signed_rules(c_manifest.as_ptr(), tampered_rules.as_ptr(), c_pubkey.as_ptr());
         assert_eq!(mismatch_res, -5, "Tampered rules checksum should return -5");
+    }
+
+    // ── user rules, pack coexistence, signed-pack hardening ───────────────
+
+    fn scan_json(url: &str) -> serde_json::Value {
+        let c = CString::new(url).unwrap();
+        let ptr = pg_scan_url(c.as_ptr(), 1);
+        let out = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap().to_string();
+        pg_free_string(ptr);
+        serde_json::from_str(&out).unwrap()
+    }
+
+    fn is_block(v: &serde_json::Value) -> bool {
+        v["decision"]["action"].as_str().unwrap_or("").starts_with("Block")
+    }
+
+    fn load_pack_json(pack_id: &str, severity: &str, domain: &str) -> i32 {
+        let json = format!(
+            r#"{{"pack_id":"{}","version":"1.0.0","schema_version":"1.0.0","rules":[{{"id":"r","type":"exact_domain","category":"official_block","severity":"{}","description":"t","domain":"{}"}}]}}"#,
+            pack_id, severity, domain
+        );
+        let c = CString::new(json).unwrap();
+        pg_load_rules_json(c.as_ptr())
+    }
+
+    fn set_user_rules_json(json: &str) -> serde_json::Value {
+        let c = CString::new(json).unwrap();
+        let ptr = pg_set_user_rules(c.as_ptr());
+        assert!(!ptr.is_null());
+        let out = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap().to_string();
+        pg_free_string(ptr);
+        serde_json::from_str(&out).expect("pg_set_user_rules must return valid JSON")
+    }
+
+    #[test]
+    fn test_pg_set_user_rules_reports_and_effect() {
+        pg_init_scanner();
+        let null_ptr = pg_set_user_rules(std::ptr::null());
+        let null_out = unsafe { CStr::from_ptr(null_ptr) }.to_str().unwrap().to_string();
+        pg_free_string(null_ptr);
+        let null_v: serde_json::Value = serde_json::from_str(&null_out).unwrap();
+        assert_eq!(null_v["error_type"], "InputInvalid");
+
+        let malformed = set_user_rules_json("not json");
+        assert_eq!(malformed["error_type"], "InputInvalid");
+
+        let all_bad = set_user_rules_json(r#"[{"domain":"com","action":"allow"}]"#);
+        assert_eq!(all_bad["applied"], 0);
+        assert_eq!(all_bad["skipped"], serde_json::json!([0]));
+
+        let mixed = set_user_rules_json(
+            r#"[{"domain":"github.io","action":"allow"},{"domain":"example.com","action":"block"}]"#,
+        );
+        assert_eq!(mixed["applied"], 1);
+        assert_eq!(mixed["skipped"], serde_json::json!([0]));
+        assert!(is_block(&scan_json("https://example.com/")));
+
+        let empty = set_user_rules_json("[]");
+        assert_eq!(empty["applied"], 0);
+        assert_eq!(empty["skipped"], serde_json::json!([]));
+        assert!(!is_block(&scan_json("https://example.com/")));
+    }
+
+    #[test]
+    fn test_user_rules_and_packs_survive_each_other() {
+        pg_init_scanner();
+        let res = set_user_rules_json(r#"[{"domain":"example.com","action":"block"}]"#);
+        assert_eq!(res["applied"], 1);
+
+        assert_eq!(load_pack_json("p1", "critical", "evil-one.test"), 0);
+        assert_eq!(load_pack_json("p2", "critical", "evil-two.test"), 0);
+
+        assert!(is_block(&scan_json("https://example.com/")), "user rule kept");
+        assert!(is_block(&scan_json("https://evil-one.test/")), "first pack kept");
+        assert!(is_block(&scan_json("https://evil-two.test/")), "second pack active");
+
+        pg_init_scanner();
+        assert!(!is_block(&scan_json("https://example.com/")), "init clears everything");
+    }
+
+    #[test]
+    fn test_user_allow_cannot_override_critical_pack_rule() {
+        pg_init_scanner();
+        assert_eq!(load_pack_json("p", "critical", "evil-crit.test"), 0);
+        assert_eq!(load_pack_json("q", "high", "evil-high.test"), 0);
+        let res = set_user_rules_json(
+            r#"[{"domain":"evil-crit.test","action":"allow"},{"domain":"evil-high.test","action":"allow"}]"#,
+        );
+        assert_eq!(res["applied"], 2);
+        assert!(is_block(&scan_json("https://evil-crit.test/")), "Critical survives allow");
+        assert!(!is_block(&scan_json("https://evil-high.test/")), "High yields to allow");
+    }
+
+    fn signed_apply(
+        pack_type: pg_update::manifest::PackType,
+        with_checksum: bool,
+        rules_json: &str,
+    ) -> i32 {
+        use ed25519_dalek::{Signer, SigningKey};
+        use pg_update::manifest::{CompatibilityRange, ResourceChecksum, SignedManifest};
+        use rand::rngs::OsRng;
+        use sha2::{Digest, Sha256};
+
+        let key = SigningKey::generate(&mut OsRng);
+        let pubkey_hex = hex::encode(key.verifying_key().to_bytes());
+        let checksums = if with_checksum {
+            vec![ResourceChecksum {
+                path: "rules.json".to_string(),
+                sha256: hex::encode(Sha256::digest(rules_json.as_bytes())),
+            }]
+        } else {
+            vec![]
+        };
+        let mut manifest = SignedManifest::new(
+            pack_type,
+            "SecEng".to_string(),
+            "2026-11-07T00:00:00Z".to_string(),
+            CompatibilityRange {
+                min_app_version: "1.0.0".to_string(),
+                max_app_version: None,
+                min_core_version: "1.0.0".to_string(),
+            },
+            checksums,
+        );
+        let sig = key.sign(&manifest.canonical_bytes().unwrap());
+        manifest.signature = Some(hex::encode(sig.to_bytes()));
+
+        let m = CString::new(serde_json::to_string(&manifest).unwrap()).unwrap();
+        let r = CString::new(rules_json).unwrap();
+        let k = CString::new(pubkey_hex).unwrap();
+        pg_apply_signed_rules(m.as_ptr(), r.as_ptr(), k.as_ptr())
+    }
+
+    const SIGNED_RULES: &str = r#"{"pack_id":"s","version":"1.0.0","schema_version":"1.0.0","rules":[{"id":"s1","type":"exact_domain","category":"official_block","severity":"critical","description":"x","domain":"signed-hardening.test"}]}"#;
+
+    #[test]
+    fn test_signed_manifest_without_checksums_is_rejected() {
+        pg_init_scanner();
+        use pg_update::manifest::PackType;
+        assert_eq!(signed_apply(PackType::RulePack, true, SIGNED_RULES), 0);
+        pg_init_scanner();
+        assert_eq!(
+            signed_apply(PackType::RulePack, false, SIGNED_RULES),
+            -5,
+            "a valid signature over a manifest with no checksums must not activate arbitrary rules"
+        );
+        assert!(!is_block(&scan_json("https://signed-hardening.test/")));
+    }
+
+    #[test]
+    fn test_signed_non_rule_pack_is_rejected() {
+        pg_init_scanner();
+        use pg_update::manifest::PackType;
+        assert_eq!(signed_apply(PackType::LocalizationPack, true, SIGNED_RULES), -2);
+        assert_eq!(signed_apply(PackType::ModelPack, true, SIGNED_RULES), -2);
     }
 }

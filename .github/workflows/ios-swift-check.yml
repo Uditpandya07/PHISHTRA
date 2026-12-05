@@ -1,0 +1,35 @@
+name: iOS Swift FFI Check
+
+on:
+  push:
+    branches: [ main, "fix/**" ]
+    paths:
+      - 'apps/ios/**'
+      - 'crates/pg-ffi/**'
+      - '.github/workflows/ios-swift-check.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'apps/ios/**'
+      - 'crates/pg-ffi/**'
+
+jobs:
+  swift-typecheck:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Typecheck CoreScanner.swift against pg_ffi.h
+        run: |
+          SDK_PATH=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          mkdir -p /tmp/pg_ffi_module
+          cat << 'EOF' > /tmp/pg_ffi_module/module.modulemap
+          module pg_ffi {
+            header "${GITHUB_WORKSPACE}/apps/ios/Phishtra/Bridging/pg_ffi.h"
+            export *
+          }
+          EOF
+          swiftc -typecheck \
+            -sdk "$SDK_PATH" \
+            -target arm64-apple-ios16.0-simulator \
+            -I /tmp/pg_ffi_module \
+            apps/ios/Phishtra/Services/CoreScanner.swift

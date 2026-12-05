@@ -44,6 +44,8 @@ export {
   getDegradationMessage,
   loadPackWasm,
   loadRulesJsonWasm,
+  setUserRulesWasm,
+  type UserRulesReport,
 } from './wasm-loader';
 
 

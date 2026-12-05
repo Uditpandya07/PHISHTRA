@@ -74,7 +74,6 @@ import {
   generateOverrideEntryId,
 } from '../storage/override-log';
 import type { OverrideLogSignal } from '../storage/override-log';
-import { loadUserRules, getUserRuleForDomain } from '../storage/user-rules';
 
 // S8-T5: Override token system
 import {
@@ -369,20 +368,13 @@ export class NavigationInterceptor {
     const riskLevel = decision.risk_level;
     const config = scanner.getConfig();
 
-    await loadUserRules();
-    const userRule = await getUserRuleForDomain(decision.normalized_host);
-
-    let shouldIntercept = false;
-    if (userRule === 'block') {
-      shouldIntercept = true;
-    } else if (userRule === 'allow') {
-      shouldIntercept = false;
-    } else {
-      shouldIntercept = this._riskMeetsOrExceedsThreshold(
-        riskLevel,
-        config.blockThreshold,
-      );
-    }
+    // User allow/block rules are weighed inside the Rust core (user block >
+    // user allow > Critical official block), so the decision already reflects
+    // them. A personal-blocklist hit always intercepts, whatever the threshold.
+    const userBlocked = decision.reasons.some((r) => r.category === 'UserBlocklist');
+    const shouldIntercept =
+      userBlocked ||
+      this._riskMeetsOrExceedsThreshold(riskLevel, config.blockThreshold);
 
     if (!shouldIntercept) {
       // Safe or below threshold — allow navigation
@@ -454,22 +446,10 @@ export class NavigationInterceptor {
     let tokenExpiry: string | null = null;
 
     if (isSevere) {
-      // S8-T6: Check if the user just allowed this domain.
-      // If it's in the allowlist, we can bypass the token requirement entirely.
-      const domain = pendingNav?.registrableDomain ?? null;
-      let isUserAllowed = false;
-      if (domain) {
-        const userRule = await getUserRuleForDomain(domain);
-        if (userRule === 'allow') {
-          isUserAllowed = true;
-          if (this._debugMode) {
-            console.log(`[Phishtra] Bypassing token for user-allowed domain: ${domain}`);
-          }
-        }
-      }
-
-      if (!isUserAllowed) {
-        // Token is required for non-user-allowed severe risk navigations
+      {
+        // A token is required for every High/Critical override. A user allow is
+        // applied inside the core, so only a Critical rule survives it, and
+        // that must never skip the deliberate-override flow.
         if (!overrideTokenId) {
           const error = 'Override token is required for high/critical risk navigation.';
           this._logDebug(`[Phishtra] ${error} tab=${tabId}`);

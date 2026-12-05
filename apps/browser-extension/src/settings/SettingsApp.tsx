@@ -39,6 +39,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
   const [newRuleType, setNewRuleType] = useState<'allow' | 'block'>('allow');
   const [ruleDropdownOpen, setRuleDropdownOpen] = useState(false);
   const [rulesFeedback, setRulesFeedback] = useState<string | null>(null);
+  const [rulesSyncReport, setRulesSyncReport] = useState<{ applied: number; skipped: number[]; skippedDomains: string[] } | null>(null);
 
   // History State
   const [historyPage, setHistoryPage] = useState(0);
@@ -175,15 +176,33 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
 
   // User rules handlers
   const loadRules = async () => {
+    let rawRules: Array<{ domain: string; action: 'allow' | 'block' }> = [];
     try {
-      const rulesMap = await getUserRules();
-      const list = Object.entries(rulesMap).map(([domain, ruleType]) => ({
-        domain,
-        type: ruleType as unknown as 'allow' | 'block'
-      }));
-      setUserRules(list);
+      const rulesData = await getUserRules();
+      if (Array.isArray(rulesData)) {
+        rawRules = rulesData;
+        setUserRules(rulesData.map((r) => ({ domain: r.domain, type: r.action })));
+      } else {
+        const list = Object.entries(rulesData).map(([domain, ruleType]) => ({
+          domain,
+          type: ruleType as unknown as 'allow' | 'block'
+        }));
+        setUserRules(list);
+      }
     } catch {
       setUserRules([]);
+    }
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+        const res = await chrome.storage.local.get('phishtra_user_rules_sync_report');
+        const report = res?.phishtra_user_rules_sync_report as { applied?: number; skipped?: number[] } | undefined;
+        if (report && typeof report.applied === 'number' && Array.isArray(report.skipped)) {
+          const skippedDomains = report.skipped.map((idx) => rawRules[idx]?.domain ?? `#${idx}`);
+          setRulesSyncReport({ applied: report.applied, skipped: report.skipped, skippedDomains });
+        }
+      }
+    } catch {
+      // Ignore storage read failure in non-extension contexts
     }
   };
 
@@ -712,6 +731,13 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
             {rulesFeedback && (
               <div className="cyber-feedback-toast animate-stagger-1">
                 {rulesFeedback}
+              </div>
+            )}
+
+            {rulesSyncReport && rulesSyncReport.skipped.length > 0 && (
+              <div className="cyber-feedback-toast" style={{ borderColor: 'rgba(255, 184, 0, 0.4)', color: '#ffd166' }}>
+                Skipped {rulesSyncReport.skipped.length} invalid or public-suffix rule(s):{' '}
+                {rulesSyncReport.skippedDomains.join(', ')}. {rulesSyncReport.applied} rule(s) active.
               </div>
             )}
 

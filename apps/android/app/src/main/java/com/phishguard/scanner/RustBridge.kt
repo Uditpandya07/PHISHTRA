@@ -287,6 +287,73 @@ object RustBridge {
     }
 
     /**
+     * Replace the native user allow/block lists. JSON array of
+     * `{"domain","action":"allow"|"block","match":"subdomains"|"exact"}`
+     * (`match` defaults to "subdomains"). Precedence (user block > user allow >
+     * Critical official block) is decided inside the Rust core.
+     *
+     * Lists survive rule-pack updates but are cleared by [initScanner], so call
+     * this after every init. Clears the result cache.
+     */
+    data class UserRulesReport(
+        val applied: Int,
+        val skipped: List<Int>,
+    )
+
+    /**
+     * Replace the native user allow/block lists. JSON array of
+     * {"domain","action":"allow"|"block","match":"subdomains"|"exact"}.
+     * Invalid individual entries (e.g. public suffixes) are skipped rather
+     * than rejecting the call. Lists survive rule-pack updates but are cleared
+     * by [initScanner]. Clears the result cache.
+     *
+     * @return [UserRulesReport] on success, or null on hard failure.
+     */
+    internal fun parseUserRulesReport(json: String): UserRulesReport? {
+        if (isErrorJson(json)) {
+            Log.e(TAG, "nSetUserRules failed")
+            return null
+        }
+        return try {
+            val obj = JSONObject(json)
+            val applied = obj.getInt("applied")
+            val skippedArr = obj.optJSONArray("skipped")
+            val skipped = buildList {
+                if (skippedArr != null) {
+                    for (i in 0 until skippedArr.length()) {
+                        add(skippedArr.getInt(i))
+                    }
+                }
+            }
+            if (skipped.isNotEmpty()) {
+                Log.w(TAG, "setUserRules applied=$applied, skipped indexes=$skipped")
+            }
+            UserRulesReport(applied, skipped)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse setUserRules report: ${e.message}")
+            null
+        }
+    }
+
+    fun setUserRulesWithReport(rulesJson: String): UserRulesReport? {
+        if (!scannerInitialised) return null
+        val ptr = nSetUserRules(rulesJson)
+        if (ptr == 0L) {
+            Log.e(TAG, "nSetUserRules returned null pointer")
+            return null
+        }
+        val json = safeFreeString(ptr)
+        val report = parseUserRulesReport(json) ?: return null
+        clearCache()
+        return report
+    }
+
+    /**
+     * Non-breaking wrapper for [setUserRulesWithReport].
+     */
+    fun setUserRules(rulesJson: String): Boolean = setUserRulesWithReport(rulesJson) != null
+
+    /**
      * Apply a cryptographically signed rule pack update (`.pack` format bytes).
      * Must be called after [initScanner]. Clears the result cache.
      */
@@ -347,6 +414,9 @@ object RustBridge {
 
     /** Load a RulePack JSON. Returns 0 on success, negative on failure. */
     private external fun nLoadRulesJson(rulesJson: String): Int
+
+    /** Replace the user allow/block lists. Returns 0 on success, negative on failure. */
+    private external fun nSetUserRules(rulesJson: String): Long
 
     /** Apply signed .pack bytes. Returns 0 on success, negative on failure. */
     private external fun nApplySignedPack(packBytes: ByteArray, pubkeyHex: String): Int

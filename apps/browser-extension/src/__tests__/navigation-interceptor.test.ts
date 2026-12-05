@@ -936,7 +936,8 @@ describe('NavigationInterceptor', () => {
 
       const svc = ScannerService.getInstance();
       await svc.initialize();
-      // Spy on scanUrl to return the correct normalized_host for this URL
+      // User rules are weighed inside the Rust core (covered by Rust tests, including
+      // subdomain matching); the core reports a personal-blocklist hit via reasons.
       vi.spyOn(svc, 'scanUrl').mockResolvedValueOnce({
         ok: true,
         result: {
@@ -944,10 +945,18 @@ describe('NavigationInterceptor', () => {
             input_url: 'https://login.phishing.com/steal-credentials',
             normalized_host: 'login.phishing.com',
             registrable_domain: 'phishing.com',
-            risk_level: 'Safe',
-            numeric_score: 0.02,
-            action: 'Allow',
-            reasons: [],
+            risk_level: 'Critical',
+            numeric_score: 1.0,
+            action: 'BlockWithOverride',
+            reasons: [
+              {
+                reason_code: 'user_blocklist_match',
+                description: 'Domain matches your personal blocklist',
+                severity: 'Critical',
+                category: 'UserBlocklist',
+                matched_field: 'host',
+              },
+            ],
             matched_signals: [],
             override_requirement: null,
             policy_version: '1.0.0',
@@ -974,7 +983,8 @@ describe('NavigationInterceptor', () => {
 
       const svc = ScannerService.getInstance();
       await svc.initialize();
-      // Spy on scanUrl to return the correct normalized_host for this URL
+      // User rules are weighed inside the Rust core (covered by Rust tests, including
+      // subdomain matching); the core reports a personal-blocklist hit via reasons.
       vi.spyOn(svc, 'scanUrl').mockResolvedValueOnce({
         ok: true,
         result: {
@@ -982,10 +992,18 @@ describe('NavigationInterceptor', () => {
             input_url: 'https://sub.evil.com/malware',
             normalized_host: 'sub.evil.com',
             registrable_domain: 'evil.com',
-            risk_level: 'Safe',
-            numeric_score: 0.02,
-            action: 'Allow',
-            reasons: [],
+            risk_level: 'Critical',
+            numeric_score: 1.0,
+            action: 'BlockWithOverride',
+            reasons: [
+              {
+                reason_code: 'user_blocklist_match',
+                description: 'Domain matches your personal blocklist',
+                severity: 'Critical',
+                category: 'UserBlocklist',
+                matched_field: 'host',
+              },
+            ],
             matched_signals: [],
             override_requirement: null,
             policy_version: '1.0.0',

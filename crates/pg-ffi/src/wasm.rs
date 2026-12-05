@@ -65,6 +65,35 @@ use pg_policy::{PolicyConfig, PolicyEngine};
 #[allow(static_mut_refs)]
 static mut SCANNER: Option<Scanner<NoModelScoreProvider>> = None;
 
+/// Rule packs + user lists (single-threaded, same reasoning as `SCANNER`).
+/// The scanner is rebuilt from this whenever a pack or the user lists change.
+#[allow(static_mut_refs)]
+static mut RULES: Option<crate::rules_state::RulesState> = None;
+
+#[allow(static_mut_refs)]
+fn rules_state() -> &'static mut crate::rules_state::RulesState {
+    unsafe { RULES.get_or_insert_with(crate::rules_state::RulesState::default) }
+}
+
+fn install_scanner(state: &crate::rules_state::RulesState) {
+    let scanner = state.build_scanner();
+    unsafe {
+        SCANNER = Some(scanner);
+    }
+}
+
+fn apply_ruleset(json: &str, what: &str) -> Result<(), JsValue> {
+    match pg_rules::compile_rules(json) {
+        Ok(ruleset) => {
+            let state = rules_state();
+            state.upsert_pack(ruleset);
+            install_scanner(state);
+            Ok(())
+        }
+        Err(e) => Err(error_js(&format!("failed to compile {}: {}", what, e), "Internal")),
+    }
+}
+
 // ────────────────────────────────────────────────────────────────────────────
 // Public API — exported to JavaScript
 // ────────────────────────────────────────────────────────────────────────────
@@ -99,6 +128,7 @@ pub fn init_scanner() -> Result<(), JsValue> {
     let scanner = Scanner::new(config, policy, None, NoModelScoreProvider);
 
     unsafe {
+        RULES = Some(crate::rules_state::RulesState::default());
         SCANNER = Some(scanner);
     }
 
@@ -132,21 +162,7 @@ fn error_js(message: &str, error_type: &str) -> JsValue {
 /// ```
 #[wasm_bindgen]
 pub fn load_pack(pack_json: &str) -> Result<(), JsValue> {
-    match pg_rules::compile_rules(pack_json) {
-        Ok(ruleset) => {
-            let config = ScannerConfig::default();
-            let policy = PolicyEngine::new(PolicyConfig::default());
-            let mut rule_matcher = pg_rules::RuleMatcher::new();
-            rule_matcher.activate(ruleset);
-            let scanner = Scanner::new(config, policy, Some(rule_matcher), NoModelScoreProvider);
-
-            unsafe {
-                SCANNER = Some(scanner);
-            }
-            Ok(())
-        }
-        Err(e) => Err(error_js(&format!("failed to compile pack: {}", e), "Internal")),
-    }
+    apply_ruleset(pack_json, "pack")
 }
 
 /// Load a raw rules JSON array into the scanner.
@@ -169,20 +185,29 @@ pub fn load_pack(pack_json: &str) -> Result<(), JsValue> {
 /// ```
 #[wasm_bindgen]
 pub fn load_rules_json(rules_json: &str) -> Result<(), JsValue> {
-    match pg_rules::compile_rules(rules_json) {
-        Ok(ruleset) => {
-            let config = ScannerConfig::default();
-            let policy = PolicyEngine::new(PolicyConfig::default());
-            let mut rule_matcher = pg_rules::RuleMatcher::new();
-            rule_matcher.activate(ruleset);
-            let scanner = Scanner::new(config, policy, Some(rule_matcher), NoModelScoreProvider);
+    apply_ruleset(rules_json, "rules")
+}
 
-            unsafe {
-                SCANNER = Some(scanner);
+/// Replace the user allow/block lists.
+///
+/// JSON array of `{"domain","action":"allow"|"block","match":"subdomains"|"exact"}`
+/// (`match` defaults to "subdomains"). Invalid individual entries (e.g. public
+/// suffixes) are skipped; returns `{"applied": N, "skipped": [indexes...]}` as
+/// a JSON string. Lists survive pack loads but are cleared by `init_scanner`,
+/// so call this after every initialisation.
+#[wasm_bindgen]
+pub fn set_user_rules(rules_json: &str) -> Result<JsValue, JsValue> {
+    match crate::rules_state::parse_user_rules(rules_json) {
+        Ok((lists, report)) => {
+            let state = rules_state();
+            state.set_user_lists(lists);
+            install_scanner(state);
+            match serde_json::to_string(&report) {
+                Ok(json) => Ok(JsValue::from_str(&json)),
+                Err(e) => Err(error_js(&format!("serialization failed: {}", e), "Internal")),
             }
-            Ok(())
         }
-        Err(e) => Err(error_js(&format!("failed to compile rules: {}", e), "Internal")),
+        Err(msg) => Err(error_js(&msg, "InputInvalid")),
     }
 }
 
@@ -251,7 +276,13 @@ pub fn apply_signed_pack(pack_bytes: &[u8], pubkey_hex: &str) -> Result<(), JsVa
     }
 
     // Verify checksum
-    if !manifest.checksums.is_empty() {
+    if manifest.pack_type != pg_update::PackType::RulePack {
+        return Err(error_js("manifest is not a rule pack", "InputInvalid"));
+    }
+    if manifest.checksums.is_empty() {
+        return Err(error_js("manifest has no checksums binding the rules", "ChecksumMismatch"));
+    }
+    {
         use sha2::{Digest, Sha256};
         let mut hasher = Sha256::new();
         hasher.update(rules_json.as_bytes());
