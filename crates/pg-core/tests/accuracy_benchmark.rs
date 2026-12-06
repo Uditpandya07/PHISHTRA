@@ -72,6 +72,37 @@ fn test_accuracy_and_false_positive_negative_rates() {
     }
     println!("  -> Loaded {} Benign URLs\n", benign_urls.len());
 
+    let shard_spec: Option<(usize, usize)> = std::env::var("ACCURACY_SHARD")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| {
+            let parts: Vec<&str> = s.trim().split('/').collect();
+            assert_eq!(parts.len(), 2, "ACCURACY_SHARD must be i/N");
+            let idx: usize = parts[0].parse().expect("invalid shard index");
+            let total: usize = parts[1].parse().expect("invalid shard total");
+            assert!(total >= 1 && idx < total, "ACCURACY_SHARD out of range");
+            (idx, total)
+        });
+
+    let (phishing_urls, benign_urls) = if let Some((shard_idx, shard_total)) = shard_spec {
+        println!("[*] Sharding enabled: {}/{}", shard_idx, shard_total);
+        let p: Vec<String> = phishing_urls
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| i % shard_total == shard_idx)
+            .map(|(_, u)| u)
+            .collect();
+        let b: Vec<String> = benign_urls
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| i % shard_total == shard_idx)
+            .map(|(_, u)| u)
+            .collect();
+        (p, b)
+    } else {
+        (phishing_urls, benign_urls)
+    };
+
     // 4. Benchmark Phishing Dataset (Ground Truth = MALICIOUS)
     println!("[*] Evaluating Phishing URLs...");
     let dump_path = std::env::var("ACCURACY_DUMP_CSV").ok().filter(|s| !s.trim().is_empty());
@@ -235,18 +266,20 @@ fn test_accuracy_and_false_positive_negative_rates() {
         }
     });
 
-    let report_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../accuracy_report.json");
-    fs::write(report_path, serde_json::to_string_pretty(&report_json).unwrap()).expect("Failed to write accuracy_report.json");
-    println!("Structured report saved to accuracy_report.json");
+    if shard_spec.is_none() {
+        let report_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../accuracy_report.json");
+        fs::write(report_path, serde_json::to_string_pretty(&report_json).unwrap()).expect("Failed to write accuracy_report.json");
+        println!("Structured report saved to accuracy_report.json");
 
-    assert!(
-        tpr >= 32.7,
-        "True positive rate regressed: {:.2}% < 32.70%",
-        tpr
-    );
-    assert!(
-        fpr <= 0.95,
-        "False positive rate regressed: {:.2}% > 0.95%",
-        fpr
-    );
+        assert!(
+            tpr >= 32.7,
+            "True positive rate regressed: {:.2}% < 32.70%",
+            tpr
+        );
+        assert!(
+            fpr <= 0.95,
+            "False positive rate regressed: {:.2}% > 0.95%",
+            fpr
+        );
+    }
 }

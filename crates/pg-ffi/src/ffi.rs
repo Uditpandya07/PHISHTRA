@@ -1470,4 +1470,26 @@ mod tests {
         // Replaying older validly signed v1 pack must be rejected
         assert_eq!(signed_apply(pg_update::manifest::PackType::RulePack, true, v1), -6);
     }
+
+    #[test]
+    fn test_high_version_compile_failure_does_not_advance_floor() {
+        pg_init_scanner();
+        let v1 = r#"{"pack_id":"p-compile","version":"1.0.0","schema_version":"1.0.0","rules":[{"id":"r1","type":"exact_domain","category":"official_block","severity":"critical","description":"x","domain":"evil-v1-compile.test"}]}"#;
+        let bad_v9 = r#"{"pack_id":"p-compile","version":"9.0.0","schema_version":"1.0.0","rules":[{"id":"r9","type":"exact_domain"}]}"#;
+        let v2 = r#"{"pack_id":"p-compile","version":"2.0.0","schema_version":"1.0.0","rules":[{"id":"r2","type":"exact_domain","category":"official_block","severity":"critical","description":"x","domain":"evil-v2-compile.test"}]}"#;
+
+        assert_eq!(signed_apply(pg_update::manifest::PackType::RulePack, true, v1), 0);
+        // Validly signed & checksummed v9.0.0 fails to compile (-3); floor must remain at 1.0.0
+        assert_eq!(signed_apply(pg_update::manifest::PackType::RulePack, true, bad_v9), -3);
+
+        let ptr = pg_get_pack_versions();
+        assert!(!ptr.is_null());
+        let saved_json = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap().to_string();
+        pg_free_string(ptr);
+        assert!(saved_json.contains("1.0.0"), "floor should stay at 1.0.0, got: {}", saved_json);
+        assert!(!saved_json.contains("9.0.0"), "failed v9.0.0 must not advance floor");
+
+        // Subsequent v2.0.0 pack must still be accepted
+        assert_eq!(signed_apply(pg_update::manifest::PackType::RulePack, true, v2), 0);
+    }
 }

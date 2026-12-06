@@ -2,14 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { 
   Shield, Trash2, Search, Plus, Terminal, 
   Key, FileDown, ChevronDown, ChevronUp, Sun, Moon, ShieldCheck,
-  RefreshCw, HardDrive, Download
+  RefreshCw, Download
 } from 'lucide-react';
 import { getActiveTheme, setActiveTheme } from '../shared/theme-utils';
 import { LicenseState } from '../shared/license-constants';
 import type { LicenseValidationResult } from '../shared/license-constants';
 import { activateLicense, removeStoredLicenseKey, clearLicenseCache, checkScanAllowed, getStoredLicenseKey } from '../shared/license-client';
 import { SCAN_MESSAGE_TYPES } from '../shared/messages';
-import type { GetHistoryPageResponse, HistoryPageEntry, PackImportResponse } from '../shared/messages';
+import type { GetHistoryPageResponse, HistoryPageEntry } from '../shared/messages';
 import { getUserRules, addUserRule, removeUserRule } from '../storage/user-rules';
 import { getCrashReports, clearCrashReports } from '../shared/diagnostics';
 import { PhishtraBrandLogo } from '../shared/PhishtraLogo';
@@ -19,13 +19,9 @@ interface SettingsAppProps {
   isInline?: boolean;
 }
 
-declare const ENABLE_DEV_PACK_IMPORT_BUILD: boolean | undefined;
-const IS_DEV_PACK_IMPORT =
-  typeof ENABLE_DEV_PACK_IMPORT_BUILD !== 'undefined' ? ENABLE_DEV_PACK_IMPORT_BUILD : false;
-
 export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) => {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-  const [activeTab, setActiveTab] = useState<'all' | 'shield' | 'rules' | 'logs' | 'packs' | 'diagnostics'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'shield' | 'rules' | 'logs' | 'diagnostics'>('all');
 
   // Config State
   const [scanEnabled, setScanEnabled] = useState(true);
@@ -64,15 +60,6 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
   // Diagnostics State
   const [crashLogs, setCrashLogs] = useState<any[]>([]);
   const [diagFeedback, setDiagFeedback] = useState<string | null>(null);
-
-  // Pack Import State
-  const [packFile, setPackFile] = useState<File | null>(null);
-  const [packLoading, setPackLoading] = useState(false);
-  const [packFeedback, setPackFeedback] = useState<string | null>(null);
-  const [packFeedbackType, setPackFeedbackType] = useState<'success' | 'error' | null>(null);
-  const [packMetadata, setPackMetadata] = useState<any | null>(null);
-  const [verificationSteps, setVerificationSteps] = useState<ReadonlyArray<any> | null>(null);
-  const [rawPackJson, setRawPackJson] = useState<string | null>(null);
 
   // Initialize and load storage
   useEffect(() => {
@@ -399,79 +386,6 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
     setTimeout(() => setDiagFeedback(null), 3000);
   };
 
-  // Pack loader handlers
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setPackFile(file);
-    setPackFeedback(null);
-    setPackFeedbackType(null);
-    setPackMetadata(null);
-    setVerificationSteps(null);
-
-    const reader = new FileReader();
-    reader.onload = async (evt) => {
-      const text = evt.target?.result as string;
-      setRawPackJson(text);
-
-      try {
-        const parsed = JSON.parse(text);
-        if (!parsed.manifest) {
-          setPackFeedbackType('error');
-          setPackFeedback('Missing pack manifest schema.');
-          return;
-        }
-
-        setPackLoading(true);
-        chrome.runtime.sendMessage({
-          type: SCAN_MESSAGE_TYPES.PACK_IMPORT,
-          version: '1.0',
-          rawJson: text,
-          source: file.name
-        }, (response: PackImportResponse) => {
-          setPackLoading(false);
-          if (response.success && response.packMetadata) {
-            setPackMetadata(response.packMetadata);
-            setVerificationSteps(response.verificationSteps || []);
-            setPackFeedbackType('success');
-            setPackFeedback('Pack signature validated successfully.');
-          } else {
-            setVerificationSteps(response.verificationSteps || []);
-            setPackFeedbackType('error');
-            setPackFeedback(response.error || 'Pack signature verification failed.');
-          }
-        });
-      } catch {
-        setPackFeedbackType('error');
-        setPackFeedback('Invalid JSON format.');
-      }
-    };
-    reader.readAsText(file);
-  };
-
-  const handleActivatePack = async () => {
-    if (!rawPackJson || !packFile) return;
-
-    setPackLoading(true);
-    chrome.runtime.sendMessage({
-      type: SCAN_MESSAGE_TYPES.PACK_IMPORT,
-      version: '1.0',
-      rawJson: rawPackJson,
-      source: packFile.name
-    }, (response: PackImportResponse) => {
-      setPackLoading(false);
-      if (response.success) {
-        setPackFeedbackType('success');
-        setPackFeedback(`Pack "${response.packMetadata?.pack_id}" activated.`);
-        setPackMetadata(null);
-      } else {
-        setPackFeedbackType('error');
-        setPackFeedback(response.error || 'Activation failed.');
-      }
-    });
-  };
-
   // Filters
   const filteredRules = userRules.filter((r) => {
     const matchesSearch = r.domain.toLowerCase().includes(rulesSearch.toLowerCase());
@@ -531,9 +445,6 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
           </button>
           <button className={`settings-tab-btn ${activeTab === 'logs' ? 'active' : ''}`} onClick={() => setActiveTab('logs')}>
             Heuristic Logs
-          </button>
-          <button className={`settings-tab-btn ${activeTab === 'packs' ? 'active' : ''}`} onClick={() => setActiveTab('packs')}>
-            Signature Packs
           </button>
           <button className={`settings-tab-btn ${activeTab === 'diagnostics' ? 'active' : ''}`} onClick={() => setActiveTab('diagnostics')}>
             Diagnostics
@@ -974,74 +885,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ isInline = false }) =>
           </section>
         )}
 
-        {/* ── CARD 4: SIGNATURE PACK COMPILER ──────────────────────────────── */}
-        {IS_DEV_PACK_IMPORT && (activeTab === 'all' || activeTab === 'packs') && (
-          <section className="bento-card glass-panel">
-            <div className="bento-card__header">
-              <div className="bento-card__icon-wrap">
-                <Plus className="text-cyan" size={18} />
-              </div>
-              <div>
-                <h3>Signature Packs</h3>
-                <span className="bento-card__sublabel">Cryptographically verified rules</span>
-              </div>
-            </div>
-
-            <div className="cyber-pack-uploader">
-              <input 
-                type="file" 
-                accept=".signed.pack,.pack,.json" 
-                onChange={handleFileChange}
-                id="pack-file-input"
-                className="cyber-pack-uploader__input"
-              />
-              <label htmlFor="pack-file-input" className="cyber-pack-uploader__zone">
-                <HardDrive size={22} className="text-cyan" />
-                <span>CHOOSE SIGNED PACK</span>
-                <span className="cyber-pack-uploader__hint">.signed.pack or .json</span>
-              </label>
-              {packFile && <div className="cyber-pack-file-name">{packFile.name}</div>}
-            </div>
-
-            {packLoading && (
-              <div className="cyber-pack-loading">
-                <RefreshCw size={14} className="cyber-spin text-cyan" />
-                <span>Checking Ed25519 signature...</span>
-              </div>
-            )}
-
-            {packMetadata && (
-              <div className="cyber-pack-meta animate-stagger-1">
-                <div><strong>ID:</strong> {packMetadata.pack_id}</div>
-                <div><strong>Version:</strong> {packMetadata.version}</div>
-                <div><strong>Author:</strong> {packMetadata.author}</div>
-                <button onClick={handleActivatePack} className="cyber-btn cyber-btn--primary">
-                  ACTIVATE PACK
-                </button>
-              </div>
-            )}
-
-            {packFeedback && (
-              <div className={`cyber-feedback-toast cyber-feedback-toast--${packFeedbackType}`}>
-                {packFeedback}
-              </div>
-            )}
-
-            {verificationSteps && verificationSteps.length > 0 && (
-              <div className="cyber-pack-steps">
-                <h4>VERIFICATION PROTOCOL</h4>
-                {verificationSteps.map((step, idx) => (
-                  <div key={idx} className="cyber-pack-step">
-                    <span className={`cyber-pack-step__status ${step.passed ? 'pass' : 'fail'}`}>
-                      {step.passed ? 'PASS' : 'FAIL'}
-                    </span>
-                    <span>{step.check}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
+        {/* ── CARD 5: SYSTEM DIAGNOSTICS & STORAGE ───────────────────────────── */}
 
         {/* ── CARD 5: LICENSING & DEVICE ACTIVATION ──────────────────────────── */}
         {(activeTab === 'all' || activeTab === 'shield') && (

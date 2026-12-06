@@ -519,65 +519,6 @@ export interface WarningAddUserRuleResponse extends BrowserMessage {
   readonly error: string | null;
 }
 
-// ── S9-T6: Pack Import Messages (Dev-Only) ────────────────────────────────────
-
-/**
- * Request from settings page to import a signed pack file.
- * Carries the raw JSON content of a `.signed.pack` file selected
- * by the user via a file picker. This is a dev-only feature.
- *
- * The background worker verifies the pack signature and activates it
- * if verification succeeds.
- */
-export interface PackImportRequest extends BrowserMessage {
-  readonly type: typeof SCAN_MESSAGE_TYPES.PACK_IMPORT;
-  readonly version: '1.0';
-  /** The raw JSON string content of the .signed.pack file. */
-  readonly rawJson: string;
-  /** Optional human-readable source identifier (defaults to 'manual-import'). */
-  readonly source?: string;
-}
-
-/**
- * Response from the background after importing a signed pack.
- * Contains the verification report and pack metadata if successful.
- */
-export interface PackImportResponse extends BrowserMessage {
-  readonly type: typeof SCAN_MESSAGE_TYPES.PACK_IMPORT_RESULT;
-  readonly version: '1.0';
-  readonly success: boolean;
-  /** Pack metadata displayed to the user after successful import. */
-  readonly packMetadata: PackImportMetadata | null;
-  /** Human-readable list of verification step outcomes. */
-  readonly verificationSteps: ReadonlyArray<{
-    readonly check: string;
-    readonly passed: boolean;
-    readonly detail: string | null;
-  }>;
-  readonly error: string | null;
-}
-
-/**
- * Pack metadata displayed in the import UI after successful verification.
- * Excludes sensitive fields like raw_data and signature.
- */
-export interface PackImportMetadata {
-  /** Unique pack identifier. */
-  readonly pack_id: string;
-  /** Human-readable pack name (from manifest.author). */
-  readonly author: string;
-  /** Semantic version of the pack. */
-  readonly version: string;
-  /** Pack type (rule, model, policy, localization). */
-  readonly pack_type: string;
-  /** ISO-8601 timestamp from the manifest. */
-  readonly created_at: string;
-  /** Human-readable description of the pack. */
-  readonly description: string | null;
-  /** Source identifier (e.g., 'manual-import', file name). */
-  readonly source: string;
-}
-
 // ── S9-T3: User Rules (Allowlist/Blocklist) Management Messages ──────────────
 
 /**
@@ -753,13 +694,6 @@ export const SCAN_MESSAGE_TYPES = {
   PACK_STATUS: 'pack:status',
   /** S7-T4: Load packs — Pack status response */
   PACK_STATUS_RESULT: 'pack:status-result',
-  // ═══════════════════════════════════════════════════════════════════
-  // S9-T6: Pack import messages (dev-only)
-  // ═══════════════════════════════════════════════════════════════════
-  /** Settings → Background: import a signed pack from raw JSON */
-  PACK_IMPORT: 'pack:import',
-  /** Background → Settings: pack import result */
-  PACK_IMPORT_RESULT: 'pack:import-result',
   /** S7-T5: Scanner config — Get config */
   GET_CONFIG: 'config:get',
   /** S7-T5: Scanner config — Get config result */
@@ -926,9 +860,6 @@ export type ExtensionMessage =
   | ClearUserRulesResponse
   | ValidateDomainRequest
   | ValidateDomainResponse
-  // S9-T6: Pack import messages (dev-only)
-  | PackImportRequest
-  | PackImportResponse
   // S11-T3: Link Shield messages
   | LinkShieldResultsMessage
   | LinkShieldResultSingleMessage;
@@ -993,9 +924,6 @@ export const MESSAGE_TYPE_VERSIONS: Record<string, string> = {
   [SCAN_MESSAGE_TYPES.CLEAR_USER_RULES_RESULT]: '1.0',
   [SCAN_MESSAGE_TYPES.VALIDATE_DOMAIN]: '1.0',
   [SCAN_MESSAGE_TYPES.VALIDATE_DOMAIN_RESULT]: '1.0',
-  // S9-T6: Pack import messages (dev-only)
-  [SCAN_MESSAGE_TYPES.PACK_IMPORT]: '1.0',
-  [SCAN_MESSAGE_TYPES.PACK_IMPORT_RESULT]: '1.0',
   // S11-T3: Link Shield messages
   [SCAN_MESSAGE_TYPES.LINK_SHIELD_RESULTS]: '1.0',
   [SCAN_MESSAGE_TYPES.LINK_SHIELD_RESULT_SINGLE]: '1.0',
