@@ -24,13 +24,20 @@ const projectRoot = resolve(__dirname, '..');
 
 // ── Helper ─────────────────────────────────────────────────────────────────
 
+const TEST_BUILD_ENV = {
+  ...process.env,
+  SKIP_OBFUSCATION: 'true',
+  LICENSING_SERVICE_URL: process.env.LICENSING_SERVICE_URL || 'https://license.test.invalid',
+  PACK_PUBLIC_KEY_HEX: process.env.PACK_PUBLIC_KEY_HEX || '11'.repeat(32),
+};
+
 function runBuild(dev: boolean = false): void {
   const cmd = dev ? 'node esbuild.config.mjs --dev' : 'node esbuild.config.mjs';
   execSync(cmd, {
     cwd: projectRoot,
     stdio: 'pipe',
     timeout: 60_000,
-    env: { ...process.env, SKIP_OBFUSCATION: 'true' },
+    env: TEST_BUILD_ENV,
   });
 }
 
@@ -247,7 +254,7 @@ describe('S7-T2: Build pipeline error handling', () => {
           cwd: projectRoot,
           stdio: 'pipe',
           timeout: 60_000,
-          env: { ...process.env, SKIP_OBFUSCATION: 'true' },
+          env: TEST_BUILD_ENV,
         });
       }).not.toThrow();
     } finally {
