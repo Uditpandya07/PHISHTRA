@@ -9,6 +9,7 @@
 //!
 //! Validation errors never contain domain values, only the rule index.
 
+use std::collections::HashMap;
 use std::net::IpAddr;
 
 use serde::{Deserialize, Serialize};
@@ -39,12 +40,13 @@ struct UserRuleInput {
 pub struct RulesState {
     packs: Vec<RuleSet>,
     user_lists: UserListMatcher,
+    highest_pack_versions: HashMap<String, String>,
 }
 
 impl RulesState {
     /// Validate `min_app_version` / `min_core_version` compatibility and
     /// reject rollbacks (an incoming pack whose `pack_id` matches an active
-    /// pack with a strictly higher SemVer).
+    /// pack or persisted floor with a strictly higher SemVer).
     pub fn check_pack_update(
         &self,
         manifest: &pg_update::SignedManifest,
@@ -60,15 +62,27 @@ impl RulesState {
         )
         .map_err(|e| e.to_string())?;
 
-        if let Some(active) = self.packs.iter().find(|p| p.pack_id == incoming.pack_id) {
-            if let (Some(inc_v), Some(act_v)) = (
-                parse_semver_tuple(&incoming.version),
-                parse_semver_tuple(&active.version),
-            ) {
-                if inc_v < act_v {
+        if let Some(inc_v) = parse_semver_tuple(&incoming.version) {
+            let mut floor_ver: Option<(&str, (u64, u64, u64))> = None;
+
+            if let Some(active) = self.packs.iter().find(|p| p.pack_id == incoming.pack_id) {
+                if let Some(act_v) = parse_semver_tuple(&active.version) {
+                    floor_ver = Some((active.version.as_str(), act_v));
+                }
+            }
+            if let Some(persisted) = self.highest_pack_versions.get(&incoming.pack_id) {
+                if let Some(per_v) = parse_semver_tuple(persisted) {
+                    if floor_ver.map_or(true, |(_, v)| per_v > v) {
+                        floor_ver = Some((persisted.as_str(), per_v));
+                    }
+                }
+            }
+
+            if let Some((floor_str, floor_v)) = floor_ver {
+                if inc_v < floor_v {
                     return Err(format!(
                         "rollback rejected for pack '{}': {} < active {}",
-                        incoming.pack_id, incoming.version, active.version
+                        incoming.pack_id, incoming.version, floor_str
                     ));
                 }
             }
@@ -76,12 +90,53 @@ impl RulesState {
         Ok(())
     }
 
-    /// Add or replace a pack (matched by `pack_id`).
+    /// Add or replace a pack (matched by `pack_id`) and advance its persisted version floor.
     pub fn upsert_pack(&mut self, rules: RuleSet) {
+        if let Some(inc_v) = parse_semver_tuple(&rules.version) {
+            let should_update = self
+                .highest_pack_versions
+                .get(&rules.pack_id)
+                .and_then(|v| parse_semver_tuple(v))
+                .map_or(true, |cur_v| inc_v > cur_v);
+            if should_update {
+                self.highest_pack_versions
+                    .insert(rules.pack_id.clone(), rules.version.clone());
+            }
+        }
         match self.packs.iter_mut().find(|p| p.pack_id == rules.pack_id) {
             Some(slot) => *slot = rules,
             None => self.packs.push(rules),
         }
+    }
+
+    /// Restore persisted highest accepted versions per `pack_id` (JSON object `{pack_id: version}`).
+    pub fn seed_pack_versions_json(&mut self, json: &str) -> Result<usize, String> {
+        let trimmed = json.trim();
+        if trimmed.is_empty() {
+            return Ok(0);
+        }
+        let map: HashMap<String, String> =
+            serde_json::from_str(trimmed).map_err(|e| format!("invalid pack versions JSON: {}", e))?;
+        let mut applied = 0usize;
+        for (pack_id, ver) in map {
+            if let Some(new_v) = parse_semver_tuple(&ver) {
+                let should_update = self
+                    .highest_pack_versions
+                    .get(&pack_id)
+                    .and_then(|v| parse_semver_tuple(v))
+                    .map_or(true, |cur_v| new_v > cur_v);
+                if should_update {
+                    self.highest_pack_versions.insert(pack_id, ver);
+                    applied += 1;
+                }
+            }
+        }
+        Ok(applied)
+    }
+
+    /// Export highest accepted versions per `pack_id` as a JSON object `{pack_id: version}`.
+    pub fn get_pack_versions_json(&self) -> String {
+        serde_json::to_string(&self.highest_pack_versions).unwrap_or_else(|_| "{}".to_string())
     }
 
     pub fn set_user_lists(&mut self, lists: UserListMatcher) {

@@ -498,6 +498,46 @@ pub extern "C" fn pg_set_user_rules(rules_json: *const c_char) -> *mut c_char {
     string_to_ptr(&report_json)
 }
 
+/// Restore persisted highest accepted versions per `pack_id` from a JSON object
+/// `{"pack_id": "semver", ...}`.
+///
+/// # Returns
+///
+/// - `>= 0` (number of version floors applied) on success.
+/// - `-1` if internal mutex lock is poisoned.
+/// - `-2` on null pointer, invalid UTF-8, or malformed JSON.
+#[no_mangle]
+pub extern "C" fn pg_seed_pack_versions(versions_json: *const c_char) -> i32 {
+    if versions_json.is_null() {
+        return -2;
+    }
+    let json = match unsafe { CStr::from_ptr(versions_json) }.to_str() {
+        Ok(s) => s,
+        Err(_) => return -2,
+    };
+    let mut rules = match RULES.lock() {
+        Ok(g) => g,
+        Err(_) => return -1,
+    };
+    let state = rules.get_or_insert_with(RulesState::default);
+    match state.seed_pack_versions_json(json) {
+        Ok(n) => n as i32,
+        Err(_) => -2,
+    }
+}
+
+/// Export the highest accepted version per `pack_id` as a JSON object string.
+/// Caller MUST free the returned pointer with `pg_free_string`.
+#[no_mangle]
+pub extern "C" fn pg_get_pack_versions() -> *mut c_char {
+    let mut rules = match RULES.lock() {
+        Ok(g) => g,
+        Err(_) => return error_string_to_ptr("rules mutex poisoned", "Internal"),
+    };
+    let state = rules.get_or_insert_with(RulesState::default);
+    string_to_ptr(&state.get_pack_versions_json())
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
@@ -1407,5 +1447,27 @@ mod tests {
         use pg_update::manifest::PackType;
         assert_eq!(signed_apply(PackType::LocalizationPack, true, SIGNED_RULES), -2);
         assert_eq!(signed_apply(PackType::ModelPack, true, SIGNED_RULES), -2);
+    }
+
+    #[test]
+    fn test_persisted_pack_version_floor_survives_restart() {
+        pg_init_scanner();
+        let v2 = r#"{"pack_id":"p1","version":"2.0.0","schema_version":"1.0.0","rules":[{"id":"r2","type":"exact_domain","category":"official_block","severity":"critical","description":"x","domain":"evil-v2-persist.test"}]}"#;
+        let v1 = r#"{"pack_id":"p1","version":"1.0.0","schema_version":"1.0.0","rules":[{"id":"r1","type":"exact_domain","category":"official_block","severity":"critical","description":"x","domain":"evil-v1-persist.test"}]}"#;
+
+        assert_eq!(signed_apply(pg_update::manifest::PackType::RulePack, true, v2), 0);
+        let ptr = pg_get_pack_versions();
+        assert!(!ptr.is_null());
+        let saved_json = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap().to_string();
+        pg_free_string(ptr);
+        assert!(saved_json.contains("2.0.0"));
+
+        // Simulate process/worker restart (in-memory RULES cleared) + restore persisted floors
+        pg_init_scanner();
+        let c_saved = CString::new(saved_json).unwrap();
+        assert_eq!(pg_seed_pack_versions(c_saved.as_ptr()), 1);
+
+        // Replaying older validly signed v1 pack must be rejected
+        assert_eq!(signed_apply(pg_update::manifest::PackType::RulePack, true, v1), -6);
     }
 }

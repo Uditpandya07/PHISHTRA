@@ -51,7 +51,7 @@
  * - This groups discovered URLs into larger, less frequent batches,
  *   reducing background service worker wake-ups by ~60%.
  */
-import { initWasm, scanUrl, batchScanUrl, isWasmReady, getDegradationMessage, loadPackWasm, loadRulesJsonWasm, setUserRulesWasm, applySignedPackWasm } from '../wasm/index';
+import { initWasm, scanUrl, batchScanUrl, isWasmReady, getDegradationMessage, loadPackWasm, loadRulesJsonWasm, setUserRulesWasm, applySignedPackWasm, seedPackVersionsWasm, getPackVersionsWasm } from '../wasm/index';
 import { USER_RULES_STORAGE_KEY, getUserRules } from '../storage/user-rules';
 
 import type { ScanOutcome, BatchScanResult, BatchScanEntry } from '../wasm/wasm-types';
@@ -277,10 +277,16 @@ export class ScannerService {
         };
       }
     } catch {
-      this._lastLicenseCheck = {
-        valid: false,
-        error: 'License verification error. Protection is paused.',
-        timestamp: now,
+      // Fail open on unexpected license check errors: preserve last known state,
+      // or default to scanning ON if no prior state exists.
+      if (this._lastLicenseCheck) {
+        return {
+          valid: this._lastLicenseCheck.valid,
+          error: this._lastLicenseCheck.error,
+        };
+      }
+      return {
+        valid: true,
       };
     }
     return this._lastLicenseCheck;
@@ -408,7 +414,16 @@ export class ScannerService {
     if (!this._packsLoaded) {
       try {
         // 1. Load verified signed packs via the pack management subsystem
-        const { loadBundledPacks, getPackById, BUNDLED_PACK_PUBLIC_KEY_HEX } = await import('../packs/index');
+        const { loadBundledPacks, getPackById, BUNDLED_PACK_PUBLIC_KEY_HEX, PACK_STORAGE_KEYS } = await import('../packs/index');
+        try {
+          const floorData = await chrome.storage.local.get(PACK_STORAGE_KEYS.PACK_VERSION_FLOORS);
+          const floors = floorData[PACK_STORAGE_KEYS.PACK_VERSION_FLOORS];
+          if (floors && typeof floors === 'object') {
+            seedPackVersionsWasm(JSON.stringify(floors));
+          }
+        } catch {
+          // Best-effort floor restoration
+        }
         const status = await loadBundledPacks(false);
         let packCount = status.activePackCount;
         for (const meta of status.activePacks) {
@@ -417,6 +432,12 @@ export class ScannerService {
             if (pack.manifest) {
               const packBytes = new TextEncoder().encode(pack.raw_data);
               applySignedPackWasm(packBytes, BUNDLED_PACK_PUBLIC_KEY_HEX);
+              try {
+                const updatedFloors = JSON.parse(getPackVersionsWasm()) as Record<string, string>;
+                await chrome.storage.local.set({ [PACK_STORAGE_KEYS.PACK_VERSION_FLOORS]: updatedFloors });
+              } catch {
+                // Best-effort floor persistence
+              }
             } else {
               loadPackWasm(pack.raw_data);
             }
@@ -650,7 +671,16 @@ export class ScannerService {
     // ── Ensure rule packs are loaded into WASM engine ──────────────────
     if (!this._packsLoaded) {
       try {
-        const { loadBundledPacks, getPackById, BUNDLED_PACK_PUBLIC_KEY_HEX } = await import('../packs/index');
+        const { loadBundledPacks, getPackById, BUNDLED_PACK_PUBLIC_KEY_HEX, PACK_STORAGE_KEYS } = await import('../packs/index');
+        try {
+          const floorData = await chrome.storage.local.get(PACK_STORAGE_KEYS.PACK_VERSION_FLOORS);
+          const floors = floorData[PACK_STORAGE_KEYS.PACK_VERSION_FLOORS];
+          if (floors && typeof floors === 'object') {
+            seedPackVersionsWasm(JSON.stringify(floors));
+          }
+        } catch {
+          // Best-effort floor restoration
+        }
         const status = await loadBundledPacks(false);
         let packCount = status.activePackCount;
         for (const meta of status.activePacks) {
@@ -659,6 +689,12 @@ export class ScannerService {
             if (pack.manifest) {
               const packBytes = new TextEncoder().encode(pack.raw_data);
               applySignedPackWasm(packBytes, BUNDLED_PACK_PUBLIC_KEY_HEX);
+              try {
+                const updatedFloors = JSON.parse(getPackVersionsWasm()) as Record<string, string>;
+                await chrome.storage.local.set({ [PACK_STORAGE_KEYS.PACK_VERSION_FLOORS]: updatedFloors });
+              } catch {
+                // Best-effort floor persistence
+              }
             } else {
               loadPackWasm(pack.raw_data);
             }

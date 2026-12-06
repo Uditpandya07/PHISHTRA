@@ -79,6 +79,10 @@ interface WasmModuleExports {
   load_rules_json: (rules_json: string) => string | null;
   /** Verify and apply a signed rule pack in Rust. Returns null on success, error string on failure. */
   apply_signed_pack: (pack_bytes: Uint8Array, pubkey_hex: string) => string | null;
+  /** Restore persisted highest accepted pack versions ({pack_id: version}). */
+  seed_pack_versions: (versions_json: string) => number;
+  /** Export highest accepted pack versions as JSON ({pack_id: version}). */
+  get_pack_versions: () => string;
   /** Replace the user allow/block lists (JSON array). Returns report JSON or error. */
   set_user_rules: (rules_json: string) => { reportJson: string; error: null } | { reportJson: null; error: string };
   /** Return the pg-core API version as a semver string. */
@@ -124,6 +128,8 @@ function extractExports(): WasmModuleExports | null {
   const loadPackFn = (wasmExports as Record<string, unknown>).load_pack as ((json: string) => void) | undefined;
   const loadRulesJsonFn = (wasmExports as Record<string, unknown>).load_rules_json as ((json: string) => void) | undefined;
   const applySignedPackFn = (wasmExports as Record<string, unknown>).apply_signed_pack as ((bytes: Uint8Array, pubkeyHex: string) => void) | undefined;
+  const seedPackVersionsFn = (wasmExports as Record<string, unknown>).seed_pack_versions as ((json: string) => number) | undefined;
+  const getPackVersionsFn = (wasmExports as Record<string, unknown>).get_pack_versions as (() => string) | undefined;
   const scanBatchFn = (wasmExports as Record<string, unknown>).scan_batch_wasm as ((json: string) => string) | undefined;
   const setUserRulesFn = (wasmExports as Record<string, unknown>).set_user_rules as ((json: string) => string) | undefined;
 
@@ -213,6 +219,26 @@ function extractExports(): WasmModuleExports | null {
       } catch (err) {
         return err instanceof Error ? err.message : String(err);
       }
+    },
+    seed_pack_versions: (versions_json: string): number => {
+      try {
+        if (typeof seedPackVersionsFn === 'function') {
+          return Number(seedPackVersionsFn(versions_json) ?? 0);
+        }
+      } catch {
+        // Older mock/WASM bundle without seed_pack_versions
+      }
+      return 0;
+    },
+    get_pack_versions: (): string => {
+      try {
+        if (typeof getPackVersionsFn === 'function') {
+          return String(getPackVersionsFn() ?? '{}');
+        }
+      } catch {
+        // Older mock/WASM bundle without get_pack_versions
+      }
+      return '{}';
     },
     set_user_rules: (rules_json: string) => {
       try {
@@ -562,6 +588,26 @@ export function applySignedPackWasm(packBytes: Uint8Array, pubkeyHex: string): b
   }
 
   return true;
+}
+
+/**
+ * Restore persisted highest accepted versions per pack_id into Rust rollback protection.
+ */
+export function seedPackVersionsWasm(versionsJson: string): number {
+  if (_moduleStatus !== WasmModuleStatus.Ready || !_moduleExports) {
+    return 0;
+  }
+  return _moduleExports.seed_pack_versions(versionsJson);
+}
+
+/**
+ * Export highest accepted versions per pack_id from Rust as a JSON object string.
+ */
+export function getPackVersionsWasm(): string {
+  if (_moduleStatus !== WasmModuleStatus.Ready || !_moduleExports) {
+    return '{}';
+  }
+  return _moduleExports.get_pack_versions();
 }
 
 // ── Status API ──────────────────────────────────────────────────────────────

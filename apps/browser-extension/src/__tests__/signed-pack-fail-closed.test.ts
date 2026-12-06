@@ -17,6 +17,7 @@ vi.mock('../background/native-bridge', () => ({
 }));
 
 vi.mock('../packs/index', () => ({
+  PACK_STORAGE_KEYS: { PACK_VERSION_FLOORS: 'packs:version_floors' },
   BUNDLED_PACK_PUBLIC_KEY_HEX: '40d30dc96bd9314a84031d22ae7b06aa6757494f1eb8b66759e1d222c224a1fc',
   loadBundledPacks: vi.fn(async () => ({
     activePackCount: 1,
@@ -38,6 +39,8 @@ vi.mock('../wasm/index', () => ({
   loadPackWasm: loadPackMock,
   loadRulesJsonWasm: loadRulesJsonMock,
   applySignedPackWasm: applySignedPackMock,
+  seedPackVersionsWasm: vi.fn(() => 0),
+  getPackVersionsWasm: vi.fn(() => '{}'),
   setUserRulesWasm: vi.fn(() => ({ applied: 0, skipped: [] })),
 }));
 

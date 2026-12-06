@@ -46,6 +46,8 @@ export {
   loadRulesJsonWasm,
   setUserRulesWasm,
   applySignedPackWasm,
+  seedPackVersionsWasm,
+  getPackVersionsWasm,
   type UserRulesReport,
 } from './wasm-loader';
 

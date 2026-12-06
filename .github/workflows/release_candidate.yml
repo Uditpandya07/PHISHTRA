@@ -43,6 +43,11 @@ jobs:
           java-version: '17'
 
       - name: Build Platform
+        env:
+          PHISHGUARD_KEYSTORE_PATH: ${{ secrets.PHISHGUARD_KEYSTORE_PATH }}
+          PHISHGUARD_KEYSTORE_PASSWORD: ${{ secrets.PHISHGUARD_KEYSTORE_PASSWORD }}
+          PHISHGUARD_KEY_ALIAS: ${{ secrets.PHISHGUARD_KEY_ALIAS }}
+          PHISHGUARD_KEY_PASSWORD: ${{ secrets.PHISHGUARD_KEY_PASSWORD }}
         run: |
           if [ "${{ matrix.platform }}" == "browser-extension" ]; then
             cd apps/browser-extension && npm ci && npm run build

@@ -122,6 +122,43 @@ object RustBridge {
         scanResultCache[key] = CachedScanResult(result, System.currentTimeMillis())
     }
 
+    private const val PREF_NAME = "phishtra_scanner_prefs"
+    private const val PREF_PACK_VERSIONS = "pack_version_floors"
+
+    @Volatile
+    private var appContext: android.content.Context? = null
+
+    /**
+     * Attach an Android Context so highest accepted pack versions are persisted
+     * across process restarts in SharedPreferences (rollback protection).
+     */
+    fun initPackVersionStore(context: android.content.Context) {
+        appContext = context.applicationContext
+        if (scannerInitialised) {
+            restorePackVersionFloors()
+        }
+    }
+
+    private fun restorePackVersionFloors() {
+        val ctx = appContext ?: return
+        val json = ctx.getSharedPreferences(PREF_NAME, android.content.Context.MODE_PRIVATE)
+            .getString(PREF_PACK_VERSIONS, null) ?: return
+        if (json.isNotBlank()) {
+            nSeedPackVersions(json)
+        }
+    }
+
+    private fun persistPackVersionFloors() {
+        val ctx = appContext ?: return
+        val ptr = nGetPackVersions()
+        if (ptr == 0L) return
+        val json = safeFreeString(ptr) ?: return
+        ctx.getSharedPreferences(PREF_NAME, android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString(PREF_PACK_VERSIONS, json)
+            .apply()
+    }
+
     /** True if the native layer returned an error payload (never cached). */
     private fun isErrorJson(json: String): Boolean = try {
         org.json.JSONObject(json).has("error")
@@ -174,6 +211,7 @@ object RustBridge {
         val result = nInitScanner()
         if (result == 0) {
             scannerInitialised = true
+            restorePackVersionFloors()
             Log.i(TAG, "Scanner initialised successfully. Version: ${getVersion()}")
         } else {
             Log.e(TAG, "Failed to initialise scanner (error code: $result). Blocking will fallback to SAFE.")
@@ -364,6 +402,7 @@ object RustBridge {
             Log.e(TAG, "nApplySignedPack failed (code $code)")
             return false
         }
+        persistPackVersionFloors()
         clearCache()
         return true
     }
@@ -379,6 +418,7 @@ object RustBridge {
             Log.e(TAG, "nApplySignedRules failed (code $code)")
             return false
         }
+        persistPackVersionFloors()
         clearCache()
         return true
     }
@@ -423,6 +463,12 @@ object RustBridge {
 
     /** Apply signed rules. Returns 0 on success, negative on failure. */
     private external fun nApplySignedRules(manifestJson: String, rulesJson: String, pubkeyHex: String): Int
+
+    /** Restore persisted highest accepted pack versions ({pack_id: version}). */
+    private external fun nSeedPackVersions(versionsJson: String): Int
+
+    /** Export highest accepted pack versions as JSON pointer. Must be freed. */
+    private external fun nGetPackVersions(): Long
 
     /**
      * Scan a single URL.

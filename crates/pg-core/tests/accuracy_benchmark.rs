@@ -6,6 +6,7 @@ use pg_policy::{PolicyConfig, PolicyEngine, RiskLevel};
 use pg_rules::compiler::compile_rules;
 use pg_rules::matcher::RuleMatcher;
 use std::fs;
+use std::io::{BufWriter, Write};
 use std::time::Instant;
 
 #[test]
@@ -73,6 +74,22 @@ fn test_accuracy_and_false_positive_negative_rates() {
 
     // 4. Benchmark Phishing Dataset (Ground Truth = MALICIOUS)
     println!("[*] Evaluating Phishing URLs...");
+    let dump_path = std::env::var("ACCURACY_DUMP_CSV").ok().filter(|s| !s.trim().is_empty());
+    let mut dump_writer = dump_path.as_ref().map(|p| {
+        let file = fs::File::create(p).expect("Failed to create ACCURACY_DUMP_CSV file");
+        let mut w = BufWriter::new(file);
+        writeln!(w, "ground_truth,url,verdict,risk_level,numeric_score").unwrap();
+        w
+    });
+
+    let csv_escape = |s: &str| -> String {
+        if s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r') {
+            format!("\"{}\"", s.replace('"', "\"\""))
+        } else {
+            s.to_string()
+        }
+    };
+
     let start_phish = Instant::now();
     let mut true_positives = 0;
     let mut false_negatives = 0;
@@ -87,8 +104,22 @@ fn test_accuracy_and_false_positive_negative_rates() {
             } else {
                 false_negatives += 1;
             }
+            if let Some(w) = dump_writer.as_mut() {
+                writeln!(
+                    w,
+                    "phishing,{},{},{:?},{:.6}",
+                    csv_escape(url),
+                    if is_flagged { "flagged" } else { "allowed" },
+                    result.decision.risk_level,
+                    result.decision.numeric_score
+                )
+                .unwrap();
+            }
         } else {
             false_negatives += 1;
+            if let Some(w) = dump_writer.as_mut() {
+                writeln!(w, "phishing,{},error,Error,0.000000", csv_escape(url)).unwrap();
+            }
         }
     }
     let phish_duration = start_phish.elapsed();
@@ -109,9 +140,26 @@ fn test_accuracy_and_false_positive_negative_rates() {
             } else {
                 true_negatives += 1;
             }
+            if let Some(w) = dump_writer.as_mut() {
+                writeln!(
+                    w,
+                    "benign,{},{},{:?},{:.6}",
+                    csv_escape(url),
+                    if is_flagged { "flagged" } else { "allowed" },
+                    result.decision.risk_level,
+                    result.decision.numeric_score
+                )
+                .unwrap();
+            }
         } else {
             true_negatives += 1; // Parse error or clean treated as safe
+            if let Some(w) = dump_writer.as_mut() {
+                writeln!(w, "benign,{},error,Error,0.000000", csv_escape(url)).unwrap();
+            }
         }
+    }
+    if let Some(w) = dump_writer.as_mut() {
+        w.flush().unwrap();
     }
     let benign_duration = start_benign.elapsed();
 

@@ -48,6 +48,10 @@ jobs:
         shell: pwsh
         run: ./ci/scripts/run-core-tests.ps1
 
+      - name: Run core and feature tests with all features
+        shell: pwsh
+        run: cargo test -p pg-core -p pg-features --all-features -- --test-threads=1
+
   golden-corpus:
     name: Golden Corpus Evaluation
     runs-on: windows-latest

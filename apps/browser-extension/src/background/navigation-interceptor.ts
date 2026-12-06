@@ -144,6 +144,9 @@ export class NavigationInterceptor {
   /** Whether the interceptor is in debug logging mode. */
   private _debugMode = false;
 
+  /** Last known license scan permission (defaults to scanning ON on error). */
+  private _lastCanScan: boolean | null = null;
+
   /** Set of tab IDs currently being intercepted (to prevent re-entry). */
   private readonly _inFlightInterceptions = new Set<number>();
 
@@ -631,9 +634,11 @@ export class NavigationInterceptor {
     // [RULE 0] License Gate: Skip interception if unactivated/unlicensed
     try {
       const { canScan } = await checkScanAllowed();
+      this._lastCanScan = canScan;
       if (!canScan) return;
     } catch {
-      return;
+      const fallbackCanScan = this._lastCanScan ?? true;
+      if (!fallbackCanScan) return;
     }
 
     // [RULE 2] Skip extension-originated URLs

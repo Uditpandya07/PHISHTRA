@@ -225,6 +225,8 @@ export const PACK_STORAGE_KEYS = {
   ACTIVE_PACKS_REGISTRY: 'packs:active_registry',
   /** Pack load status. */
   PACK_STATUS: 'packs:status',
+  /** Persisted highest accepted SemVer per pack_id (rollback protection floor). */
+  PACK_VERSION_FLOORS: 'packs:version_floors',
 } as const;
 
 // ── Public Key ─────────────────────────────────────────────────────────────

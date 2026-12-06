@@ -65,6 +65,16 @@ void pg_free_string(char* s);
  */
 char* pg_version(void);
 
+/**
+ * Restore persisted highest accepted versions per pack_id from JSON.
+ */
+int32_t pg_seed_pack_versions(const char* versions_json);
+
+/**
+ * Export highest accepted versions per pack_id as JSON. Caller MUST call pg_free_string.
+ */
+char* pg_get_pack_versions(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -107,6 +107,10 @@ public class CoreScanner {
             throw CoreScannerError.initializationFailed(initStatus)
         }
         isInitialized = true
+        if let savedFloors = UserDefaults.standard.string(forKey: "phishtra_pack_version_floors"),
+           !savedFloors.isEmpty {
+            _ = savedFloors.withCString { pg_seed_pack_versions($0) }
+        }
 
         guard let rulesUrl = Bundle.main.url(forResource: "rules", withExtension: "json")
                 ?? Bundle.main.url(forResource: "default", withExtension: "json")
@@ -145,6 +149,11 @@ public class CoreScanner {
 
         guard status == 0 else {
             throw CoreScannerError.rulesLoadFailed(status)
+        }
+        if let ptr = pg_get_pack_versions() {
+            let floorsJson = String(cString: ptr)
+            pg_free_string(ptr)
+            UserDefaults.standard.set(floorsJson, forKey: "phishtra_pack_version_floors")
         }
         print("[CoreScanner] Successfully applied verified signed rulepack.")
         #else

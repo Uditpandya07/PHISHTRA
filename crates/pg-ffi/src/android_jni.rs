@@ -217,3 +217,31 @@ pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nSetUserRules(
     };
     ffi::pg_set_user_rules(c_input.as_ptr()) as jlong
 }
+
+/// Restore persisted highest accepted versions per `pack_id` from JSON `{pack_id: version}`.
+#[no_mangle]
+pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nSeedPackVersions(
+    mut env: JNIEnv,
+    _class: JClass,
+    versions_json: JString,
+) -> jint {
+    let input: String = match env.get_string(&versions_json) {
+        Ok(s) => s.into(),
+        Err(_) => return -2,
+    };
+    let c_input = match std::ffi::CString::new(input) {
+        Ok(s) => s,
+        Err(_) => return -2,
+    };
+    ffi::pg_seed_pack_versions(c_input.as_ptr())
+}
+
+/// Export highest accepted versions per `pack_id` as a pointer (as jlong) to a
+/// null-terminated UTF-8 JSON string. Caller must free it via `nFreeString`.
+#[no_mangle]
+pub extern "system" fn Java_com_phishguard_scanner_RustBridge_nGetPackVersions(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jlong {
+    ffi::pg_get_pack_versions() as jlong
+}

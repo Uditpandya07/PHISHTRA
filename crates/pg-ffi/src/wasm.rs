@@ -305,6 +305,24 @@ pub fn apply_signed_pack(pack_bytes: &[u8], pubkey_hex: &str) -> Result<(), JsVa
     Ok(())
 }
 
+/// Restore persisted highest accepted versions per `pack_id` from JSON `{pack_id: version}`.
+#[wasm_bindgen]
+#[allow(static_mut_refs)]
+pub fn seed_pack_versions(versions_json: &str) -> Result<u32, JsValue> {
+    let state = rules_state();
+    let count = state
+        .seed_pack_versions_json(versions_json)
+        .map_err(|e| error_js(&e, "InputInvalid"))?;
+    Ok(count as u32)
+}
+
+/// Export highest accepted versions per `pack_id` as JSON `{pack_id: version}`.
+#[wasm_bindgen]
+#[allow(static_mut_refs)]
+pub fn get_pack_versions() -> String {
+    rules_state().get_pack_versions_json()
+}
+
 /// Apply signed rules provided as separate manifest and rules JSON strings.
 #[wasm_bindgen]
 #[allow(static_mut_refs)]
