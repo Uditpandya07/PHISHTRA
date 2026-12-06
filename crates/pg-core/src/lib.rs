@@ -82,13 +82,8 @@
 // Public modules
 pub mod context;
 pub mod errors;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod graph;
 pub mod models;
-#[cfg(feature = "sandbox")]
-pub mod sandbox;
 pub mod scanner;
-pub mod security;
 
 // ────────────────────────────────────────────────────────────────────────────
 // Re-exported types — Frozen public API for platform consumers (S6-T5)
