@@ -100,6 +100,15 @@ impl<M: ModelScoreProvider> Scanner<M> {
         input: &str,
         context: Option<ScanContext>,
     ) -> Result<ScanResult, ScanError> {
+        self.scan_url_internal(input, context, true)
+    }
+
+    fn scan_url_internal(
+        &self,
+        input: &str,
+        context: Option<ScanContext>,
+        allow_redirect_target_scan: bool,
+    ) -> Result<ScanResult, ScanError> {
         let start = Instant::now();
 
         // Phase 1: Input validation
@@ -121,7 +130,33 @@ impl<M: ModelScoreProvider> Scanner<M> {
         let normalized = normalize_url(input)?;
 
         // Phase 3: Extract features
-        let features = extract_features(&normalized, context);
+        let mut features = extract_features(&normalized, context.clone());
+
+        // Narrow suspicious_redirect_mismatch: if static checks did not already flag
+        // the target, run a 1-hop non-recursive check to see if any cross-domain
+        // redirect target is listed in a rule pack or scores High/Critical on its own.
+        if allow_redirect_target_scan
+            && features.redirect.has_suspicious_redirect_mismatch
+            && !features.redirect.has_bad_redirect_target
+        {
+            for target_url in &features.redirect.redirect_target_urls {
+                if let Ok(target_res) = self.scan_url_internal(target_url, context.clone(), false) {
+                    let is_high = matches!(
+                        target_res.decision.risk_level,
+                        pg_policy::RiskLevel::High | pg_policy::RiskLevel::Critical
+                    );
+                    let is_pack_listed = target_res.decision.matched_signals.iter().any(|s| {
+                        s.signal_id == "exact_domain_match"
+                            || s.signal_id == "suffix_domain_match"
+                            || s.signal_id == "url_hash_match"
+                    });
+                    if is_high || is_pack_listed {
+                        features.redirect.has_bad_redirect_target = true;
+                        break;
+                    }
+                }
+            }
+        }
 
         // Phase 4: Rule matching
         let rule_matches: Vec<MatchResult> = if let Some(ref matcher) = self.rule_matcher {

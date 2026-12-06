@@ -277,7 +277,9 @@ impl PolicyEngine {
                 "URL is a known shortener domain",
             ));
         }
-        if features.redirect.has_suspicious_redirect_mismatch {
+        if features.redirect.has_suspicious_redirect_mismatch
+            && features.redirect.has_bad_redirect_target
+        {
             let rd = features.domain.registrable_domain.as_deref().unwrap_or("");
             let after_scheme = input_url.split("://").nth(1).unwrap_or(input_url);
             let (authority, rest) = after_scheme.split_once('/').unwrap_or((after_scheme, ""));
@@ -824,12 +826,12 @@ mod tests {
         );
 
         let gh_pages = extract_from_raw(
-            "https://attacker-phish.github.io/redirect?url=https://evil-stealer.com/login",
+            "https://attacker-phish.github.io/redirect?url=https://bit.ly/evil-login",
             Some(ScanContext::BrowserClick),
         )
         .expect("should parse");
         let dec_gh = engine.evaluate(
-            "https://attacker-phish.github.io/redirect?url=https://evil-stealer.com/login",
+            "https://attacker-phish.github.io/redirect?url=https://bit.ly/evil-login",
             &gh_pages,
             vec![],
         );
@@ -846,12 +848,12 @@ mod tests {
     fn test_user_content_on_official_domains_not_exempted_from_redirect_signal() {
         let engine = PolicyEngine::new(PolicyConfig::default());
         for url in [
-            "https://sites.google.com/view/phish/redirect?url=https://evil-stealer.com/login",
-            "https://forms.gle/abc123?url=https://evil-stealer.com/login",
-            "https://docs.google.com/forms/d/e/1FAIpQL/viewform?url=https://evil-stealer.com/login",
-            "https://tenant.sharepoint.com/sites/phish?url=https://evil-stealer.com/login",
-            "https://storage.googleapis.com/bucket/index.html?url=https://evil-stealer.com/login",
-            "https://acct.blob.core.windows.net/web/login.html?url=https://evil-stealer.com/login",
+            "https://sites.google.com/view/phish/redirect?url=https://bit.ly/evil-login",
+            "https://forms.gle/abc123?url=https://bit.ly/evil-login",
+            "https://docs.google.com/forms/d/e/1FAIpQL/viewform?url=https://bit.ly/evil-login",
+            "https://tenant.sharepoint.com/sites/phish?url=https://bit.ly/evil-login",
+            "https://storage.googleapis.com/bucket/index.html?url=https://bit.ly/evil-login",
+            "https://acct.blob.core.windows.net/web/login.html?url=https://bit.ly/evil-login",
         ] {
             let feats = extract_from_raw(url, Some(ScanContext::BrowserClick)).expect("parse");
             let dec = engine.evaluate(url, &feats, vec![]);
@@ -876,6 +878,7 @@ mod tests {
             "https://www.facebook.com/v18.0/dialog/oauth?client_id=999&redirect_uri=https://example.com/fb-cb&state=s4",
             "https://dev-12345.okta.com/oauth2/default/v1/authorize?client_id=0oa123&redirect_uri=https://example.com/okta-cb&response_type=code&state=s5",
             "https://example.us.auth0.com/authorize?client_id=abc123&redirect_uri=https://example.com/auth0-cb&response_type=code&state=s6",
+            "https://auth.custom-corp.io/oauth2/authorize?client_id=c1&redirect_uri=https://app.partner.io/cb&response_type=code&state=s7",
         ];
         for url in oauth_urls {
             let feats = extract_from_raw(url, Some(ScanContext::BrowserClick)).expect("parse");
@@ -884,6 +887,32 @@ mod tests {
                 !dec.risk_level.is_blocking(),
                 "legitimate OAuth URL must stay non-blocking ({:?}): {}",
                 dec.risk_level,
+                url
+            );
+            assert!(
+                !dec.matched_signals.iter().any(|s| s.signal_name == "suspicious_redirect_mismatch"),
+                "legitimate OAuth URL must not emit suspicious_redirect_mismatch: {}",
+                url
+            );
+        }
+    }
+
+    #[test]
+    fn test_redirect_to_bad_target_emits_suspicious_redirect_mismatch() {
+        let engine = PolicyEngine::new(PolicyConfig::default());
+        let bad_redirect_urls = [
+            "https://portal.example.org/auth?redirect=https://bit.ly/3xPhish",
+            "https://portal.example.org/auth?next=https://evil-phish.github.io/login",
+            "https://portal.example.org/auth?url=http://198.51.100.42/capture",
+        ];
+        for url in bad_redirect_urls {
+            let feats = extract_from_raw(url, Some(ScanContext::BrowserClick)).expect("parse");
+            let dec = engine.evaluate(url, &feats, vec![]);
+            assert!(
+                dec.matched_signals
+                    .iter()
+                    .any(|s| s.signal_name == "suspicious_redirect_mismatch"),
+                "redirect to bad target must emit suspicious_redirect_mismatch: {}",
                 url
             );
         }

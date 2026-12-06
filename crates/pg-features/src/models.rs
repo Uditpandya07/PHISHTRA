@@ -283,6 +283,13 @@ pub struct RedirectFeatures {
     pub parsed_redirect_count: usize,
     /// List of target registrable domains from redirect candidates.
     pub redirect_target_domains: Vec<String>,
+    /// Whether any cross-domain redirect target is a known-bad indicator
+    /// (shortener, free-hosting/user-content, IP literal, rule-pack hit, or High-scoring).
+    #[serde(skip_serializing, default)]
+    pub has_bad_redirect_target: bool,
+    /// Raw target URLs from cross-domain redirect candidates for 1-hop inspection.
+    #[serde(skip_serializing, default)]
+    pub redirect_target_urls: Vec<String>,
 }
 
 impl Default for RedirectFeatures {
@@ -296,6 +303,8 @@ impl Default for RedirectFeatures {
             has_suspicious_redirect_mismatch: false,
             parsed_redirect_count: 0,
             redirect_target_domains: vec![],
+            has_bad_redirect_target: false,
+            redirect_target_urls: vec![],
         }
     }
 }
