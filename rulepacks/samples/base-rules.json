@@ -273,15 +273,6 @@
       "match_on": "host"
     },
     {
-      "id": "suspicious-login-path",
-      "type": "pattern",
-      "category": "suspicious_pattern",
-      "severity": "medium",
-      "description": "Path contains common login/verify/secure keywords on unfamiliar host",
-      "pattern": "(login|signin|verify|authenticate|secure|account|update|confirm|password)",
-      "match_on": "path"
-    },
-    {
       "id": "suspicious-banking-path",
       "type": "pattern",
       "category": "suspicious_pattern",
