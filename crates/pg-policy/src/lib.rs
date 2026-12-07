@@ -277,8 +277,22 @@ impl PolicyEngine {
                 "URL is a known shortener domain",
             ));
         }
+        let after_scheme_tmp = input_url.split("://").nth(1).unwrap_or(input_url);
+        let (auth_tmp, rest_tmp) = after_scheme_tmp.split_once('/').unwrap_or((after_scheme_tmp, ""));
+        let host_tmp = auth_tmp.split('@').last().unwrap_or(auth_tmp).split(':').next().unwrap_or("").to_lowercase();
+        let path_tmp = rest_tmp.split('?').next().unwrap_or("").to_lowercase();
+        let query_tmp = rest_tmp.split_once('?').map(|(_, q)| q).unwrap_or("").to_lowercase();
+        let is_oauth_flow = path_tmp.contains("oauth")
+            || path_tmp.contains("authorize")
+            || query_tmp.contains("client_id=");
+        let has_phish_script_or_user_host = !is_oauth_flow
+            && (path_tmp.ends_with(".php")
+                || path_tmp.contains("/wp-content/")
+                || path_tmp.contains("/wp-includes/")
+                || pg_features::brands::is_user_content_hosting(&host_tmp, &path_tmp));
+
         if features.redirect.has_suspicious_redirect_mismatch
-            && features.redirect.has_bad_redirect_target
+            && (features.redirect.has_bad_redirect_target || has_phish_script_or_user_host)
         {
             let rd = features.domain.registrable_domain.as_deref().unwrap_or("");
             let after_scheme = input_url.split("://").nth(1).unwrap_or(input_url);

@@ -831,23 +831,53 @@ impl RuleMatcher {
         let is_non_archive = !host_lower.ends_with("archive.org")
             && !host_lower.ends_with("googleusercontent.com")
             && !host_lower.ends_with("google.com");
-        if is_non_archive && !pg_features::brands::is_official_brand_domain(host, registrable) {
+        let valid_host = host_lower.contains('.');
+        if valid_host
+            && is_non_archive
+            && !pg_features::brands::is_official_brand_domain(host, registrable)
+        {
             let query_lower = url.normalized_query.as_deref().unwrap_or("").to_lowercase();
             let full_path_query = format!("{}?{}", path_lower, query_lower);
 
-            let has_embedded_domain = (full_path_query.contains("www.")
-                || full_path_query.contains("www1.")
-                || full_path_query.contains("secure.")
-                || full_path_query.contains("/directing/")
-                || full_path_query.contains("www-"))
-                && (full_path_query.contains(".com")
-                    || full_path_query.contains(".net")
-                    || full_path_query.contains(".org")
-                    || full_path_query.contains(".es")
-                    || full_path_query.contains(".ca")
-                    || full_path_query.contains(".co.uk")
-                    || full_path_query.contains("-com")
-                    || full_path_query.contains("-net"));
+            let self_rd = registrable.unwrap_or(host_lower.as_str()).to_lowercase();
+            let extract_embedded_external = |haystack: &str| -> bool {
+                for prefix in ["www.", "www1.", "secure.", "www-"] {
+                    let mut rest = haystack;
+                    while let Some(pos) = rest.find(prefix) {
+                        let after = &rest[pos..];
+                        let token: String = after
+                            .chars()
+                            .take_while(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-')
+                            .collect();
+                        let normalized_tok = if prefix == "www-" {
+                            token
+                                .replace("-com", ".com")
+                                .replace("-net", ".net")
+                                .replace("-org", ".org")
+                        } else {
+                            token.clone()
+                        };
+                        let has_tld = [".com", ".net", ".org", ".es", ".ca", ".co.uk"]
+                            .iter()
+                            .any(|tld| normalized_tok.ends_with(tld) || normalized_tok.contains(&format!("{}.", tld)));
+                        if has_tld {
+                            let is_same_domain = normalized_tok == host_lower
+                                || normalized_tok == self_rd
+                                || normalized_tok.ends_with(&format!(".{}", self_rd));
+                            if !is_same_domain {
+                                return true;
+                            }
+                        }
+                        rest = &rest[pos + prefix.len()..];
+                    }
+                }
+                haystack.contains("/directing/")
+                    && (haystack.contains(".com")
+                        || haystack.contains(".net")
+                        || haystack.contains(".org"))
+            };
+
+            let has_embedded_domain = extract_embedded_external(&full_path_query);
 
             if has_embedded_domain {
                 results.push(
@@ -913,14 +943,15 @@ impl RuleMatcher {
 
         if has_hex_session_dir {
             let has_phish_file = path_lower.ends_with(".php")
-                || path_lower.ends_with(".html")
-                || path_lower.ends_with(".htm")
                 || path_lower.contains("firma")
                 || path_lower.contains("codigo")
                 || path_lower.contains("sms")
                 || path_lower.contains("cuenta")
                 || path_lower.contains("login")
                 || path_lower.contains("signin")
+                || path_lower.contains("verify")
+                || path_lower.contains("account")
+                || path_lower.contains("webmail")
                 || path_lower.contains("inner_pag")
                 || path_lower.contains("moncompte")
                 || path_lower.contains("/mobilefree/");
