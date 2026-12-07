@@ -35,6 +35,19 @@ import type { PendingNavigation } from '../shared/navigation-storage';
 import { loadUserRules } from '../storage/user-rules';
 import { initWasm } from '../wasm/wasm-loader';
 
+vi.mock('../shared/license-client', () => ({
+  checkScanAllowed: vi.fn().mockResolvedValue({
+    canScan: true,
+    state: 'licensed',
+    result: {
+      state: 'licensed',
+      days_remaining: 30,
+      product_tier: 'pro',
+      message: 'OK',
+    },
+  }),
+}));
+
 // NOTE: No vi.mock('wasm-glue') needed here.
 // The vitest resolve.alias maps 'wasm-glue' to pg_core.mock.js,
 // which exports a static mock of the WASM glue API.
