@@ -283,8 +283,23 @@ fn print_verdict_levels(label: &str, c: &Counts) {
     );
 }
 
+fn wilson_ci(k: usize, n: usize) -> (f64, f64, f64) {
+    if n == 0 {
+        return (0.0, 0.0, 0.0);
+    }
+    let z = 1.959963984540054_f64;
+    let nf = n as f64;
+    let p = (k as f64) / nf;
+    let denom = 1.0 + z * z / nf;
+    let center = (p + z * z / (2.0 * nf)) / denom;
+    let half = (z * ((p * (1.0 - p) + z * z / (4.0 * nf)) / nf).sqrt()) / denom;
+    (p * 100.0, (center - half).max(0.0) * 100.0, (center + half).min(1.0) * 100.0)
+}
+
 fn main() {
-    let rules_json = fs::read_to_string("rulepacks/samples/base-rules.json").unwrap();
+    let rules_path = std::env::var("EVAL_RULES_PATH")
+        .unwrap_or_else(|_| "rulepacks/samples/base-rules.json".to_string());
+    let rules_json = fs::read_to_string(&rules_path).expect("failed to read EVAL_RULES_PATH");
     let ruleset = compile_rules(&rules_json).unwrap();
     let scanner = Scanner::new(
         ScannerConfig::default(),
@@ -457,9 +472,77 @@ fn main() {
         }
 
         println!("\n=== ITEM 1 & 2: TEST SPLIT ONLY (n_dev={}, n_test={}) ===", dev_rows.len(), test_rows.len());
-        print_verdict_levels("TEST Split Overall", &test_counts);
         for ((is_p, name), c) in &stratum_counts {
             print_verdict_levels(&format!("TEST {} [{}]", if *is_p { "phish" } else { "benign" }, name), c);
+        }
+
+        // 1a: Real-only benign FPR (real_* strata combined) with Wilson 95% CI
+        let real_benign: Vec<&EvalRow> = test_rows
+            .iter()
+            .filter(|r| !r.is_phish && r.stratum.starts_with("real"))
+            .collect();
+        let rb_n = real_benign.len();
+        let rb_low = real_benign.iter().filter(|r| !matches!(r.risk_level, RiskLevel::Safe)).count();
+        let rb_med = real_benign.iter().filter(|r| matches!(r.risk_level, RiskLevel::Medium | RiskLevel::High | RiskLevel::Critical)).count();
+        let rb_blk = real_benign.iter().filter(|r| matches!(r.risk_level, RiskLevel::High | RiskLevel::Critical)).count();
+        let (r1, r1l, r1h) = wilson_ci(rb_low, rb_n);
+        let (r2, r2l, r2h) = wilson_ci(rb_med, rb_n);
+        let (r3, r3l, r3h) = wilson_ci(rb_blk, rb_n);
+        println!("  [TEST benign REAL-ONLY combined (n={})]", rb_n);
+        println!("    Low+:       FPR={:.2}% [{:.2}%, {:.2}%] ({}/{})", r1, r1l, r1h, rb_low, rb_n);
+        println!("    Medium+:    FPR={:.2}% [{:.2}%, {:.2}%] ({}/{})", r2, r2l, r2h, rb_med, rb_n);
+        println!("    BlockOnly:  FPR={:.2}% [{:.2}%, {:.2}%] ({}/{})", r3, r3l, r3h, rb_blk, rb_n);
+
+        // 1b: Pairwise (benign_stratum x phish_stratum) and full mix WITHOUT sso
+        let b_names: Vec<String> = stratum_counts.keys().filter(|(p, _)| !*p).map(|(_, n)| n.clone()).collect();
+        let p_names: Vec<String> = stratum_counts.keys().filter(|(p, _)| *p).map(|(_, n)| n.clone()).collect();
+        println!("  -- Pairwise (Benign x Phishing) AUC & TPR@FPR (TEST) --");
+        for bn in &b_names {
+            for pn in &p_names {
+                let pair: Vec<EvalRow> = test_rows
+                    .iter()
+                    .filter(|r| (!r.is_phish && &r.stratum == bn) || (r.is_phish && &r.stratum == pn))
+                    .cloned()
+                    .collect();
+                let (ra, pa) = auc_roc_and_pr(&pair);
+                let (t01, _, _) = tpr_at_max_fpr(&pair, 0.001);
+                let (t10, _, _) = tpr_at_max_fpr(&pair, 0.01);
+                println!("    {:10} x {:10}: ROC_AUC={:.4} PR_AUC={:.4} TPR@0.1%={:.2}% TPR@1%={:.2}%", bn, pn, ra, pa, t01, t10);
+            }
+        }
+        let no_sso: Vec<EvalRow> = test_rows.iter().filter(|r| r.is_phish || r.stratum != "sso").cloned().collect();
+        let (ns_ra, ns_pa) = auc_roc_and_pr(&no_sso);
+        let (ns_t01, _, _) = tpr_at_max_fpr(&no_sso, 0.001);
+        let (ns_t10, _, _) = tpr_at_max_fpr(&no_sso, 0.01);
+        println!("  [TEST Full Mix WITHOUT sso]: ROC_AUC={:.4} PR_AUC={:.4} TPR@0.1%={:.2}% TPR@1%={:.2}%", ns_ra, ns_pa, ns_t01, ns_t10);
+
+        // 1c: PhishTank recall by entry age (if target/phishtank_online.csv exists)
+        if let Ok(pt_csv) = fs::read_to_string("target/phishtank_online.csv") {
+            let mut url_year: HashMap<String, i32> = HashMap::new();
+            for line in pt_csv.lines().skip(1) {
+                let cols: Vec<&str> = line.split(',').collect();
+                if cols.len() >= 6 {
+                    let u = cols[1].trim_matches('"');
+                    let vt = cols[5].trim_matches('"');
+                    if let Some(yr) = vt.get(0..4).and_then(|s| s.parse::<i32>().ok()) {
+                        url_year.insert(u.to_string(), yr);
+                    }
+                }
+            }
+            let mut age_buckets: BTreeMap<&'static str, (usize, usize)> = BTreeMap::new();
+            for r in test_rows.iter().filter(|r| r.is_phish && r.stratum == "phishtank") {
+                let yr = url_year.get(&r.url).copied().unwrap_or(2026);
+                let bucket = if yr >= 2026 { "2026 (<1y)" } else if yr >= 2024 { "2024-2025 (1-2y)" } else { "<=2023 (>2y)" };
+                let e = age_buckets.entry(bucket).or_default();
+                e.1 += 1;
+                if matches!(r.risk_level, RiskLevel::High | RiskLevel::Critical) {
+                    e.0 += 1;
+                }
+            }
+            println!("  -- PhishTank TEST BlockOnly Recall by Entry Age --");
+            for (b, (tp, tot)) in age_buckets {
+                println!("    {:18}: {:.2}% ({}/{})", b, tp as f64 * 100.0 / tot.max(1) as f64, tp, tot);
+            }
         }
 
         let (roc_auc, pr_auc) = auc_roc_and_pr(&test_rows);
@@ -557,6 +640,45 @@ fn main() {
             println!("    {:4} ({:5}) | {}", cnt, shp, sigs);
         }
 
+        // DEV rule-by-rule precision (Item 4)
+        let diag_matcher = RuleMatcher::with_ruleset(compile_rules(&rules_json).unwrap());
+        let mut rule_tp: HashMap<String, usize> = HashMap::new();
+        let mut rule_fp: HashMap<String, usize> = HashMap::new();
+        let mut all_rule_ids: HashSet<String> = HashSet::new();
+        for s in &dev_samples {
+            if let Ok(norm) = pg_url::normalize_url(&s.url) {
+                let feats = pg_features::extract_features(&norm, Some(ScanContext::BrowserClick));
+                if let Ok(matches) = diag_matcher.match_url(&norm, &feats) {
+                    let mut seen_r: HashSet<String> = HashSet::new();
+                    for m in matches {
+                        let key = format!("{} | {}", m.rule_name, m.description);
+                        if seen_r.insert(key.clone()) {
+                            all_rule_ids.insert(key.clone());
+                            if s.is_phish {
+                                *rule_tp.entry(key).or_default() += 1;
+                            } else {
+                                *rule_fp.entry(key).or_default() += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let mut r_rows: Vec<(String, usize, usize, f64)> = all_rule_ids
+            .into_iter()
+            .map(|id| {
+                let tp = *rule_tp.get(&id).unwrap_or(&0);
+                let fp = *rule_fp.get(&id).unwrap_or(&0);
+                let prec = if tp + fp > 0 { tp as f64 * 100.0 / (tp + fp) as f64 } else { 0.0 };
+                (id, tp, fp, prec)
+            })
+            .collect();
+        r_rows.sort_by(|a, b| (b.2 + b.1).cmp(&(a.2 + a.1)));
+        println!("  -- DEV Rule-by-Rule TP vs FP & Precision --");
+        for (id, tp, fp, prec) in r_rows {
+            println!("    {:36} TP={:4} FP={:4} precision={:6.2}%", id, tp, fp, prec);
+        }
+
         // Write provenance JSON
         let prov_out = std::env::var("EVAL_PROVENANCE_OUT").unwrap_or_else(|_| "target/eval_provenance.json".into());
         let mut entries = Vec::new();
@@ -578,5 +700,34 @@ fn main() {
         }
         fs::write(&prov_out, serde_json::to_string_pretty(&entries).unwrap()).unwrap();
         println!("\nProvenance written to {}", prov_out);
+
+        if std::env::var("EVAL_ASSERT_GATES").ok().as_deref() == Some("1") {
+            let pct = |num: usize, den: usize| -> f64 {
+                if den == 0 { 0.0 } else { (num as f64) * 100.0 / (den as f64) }
+            };
+            let real_blk_fpr = pct(rb_blk, rb_n);
+            assert!(
+                real_blk_fpr <= 2.20,
+                "Stratified TEST real-only BlockOnly FPR regressed: {:.2}% > 2.20%",
+                real_blk_fpr
+            );
+            if let Some(c) = stratum_counts.get(&(false, "sso".to_string())) {
+                let f = pct(c.fp_block_only, c.fp_block_only + c.tn_block_only);
+                assert!(f <= 14.00, "TEST sso BlockOnly FPR regressed: {:.2}% > 14.00%", f);
+            }
+            if let Some(c) = stratum_counts.get(&(false, "templated".to_string())) {
+                let f = pct(c.fp_block_only, c.fp_block_only + c.tn_block_only);
+                assert!(f <= 1.60, "TEST templated BlockOnly FPR regressed: {:.2}% > 1.60%", f);
+            }
+            if let Some(c) = stratum_counts.get(&(true, "openphish".to_string())) {
+                let t = pct(c.tp_block_only, c.tp_block_only + c.fn_block_only);
+                assert!(t >= 25.00, "TEST openphish BlockOnly TPR regressed: {:.2}% < 25.00%", t);
+            }
+            if let Some(c) = stratum_counts.get(&(true, "phishtank".to_string())) {
+                let t = pct(c.tp_block_only, c.tp_block_only + c.fn_block_only);
+                assert!(t >= 3.20, "TEST phishtank BlockOnly TPR regressed: {:.2}% < 3.20%", t);
+            }
+            println!("[OK] All stratified TEST regression gates passed.");
+        }
     }
 }
