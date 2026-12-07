@@ -9,6 +9,32 @@ use crate::errors::RuleError;
 use crate::models::{CompiledRules, MatchResult, RuleCategory, RuleSet, Severity, UserListMatcher};
 use pg_features::models::UrlFeatures;
 use pg_url::models::NormalizedUrl;
+use std::collections::HashMap;
+
+/// Pre-built O(1) lookup index for `exact_domains` and `suffix_domains`.
+#[derive(Debug, Clone)]
+struct DomainIndex {
+    exact: HashMap<String, Vec<usize>>,
+    suffix: HashMap<String, Vec<usize>>,
+}
+
+impl DomainIndex {
+    fn from_compiled(compiled: &CompiledRules) -> Self {
+        let mut exact: HashMap<String, Vec<usize>> =
+            HashMap::with_capacity(compiled.exact_domains.len());
+        for (i, domain) in compiled.exact_domains.iter().enumerate() {
+            exact.entry(domain.clone()).or_default().push(i);
+        }
+
+        let mut suffix: HashMap<String, Vec<usize>> =
+            HashMap::with_capacity(compiled.suffix_domains.len());
+        for (i, dom) in compiled.suffix_domains.iter().enumerate() {
+            suffix.entry(dom.clone()).or_default().push(i);
+        }
+
+        Self { exact, suffix }
+    }
+}
 
 /// The primary rule matching engine.
 ///
@@ -34,18 +60,25 @@ use pg_url::models::NormalizedUrl;
 pub struct RuleMatcher {
     /// The active rule set to match against.
     active_set: Option<RuleSet>,
+    /// Pre-built domain lookup index for the active rule set.
+    domain_index: Option<DomainIndex>,
 }
 
 impl RuleMatcher {
     /// Creates a new `RuleMatcher` with no active rule set.
     pub fn new() -> Self {
-        Self { active_set: None }
+        Self {
+            active_set: None,
+            domain_index: None,
+        }
     }
 
     /// Creates a new `RuleMatcher` with the given active rule set.
     pub fn with_ruleset(ruleset: RuleSet) -> Self {
+        let domain_index = Some(DomainIndex::from_compiled(&ruleset.compiled_rules));
         Self {
             active_set: Some(ruleset),
+            domain_index,
         }
     }
 
@@ -56,12 +89,14 @@ impl RuleMatcher {
 
     /// Activates a new rule set, replacing any previously active set.
     pub fn activate(&mut self, ruleset: RuleSet) {
+        self.domain_index = Some(DomainIndex::from_compiled(&ruleset.compiled_rules));
         self.active_set = Some(ruleset);
     }
 
     /// Deactivates the current rule set (sets to `None`).
     pub fn deactivate(&mut self) {
         self.active_set = None;
+        self.domain_index = None;
     }
 
     /// Match a normalized URL and its features against the active rules.
@@ -158,10 +193,10 @@ impl RuleMatcher {
         results: &mut Vec<MatchResult>,
     ) -> Result<(), RuleError> {
         // Exact domain matching (S3-T4 will populate exact_domains)
-        Self::match_exact_domains(compiled, url, results);
+        self.match_exact_domains(compiled, url, results);
 
         // Suffix domain matching (S3-T4 will populate suffix_domains)
-        Self::match_suffix_domains(compiled, url, results);
+        self.match_suffix_domains(compiled, url, results);
 
         // URL hash matching (S3-T5 will populate url_hashes)
         Self::match_url_hashes(compiled, url, results);
@@ -183,11 +218,37 @@ impl RuleMatcher {
 
     /// Match exact domain entries against the URL host.
     fn match_exact_domains(
+        &self,
         compiled: &CompiledRules,
         url: &NormalizedUrl,
         results: &mut Vec<MatchResult>,
     ) {
         let host = &url.normalized_host;
+        if let Some(idx) = &self.domain_index {
+            if let Some(indices) = idx.exact.get(host.as_str()) {
+                for &i in indices {
+                    let domain = &compiled.exact_domains[i];
+                    let (severity, category) = match compiled.exact_meta.get(i) {
+                        Some(m) => (m.severity, m.category),
+                        None => (Severity::High, compiled.category),
+                    };
+                    results.push(
+                        MatchResult::new(
+                            "exact_domain_match",
+                            severity,
+                            0.9,
+                            "exact_domain_block",
+                            &compiled.pack_id,
+                            category,
+                            &format!("Exact domain match: {}", domain),
+                        )
+                        .with_matched_field("host"),
+                    );
+                }
+            }
+            return;
+        }
+
         for (i, domain) in compiled.exact_domains.iter().enumerate() {
             if host == domain {
                 let (severity, category) = match compiled.exact_meta.get(i) {
@@ -212,11 +273,49 @@ impl RuleMatcher {
 
     /// Match suffix domain entries against the URL host.
     fn match_suffix_domains(
+        &self,
         compiled: &CompiledRules,
         url: &NormalizedUrl,
         results: &mut Vec<MatchResult>,
     ) {
         let host = &url.normalized_host;
+        if let Some(idx) = &self.domain_index {
+            let mut matched_indices: Vec<usize> = Vec::new();
+            let mut candidate = host.as_str();
+            loop {
+                if let Some(indices) = idx.suffix.get(candidate) {
+                    matched_indices.extend_from_slice(indices);
+                }
+                match candidate.find('.') {
+                    Some(dot) => candidate = &candidate[dot + 1..],
+                    None => break,
+                }
+            }
+            if matched_indices.len() > 1 {
+                matched_indices.sort_unstable();
+            }
+            for i in matched_indices {
+                let suffix = &compiled.suffix_domains[i];
+                let (severity, category) = match compiled.suffix_meta.get(i) {
+                    Some(m) => (m.severity, m.category),
+                    None => (Severity::High, compiled.category),
+                };
+                results.push(
+                    MatchResult::new(
+                        "suffix_domain_match",
+                        severity,
+                        0.85,
+                        "suffix_domain_block",
+                        &compiled.pack_id,
+                        category,
+                        &format!("Suffix domain match: {}", suffix),
+                    )
+                    .with_matched_field("host"),
+                );
+            }
+            return;
+        }
+
         for (i, suffix) in compiled.suffix_domains.iter().enumerate() {
             if host == suffix || host.ends_with(&format!(".{}", suffix)) {
                 let (severity, category) = match compiled.suffix_meta.get(i) {
@@ -1006,4 +1105,129 @@ fn compute_url_hash(url: &NormalizedUrl) -> String {
     let mut hasher = sha2::Sha256::new();
     hasher.update(canonical.as_bytes());
     hex::encode(hasher.finalize())
+}
+
+#[cfg(test)]
+mod domain_index_tests {
+    use super::*;
+    use crate::models::RuleMeta;
+
+    fn linear_exact_and_suffix(
+        compiled: &CompiledRules,
+        url: &NormalizedUrl,
+    ) -> Vec<MatchResult> {
+        let host = &url.normalized_host;
+        let mut out = Vec::new();
+        for (i, domain) in compiled.exact_domains.iter().enumerate() {
+            if host == domain {
+                let (severity, category) = match compiled.exact_meta.get(i) {
+                    Some(m) => (m.severity, m.category),
+                    None => (Severity::High, compiled.category),
+                };
+                out.push(
+                    MatchResult::new(
+                        "exact_domain_match",
+                        severity,
+                        0.9,
+                        "exact_domain_block",
+                        &compiled.pack_id,
+                        category,
+                        &format!("Exact domain match: {}", domain),
+                    )
+                    .with_matched_field("host"),
+                );
+            }
+        }
+        for (i, suffix) in compiled.suffix_domains.iter().enumerate() {
+            if host == suffix || host.ends_with(&format!(".{}", suffix)) {
+                let (severity, category) = match compiled.suffix_meta.get(i) {
+                    Some(m) => (m.severity, m.category),
+                    None => (Severity::High, compiled.category),
+                };
+                out.push(
+                    MatchResult::new(
+                        "suffix_domain_match",
+                        severity,
+                        0.85,
+                        "suffix_domain_block",
+                        &compiled.pack_id,
+                        category,
+                        &format!("Suffix domain match: {}", suffix),
+                    )
+                    .with_matched_field("host"),
+                );
+            }
+        }
+        out.sort_by(|a, b| {
+            b.severity
+                .partial_cmp(&a.severity)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        out
+    }
+
+    #[test]
+    fn test_indexed_domain_matching_identical_to_linear_scan() {
+        let mut ruleset = RuleSet::new("diff-pack", "1.0.0", RuleCategory::OfficialBlock);
+        ruleset.compiled_rules.exact_domains = vec![
+            "exact.example.com".into(),
+            "exact.example.com".into(),
+            "login.evil.org".into(),
+        ];
+        ruleset.compiled_rules.exact_meta = vec![
+            RuleMeta {
+                severity: Severity::Medium,
+                category: RuleCategory::SuspiciousPattern,
+            },
+            RuleMeta {
+                severity: Severity::Critical,
+                category: RuleCategory::OfficialBlock,
+            },
+            RuleMeta {
+                severity: Severity::High,
+                category: RuleCategory::OfficialBlock,
+            },
+        ];
+        ruleset.compiled_rules.suffix_domains = vec![
+            "evil.org".into(),
+            "sub.evil.org".into(),
+            "allow-suffix.example.net".into(),
+        ];
+        ruleset.compiled_rules.suffix_meta = vec![
+            RuleMeta {
+                severity: Severity::High,
+                category: RuleCategory::OfficialBlock,
+            },
+            RuleMeta {
+                severity: Severity::Critical,
+                category: RuleCategory::MalwareDownload,
+            },
+            RuleMeta {
+                severity: Severity::Safe,
+                category: RuleCategory::OfficialAllow,
+            },
+        ];
+
+        let compiled_copy = ruleset.compiled_rules.clone();
+        let matcher = RuleMatcher::with_ruleset(ruleset);
+
+        let test_urls = [
+            "https://exact.example.com/a",
+            "https://sub.exact.example.com/a",
+            "https://login.evil.org/auth",
+            "https://deep.sub.evil.org/pay",
+            "https://evil.org/",
+            "https://not-evil.org/",
+            "https://cdn.allow-suffix.example.net/app.js",
+            "https://wikipedia.org/wiki/Main_Page",
+        ];
+
+        for u in test_urls {
+            let norm = pg_url::normalize_url(u).unwrap();
+            let feats = pg_features::extract_features(&norm, None);
+            let indexed = matcher.match_url(&norm, &feats).unwrap();
+            let linear = linear_exact_and_suffix(&compiled_copy, &norm);
+            assert_eq!(indexed, linear, "Mismatch for URL: {}", u);
+        }
+    }
 }
