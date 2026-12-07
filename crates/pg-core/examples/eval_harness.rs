@@ -387,7 +387,21 @@ fn main() {
             prov_map.insert((false, name), (path, raw_n, kept_n));
         }
 
+        let include_openphish = std::env::var("EVAL_INCLUDE_OPENPHISH")
+            .map(|v| v == "1")
+            .unwrap_or(false);
+        if include_openphish {
+            eprintln!("WARNING: EVAL_INCLUDE_OPENPHISH=1 is set. OpenPhish terms forbid commercial, detection, and product-development use!");
+        }
+
         for (name, path) in phish_strata.iter().map(|(n, p)| (n.clone(), p.clone())) {
+            if !include_openphish
+                && (name.eq_ignore_ascii_case("openphish")
+                    || path.to_ascii_lowercase().contains("openphish"))
+            {
+                println!("  [SKIPPED] phish stratum '{}' excluded by default due to OpenPhish non-commercial terms (set EVAL_INCLUDE_OPENPHISH=1 to opt in).", name);
+                continue;
+            }
             let content = fs::read_to_string(&path).expect("failed reading phish stratum");
             let mut raw_n = 0usize;
             let mut kept_n = 0usize;
@@ -516,32 +530,76 @@ fn main() {
         let (ns_t10, _, _) = tpr_at_max_fpr(&no_sso, 0.01);
         println!("  [TEST Full Mix WITHOUT sso]: ROC_AUC={:.4} PR_AUC={:.4} TPR@0.1%={:.2}% TPR@1%={:.2}%", ns_ra, ns_pa, ns_t01, ns_t10);
 
-        // 1c: PhishTank recall by entry age (if target/phishtank_online.csv exists)
+        // 1c: PhishTank recall by first-seen (submission_time) age: <=1d, <=7d, <=30d, older
         if let Ok(pt_csv) = fs::read_to_string("target/phishtank_online.csv") {
-            let mut url_year: HashMap<String, i32> = HashMap::new();
+            let parse_ymd_days = |ts: &str| -> Option<i64> {
+                let d = ts.get(0..10)?;
+                let mut parts = d.split('-');
+                let y: i64 = parts.next()?.parse().ok()?;
+                let m: i64 = parts.next()?.parse().ok()?;
+                let day: i64 = parts.next()?.parse().ok()?;
+                // Howard Hinnant civil-from-days / days-from-civil
+                let y_adj = y - if m <= 2 { 1 } else { 0 };
+                let era = if y_adj >= 0 { y_adj } else { y_adj - 399 } / 400;
+                let yoe = y_adj - era * 400;
+                let m_adj = m + if m > 2 { -3 } else { 9 };
+                let doy = (153 * m_adj + 2) / 5 + day - 1;
+                let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+                Some(era * 146097 + doe - 719468)
+            };
+
+            let mut url_day: HashMap<String, i64> = HashMap::new();
+            let mut max_day: i64 = i64::MIN;
             for line in pt_csv.lines().skip(1) {
                 let cols: Vec<&str> = line.split(',').collect();
-                if cols.len() >= 6 {
+                if cols.len() >= 4 {
                     let u = cols[1].trim_matches('"');
-                    let vt = cols[5].trim_matches('"');
-                    if let Some(yr) = vt.get(0..4).and_then(|s| s.parse::<i32>().ok()) {
-                        url_year.insert(u.to_string(), yr);
+                    let st = cols[3].trim_matches('"');
+                    if let Some(d) = parse_ymd_days(st) {
+                        if d > max_day {
+                            max_day = d;
+                        }
+                        url_day.insert(u.to_string(), d);
                     }
                 }
             }
-            let mut age_buckets: BTreeMap<&'static str, (usize, usize)> = BTreeMap::new();
+            let mut le_1d = (0usize, 0usize);
+            let mut le_7d = (0usize, 0usize);
+            let mut le_30d = (0usize, 0usize);
+            let mut older = (0usize, 0usize);
             for r in test_rows.iter().filter(|r| r.is_phish && r.stratum == "phishtank") {
-                let yr = url_year.get(&r.url).copied().unwrap_or(2026);
-                let bucket = if yr >= 2026 { "2026 (<1y)" } else if yr >= 2024 { "2024-2025 (1-2y)" } else { "<=2023 (>2y)" };
-                let e = age_buckets.entry(bucket).or_default();
-                e.1 += 1;
-                if matches!(r.risk_level, RiskLevel::High | RiskLevel::Critical) {
-                    e.0 += 1;
+                let is_blk = matches!(r.risk_level, RiskLevel::High | RiskLevel::Critical);
+                let age = url_day.get(&r.url).map(|&d| (max_day - d).max(0)).unwrap_or(999);
+                if age <= 1 {
+                    le_1d.1 += 1;
+                    if is_blk { le_1d.0 += 1; }
+                }
+                if age <= 7 {
+                    le_7d.1 += 1;
+                    if is_blk { le_7d.0 += 1; }
+                }
+                if age <= 30 {
+                    le_30d.1 += 1;
+                    if is_blk { le_30d.0 += 1; }
+                } else {
+                    older.1 += 1;
+                    if is_blk { older.0 += 1; }
                 }
             }
-            println!("  -- PhishTank TEST BlockOnly Recall by Entry Age --");
-            for (b, (tp, tot)) in age_buckets {
-                println!("    {:18}: {:.2}% ({}/{})", b, tp as f64 * 100.0 / tot.max(1) as f64, tp, tot);
+            println!("  -- PhishTank TEST BlockOnly Recall by First-Seen Age (cumulative <=1d/<=7d/<=30d vs older) --");
+            for (lbl, (tp, tot)) in [
+                ("<=1d", le_1d),
+                ("<=7d", le_7d),
+                ("<=30d (fresh)", le_30d),
+                (">30d (older)", older),
+            ] {
+                println!(
+                    "    {:15}: {:.2}% ({}/{})",
+                    lbl,
+                    tp as f64 * 100.0 / tot.max(1) as f64,
+                    tp,
+                    tot
+                );
             }
         }
 
@@ -707,8 +765,8 @@ fn main() {
             };
             let real_blk_fpr = pct(rb_blk, rb_n);
             assert!(
-                real_blk_fpr <= 2.20,
-                "Stratified TEST real-only BlockOnly FPR regressed: {:.2}% > 2.20%",
+                real_blk_fpr <= 2.05,
+                "Stratified TEST real-only BlockOnly FPR regressed: {:.2}% > 2.05%",
                 real_blk_fpr
             );
             if let Some(c) = stratum_counts.get(&(false, "sso".to_string())) {
@@ -718,10 +776,6 @@ fn main() {
             if let Some(c) = stratum_counts.get(&(false, "templated".to_string())) {
                 let f = pct(c.fp_block_only, c.fp_block_only + c.tn_block_only);
                 assert!(f <= 1.60, "TEST templated BlockOnly FPR regressed: {:.2}% > 1.60%", f);
-            }
-            if let Some(c) = stratum_counts.get(&(true, "openphish".to_string())) {
-                let t = pct(c.tp_block_only, c.tp_block_only + c.fn_block_only);
-                assert!(t >= 25.00, "TEST openphish BlockOnly TPR regressed: {:.2}% < 25.00%", t);
             }
             if let Some(c) = stratum_counts.get(&(true, "phishtank".to_string())) {
                 let t = pct(c.tp_block_only, c.tp_block_only + c.fn_block_only);

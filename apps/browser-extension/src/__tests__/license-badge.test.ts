@@ -81,8 +81,8 @@ describe('L5.2: License State Toolbar Badge', () => {
       // Act: Advance past the startup delay (5.5 seconds for badge update)
       await vi.advanceTimersByTimeAsync(5_500);
 
-      // Assert: Badge should show "25d" in blue
-      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '25d' });
+      // Assert: Badge text is cleared in favor of tooltip title (fa36e1a)
+      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '' });
       expect(chrome.action.setBadgeBackgroundColor).toHaveBeenCalledWith({
         color: [52, 152, 219, 255], // Blue
       });
@@ -103,10 +103,13 @@ describe('L5.2: License State Toolbar Badge', () => {
       // Act: Advance past the startup delay
       await vi.advanceTimersByTimeAsync(5_500);
 
-      // Assert: Badge should show "3d" in blue
-      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '3d' });
+      // Assert: Badge text is cleared and tooltip shows 3d
+      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '' });
       expect(chrome.action.setBadgeBackgroundColor).toHaveBeenCalledWith({
         color: [52, 152, 219, 255], // Blue
+      });
+      expect(chrome.action.setTitle).toHaveBeenCalledWith({
+        title: 'Phishtra: Trial active — 3 day(s) remaining',
       });
     });
 
@@ -122,8 +125,11 @@ describe('L5.2: License State Toolbar Badge', () => {
       // Act: Advance past the startup delay
       await vi.advanceTimersByTimeAsync(5_500);
 
-      // Assert: Badge should show "1d" in blue
-      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '1d' });
+      // Assert: Badge text is cleared and tooltip shows 1d
+      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '' });
+      expect(chrome.action.setTitle).toHaveBeenCalledWith({
+        title: 'Phishtra: Trial active — 1 day(s) remaining',
+      });
     });
 
     it('should show "99+" in blue when trial has 100+ days remaining', async () => {
@@ -138,8 +144,11 @@ describe('L5.2: License State Toolbar Badge', () => {
       // Act: Advance past the startup delay
       await vi.advanceTimersByTimeAsync(5_500);
 
-      // Assert: Badge should show "99+" (capped)
-      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '99+' });
+      // Assert: Badge text is cleared and tooltip shows 100d
+      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '' });
+      expect(chrome.action.setTitle).toHaveBeenCalledWith({
+        title: 'Phishtra: Trial active — 100 day(s) remaining',
+      });
     });
 
     it('should show "!" in orange when trial has expired', async () => {
@@ -176,8 +185,8 @@ describe('L5.2: License State Toolbar Badge', () => {
       // Act: Advance past the startup delay
       await vi.advanceTimersByTimeAsync(5_500);
 
-      // Assert: Badge should show "30d" in green
-      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '30d' });
+      // Assert: Badge text is cleared in favor of tooltip title (fa36e1a)
+      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '' });
       expect(chrome.action.setBadgeBackgroundColor).toHaveBeenCalledWith({
         color: [39, 174, 96, 255], // Green
       });
@@ -314,7 +323,10 @@ describe('L5.2: License State Toolbar Badge', () => {
       await vi.advanceTimersByTimeAsync(5_500);
 
       // Verify initial badge state
-      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '15d' });
+      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '' });
+      expect(chrome.action.setTitle).toHaveBeenCalledWith({
+        title: 'Phishtra: Trial active — 15 day(s) remaining',
+      });
 
       // Now simulate activation: change the mock to return Licensed state
       // and clear the mock call history
@@ -362,7 +374,10 @@ describe('L5.2: License State Toolbar Badge', () => {
       await vi.advanceTimersByTimeAsync(5_500);
 
       // Verify initial badge state
-      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '1d' });
+      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '' });
+      expect(chrome.action.setTitle).toHaveBeenCalledWith({
+        title: 'Phishtra: Trial active — 1 day(s) remaining',
+      });
 
       // Clear mock history
       (chrome.action.setBadgeText as ReturnType<typeof vi.fn>).mockClear();
@@ -408,7 +423,10 @@ describe('L5.2: License State Toolbar Badge', () => {
       await vi.advanceTimersByTimeAsync(5_500);
 
       // Verify initial badge state
-      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '1d' });
+      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '' });
+      expect(chrome.action.setTitle).toHaveBeenCalledWith({
+        title: 'Phishtra: Licensed — 1 day(s) remaining',
+      });
 
       // Clear mock history
       (chrome.action.setBadgeText as ReturnType<typeof vi.fn>).mockClear();
@@ -473,8 +491,11 @@ describe('L5.2: License State Toolbar Badge', () => {
       // The notification check should NOT have created a notification (10 days > 3)
       expect(chrome.notifications.create).not.toHaveBeenCalled();
 
-      // The badge update SHOULD have set the badge text
-      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '10d' });
+      // The badge update SHOULD have cleared the badge text and set title
+      expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: '' });
+      expect(chrome.action.setTitle).toHaveBeenCalledWith({
+        title: 'Phishtra: Trial active — 10 day(s) remaining',
+      });
     });
   });
 });

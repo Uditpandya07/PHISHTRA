@@ -886,6 +886,32 @@ describe('NavigationInterceptor', () => {
 
       const svc = ScannerService.getInstance();
       await svc.initialize();
+      vi.spyOn(svc, 'scanUrl').mockResolvedValueOnce({
+        ok: true,
+        result: {
+          decision: {
+            input_url: 'https://example.com/safe-but-blocklisted',
+            normalized_host: 'example.com',
+            registrable_domain: 'example.com',
+            risk_level: 'Critical',
+            numeric_score: 1.0,
+            action: 'BlockWithOverride',
+            reasons: [
+              {
+                reason_code: 'user_blocklist_match',
+                description: 'Domain matches your personal blocklist',
+                severity: 'Critical',
+                category: 'UserBlocklist',
+                matched_field: 'host',
+              },
+            ],
+            matched_signals: [],
+            override_requirement: null,
+            policy_version: '1.0.0',
+            pack_versions: ['builtin-rules@1.0.0'],
+          },
+        },
+      } as any);
 
       const interceptor = NavigationInterceptor.getInstance();
       const decision = await interceptor.decideNavigation(
@@ -893,10 +919,8 @@ describe('NavigationInterceptor', () => {
         42,
       );
 
-      // Even though the scan returns Safe (the default mock), the blocklist
-      // rule should cause interception
+      // Core-shaped UserBlocklist decision should cause interception
       expect(decision.shouldProceed).toBe(false);
-      expect(decision.riskLevel).toBe('Safe');
     });
 
     it('should allow navigation for an allowlisted domain even with high risk scan', async () => {
