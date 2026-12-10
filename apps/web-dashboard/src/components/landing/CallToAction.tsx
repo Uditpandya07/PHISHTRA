@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import FadeIn from '../animations/FadeIn';
 
 export default function CallToAction() {
@@ -24,38 +25,41 @@ export default function CallToAction() {
             Ready to secure your browser?
           </h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '20px', maxWidth: '600px', margin: '0 auto 40px' }}>
-            Join thousands of professionals who have upgraded to real-time, on-device phishing protection.
+            Run phishing and lookalike link checks locally in your browser.
           </p>
           
           <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '16px', flexWrap: 'wrap', marginBottom: '20px' }}>
-            <motion.a
-              href="/login"
+            <motion.div
               whileHover={{ scale: 1.05, boxShadow: '0 10px 30px rgba(0, 225, 255, 0.3)' }}
               whileTap={{ scale: 0.95 }}
-              style={{
-                background: 'var(--primary)',
-                color: '#000',
-                padding: '16px 34px',
-                borderRadius: '30px',
-                border: 'none',
-                fontFamily: 'var(--font-mono)',
-                fontWeight: 800,
-                fontSize: '15px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '10px',
-                textDecoration: 'none',
-              }}
+              style={{ borderRadius: '30px' }}
             >
-              START 7-DAY FREE TRIAL <ArrowRight size={18} />
-            </motion.a>
+              <Link
+                to="/login"
+                style={{
+                  background: 'var(--primary)',
+                  color: '#000',
+                  padding: '16px 34px',
+                  borderRadius: '30px',
+                  border: 'none',
+                  fontFamily: 'var(--font-mono)',
+                  fontWeight: 800,
+                  fontSize: '15px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  textDecoration: 'none',
+                }}
+              >
+                START 7-DAY FREE TRIAL <ArrowRight size={18} />
+              </Link>
+            </motion.div>
           </div>
 
           <div style={{ marginTop: '20px' }}>
-            <motion.a 
-              href="/pricing"
-              whileHover={{ color: 'var(--primary)' }}
+            <Link
+              to="/pricing"
               style={{
                 color: 'var(--text-secondary)',
                 fontSize: '14px',
@@ -63,8 +67,8 @@ export default function CallToAction() {
                 fontFamily: 'var(--font-mono)'
               }}
             >
-              View personal & enterprise plans
-            </motion.a>
+              View personal &amp; enterprise plans
+            </Link>
           </div>
         </div>
       </FadeIn>
