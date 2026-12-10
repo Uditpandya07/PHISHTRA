@@ -70,102 +70,43 @@ export default function Viewport1Hero() {
           marginBottom: '48px',
         }}
       >
-        {/* Stacked Avatar Social Proof Pill (From Intelligence & Apogee) */}
-        <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            padding: '4px 16px 4px 6px',
-            borderRadius: '999px',
-            background: 'rgba(255, 255, 255, 0.04)',
-            border: '1px solid rgba(255, 255, 255, 0.15)',
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
-            backdropFilter: 'blur(16px)',
-          }}
-        >
-          {/* Unique two-part telemetry micro-badge */}
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              padding: '3px 9px',
-              borderRadius: '9999px',
-              background: 'rgba(0, 225, 255, 0.14)',
-              border: '1px solid rgba(0, 225, 255, 0.35)',
-              color: '#00e1ff',
-              fontSize: '10.5px',
-              fontFamily: 'var(--font-mono)',
-              fontWeight: 700,
-              letterSpacing: '0.06em',
-              marginRight: '10px',
-            }}
-          >
-            <span
-              style={{
-                width: '6px',
-                height: '6px',
-                borderRadius: '50%',
-                background: '#00e1ff',
-                boxShadow: '0 0 8px #00e1ff',
-              }}
-            />
-            WASM &lt;2ms
-          </span>
-
-          <span
-            style={{
-              fontSize: '12px',
-              fontFamily: 'var(--font-sans)',
-              fontWeight: 500,
-              color: 'rgba(255, 255, 255, 0.9)',
-              letterSpacing: '0.01em',
-            }}
-          >
-            Zero-Telemetry Architecture &bull; 100% On-Device
-          </span>
-        </motion.div>
-
-        {/* Master Headline (With Aura 6s Shiny Iridescent Gradient) */}
+        {/* Master Headline */}
         <motion.h1
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.1 }}
+          transition={{ duration: 0.35 }}
           style={{
             fontFamily: 'var(--font-heading)',
-            fontSize: 'clamp(40px, 6vw, 76px)',
+            fontSize: 'clamp(38px, 5.6vw, 68px)',
             fontWeight: 800,
             letterSpacing: '-0.03em',
-            lineHeight: 1.05,
+            lineHeight: 1.06,
             color: '#ffffff',
             margin: 0,
             textTransform: 'uppercase',
           }}
         >
-          Stop Fake Links &amp; Phishing.{' '}
+          Pre-Click Phishing Defense{' '}
           <span className="animate-shiny" style={{ display: 'inline-block' }}>
-            Before The Page Even Opens.
+            Inside Your Browser
           </span>
         </motion.h1>
 
-        {/* Subtitle (Clear, Accessible for Everyone) */}
+        {/* Subtitle */}
         <motion.p
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
+          transition={{ duration: 0.35, delay: 0.08 }}
           style={{
             fontFamily: 'var(--font-sans)',
             fontSize: 'clamp(16px, 1.8vw, 19px)',
-            color: 'rgba(255, 255, 255, 0.72)',
+            color: 'rgba(255, 255, 255, 0.74)',
             lineHeight: 1.6,
             maxWidth: '680px',
             margin: 0,
           }}
         >
-          Protect yourself from fake banking sites, scam text messages, and lookalike login pages. Phishtra checks every link in <strong style={{ color: '#ffffff' }}>under 2ms</strong> directly on your device—never tracking or uploading what you browse.
+          Phishtra inspects links, lookalike domains, and credential forms in local WebAssembly before navigation completes, keeping your browsing history off external servers.
         </motion.p>
 
         {/* Action Buttons (Apogee 20-27px Horizontal Breathing Room Rule) */}
