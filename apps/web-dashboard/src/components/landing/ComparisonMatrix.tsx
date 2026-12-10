@@ -4,7 +4,7 @@ import { Check, X, Cpu, CloudOff } from 'lucide-react';
 const ROWS = [
   {
     feature: 'Inspection Latency',
-    phishtra: '< 2ms Local WASM',
+    phishtra: 'Local WebAssembly Engine',
     cloud: '150–400ms Cloud Round-Trip',
   },
   {
@@ -63,7 +63,7 @@ export default function ComparisonMatrix() {
             Phishtra vs. Traditional Cloud Blocklists
           </h2>
           <p style={{ color: 'rgba(255, 255, 255, 0.62)', fontSize: '15px', maxWidth: '580px', margin: '0 auto' }}>
-            Why local-first WebAssembly outperforms legacy cloud-lookup extensions on speed, privacy, and zero-day coverage.
+            Local WebAssembly checks links on your device instead of sending URLs to a remote server.
           </p>
         </motion.div>
 
