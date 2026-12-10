@@ -16,6 +16,7 @@ use std::collections::HashMap;
 struct DomainIndex {
     exact: HashMap<String, Vec<usize>>,
     suffix: HashMap<String, Vec<usize>>,
+    url_hashes: HashMap<String, Vec<usize>>,
 }
 
 impl DomainIndex {
@@ -32,7 +33,17 @@ impl DomainIndex {
             suffix.entry(dom.clone()).or_default().push(i);
         }
 
-        Self { exact, suffix }
+        let mut url_hashes: HashMap<String, Vec<usize>> =
+            HashMap::with_capacity(compiled.url_hashes.len());
+        for (i, h) in compiled.url_hashes.iter().enumerate() {
+            url_hashes.entry(h.clone()).or_default().push(i);
+        }
+
+        Self {
+            exact,
+            suffix,
+            url_hashes,
+        }
     }
 }
 
@@ -199,7 +210,7 @@ impl RuleMatcher {
         self.match_suffix_domains(compiled, url, results);
 
         // URL hash matching (S3-T5 will populate url_hashes)
-        Self::match_url_hashes(compiled, url, results);
+        self.match_url_hashes(compiled, url, results);
 
         // Brand impersonation matching (S3-T6 will populate brand_entries)
         Self::match_brand_impersonation(compiled, url, features, results);
@@ -340,11 +351,35 @@ impl RuleMatcher {
 
     /// Match URL hashes against the computed canonical hash.
     fn match_url_hashes(
+        &self,
         compiled: &CompiledRules,
         url: &NormalizedUrl,
         results: &mut Vec<MatchResult>,
     ) {
+        if compiled.url_hashes.is_empty() {
+            return;
+        }
         let hash = compute_url_hash(url);
+        if let Some(idx) = &self.domain_index {
+            if let Some(indices) = idx.url_hashes.get(hash.as_str()) {
+                for &i in indices {
+                    let (severity, category) = match compiled.hash_meta.get(i) {
+                        Some(m) => (m.severity, m.category),
+                        None => (Severity::Critical, compiled.category),
+                    };
+                    results.push(MatchResult::new(
+                        "url_hash_match",
+                        severity,
+                        1.0,
+                        "url_hash_block",
+                        &compiled.pack_id,
+                        category,
+                        "URL matches blocked hash",
+                    ));
+                }
+            }
+            return;
+        }
         for (i, entry) in compiled.url_hashes.iter().enumerate() {
             if &hash == entry {
                 let (severity, category) = match compiled.hash_meta.get(i) {
@@ -1259,6 +1294,65 @@ mod domain_index_tests {
             let indexed = matcher.match_url(&norm, &feats).unwrap();
             let linear = linear_exact_and_suffix(&compiled_copy, &norm);
             assert_eq!(indexed, linear, "Mismatch for URL: {}", u);
+        }
+    }
+
+    #[test]
+    fn test_indexed_url_hash_matching_identical_to_linear_scan() {
+        let mut ruleset = RuleSet::new("hash-diff", "1.0.0", RuleCategory::OfficialBlock);
+        let hit_url = pg_url::normalize_url("https://phish.example.net/steal/login.php").unwrap();
+        let hit_hash = compute_url_hash(&hit_url);
+        ruleset.compiled_rules.url_hashes = vec![
+            hit_hash.clone(),
+            "0000000000000000000000000000000000000000000000000000000000000000".into(),
+            hit_hash,
+        ];
+        ruleset.compiled_rules.hash_meta = vec![
+            RuleMeta {
+                severity: Severity::High,
+                category: RuleCategory::OfficialBlock,
+            },
+            RuleMeta {
+                severity: Severity::Critical,
+                category: RuleCategory::MalwareDownload,
+            },
+            RuleMeta {
+                severity: Severity::Critical,
+                category: RuleCategory::MalwareDownload,
+            },
+        ];
+
+        let matcher = RuleMatcher::with_ruleset(ruleset);
+        for u in [
+            "https://phish.example.net/steal/login.php",
+            "https://benign.example.org/home",
+        ] {
+            let norm = pg_url::normalize_url(u).unwrap();
+            let feats = pg_features::extract_features(&norm, None);
+            let indexed = matcher.match_url(&norm, &feats).unwrap();
+            let compiled = &matcher.active_set().unwrap().compiled_rules;
+            let mut linear = Vec::new();
+            let h = compute_url_hash(&norm);
+            for (i, entry) in compiled.url_hashes.iter().enumerate() {
+                if &h == entry {
+                    let m = compiled.hash_meta[i];
+                    linear.push(MatchResult::new(
+                        "url_hash_match",
+                        m.severity,
+                        1.0,
+                        "url_hash_block",
+                        &compiled.pack_id,
+                        m.category,
+                        "URL matches blocked hash",
+                    ));
+                }
+            }
+            linear.sort_by(|a, b| {
+                b.severity
+                    .partial_cmp(&a.severity)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            });
+            assert_eq!(indexed, linear, "Hash match mismatch for {}", u);
         }
     }
 }
