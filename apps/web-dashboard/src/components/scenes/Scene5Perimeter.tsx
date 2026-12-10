@@ -20,10 +20,10 @@ export default function Scene5Perimeter() {
           
           <div style={{ flex: 1 }}>
             <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '72px', fontWeight: 900, lineHeight: 1, textTransform: 'uppercase', marginBottom: 32 }}>
-              THE DATA<br/>NEVER LEAVES
+              THE DATA<br/>STAYS LOCAL
             </h2>
             <p style={{ fontFamily: 'var(--font-mono)', fontSize: '18px', color: '#3f3f46', lineHeight: 1.6, borderLeft: '4px solid #000', paddingLeft: 24 }}>
-              Zero logs. Zero cloud telemetry. Everything from DOM extraction to ONNX inference happens strictly within your local memory perimeter. Corporate compliance mathematically guaranteed.
+              URLs and page checks run inside local memory without being uploaded to external inspection servers.
             </p>
           </div>
 
