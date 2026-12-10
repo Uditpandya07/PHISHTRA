@@ -37,6 +37,15 @@ export default function BrowserInstallModal({ isOpen, onClose }: BrowserInstallM
   const userEmail = (typeof window !== 'undefined' && localStorage.getItem('userEmail')) || '';
 
   useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
     if (!isOpen) {
       setError('');
       setCopied(false);
