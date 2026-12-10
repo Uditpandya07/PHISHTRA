@@ -17,15 +17,24 @@ export function initGA(): void {
   if (initialized || !GA_ID || typeof window === 'undefined') return;
   initialized = true;
 
-  const script = document.createElement('script');
-  script.async = true;
-  script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`;
-  document.head.appendChild(script);
+  const existingScript = document.querySelector<HTMLScriptElement>(
+    `script[src*="googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}"]`,
+  );
+  if (!existingScript) {
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`;
+    document.head.appendChild(script);
+  }
 
   window.dataLayer = window.dataLayer || [];
-  window.gtag = function gtag(...args: unknown[]) {
-    window.dataLayer.push(args);
-  };
+  if (typeof window.gtag !== 'function') {
+    window.gtag = function gtag() {
+      // gtag.js requires `arguments` objects in dataLayer; plain Arrays are ignored.
+      // eslint-disable-next-line prefer-rest-params
+      window.dataLayer.push(arguments);
+    };
+  }
   window.gtag('js', new Date());
   window.gtag('config', GA_ID, { send_page_view: false });
 }

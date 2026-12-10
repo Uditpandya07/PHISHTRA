@@ -1,4 +1,6 @@
-import { HashRouter, Routes, Route } from 'react-router-dom';
+import { useEffect } from 'react';
+import { HashRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { initGA, trackPageView } from './utils/analytics';
 import ServiceStatusPage from './pages/ServiceStatusPage';
 import PublicLayout from './layouts/PublicLayout';
 import DashboardLayout from './layouts/DashboardLayout';
@@ -30,10 +32,20 @@ import RealEmailApp from './pages/RealEmailApp';
 import AndroidMailDemo from './pages/AndroidMailDemo';
 import YoutubePromo from './pages/YoutubePromo';
 
+function RouteAnalyticsTracker() {
+  const location = useLocation();
+  useEffect(() => {
+    initGA();
+    trackPageView(location.pathname + location.search);
+  }, [location.pathname, location.search]);
+  return null;
+}
+
 export default function App() {
   return (
     <SmoothScrollProvider>
       <HashRouter>
+        <RouteAnalyticsTracker />
         <Routes>
           {/* YouTube Brand Promo Route */}
           <Route path="/youtube-promo" element={<YoutubePromo />} />
