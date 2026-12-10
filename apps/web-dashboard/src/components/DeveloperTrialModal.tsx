@@ -33,6 +33,15 @@ export default function DeveloperTrialModal({ isOpen, onClose }: DeveloperTrialM
 
   useEffect(() => {
     if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     if (isLoggedIn && userEmail) {
       api
         .getUserLicenses(userEmail)
