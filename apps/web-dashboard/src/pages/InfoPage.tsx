@@ -19,12 +19,12 @@ export default function InfoPage() {
           title: 'Documentation',
           subtitle: 'KNOWLEDGE_BASE.INTEGRATION_GUIDES',
           icon: <Book size={24} color="var(--primary)" />,
-          description: 'Comprehensive guides to integrate and deploy Phishtra across your organization.',
+          description: 'Guides to install, configure, and deploy Phishtra across your organization.',
           content: (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 24, fontSize: '13px', lineHeight: '1.6', fontFamily: 'var(--font-mono)' }}>
               <section style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '16px' }}>
                 <h4 style={{ margin: '0 0 8px', color: 'var(--primary)', fontWeight: 700 }}>01. GETTING STARTED</h4>
-                <p style={{ margin: 0, color: 'var(--text-secondary)' }}>Welcome to Phishtra. This guide covers the installation, configuration, and deployment of our on-device phishing defense system across your enterprise environment. Phishtra requires no cloud connectivity for its core scanning engine, ensuring total privacy.</p>
+                <p style={{ margin: 0, color: 'var(--text-secondary)' }}>This guide covers installing, configuring, and deploying Phishtra across your environment. Core link scanning runs offline without cloud lookups.</p>
               </section>
 
               <section style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '16px' }}>
