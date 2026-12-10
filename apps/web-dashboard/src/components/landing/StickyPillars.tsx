@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Lock, Globe, CheckCircle2, Zap, Sparkles } from 'lucide-react';
+import { Lock, Globe, CheckCircle2, Zap } from 'lucide-react';
 
 interface PillarData {
   index: string;
@@ -19,15 +19,15 @@ const PILLARS: PillarData[] = [
     index: '01',
     tag: 'PRE-CLICK NEURAL INTERCEPTION',
     title: 'Neutralize Threats Before The Socket Connects',
-    subtitle: 'Evaluation occurs in local browser memory in under 2 milliseconds.',
+    subtitle: 'Evaluation runs locally in browser memory.',
     description: 'Traditional security waits until after your browser has sent an HTTP request to malicious servers, giving attackers your IP address and device fingerprint. Phishtra intercepts URLs at the event hook level, parsing lexical entropy and homoglyphs before the first byte leaves your NIC.',
     highlights: [
       'Sub-2ms evaluation in local WebAssembly',
       'Homoglyph and Punycode Unicode expansion',
       'Zero battery drain & zero page rendering delay',
-      'Catches brand lookalikes blacklists have never seen',
+      'Catches brand lookalikes missing from blocklists',
     ],
-    metricNumber: '1.42ms',
+    metricNumber: 'Local WASM',
     metricLabel: 'Average Local Scan Latency',
     icon: Zap,
     glowColor: 'rgba(0, 240, 255, 0.25)',
@@ -35,12 +35,12 @@ const PILLARS: PillarData[] = [
   {
     index: '02',
     tag: '100% AIR-GAPPED PRIVACY',
-    title: 'Your Private Data Never Leaves Your Device',
-    subtitle: 'Zero cloud relays. Zero centralized logs. Cryptographically verifiable.',
-    description: 'Your browsing history is sacred. Unlike commercial extensions that monetize user clickstreams or store URLs in centralized cloud databases, Phishtra contains a complete offline heuristic model signed with Ed25519 cryptography. Turn off your Wi-Fi—Phishtra still protects you.',
+    title: 'Your Browsing Stays on Your Device',
+    subtitle: 'Local execution. Signed offline rulepacks.',
+    description: 'Commercial extensions often upload clickstreams or store URLs in centralized databases. Phishtra ships offline rulepacks signed with Ed25519 cryptography, so link checks keep working even when your Wi-Fi is off.',
     highlights: [
       '0.00 KB network egress to cloud security servers',
-      'Zero cookies, zero analytics trackers, zero telemetry',
+      'Local URL checks without uploading browsing history',
       'Ed25519 cryptographically signed offline rulepacks',
       'Compliant with strict GDPR, HIPAA, and Zero-Trust standards',
     ],
@@ -54,7 +54,7 @@ const PILLARS: PillarData[] = [
     tag: 'UNIVERSAL PLATFORM SHIELD',
     title: 'Uniform Defense Across All Your Devices',
     subtitle: 'Chrome, Safari, Edge, Firefox, Android, and iOS.',
-    description: 'Phishing doesn’t stop at your laptop. Scammers target SMS delivery notifications, banking QR codes, and messaging apps on your phone. Phishtra delivers a single cohesive protection ecosystem so your entire digital life is shielded wherever you click.',
+    description: 'Phishing reaches SMS delivery alerts, banking QR codes, and messaging apps on your phone. Phishtra runs the same local checks across desktop browsers and mobile apps.',
     highlights: [
       'Chromium extensions (Chrome, Edge, Brave, Opera)',
       'Native Safari App Extension for macOS and iOS',
@@ -62,7 +62,7 @@ const PILLARS: PillarData[] = [
       'Unified cross-device policy synchronization',
     ],
     metricNumber: '6 Platforms',
-    metricLabel: 'Uniform Ecosystem Coverage',
+    metricLabel: 'Supported Platforms',
     icon: Globe,
     glowColor: 'rgba(121, 40, 202, 0.25)',
   },
@@ -254,7 +254,7 @@ function StickyCard({ pillar, index }: { pillar: PillarData; index: number }) {
                 gap: '8px',
               }}
             >
-              <Sparkles size={14} />
+              <Zap size={14} aria-hidden="true" />
               <span>ACTIVE ARCHITECTURAL STANDARD</span>
             </div>
           </div>
