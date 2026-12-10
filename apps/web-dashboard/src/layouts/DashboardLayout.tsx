@@ -58,8 +58,6 @@ export default function DashboardLayout() {
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-base)', color: 'var(--text-primary)', position: 'relative', overflow: 'hidden' }}>
-      <div className="noise-overlay" />
-      <div className="aurora-bg" />
                   
       {/* Global 3D Environment */}
       <CyberCore viewState={viewState} />
