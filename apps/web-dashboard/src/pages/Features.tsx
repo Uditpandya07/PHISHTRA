@@ -8,42 +8,42 @@ import Viewport5Comparison from '../components/scenes/v3/Viewport5Comparison';
 const features = [
   {
     icon: <Cpu size={28} style={{ color: 'var(--primary)' }} />,
-    tag: '01 · SPEED',
-    title: 'Instant Local Link Check',
-    metric: '< 2 ms',
-    description: 'Checks every link directly inside your browser before a fake page can open—no waiting for slow remote servers.',
+    tag: 'SPEED',
+    title: 'Pre-Click Link Check',
+    metric: 'Local WASM',
+    description: 'Checks each link inside your browser before navigation completes, without waiting on remote servers.',
   },
   {
     icon: <Lock size={28} style={{ color: 'var(--primary)' }} />,
-    tag: '02 · PRIVACY',
+    tag: 'PRIVACY',
     title: 'Private by Design',
     metric: '0% Tracking',
-    description: 'Your browsing history, passwords, and visited websites never leave your device. Zero cloud tracking or logging.',
+    description: 'Your browsing history, passwords, and visited websites stay on your device without cloud URL logging.',
   },
   {
     icon: <Zap size={28} style={{ color: 'var(--primary)' }} />,
-    tag: '03 · DETECTION',
+    tag: 'DETECTION',
     title: 'Lookalike & Typo Catcher',
     metric: 'Multi-Layer',
-    description: 'Spots deceptive domain tricks—like fake letters (paypa1.com) or disguised characters—even for brand-new scam sites.',
+    description: 'Spots lookalike domain tricks such as fake letters (paypa1.com) or disguised Unicode characters.',
   },
   {
     icon: <QrCode size={28} style={{ color: 'var(--primary)' }} />,
-    tag: '04 · MOBILE',
+    tag: 'MOBILE',
     title: 'SMS & QR Scam Shield',
     metric: 'Pre-Click',
     description: 'Inspects links hidden inside text messages and QR codes before your phone or browser opens the destination.',
   },
   {
     icon: <Eye size={28} style={{ color: 'var(--primary)' }} />,
-    tag: '05 · PAGE GUARD',
+    tag: 'PAGE GUARD',
     title: 'Fake Login Page Detector',
     metric: 'On-Device',
     description: 'Checks suspicious password forms and hidden overlays locally to warn you if a page is impersonating a real service.',
   },
   {
     icon: <HardDrive size={28} style={{ color: 'var(--primary)' }} />,
-    tag: '06 · PLATFORMS',
+    tag: 'PLATFORMS',
     title: 'Lightweight Desktop & Mobile',
     metric: 'Cross-Device',
     description: 'Protects Chrome, Edge, Firefox, Safari, Windows, macOS, Linux, Android, and iOS without slowing down your device.',
@@ -53,7 +53,7 @@ const features = [
 export default function Features() {
   return (
     <div style={{ position: 'relative', minHeight: '100vh', background: 'transparent', overflowX: 'hidden' }}>
-      <SEO title="Core Features & Architecture - Phishtra" description="Explore Phishtra's next-gen security engine capabilities, including sub-millisecond WASM execution and zero-knowledge privacy." />
+      <SEO title="Core Features & Architecture - Phishtra" description="Explore how Phishtra's local WebAssembly engine checks links, homoglyphs, and credential forms on your device." />
 
       <div style={{ position: 'relative', zIndex: 10, maxWidth: '1280px', width: '100%', margin: '0 auto', padding: '120px 24px 120px' }}>
         
@@ -73,7 +73,7 @@ export default function Features() {
           </h1>
 
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: '16px', color: '#c9c9cd', maxWidth: '640px', margin: '0 auto', lineHeight: 1.65 }}>
-            Built to stop scams and fake websites right on your device—fast, private, and simple to use without sending your browsing history to the cloud.
+            Stops scams and fake websites on your device without sending your browsing history to the cloud.
           </p>
         </motion.div>
 
