@@ -42,7 +42,7 @@ const SCENARIOS: EverydayScenario[] = [
     url: 'https://sbi-rewards-security-login.net/auth',
     isThreat: true,
     threatTitle: 'Bank Credential Stealer Blocked',
-    humanExplanation: 'This link is a fake login form designed to harvest your bank password and one-time code. Phishtra blocked it instantly without sending data to any cloud.',
+    humanExplanation: 'This link points to a fake login form trying to steal your bank password and one-time code. Phishtra blocked it on your device without sending data to a cloud.',
     techDetails: {
       rule: 'pg-features: Banking keyword matrix & unencrypted credential POST',
       latency: '1.18 ms',
@@ -57,7 +57,7 @@ const SCENARIOS: EverydayScenario[] = [
     url: 'https://netflx-account-renew-auth.com/billing',
     isThreat: true,
     threatTitle: 'Lookalike Website Blocked',
-    humanExplanation: 'Notice the missing letter "i" in "netflx". Scammers use typosquatting to impersonate brands you trust. Phishtra caught the character discrepancy instantly.',
+    humanExplanation: 'Notice the missing letter "i" in "netflx". Scammers use lookalike spellings to impersonate trusted brands, and Phishtra flagged the character mismatch.',
     techDetails: {
       rule: 'pg-url: Levenshtein distance 1 from trusted brand [netflix.com]',
       latency: '0.94 ms',
