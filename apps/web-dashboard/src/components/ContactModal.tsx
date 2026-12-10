@@ -40,6 +40,15 @@ export default function ContactModal({
   const [ticketId, setTicketId] = useState<number | null>(null);
 
   useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
     if (isOpen) {
       const savedEmail = localStorage.getItem('userEmail') || '';
       if (savedEmail && !email) setEmail(savedEmail);
