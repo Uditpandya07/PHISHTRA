@@ -1,30 +1,31 @@
 import { useRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ShieldCheck, ShieldAlert, Lock } from 'lucide-react';
 
 const THREAT_ROW_1 = [
-  { url: 'https://xn--pple-43d.com', label: 'Cyrillic Homoglyph Attack', tag: 'BLOCKED', latency: '0.12ms' },
-  { url: 'https://sbi-rewards-claim.net', label: 'Banking Credential Lure', tag: 'DEFLECTED', latency: '0.34ms' },
-  { url: 'https://login.microsoft-sync2fa.com', label: 'Evilginx 2FA Proxy Kit', tag: 'ISOLATED', latency: '0.45ms' },
-  { url: 'https://usps-post-redelivery.org', label: 'SMS Delivery Fee Scam', tag: 'BLOCKED', latency: '0.22ms' },
-  { url: 'https://netflx-account-verify.info', label: 'Brand Typosquatting', tag: 'NEUTRALIZED', latency: '0.18ms' },
-  { url: 'https://chase-security-alert-otp.com', label: 'OTP Interception Tunnel', tag: 'BLOCKED', latency: '0.51ms' },
+  { url: 'https://xn--pple-43d.com', label: 'Cyrillic Homoglyph Attack', tag: 'BLOCKED', latency: 'HOMOGLYPH' },
+  { url: 'https://sbi-rewards-claim.net', label: 'Banking Credential Lure', tag: 'DEFLECTED', latency: 'BRAND_RULE' },
+  { url: 'https://login.microsoft-sync2fa.com', label: 'Evilginx 2FA Proxy Kit', tag: 'ISOLATED', latency: '2FA_PROXY' },
+  { url: 'https://usps-post-redelivery.org', label: 'SMS Delivery Fee Scam', tag: 'BLOCKED', latency: 'SMS_LURE' },
+  { url: 'https://netflx-account-verify.info', label: 'Brand Typosquatting', tag: 'NEUTRALIZED', latency: 'TYPOSQUAT' },
+  { url: 'https://chase-security-alert-otp.com', label: 'OTP Interception Tunnel', tag: 'BLOCKED', latency: 'OTP_RULE' },
 ];
 
 const SAFE_ROW_2 = [
-  { url: 'https://paypal.com', label: 'PayPal Inc.', tag: 'VERIFIED', latency: '0.00ms' },
-  { url: 'https://apple.com', label: 'Apple Inc.', tag: 'ALLOWLIST', latency: '0.00ms' },
-  { url: 'https://sbi.co.in', label: 'State Bank of India', tag: 'TRUSTED', latency: '0.00ms' },
-  { url: 'https://netflix.com', label: 'Netflix Inc.', tag: 'ALLOWLIST', latency: '0.00ms' },
-  { url: 'https://github.com', label: 'GitHub LLC', tag: 'VERIFIED', latency: '0.00ms' },
-  { url: 'https://google.com', label: 'Google LLC', tag: 'ALLOWLIST', latency: '0.00ms' },
+  { url: 'https://paypal.com', label: 'PayPal Inc.', tag: 'VERIFIED', latency: 'ALLOWLIST' },
+  { url: 'https://apple.com', label: 'Apple Inc.', tag: 'ALLOWLIST', latency: 'ALLOWLIST' },
+  { url: 'https://sbi.co.in', label: 'State Bank of India', tag: 'TRUSTED', latency: 'ALLOWLIST' },
+  { url: 'https://netflix.com', label: 'Netflix Inc.', tag: 'ALLOWLIST', latency: 'ALLOWLIST' },
+  { url: 'https://github.com', label: 'GitHub LLC', tag: 'VERIFIED', latency: 'ALLOWLIST' },
+  { url: 'https://google.com', label: 'Google LLC', tag: 'ALLOWLIST', latency: 'ALLOWLIST' },
 ];
 
 export default function ThreatMarqueeManifesto() {
   const sectionRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   // Character-by-character scrub text
-  const manifestoText = "Every link you click is evaluated in local memory in under 2 milliseconds. Your passwords, private messages, and browsing history never leave your device. Ever.";
+  const manifestoText = "Phishtra checks each link in local memory before navigation. Your passwords, messages, and browsing history stay on your device.";
   const words = manifestoText.split(' ');
 
   return (
@@ -40,36 +41,19 @@ export default function ThreatMarqueeManifesto() {
       }}
     >
       <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '0 24px', textAlign: 'center', marginBottom: '20px' }}>
-        <span
-          style={{
-            fontSize: '11px',
-            fontFamily: 'var(--font-mono)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.12em',
-            color: 'var(--primary)',
-            background: 'var(--primary-glow)',
-            padding: '5px 14px',
-            borderRadius: '999px',
-            border: '1px solid var(--primary)',
-            display: 'inline-block',
-            marginBottom: '16px',
-          }}
-        >
-          LIVE PRE-CLICK DEFENSE IN ACTION
-        </span>
         <h2
           style={{
             fontFamily: 'var(--font-heading)',
-            fontSize: 'clamp(28px, 4.2vw, 48px)',
+            fontSize: 'clamp(28px, 4.2vw, 44px)',
             fontWeight: 800,
             color: '#ffffff',
-            margin: '0 0 14px 0',
+            margin: '0 0 12px 0',
           }}
         >
-          Deflecting Zero-Day Threats In Real Time
+          Pre-Click Link Inspection
         </h2>
         <p style={{ color: 'rgba(255, 255, 255, 0.65)', fontSize: '16px', maxWidth: '600px', margin: '0 auto' }}>
-          Watch real-world malicious lures get neutralized on-device while official entities are verified instantaneously.
+          See Phishtra block lookalike URLs locally and pass verified domains.
         </p>
       </div>
 
@@ -77,8 +61,8 @@ export default function ThreatMarqueeManifesto() {
       <div style={{ width: '100%', overflow: 'hidden', position: 'relative' }}>
         {/* Row 1: Deflected Threats (Continuously revolves right) */}
         <motion.div
-          animate={{ x: ['-50%', '0%'] }}
-          transition={{ duration: 32, ease: 'linear', repeat: Infinity }}
+          animate={prefersReducedMotion ? undefined : { x: ['-50%', '0%'] }}
+          transition={prefersReducedMotion ? undefined : { duration: 32, ease: 'linear', repeat: Infinity }}
           style={{
             display: 'flex',
             gap: '16px',
@@ -133,8 +117,8 @@ export default function ThreatMarqueeManifesto() {
 
         {/* Row 2: Verified Safe Allowlist (Continuously revolves left) */}
         <motion.div
-          animate={{ x: ['0%', '-50%'] }}
-          transition={{ duration: 32, ease: 'linear', repeat: Infinity }}
+          animate={prefersReducedMotion ? undefined : { x: ['0%', '-50%'] }}
+          transition={prefersReducedMotion ? undefined : { duration: 32, ease: 'linear', repeat: Infinity }}
           style={{
             display: 'flex',
             gap: '16px',
