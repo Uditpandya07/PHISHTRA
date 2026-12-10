@@ -82,7 +82,7 @@ export default function HeroSection() {
             fontFamily: 'var(--font-sans)'
           }}
         >
-          Protect yourself from malicious links instantly. Our lightweight extension works right in your browser to keep your data safe, private, and completely on-device.
+          Check links before they load. This lightweight extension runs in your browser and keeps your browsing history on your device.
         </motion.p>
 
         {/* CTAs */}
