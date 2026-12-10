@@ -31,7 +31,7 @@ export default function Pricing() {
       name: 'Pro Shield',
       price: billingCycle === 'annual' ? '$4.99' : '$6.99',
       period: '/mo',
-      description: 'Comprehensive scam interception for families, creators, and power users.',
+      description: 'Scam and phishing interception for families, creators, and power users.',
       badge: 'MOST POPULAR',
       features: [
         'Everything in Free Forever',
