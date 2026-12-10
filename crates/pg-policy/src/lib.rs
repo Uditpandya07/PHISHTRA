@@ -95,6 +95,34 @@ impl PolicyEngine {
         features: &UrlFeatures,
         rule_matches: Vec<MatchResult>,
     ) -> RiskDecision {
+        self.evaluate_internal(
+            input_url,
+            features,
+            rule_matches,
+            #[cfg(feature = "page-signals")]
+            None,
+        )
+    }
+
+    /// Evaluate URL features, rule matches, and optional page-level DOM signals.
+    #[cfg(feature = "page-signals")]
+    pub fn evaluate_with_page_signals(
+        &self,
+        input_url: &str,
+        features: &UrlFeatures,
+        rule_matches: Vec<MatchResult>,
+        page_signals: Option<&pg_features::models::PageSignals>,
+    ) -> RiskDecision {
+        self.evaluate_internal(input_url, features, rule_matches, page_signals)
+    }
+
+    fn evaluate_internal(
+        &self,
+        input_url: &str,
+        features: &UrlFeatures,
+        rule_matches: Vec<MatchResult>,
+        #[cfg(feature = "page-signals")] page_signals: Option<&pg_features::models::PageSignals>,
+    ) -> RiskDecision {
         // Phase 1: Collect signals from features
         let mut signals = Vec::new();
 
@@ -356,6 +384,40 @@ impl PolicyEngine {
             ));
         }
 
+        // Page-level credential form mismatch (booleans/counts only; no page text/form values).
+        #[cfg(feature = "page-signals")]
+        let mut page_mismatch_fired = false;
+        #[cfg(feature = "page-signals")]
+        if let Some(ps) = page_signals {
+            if ps.has_password_input && (ps.form_action_host_mismatch || ps.brand_in_title_mismatch) {
+                let host_only = input_url
+                    .split("://")
+                    .nth(1)
+                    .unwrap_or(input_url)
+                    .split('/')
+                    .next()
+                    .unwrap_or("")
+                    .split(':')
+                    .next()
+                    .unwrap_or("");
+                let is_official = pg_features::brands::is_official_brand_domain(
+                    host_only,
+                    features.domain.registrable_domain.as_deref(),
+                );
+                if ps.form_action_host_mismatch || (ps.brand_in_title_mismatch && !is_official) {
+                    page_mismatch_fired = true;
+                    signals.push(self.scoring.create_signal(
+                        decision::SignalSource::Domain,
+                        "page_credential_form_mismatch",
+                        0.90,
+                        true,
+                        Some("page_form".to_string()),
+                        "Password form submits externally or page brand mismatches URL host",
+                    ));
+                }
+            }
+        }
+
         // Phase 2: Evaluate precedence on rule matches
         let (precedence_entries, highest_severity, is_blocking) =
             match self.precedence.evaluate(rule_matches) {
@@ -516,10 +578,23 @@ impl PolicyEngine {
             .determine_override(final_risk_level, is_blocking);
 
         // Phase 6: Build decision reasons from precedence entries
-        let reasons: Vec<DecisionReason> = precedence_entries
+        #[cfg_attr(not(feature = "page-signals"), allow(unused_mut))]
+        let mut reasons: Vec<DecisionReason> = precedence_entries
             .iter()
             .map(|entry| self.precedence.entry_to_reason(entry))
             .collect();
+        #[cfg(feature = "page-signals")]
+        if page_mismatch_fired {
+            reasons.push(
+                DecisionReason::new(
+                    "page_credential_form_mismatch",
+                    "Password form submits externally or page brand mismatches URL host",
+                    RiskLevel::Medium,
+                    decision::ReasonCategory::Feature,
+                )
+                .with_matched_field("page_form"),
+            );
+        }
 
         // Phase 7: Build pack version list
         let mut pack_versions: Vec<String> = precedence_entries
@@ -983,6 +1058,139 @@ mod tests {
                 "redirect to bad target must emit suspicious_redirect_mismatch: {}",
                 url
             );
+        }
+    }
+
+    #[cfg(feature = "page-signals")]
+    #[test]
+    fn test_page_signals_benign_bank_login_vs_credential_mismatch() {
+        use pg_features::models::PageSignals;
+
+        let engine = PolicyEngine::new(PolicyConfig::default());
+
+        // Real bank login on its own official domain with same-host form -> Safe / Allow
+        let bank_url = "https://online.chase.com/auth/login";
+        let bank_feats = extract_from_raw(bank_url, Some(ScanContext::BrowserClick)).expect("parse");
+        let benign_signals = PageSignals {
+            has_password_input: true,
+            form_action_host_mismatch: false,
+            brand_in_title_mismatch: false,
+            password_input_count: 1,
+            external_form_count: 0,
+        };
+        let bank_dec = engine.evaluate_with_page_signals(
+            bank_url,
+            &bank_feats,
+            vec![],
+            Some(&benign_signals),
+        );
+        assert_eq!(bank_dec.risk_level, RiskLevel::Safe);
+        assert_eq!(bank_dec.action, RiskAction::Allow);
+
+        // Phishing login with password input + external form action -> capped at Medium / WarnWithContinue
+        // (page_credential_form_mismatch is intentionally NOT in has_high_precision_feature)
+        let phish_url = "https://portal.unfamiliar-host.example/login";
+        let phish_feats = extract_from_raw(phish_url, Some(ScanContext::BrowserClick)).expect("parse");
+        let mismatch_signals = PageSignals {
+            has_password_input: true,
+            form_action_host_mismatch: true,
+            brand_in_title_mismatch: false,
+            password_input_count: 1,
+            external_form_count: 1,
+        };
+        let phish_dec = engine.evaluate_with_page_signals(
+            phish_url,
+            &phish_feats,
+            vec![],
+            Some(&mismatch_signals),
+        );
+        assert_eq!(phish_dec.risk_level, RiskLevel::Medium);
+        assert_eq!(phish_dec.action, RiskAction::WarnWithContinue);
+        assert!(phish_dec
+            .reasons
+            .iter()
+            .any(|r| r.reason_code == "page_credential_form_mismatch"));
+
+        // Phishing login with password input + brand-in-title mismatch -> capped at Medium / WarnWithContinue
+        let title_mismatch = PageSignals {
+            has_password_input: true,
+            form_action_host_mismatch: false,
+            brand_in_title_mismatch: true,
+            password_input_count: 1,
+            external_form_count: 0,
+        };
+        let title_dec = engine.evaluate_with_page_signals(
+            phish_url,
+            &phish_feats,
+            vec![],
+            Some(&title_mismatch),
+        );
+        assert_eq!(title_dec.risk_level, RiskLevel::Medium);
+        assert_eq!(title_dec.action, RiskAction::WarnWithContinue);
+        assert!(title_dec
+            .reasons
+            .iter()
+            .any(|r| r.reason_code == "page_credential_form_mismatch"));
+    }
+
+    #[cfg(feature = "page-signals")]
+    #[test]
+    fn test_page_signals_benign_cross_host_logins_and_forms() {
+        use pg_features::models::PageSignals;
+
+        let engine = PolicyEngine::new(PolicyConfig::default());
+
+        // 1. Federated SSO / IdP logins & payment gateways where password/auth forms
+        //    often involve cross-host redirects or third-party IdP branding:
+        //    must NEVER hard-block (BlockWithOverride) on page signals alone.
+        let cross_host_credential_urls = [
+            "https://acme.us.auth0.com/u/login",
+            "https://acme.okta.com/oauth2/v1/authorize",
+            "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+            "https://accounts.google.com/v3/signin/identifier",
+            "https://checkout.stripe.com/c/pay/cs_test_123",
+            "https://www.paypal.com/checkoutnow?token=EC-123",
+            "https://shop.example-merchant.com/account/login",
+            "https://acme.cloudflareaccess.com/cdn-cgi/access/login",
+        ];
+        let cross_host_ps = PageSignals {
+            has_password_input: true,
+            form_action_host_mismatch: true,
+            brand_in_title_mismatch: false,
+            password_input_count: 1,
+            external_form_count: 1,
+        };
+        for url in cross_host_credential_urls {
+            let feats = extract_from_raw(url, Some(ScanContext::BrowserClick)).expect("parse");
+            let dec = engine.evaluate_with_page_signals(url, &feats, vec![], Some(&cross_host_ps));
+            assert!(
+                dec.risk_level < RiskLevel::High,
+                "cross-host login/checkout {url} must not hard-block on PageSignals alone: {:?}",
+                dec.risk_level
+            );
+            assert_ne!(dec.action, RiskAction::BlockWithOverride);
+        }
+
+        // 2. Embedded marketing / newsletter / lead forms (Mailchimp, HubSpot, Shopify):
+        //    external form action WITHOUT a password field -> must stay Safe / Allow.
+        let non_password_external_form_urls = [
+            "https://example-blog.org/newsletter", // Mailchimp embed
+            "https://saas-vendor.io/contact",      // HubSpot embed
+            "https://boutique.example/cart",       // Shopify external checkout form
+        ];
+        let external_no_pw = PageSignals {
+            has_password_input: false,
+            form_action_host_mismatch: true,
+            brand_in_title_mismatch: false,
+            password_input_count: 0,
+            external_form_count: 1,
+        };
+        for url in non_password_external_form_urls {
+            let feats = extract_from_raw(url, Some(ScanContext::BrowserClick)).expect("parse");
+            let dec =
+                engine.evaluate_with_page_signals(url, &feats, vec![], Some(&external_no_pw));
+            assert_eq!(dec.risk_level, RiskLevel::Safe, "failed for {url}");
+            assert_eq!(dec.action, RiskAction::Allow, "failed for {url}");
         }
     }
 }

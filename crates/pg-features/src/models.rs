@@ -13,6 +13,27 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Page-level DOM and form signals (booleans and counts only; no page text or form values).
+#[cfg(feature = "page-signals")]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageSignals {
+    /// Whether the page contains at least one password input field.
+    #[serde(default)]
+    pub has_password_input: bool,
+    /// Whether any form submits credentials to a different host/registrable domain.
+    #[serde(default)]
+    pub form_action_host_mismatch: bool,
+    /// Whether the page title references a brand that mismatches the URL host.
+    #[serde(default)]
+    pub brand_in_title_mismatch: bool,
+    /// Number of password input fields observed.
+    #[serde(default)]
+    pub password_input_count: usize,
+    /// Number of forms targeting an external host.
+    #[serde(default)]
+    pub external_form_count: usize,
+}
+
 /// The complete set of features extracted from a normalized URL.
 ///
 /// This is the top-level feature container returned by the extraction API.
