@@ -11,7 +11,7 @@ interface SEOProps {
 
 export default function SEO({ 
   title, 
-  description = 'Phishtra - Zero-Trust On-Device Anti-Phishing Security. Sub-2ms local WebAssembly inspection, zero cloud leakage, and real-time defense against lookalike domains, credential stealers, and QR fraud.',
+  description = 'Phishtra - On-Device Anti-Phishing Security. Local WebAssembly URL inspection, lookalike domain checks, and credential form protection without uploading browsing history.',
   canonicalUrl = 'https://phishtra.com',
   ogImage = '/social-share.png',
   keywords = 'anti-phishing, cybersecurity, zero-trust security, WebAssembly security, phishing detection, IDN homograph defense, QR code scanner, browser extension',
