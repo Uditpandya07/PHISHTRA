@@ -62,7 +62,7 @@ This document records the provenance, fetch dates, and verbatim license/terms of
 
 ## Regression Gates: Public CI vs. Local / Private-CI Mode
 
-- **Public CI (always runs):** `cargo test -p pg-core --test ci_fixture_gate` evaluates the 200-URL first-party fixture in `crates/pg-core/tests/fixtures/` (`ci_benign_urls.txt` / `ci_phish_urls.txt`) with gates `benign BlockOnly <= 3.00%`, `benign Warn+ <= 3.00%`, `phish BlockOnly >= 80.00%`, `phish Warn+ >= 85.00%`.
+- **Public CI (`regression-only`, not detection performance):** `cargo test -p pg-core --test ci_fixture_gate` evaluates the 200-URL first-party synthetic fixture in `crates/pg-core/tests/fixtures/` (`ci_benign_urls.txt` / `ci_phish_urls.txt`) solely to catch code regressions in CI. **These numbers must never be cited externally as detection performance.**
 - **Local / Private-CI Full-Dataset Mode:** With PhishTank and benign URL files placed under `target/` (excluded from git), run:
   ```powershell
   $env:EVAL_BENIGN_STRATA = "real_hn=target/fair_benign_real.txt,real_wiki=target/fair_benign_real_wiki.txt,sso=target/fair_benign_sso.txt,templated=target/fair_eval_benign.txt"
@@ -72,3 +72,14 @@ This document records the provenance, fetch dates, and verbatim license/terms of
   cargo run -p pg-core --release --example eval_harness
   ```
   (Note: OpenPhish is excluded by default; `EVAL_INCLUDE_OPENPHISH=1` is opt-in for non-commercial research only and is never used in gates.)
+
+## Local-Only Dogfood Mode
+
+To scan a local URL list (such as exported browser history, one `http://`/`https://` URL per line) **100% offline with zero disk writes**:
+```powershell
+$env:EVAL_DOGFOOD_FILE = "C:\path\to\history_urls.txt"
+cargo run -p pg-core --release --example eval_harness
+```
+This prints aggregate verdict counts and flagged URLs to the terminal only. URLs are never written to disk unless `EVAL_DOGFOOD_WRITE=<out_path>` is explicitly set.
+
+> **Legacy 100k Gate Note:** Reverting the non-significant `.php / wp-content / user-content` redirect clause deliberately drops ~66 legacy TPs (`16,386 -> 16,320` before action calibration) on the old 50k phishing set, because those URLs came from 2–3 legacy campaigns and yielded `n01 = 0, n10 = 0` on held-out TEST (`McNemar p = 1.0`).

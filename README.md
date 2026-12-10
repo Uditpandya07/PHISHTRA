@@ -110,6 +110,8 @@ cargo test --workspace
 cargo bench --workspace
 ```
 
+> **Note on Evaluation & CI Fixtures:** `crates/pg-core/tests/ci_fixture_gate.rs` is a **regression-only** smoke gate on 200 synthetic first-party URLs, not a detection performance benchmark — **its numbers must never be cited externally**. See `docs/eval/DATA_SOURCES.md` for local/private-CI evaluation against real datasets.
+
 ---
 
 ## 🛡️ Security & Privacy Boundary

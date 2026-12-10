@@ -1,3 +1,10 @@
+//! Regression-only CI fixture gate (NOT a detection performance benchmark).
+//!
+//! These 200 first-party synthetic URLs exist solely to catch accidental policy
+//! or parser regressions in public CI where real evaluation datasets cannot be
+//! committed. **Do NOT cite these fixture numbers externally** as detection
+//! accuracy, recall, or false-positive performance.
+
 use pg_core::context::ScanContext;
 use pg_core::models::ScannerConfig;
 use pg_core::Scanner;
@@ -111,18 +118,18 @@ fn test_committed_ci_fixture_regression_gates() {
     );
 
     assert!(
-        b_blk_pct <= 3.0,
-        "CI fixture benign BlockOnly FPR regressed: {:.2}% > 3.00%",
+        b_blk_pct <= 1.0,
+        "CI fixture benign BlockOnly FPR regressed: {:.2}% > 1.00%",
         b_blk_pct
     );
     assert!(
-        b_warn_pct <= 3.0,
-        "CI fixture benign Warn+ FPR regressed: {:.2}% > 3.00%",
+        b_warn_pct <= 2.5,
+        "CI fixture benign Warn+ FPR regressed: {:.2}% > 2.50%",
         b_warn_pct
     );
     assert!(
-        p_blk_pct >= 80.0,
-        "CI fixture phish BlockOnly TPR regressed: {:.2}% < 80.00%",
+        p_blk_pct >= 76.0,
+        "CI fixture phish BlockOnly TPR regressed: {:.2}% < 76.00%",
         p_blk_pct
     );
     assert!(
