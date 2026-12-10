@@ -122,4 +122,39 @@ assert.equal(res.decision.risk_level, 'Safe', 'user allow must hold after worker
 res = scan(wasm, 'https://critical-blocked.example.com/');
 assert.equal(res.decision.risk_level, 'Critical', 'critical pack must still block after worker restart');
 
+// 4. PageSignals WASM API (booleans & counts only)
+const bankSafe = JSON.parse(
+  wasm.scan_url_with_page_signals(
+    'https://online.chase.com/auth/login',
+    0,
+    JSON.stringify({
+      has_password_input: true,
+      form_action_host_mismatch: false,
+      brand_in_title_mismatch: false,
+      password_input_count: 1,
+      external_form_count: 0,
+    })
+  )
+);
+assert.equal(bankSafe.decision.risk_level, 'Safe', 'benign bank login must stay Safe');
+
+const phishPage = JSON.parse(
+  wasm.scan_url_with_page_signals(
+    'https://portal.unfamiliar-host.example/login',
+    0,
+    JSON.stringify({
+      has_password_input: true,
+      form_action_host_mismatch: true,
+      brand_in_title_mismatch: false,
+      password_input_count: 1,
+      external_form_count: 1,
+    })
+  )
+);
+assert.equal(phishPage.decision.risk_level, 'High', 'password + external form action must block');
+assert.ok(
+  phishPage.decision.reasons.some((r) => r.reason_code === 'page_credential_form_mismatch'),
+  'expected page_credential_form_mismatch reason'
+);
+
 console.log('PASS: real WASM Node E2E user-rules & pack survival test');

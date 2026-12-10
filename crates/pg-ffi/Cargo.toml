@@ -38,6 +38,7 @@ default = []
 wasm = ["wasm-bindgen", "console_error_panic_hook"]
 android = ["jni"]
 ffi-header = ["cbindgen"]
+page-signals = ["pg-core/page-signals", "pg-policy/page-signals"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.2", features = ["js"] }

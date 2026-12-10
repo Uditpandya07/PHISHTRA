@@ -410,13 +410,54 @@ pub fn apply_signed_rules(manifest_json: &str, rules_json: &str, pubkey_hex: &st
 #[wasm_bindgen]
 #[allow(static_mut_refs)]
 pub fn scan_url(input: &str, context: u8) -> JsValue {
+    scan_url_impl(
+        input,
+        context,
+        #[cfg(feature = "page-signals")]
+        None,
+    )
+}
+
+/// Scan a single URL with optional JSON-encoded `PageSignals` (booleans & counts only).
+#[cfg(feature = "page-signals")]
+#[wasm_bindgen]
+#[allow(static_mut_refs)]
+pub fn scan_url_with_page_signals(
+    input: &str,
+    context: u8,
+    page_signals_json: Option<String>,
+) -> JsValue {
+    let parsed_signals: Option<pg_core::PageSignals> = match page_signals_json {
+        Some(ref json) if !json.trim().is_empty() => match serde_json::from_str(json) {
+            Ok(sig) => Some(sig),
+            Err(e) => {
+                return error_js(
+                    &format!("invalid page_signals_json: {}", e),
+                    "InputInvalid",
+                );
+            }
+        },
+        _ => None,
+    };
+    scan_url_impl(input, context, parsed_signals.as_ref())
+}
+
+#[allow(static_mut_refs)]
+fn scan_url_impl(
+    input: &str,
+    context: u8,
+    #[cfg(feature = "page-signals")] page_signals: Option<&pg_core::PageSignals>,
+) -> JsValue {
     let scanner = unsafe { SCANNER.as_ref() };
 
     let result = match scanner {
         Some(s) => {
             let ctx = numeric_context_to_enum(context);
-            s.scan_url(input, ctx)
-                .map_err(|e| scan_error_to_js_string(&e))
+            #[cfg(feature = "page-signals")]
+            let res = s.scan_url_with_page_signals(input, ctx, page_signals);
+            #[cfg(not(feature = "page-signals"))]
+            let res = s.scan_url(input, ctx);
+            res.map_err(|e| scan_error_to_js_string(&e))
         }
         None => Err("scanner not initialised".to_string()),
     };
