@@ -13,7 +13,7 @@ export default function Landing() {
     <div style={{ color: 'var(--text-primary)', overflowX: 'hidden', position: 'relative', background: 'transparent' }}>
       <SEO
         title="Phishtra - On-Device Phishing & Scam Protection"
-        description="Browse the web safely. Phishtra blocks fake login pages, lookalike links, and scam texts right on your device—with zero tracking."
+        description="Browse the web safely. Phishtra blocks fake login pages, lookalike links, and scam texts on your device without tracking your browsing."
       />
 
       {/* 1. Hero Overview */}
