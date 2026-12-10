@@ -153,13 +153,13 @@ export default function FeatureBento() {
                 >
                   <Zap size={22} />
                 </div>
-                <h3 style={{ fontSize: '22px', fontWeight: 700, margin: '0 0 12px', color: '#ffffff' }}>Sub-2ms Zero Latency</h3>
+                <h3 style={{ fontSize: '22px', fontWeight: 700, margin: '0 0 12px', color: '#ffffff' }}>Local WebAssembly Inspection</h3>
                 <p style={{ color: 'rgba(255, 255, 255, 0.65)', lineHeight: 1.6, fontSize: '14px', margin: 0 }}>
-                  Pre-click evaluation completes in local RAM before browser network threads open a TCP connection. Zero page lag, zero battery drain.
+                  Pre-click evaluation runs in local RAM before the browser opens a network connection to the destination.
                 </p>
               </div>
               <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid rgba(255, 255, 255, 0.08)', fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--secondary)' }}>
-                <span>AVERAGE BENCHMARK: 1.42ms</span>
+                <span>RUNTIME: RUST WASM</span>
               </div>
             </div>
           </FadeIn>
@@ -237,7 +237,7 @@ export default function FeatureBento() {
                 </div>
                 <h3 style={{ fontSize: '22px', fontWeight: 700, margin: '0 0 12px', color: '#ffffff' }}>Universal Protection</h3>
                 <p style={{ color: 'rgba(255, 255, 255, 0.65)', lineHeight: 1.6, fontSize: '14px', margin: 0 }}>
-                  One cohesive protection ecosystem across Chrome, Safari, Edge, Firefox, Android, and iOS. Seamless security wherever you browse.
+                  Local link protection across Chrome, Safari, Edge, Firefox, Android, and iOS.
                 </p>
               </div>
               <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid rgba(255, 255, 255, 0.08)', fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--primary)' }}>
