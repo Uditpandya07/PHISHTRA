@@ -1,11 +1,10 @@
-import { motion } from 'framer-motion';
-import { Star, MessageSquare, Clock, ShieldCheck, HelpCircle, ChevronDown } from 'lucide-react';
+import { MessageSquare, Clock, ShieldCheck, HelpCircle, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const pillars = [
   {
-    quote: "All URL lexical parsing, homoglyph checks, and Shannon entropy scoring execute locally inside WebAssembly and native endpoint runtimes—never proxied through third-party inspection servers.",
+    quote: "All URL lexical parsing, homoglyph checks, and Shannon entropy scoring execute locally inside WebAssembly and native endpoint runtimes, without proxying through third-party inspection servers.",
     author: "Zero-Telemetry Guarantee",
     role: "Local-First Execution",
     rating: 5
@@ -27,7 +26,7 @@ const pillars = [
 const faqs = [
   {
     q: "How does the zero-knowledge engine work?",
-    a: "Our detection heuristics execute directly on your local device via WebAssembly and native runtimes. We never transmit your browsing history, DOM content, or passwords to our servers."
+    a: "Detection heuristics run on your device via WebAssembly and native runtimes. Your browsing history, DOM content, and passwords stay off our servers."
   },
   {
     q: "Do I need to install a heavy client on my machine?",
@@ -58,39 +57,33 @@ export default function Viewport8Trust() {
               Verified <span style={{ color: 'var(--primary)' }}>Trust Architecture</span>
             </h2>
             <p style={{ color: 'var(--text-secondary)', maxWidth: '600px', margin: '0 auto', fontSize: '16px' }}>
-              Built from the ground up with local execution, strict data minimization, and auditable enterprise controls.
+              Designed around local execution and strict data minimization.
             </p>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '28px' }}>
             {pillars.map((t, idx) => (
-              <motion.div 
+              <div
                 key={idx}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: idx * 0.1 }}
                 style={{
-                  background: 'rgba(5, 10, 20, 0.6)',
-                  border: '1px solid var(--border-color)',
-                  padding: '32px',
-                  borderRadius: '16px',
+                  background: '#090d16',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  borderTop: '2px solid rgba(0, 225, 255, 0.4)',
+                  padding: '28px',
+                  borderRadius: '8px',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '20px'
+                  gap: '16px'
                 }}
               >
-                <div style={{ display: 'flex', gap: '4px' }}>
-                  {[...Array(t.rating)].map((_, i) => <Star key={i} size={16} color="var(--primary)" fill="var(--primary)" />)}
-                </div>
-                <p style={{ color: 'var(--text-primary)', fontSize: '15px', lineHeight: 1.6, flex: 1, fontStyle: 'italic' }}>
-                  "{t.quote}"
-                </p>
                 <div>
-                  <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{t.author}</div>
-                  <div style={{ color: 'var(--text-muted)', fontSize: '13px' }}>{t.role}</div>
+                  <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '16px' }}>{t.author}</div>
+                  <div style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--primary)', marginTop: '2px' }}>{t.role}</div>
                 </div>
-              </motion.div>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '14.5px', lineHeight: 1.6, flex: 1, margin: 0 }}>
+                  {t.quote}
+                </p>
+              </div>
             ))}
           </div>
         </div>
