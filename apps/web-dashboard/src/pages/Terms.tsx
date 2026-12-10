@@ -74,7 +74,7 @@ export default function Terms() {
               5. Warranty Disclaimer & Limitation of Liability
             </h2>
             <p>
-              Phishtra provides cutting-edge probabilistic and heuristic defense against deceptive links and zero-day phishing attacks. However, given the evolving nature of social engineering and adversary tactics, Phishtra does not warrant that the software will detect 100% of all potential cyber threats or that operation will be error-free.
+              Phishtra provides local heuristic and rule-based defense against deceptive links and phishing attacks. However, given the evolving nature of social engineering and adversary tactics, Phishtra does not warrant that the software will detect 100% of all potential cyber threats or that operation will be error-free.
             </p>
             <p style={{ marginTop: '12px' }}>
               TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL PHISHTRA INC. BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR LOSS OF PROFITS, DATA, USE, OR GOODWILL. IN NO EVENT SHALL PHISHTRA&rsquo;S AGGREGATE LIABILITY EXCEED THE TOTAL SUBSCRIPTION FEES PAID BY CUSTOMER IN THE PRECEDING TWELVE (12) MONTHS.
