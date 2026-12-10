@@ -122,7 +122,7 @@ export default function PlatformEcosystemStrip() {
               textTransform: 'uppercase',
             }}
           >
-            CROSS-BROWSER &amp; ENDPOINT ECOSYSTEM
+            CROSS-BROWSER &amp; ENDPOINT SUPPORT
           </span>
           <h3
             style={{
@@ -133,7 +133,7 @@ export default function PlatformEcosystemStrip() {
               margin: '8px 0 0',
             }}
           >
-            Runs Natively Everywhere You Browse
+            Runs on Desktop and Mobile Browsers
           </h3>
         </motion.div>
 
