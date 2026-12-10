@@ -146,16 +146,15 @@ export default function PublicLayout() {
           </span>
         </Link>
 
-        {/* Center Desktop Nav Pill (Apogee 52px Standard) */}
+        {/* Center Desktop Nav Pill (solid dark pill inside blurred header to avoid nested glassmorphism) */}
         <nav className="desktop-nav" style={{
           display: 'flex',
           alignItems: 'center',
           height: '48px',
           padding: '4px 8px',
-          background: 'rgba(255, 255, 255, 0.03)',
+          background: 'rgba(255, 255, 255, 0.04)',
           border: '1px solid rgba(255, 255, 255, 0.1)',
           borderRadius: '999px',
-          backdropFilter: 'blur(16px)',
           gap: '4px',
         }}>
           {[
@@ -443,8 +442,6 @@ export default function PublicLayout() {
 
       {/* Main Content Area */}
       <main id="main-content" style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 10 }}>
-        <div className="noise-overlay" />
-        <div className="aurora-bg" />
         {location.pathname !== '/' && <Breadcrumbs />}
                 <AnimatePresence mode="wait">
           <AnimatedPage key={location.pathname}>
@@ -457,9 +454,7 @@ export default function PublicLayout() {
       <footer className="site-footer" style={{
         position: 'relative',
         zIndex: 10,
-        background: 'rgba(5, 8, 18, 0.65)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
+        background: 'rgba(5, 8, 18, 0.96)',
         borderTop: '1px solid rgba(0, 240, 255, 0.15)',
         padding: '60px 32px 30px',
       }}>
@@ -474,7 +469,7 @@ export default function PublicLayout() {
               </span>
             </div>
             <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: '1.6', margin: 0 }}>
-              The next-generation on-device phishing defense system. Protecting your digital life without compromising your privacy.
+              On-device phishing defense for browsers and mobile endpoints, without uploading your browsing history.
             </p>
             <a
               href="https://phishx-app.vercel.app/"
