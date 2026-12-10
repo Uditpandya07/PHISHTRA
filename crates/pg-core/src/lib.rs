@@ -98,8 +98,10 @@ pub use scanner::Scanner;
 // Error types
 pub use errors::ScanError;
 
-// Scan context types (re-exported from pg-core::context for convenience)
+// Scan context and page signal types (re-exported for platform consumers)
 pub use context::{ContextFeatures, ScanContext};
+#[cfg(feature = "page-signals")]
+pub use pg_features::models::PageSignals;
 
 // Policy decision types (re-exported so platform consumers don't need
 // a direct dependency on pg-policy)

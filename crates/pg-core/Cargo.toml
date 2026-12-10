@@ -10,6 +10,7 @@ path = "src/lib.rs"
 
 [features]
 default = []
+page-signals = ["pg-features/page-signals", "pg-policy/page-signals"]
 
 [dependencies]
 pg-url = { path = "../pg-url" }

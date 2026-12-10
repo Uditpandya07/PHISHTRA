@@ -100,7 +100,24 @@ impl<M: ModelScoreProvider> Scanner<M> {
         input: &str,
         context: Option<ScanContext>,
     ) -> Result<ScanResult, ScanError> {
-        self.scan_url_internal(input, context, true)
+        self.scan_url_internal(
+            input,
+            context,
+            true,
+            #[cfg(feature = "page-signals")]
+            None,
+        )
+    }
+
+    /// Scan a URL with optional page-level DOM signals (booleans/counts only).
+    #[cfg(feature = "page-signals")]
+    pub fn scan_url_with_page_signals(
+        &self,
+        input: &str,
+        context: Option<ScanContext>,
+        page_signals: Option<&pg_features::models::PageSignals>,
+    ) -> Result<ScanResult, ScanError> {
+        self.scan_url_internal(input, context, true, page_signals)
     }
 
     fn scan_url_internal(
@@ -108,6 +125,7 @@ impl<M: ModelScoreProvider> Scanner<M> {
         input: &str,
         context: Option<ScanContext>,
         allow_redirect_target_scan: bool,
+        #[cfg(feature = "page-signals")] page_signals: Option<&pg_features::models::PageSignals>,
     ) -> Result<ScanResult, ScanError> {
         let start = Instant::now();
 
@@ -140,7 +158,15 @@ impl<M: ModelScoreProvider> Scanner<M> {
             && !features.redirect.has_bad_redirect_target
         {
             for target_url in &features.redirect.redirect_target_urls {
-                if let Ok(target_res) = self.scan_url_internal(target_url, context.clone(), false) {
+                if let Ok(target_res) =
+                    self.scan_url_internal(
+                        target_url,
+                        context.clone(),
+                        false,
+                        #[cfg(feature = "page-signals")]
+                        None,
+                    )
+                {
                     let is_high = matches!(
                         target_res.decision.risk_level,
                         pg_policy::RiskLevel::High | pg_policy::RiskLevel::Critical
@@ -168,7 +194,17 @@ impl<M: ModelScoreProvider> Scanner<M> {
         // Phase 5 removed (Offline policy enforced)
 
         // Phase 6: Policy evaluation → produces RiskDecision
-        let decision = self.policy.evaluate(input, &features, rule_matches.clone());
+        #[cfg(feature = "page-signals")]
+        let decision = self.policy.evaluate_with_page_signals(
+            input,
+            &features,
+            rule_matches.clone(),
+            page_signals,
+        );
+        #[cfg(not(feature = "page-signals"))]
+        let decision = self
+            .policy
+            .evaluate(input, &features, rule_matches.clone());
 
         // Phase 7: Construct the scan result
         let rule_match_count = rule_matches.len();
