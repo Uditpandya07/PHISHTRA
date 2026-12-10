@@ -87,7 +87,7 @@ export default function Viewport7Deployment() {
               </h3>
             </div>
             <p style={{ fontFamily: 'var(--font-sans)', fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-              Instantly add Phishtra to Chrome, Edge, Brave, or Safari. Runs 100% locally with zero setup required.
+              Add Phishtra to Chrome, Edge, Brave, or Safari. Runs locally with no external proxy setup.
             </p>
           </div>
 
