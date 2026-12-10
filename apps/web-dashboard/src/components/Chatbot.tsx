@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { X, Send, Bot, User, LifeBuoy, Sparkles } from 'lucide-react';
+import { X, Send, Bot, User, LifeBuoy } from 'lucide-react';
 
 interface ChatMessage {
   role: 'bot' | 'user';
@@ -100,7 +100,7 @@ const KNOWLEDGE_BASE: KnowledgeEntry[] = [
       'revoke', 'revoked', 'paused', 'expired', 'disabled', 'suspended', 'renew', 'appeal',
     ],
     answer:
-      'Phishtra licenses bind to your browser/device. You can view your keys, copy them, or unbind a device anytime in /portal → Product Licenses. If an admin pauses or revokes a license, extension scanning locks immediately — you can review Terms (/terms), renew on /pricing, or submit an appeal via Contact Support.',
+      'Phishtra licenses bind to your browser/device. You can view your keys, copy them, or unbind a device anytime in /portal → Product Licenses. If an admin pauses or revokes a license, extension scanning locks; you can review Terms (/terms), renew on /pricing, or submit an appeal via Contact Support.',
     showContactCta: true,
   },
   {
@@ -119,7 +119,7 @@ const KNOWLEDGE_BASE: KnowledgeEntry[] = [
     id: 'privacy',
     keywords: ['privacy', 'telemetry', 'track', 'tracking', 'data', 'history', 'gdpr', 'ccpa', 'dpa', 'zero-telemetry'],
     answer:
-      'Phishtra is 100% private by design (Zero-Telemetry Guarantee): visited URLs, passwords, and browsing history never leave your device. Only account registration metadata and license activation records are stored on our licensing server.',
+      'Phishtra is private by design: visited URLs, passwords, and browsing history stay on your device. Only account registration metadata, license activation records, and support/trial anti-abuse IPs are stored on our licensing server.',
   },
   {
     id: 'pricing-enterprise',
@@ -137,7 +137,7 @@ const KNOWLEDGE_BASE: KnowledgeEntry[] = [
     id: 'contact',
     keywords: ['contact', 'support', 'help', 'complaint', 'issue', 'bug', 'human', 'agent', 'email'],
     answer:
-      'You can send a complaint, bug report, or license appeal directly to our team using the Contact Support dialog below. Our admins receive your details immediately in the Support Inbox and reply directly to your email.',
+      'You can send a complaint, bug report, or license appeal to our team using the Contact Support dialog below. Our admins receive your details in the Support Inbox and reply to your email.',
     showContactCta: true,
   },
 ];
@@ -307,17 +307,8 @@ export default function Chatbot() {
           boxShadow: '0 6px 20px rgba(0, 0, 0, 0.45), 0 0 14px rgba(0, 225, 255, 0.2)',
         }}
       >
-        <Sparkles size={14} color="#00e1ff" />
+        <LifeBuoy size={14} color="#00e1ff" aria-hidden="true" />
         <span>Ask Phishtra</span>
-        <span
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: '50%',
-            background: '#00e1ff',
-            boxShadow: '0 0 6px #00e1ff',
-          }}
-        />
       </button>
 
       {isOpen && (
