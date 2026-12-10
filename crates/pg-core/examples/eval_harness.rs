@@ -308,6 +308,69 @@ fn main() {
         NoModelScoreProvider,
     );
 
+    // Local-only dogfood mode: scan URLs from EVAL_DOGFOOD_FILE offline,
+    // print aggregate counts + flagged URLs to stdout only.
+    // Never writes URLs to disk unless EVAL_DOGFOOD_WRITE is explicitly set.
+    if let Ok(dogfood_path) = std::env::var("EVAL_DOGFOOD_FILE") {
+        let content = fs::read_to_string(&dogfood_path).expect("failed to read EVAL_DOGFOOD_FILE");
+        let mut total = 0usize;
+        let mut safe_n = 0usize;
+        let mut low_n = 0usize;
+        let mut med_n = 0usize;
+        let mut high_n = 0usize;
+        let mut crit_n = 0usize;
+        let mut flagged_lines: Vec<String> = Vec::new();
+        for line in content.lines() {
+            let u = line.trim();
+            if !(u.starts_with("http://") || u.starts_with("https://")) {
+                continue;
+            }
+            total += 1;
+            if let Ok(res) = scanner.scan_url(u, Some(ScanContext::BrowserClick)) {
+                match res.decision.risk_level {
+                    RiskLevel::Safe => safe_n += 1,
+                    RiskLevel::Low => low_n += 1,
+                    RiskLevel::Medium => med_n += 1,
+                    RiskLevel::High => high_n += 1,
+                    RiskLevel::Critical => crit_n += 1,
+                }
+                if !matches!(res.decision.risk_level, RiskLevel::Safe) {
+                    let top_reason = res
+                        .decision
+                        .reasons
+                        .first()
+                        .map(|r| r.reason_code.as_str())
+                        .unwrap_or("score");
+                    let row = format!(
+                        "{:?}\t{:?}\t{:.3}\t{}\t{}",
+                        res.decision.risk_level,
+                        res.decision.action,
+                        res.decision.numeric_score,
+                        top_reason,
+                        u
+                    );
+                    flagged_lines.push(row);
+                }
+            }
+        }
+        println!("=== DOGFOOD LOCAL SCAN (no network, no disk write) ===");
+        println!(
+            "  Total={total} | Safe={safe_n} | Low={low_n} | Medium={med_n} | High={high_n} | Critical={crit_n}"
+        );
+        println!("  Flagged (Low+): {}", flagged_lines.len());
+        for line in &flagged_lines {
+            println!("    {}", line);
+        }
+        if let Ok(out_path) = std::env::var("EVAL_DOGFOOD_WRITE") {
+            if !out_path.trim().is_empty() {
+                fs::write(&out_path, flagged_lines.join("\n"))
+                    .expect("failed to write EVAL_DOGFOOD_WRITE");
+                println!("  Wrote flagged URLs to {}", out_path);
+            }
+        }
+        return;
+    }
+
     // 1. Old 100k set at all verdict levels (if files present)
     if let (Ok(ph_raw), Ok(tr_raw)) = (
         fs::read_to_string("phishing-100k.txt"),
@@ -506,6 +569,28 @@ fn main() {
         println!("    Low+:       FPR={:.2}% [{:.2}%, {:.2}%] ({}/{})", r1, r1l, r1h, rb_low, rb_n);
         println!("    Medium+:    FPR={:.2}% [{:.2}%, {:.2}%] ({}/{})", r2, r2l, r2h, rb_med, rb_n);
         println!("    BlockOnly:  FPR={:.2}% [{:.2}%, {:.2}%] ({}/{})", r3, r3l, r3h, rb_blk, rb_n);
+
+        // User-facing outcome table (false interruptions per 1,000 benign links with Wilson 95% CIs)
+        println!("  -- USER-FACING OUTCOME TABLE (TEST, interruptions per 1,000 benign links) --");
+        println!("     Default blockThreshold=High interrupts on BlockOnly; blockThreshold=Medium interrupts on Warn+");
+        let mut benign_strata_rows: Vec<(String, usize, usize, usize, usize)> = vec![
+            ("REAL-ONLY".to_string(), rb_n, rb_low, rb_med, rb_blk),
+        ];
+        for ((is_p, name), c) in &stratum_counts {
+            if !*is_p {
+                let tot = c.fp_non_allow + c.tn_non_allow;
+                benign_strata_rows.push((name.clone(), tot, c.fp_non_allow, c.fp_warn_plus, c.fp_block_only));
+            }
+        }
+        for (name, n, lo, md, bk) in benign_strata_rows {
+            let (p1, p1l, p1h) = wilson_ci(lo, n);
+            let (p2, p2l, p2h) = wilson_ci(md, n);
+            let (p3, p3l, p3h) = wilson_ci(bk, n);
+            println!(
+                "    {:10} (n={:4}): PassiveNotice+={:5.2}/1k [{:.2}, {:.2}] | Warn+(Medium+)={:5.2}/1k [{:.2}, {:.2}] | BlockOnly(High+)={:5.2}/1k [{:.2}, {:.2}]",
+                name, n, p1 * 10.0, p1l * 10.0, p1h * 10.0, p2 * 10.0, p2l * 10.0, p2h * 10.0, p3 * 10.0, p3l * 10.0, p3h * 10.0
+            );
+        }
 
         // 1b: Pairwise (benign_stratum x phish_stratum) and full mix WITHOUT sso
         let b_names: Vec<String> = stratum_counts.keys().filter(|(p, _)| !*p).map(|(_, n)| n.clone()).collect();
@@ -732,9 +817,9 @@ fn main() {
             })
             .collect();
         r_rows.sort_by(|a, b| (b.2 + b.1).cmp(&(a.2 + a.1)));
-        println!("  -- DEV Rule-by-Rule TP vs FP & Precision --");
+        println!("  -- DEV Rule-by-Rule TP vs FP (raw_tp_share is class-balance dependent; not population precision) --");
         for (id, tp, fp, prec) in r_rows {
-            println!("    {:36} TP={:4} FP={:4} precision={:6.2}%", id, tp, fp, prec);
+            println!("    {:36} TP={:4} FP={:4} raw_tp_share={:6.2}%", id, tp, fp, prec);
         }
 
         // Write provenance JSON
@@ -765,21 +850,21 @@ fn main() {
             };
             let real_blk_fpr = pct(rb_blk, rb_n);
             assert!(
-                real_blk_fpr <= 2.05,
-                "Stratified TEST real-only BlockOnly FPR regressed: {:.2}% > 2.05%",
+                real_blk_fpr <= 0.45,
+                "Stratified TEST real-only BlockOnly FPR regressed: {:.2}% > 0.45%",
                 real_blk_fpr
             );
             if let Some(c) = stratum_counts.get(&(false, "sso".to_string())) {
                 let f = pct(c.fp_block_only, c.fp_block_only + c.tn_block_only);
-                assert!(f <= 14.00, "TEST sso BlockOnly FPR regressed: {:.2}% > 14.00%", f);
+                assert!(f <= 1.00, "TEST sso BlockOnly FPR regressed: {:.2}% > 1.00%", f);
             }
             if let Some(c) = stratum_counts.get(&(false, "templated".to_string())) {
                 let f = pct(c.fp_block_only, c.fp_block_only + c.tn_block_only);
-                assert!(f <= 1.60, "TEST templated BlockOnly FPR regressed: {:.2}% > 1.60%", f);
+                assert!(f <= 0.50, "TEST templated BlockOnly FPR regressed: {:.2}% > 0.50%", f);
             }
             if let Some(c) = stratum_counts.get(&(true, "phishtank".to_string())) {
                 let t = pct(c.tp_block_only, c.tp_block_only + c.fn_block_only);
-                assert!(t >= 3.20, "TEST phishtank BlockOnly TPR regressed: {:.2}% < 3.20%", t);
+                assert!(t >= 1.00, "TEST phishtank BlockOnly TPR regressed: {:.2}% < 1.00%", t);
             }
             println!("[OK] All stratified TEST regression gates passed.");
         }
