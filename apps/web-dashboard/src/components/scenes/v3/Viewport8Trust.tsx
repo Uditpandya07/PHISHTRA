@@ -49,7 +49,7 @@ export default function Viewport8Trust() {
   return (
     <div style={{ position: 'relative', minHeight: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', padding: '40px 24px 60px', zIndex: 10 }}>
       <div style={{ maxWidth: '1280px', width: '100%' }}>
-        
+
         {/* Testimonials Section */}
         <div style={{ marginBottom: '40px' }}>
           <div style={{ textAlign: 'center', marginBottom: '60px' }}>
@@ -90,7 +90,7 @@ export default function Viewport8Trust() {
 
         {/* Support & Promise Section */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '60px', alignItems: 'flex-start' }}>
-          
+
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
               <div style={{ background: 'rgba(0,240,255,0.1)', padding: '12px', borderRadius: '50%', border: '1px solid rgba(0,240,255,0.3)' }}>
@@ -98,7 +98,7 @@ export default function Viewport8Trust() {
               </div>
               <h3 style={{ fontSize: '24px', fontWeight: 800, fontFamily: 'var(--font-heading)', textTransform: 'uppercase' }}>Enterprise Promise</h3>
             </div>
-            
+
             <div style={{ background: 'var(--bg-sidebar)', border: '1px solid var(--border-color)', padding: '32px', borderRadius: '16px' }}>
               <h4 style={{ color: 'var(--text-primary)', fontSize: '18px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <ShieldCheck size={20} color="var(--primary)" /> 30-Minute SLA Response
@@ -124,21 +124,21 @@ export default function Viewport8Trust() {
             <h3 style={{ fontSize: '24px', fontWeight: 800, fontFamily: 'var(--font-heading)', textTransform: 'uppercase', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '12px' }}>
               <HelpCircle size={24} color="var(--primary)" /> Frequently Asked
             </h3>
-            
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {faqs.map((faq, idx) => (
                 <div key={idx} style={{ background: 'rgba(5, 10, 20, 0.4)', border: '1px solid var(--border-color)', borderRadius: '12px', overflow: 'hidden' }}>
-                  <button 
+                  <button
                     onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                    style={{ 
-                      width: '100%', 
-                      padding: '20px', 
-                      display: 'flex', 
-                      justifyContent: 'space-between', 
-                      alignItems: 'center', 
-                      background: 'transparent', 
-                      border: 'none', 
-                      color: 'var(--text-primary)', 
+                    style={{
+                      width: '100%',
+                      padding: '20px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'var(--text-primary)',
                       fontWeight: 600,
                       cursor: 'pointer',
                       textAlign: 'left'
