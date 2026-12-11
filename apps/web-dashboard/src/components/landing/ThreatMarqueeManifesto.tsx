@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ShieldCheck, ShieldAlert, Lock } from 'lucide-react';
 
 const THREAT_ROW_1 = [
@@ -22,7 +22,6 @@ const SAFE_ROW_2 = [
 
 export default function ThreatMarqueeManifesto() {
   const sectionRef = useRef<HTMLDivElement>(null);
-  const prefersReducedMotion = useReducedMotion();
 
   // Character-by-character scrub text
   const manifestoText = "Phishtra checks each link in local memory before navigation. Your passwords, messages, and browsing history stay on your device.";
@@ -61,8 +60,8 @@ export default function ThreatMarqueeManifesto() {
       <div style={{ width: '100%', overflow: 'hidden', position: 'relative' }}>
         {/* Row 1: Deflected Threats (Continuously revolves right) */}
         <motion.div
-          animate={prefersReducedMotion ? undefined : { x: ['-50%', '0%'] }}
-          transition={prefersReducedMotion ? undefined : { duration: 32, ease: 'linear', repeat: Infinity }}
+          animate={{ x: ['-50%', '0%'] }}
+          transition={{ duration: 32, ease: 'linear', repeat: Infinity }}
           style={{
             display: 'flex',
             gap: '16px',
@@ -117,8 +116,8 @@ export default function ThreatMarqueeManifesto() {
 
         {/* Row 2: Verified Safe Allowlist (Continuously revolves left) */}
         <motion.div
-          animate={prefersReducedMotion ? undefined : { x: ['0%', '-50%'] }}
-          transition={prefersReducedMotion ? undefined : { duration: 32, ease: 'linear', repeat: Infinity }}
+          animate={{ x: ['0%', '-50%'] }}
+          transition={{ duration: 32, ease: 'linear', repeat: Infinity }}
           style={{
             display: 'flex',
             gap: '16px',
