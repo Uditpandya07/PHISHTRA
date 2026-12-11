@@ -220,6 +220,23 @@ export const api = {
       body: JSON.stringify(data),
     });
   },
+  getGoogleOAuthConfig: async () => {
+    return request<{ enabled: boolean; client_id: string }>('/api/v1/users/oauth/google/config');
+  },
+  googleLogin: async (credential: string) => {
+    return request<{
+      status: string;
+      access_token: string;
+      token_type: string;
+      username: string;
+      email: string;
+      full_name?: string;
+      is_new_user?: boolean;
+    }>('/api/v1/users/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+  },
   forgotPasswordReset: async (data: {
     email: string;
     otp_code: string;
