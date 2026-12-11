@@ -30,9 +30,48 @@ const GUARANTEES = [
 export default function Testimonials() {
   return (
     <section style={{ padding: '48px 24px 36px', background: 'transparent', position: 'relative', zIndex: 10 }}>
+      <style>{`
+        .guarantees-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          background: rgba(9, 13, 22, 0.88);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 12px;
+          overflow: hidden;
+        }
+        .guarantee-cell {
+          padding: 28px 32px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+          border-right: 1px solid rgba(255, 255, 255, 0.08);
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+        .guarantee-cell:nth-child(2n) {
+          border-right: none;
+        }
+        .guarantee-cell:nth-last-child(-n+2) {
+          border-bottom: none;
+        }
+        @media (max-width: 760px) {
+          .guarantees-grid {
+            grid-template-columns: 1fr;
+          }
+          .guarantee-cell {
+            border-right: none;
+          }
+          .guarantee-cell:nth-last-child(-n+2) {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+          }
+          .guarantee-cell:last-child {
+            border-bottom: none;
+          }
+        }
+      `}</style>
+
       <div style={{ maxWidth: '1120px', margin: '0 auto' }}>
-        <div style={{ marginBottom: '28px', borderBottom: '1px solid rgba(255, 255, 255, 0.1)', paddingBottom: '20px' }}>
-          <h2 style={{ fontSize: 'clamp(28px, 3.6vw, 42px)', fontWeight: 800, fontFamily: 'var(--font-heading)', margin: '0 0 10px', color: 'var(--text-primary)' }}>
+        <div style={{ marginBottom: '24px' }}>
+          <h2 style={{ fontSize: 'clamp(28px, 3.6vw, 40px)', fontWeight: 800, fontFamily: 'var(--font-heading)', margin: '0 0 8px', color: 'var(--text-primary)' }}>
             Verifiable local architecture.
           </h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '16px', maxWidth: '640px', margin: 0 }}>
@@ -40,32 +79,36 @@ export default function Testimonials() {
           </p>
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-            gap: '24px 40px',
-          }}
-        >
+        <div className="guarantees-grid">
           {GUARANTEES.map((item) => {
             const Icon = item.icon;
             return (
-              <div
-                key={item.title}
-                style={{
-                  borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                  paddingTop: '20px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#00e1ff' }}>
-                  <Icon size={18} aria-hidden="true" />
-                  <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '17px' }}>{item.title}</span>
-                  <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'rgba(255, 255, 255, 0.5)', marginLeft: 'auto' }}>
-                    {item.subtitle}
-                  </span>
+              <div key={item.title} className="guarantee-cell">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: '8px',
+                      background: 'rgba(0, 225, 255, 0.1)',
+                      border: '1px solid rgba(0, 225, 255, 0.25)',
+                      color: '#00e1ff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Icon size={17} aria-hidden="true" />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '16.5px', lineHeight: 1.25 }}>
+                      {item.title}
+                    </div>
+                    <div style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'rgba(0, 225, 255, 0.85)', marginTop: '2px' }}>
+                      {item.subtitle}
+                    </div>
+                  </div>
                 </div>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>
                   {item.text}
