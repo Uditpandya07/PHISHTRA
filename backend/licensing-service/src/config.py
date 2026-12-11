@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     stripe_api_key: str = "sk_test_..."
     stripe_webhook_secret: str = "whsec_..."
 
+    # Google OAuth (Google Identity Services)
+    google_client_id: str = ""
+
     model_config = {"env_prefix": "PG_LICENSING_", "env_file": ".env", "extra": "ignore"}
 
 
