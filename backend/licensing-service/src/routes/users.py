@@ -9,10 +9,12 @@ import os
 import re
 import secrets
 import smtplib
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
+import httpx
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -319,6 +321,10 @@ class UserLoginRequest(BaseModel):
     captcha_answer: str | None = None
 
 
+class GoogleAuthRequest(BaseModel):
+    credential: str = Field(..., min_length=20)
+
+
 class ForgotPasswordResetRequest(BaseModel):
     email: str
     otp_code: str
@@ -529,6 +535,121 @@ async def login_user(data: UserLoginRequest, session: AsyncSession = Depends(get
         "username": user.username,
         "email": user.email or user.username,
         "full_name": user.full_name,
+    }
+
+
+async def _verify_google_id_token(id_token: str, expected_client_id: str) -> dict:
+    """Verify a Google GIS ID token via Google's tokeninfo endpoint."""
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(
+                "https://oauth2.googleapis.com/tokeninfo",
+                params={"id_token": id_token},
+            )
+    except httpx.HTTPError as exc:
+        logger.warning("Google tokeninfo request failed: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to reach Google authentication service. Please try again.",
+        ) from exc
+
+    if resp.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid or expired Google credential")
+
+    payload = resp.json()
+    aud = str(payload.get("aud") or "")
+    iss = str(payload.get("iss") or "")
+    email_verified = payload.get("email_verified")
+    exp_raw = payload.get("exp")
+
+    if aud != expected_client_id:
+        raise HTTPException(status_code=401, detail="Google token audience mismatch")
+    if iss not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(status_code=401, detail="Invalid Google token issuer")
+    if email_verified not in (True, "true", "True"):
+        raise HTTPException(status_code=401, detail="Google account email is not verified")
+    try:
+        if int(exp_raw) <= int(time.time()):
+            raise HTTPException(status_code=401, detail="Google credential has expired")
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=401, detail="Invalid Google credential expiry") from exc
+
+    if not payload.get("email"):
+        raise HTTPException(status_code=401, detail="Google account did not provide an email")
+    return payload
+
+
+@router.get("/oauth/google/config")
+async def get_google_oauth_config():
+    client_id = (
+        settings.google_client_id
+        or os.environ.get("PG_LICENSING_GOOGLE_CLIENT_ID")
+        or os.environ.get("GOOGLE_CLIENT_ID")
+        or ""
+    ).strip()
+    return {"enabled": bool(client_id), "client_id": client_id}
+
+
+@router.post("/google")
+async def google_oauth_login(
+    data: GoogleAuthRequest, session: AsyncSession = Depends(get_session)
+):
+    client_id = (
+        settings.google_client_id
+        or os.environ.get("PG_LICENSING_GOOGLE_CLIENT_ID")
+        or os.environ.get("GOOGLE_CLIENT_ID")
+        or ""
+    ).strip()
+    if not client_id:
+        raise HTTPException(
+            status_code=503,
+            detail="Google Sign-In is not configured on the licensing server.",
+        )
+
+    claims = await _verify_google_id_token(data.credential.strip(), client_id)
+    email = _validate_email(str(claims["email"]))
+    google_name = str(claims.get("name") or "").strip()[:128] or None
+
+    res = await session.execute(
+        select(User).where(or_(User.email == email, User.username == email))
+    )
+    user = res.scalar_one_or_none()
+    is_new_user = False
+
+    if user is None:
+        is_new_user = True
+        user = User(
+            username=email,
+            email=email,
+            full_name=google_name or email.split("@")[0],
+            is_verified=True,
+            accepted_terms=True,
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+    else:
+        changed = False
+        if not user.is_verified:
+            user.is_verified = True
+            changed = True
+        if not user.full_name and google_name:
+            user.full_name = google_name
+            changed = True
+        if changed:
+            user.updated_at = _utcnow()
+            await session.commit()
+
+    token = _create_user_jwt(user)
+    return {
+        "status": "ok",
+        "access_token": token,
+        "token_type": "bearer",
+        "username": user.username,
+        "email": user.email or user.username,
+        "full_name": user.full_name,
+        "is_new_user": is_new_user,
     }
 
 
