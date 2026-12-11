@@ -9,6 +9,7 @@ import SEO from '../components/SEO';
 import CaptchaField from '../components/CaptchaField';
 import CountryCodeSelect from '../components/CountryCodeSelect';
 import CustomSelect from '../components/CustomSelect';
+import GoogleSignInButton from '../components/GoogleSignInButton';
 
 type AuthMode = 'login' | 'register' | 'forgot';
 
@@ -93,6 +94,22 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
 
   const handleChallengeLoaded = useCallback((id: string) => setCaptchaId(id), []);
+
+  const handleGoogleSuccess = useCallback(
+    (auth: { access_token: string; email: string; full_name?: string }) => {
+      localStorage.setItem('token', auth.access_token);
+      localStorage.setItem('isLoggedIn', 'true');
+      localStorage.setItem('userEmail', auth.email);
+      if (auth.full_name) localStorage.setItem('fullName', auth.full_name);
+      window.dispatchEvent(new Event('auth-change'));
+      navigate('/');
+    },
+    [navigate],
+  );
+
+  const handleGoogleError = useCallback((msg: string) => {
+    setError(msg);
+  }, []);
 
   useEffect(() => {
     if (otpCooldown <= 0) return;
@@ -417,6 +434,15 @@ export default function Login() {
               </span>
             )}
           </div>
+        )}
+
+        {(mode === 'login' || mode === 'register') && (
+          <GoogleSignInButton
+            mode={mode}
+            disabled={isLoading}
+            onSuccess={handleGoogleSuccess}
+            onError={handleGoogleError}
+          />
         )}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
