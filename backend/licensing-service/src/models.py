@@ -66,6 +66,8 @@ class License(Base):
         String(36), unique=True, nullable=False, index=True
     )
     product_tier: Mapped[str] = mapped_column(String(32), nullable=False)
+    plan_tier: Mapped[str] = mapped_column(String(32), nullable=False, default="developer_trial")
+    max_devices: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="active", index=True
     )
@@ -324,3 +326,15 @@ class SupportTicket(Base):
     replied_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
     replied_at: Mapped[datetime | None] = mapped_column(DateTime(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(), default=_utcnow)
+
+
+class LicenseDevice(Base):
+    """Tracks individual bound devices for multi-device plan tiers (up to License.max_devices)."""
+
+    __tablename__ = "license_devices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    license_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    device_fingerprint_hash: Mapped[str] = mapped_column(String(256), nullable=False, index=True)
+    device_name: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    activated_at: Mapped[datetime] = mapped_column(DateTime(), default=_utcnow)
