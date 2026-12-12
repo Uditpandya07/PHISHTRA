@@ -15,6 +15,9 @@ import CustomSelect from '../components/CustomSelect';
 interface ActiveLicense {
   license_key: string;
   product_tier: 'browser' | 'android' | 'desktop';
+  plan_tier?: 'developer_trial' | 'pro_shield' | 'enterprise_fleet' | string;
+  max_devices?: number;
+  active_devices?: number;
   status: 'active' | 'expired' | 'revoked';
   device_name: string | null;
   expiry_date: string;
@@ -390,7 +393,14 @@ export default function UserPortal() {
                         <td style={{ padding: '12px 14px', color: 'var(--primary)', fontWeight: 600 }}>
                           {lic.license_key.slice(0, 14)}...
                         </td>
-                        <td style={{ padding: '12px 14px', textTransform: 'uppercase' }}>{lic.product_tier}</td>
+                        <td style={{ padding: '12px 14px', textTransform: 'uppercase' }}>
+                          {lic.product_tier}
+                          {lic.plan_tier ? (
+                            <span style={{ display: 'block', fontSize: '9px', color: 'var(--primary)', marginTop: 2 }}>
+                              {lic.plan_tier.replace(/_/g, ' ')} ({lic.active_devices ?? (lic.device_name ? 1 : 0)}/{lic.max_devices ?? 1})
+                            </span>
+                          ) : null}
+                        </td>
                         <td style={{ padding: '12px 14px' }}>
                           <span className={`badge-glowing ${lic.status === 'active' ? 'success' : 'error'}`} style={{ fontSize: '9px', padding: '2px 6px' }}>
                             {lic.status.toUpperCase()}
@@ -746,7 +756,27 @@ export default function UserPortal() {
             <h3 style={{ fontSize: '20px', margin: '4px 0 8px', fontFamily: 'var(--font-heading)' }}>FREE COHORT</h3>
             <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>EVALUATING PHISHTRA WITH 1 ACTIVE DEV TRIAL NODE.</p>
           </div>
-          <button className="btn-cyber" style={{ fontSize: '11px' }}>UPGRADE PLAN</button>
+          <button
+            type="button"
+            className="btn-cyber"
+            style={{ fontSize: '11px' }}
+            onClick={async () => {
+              try {
+                const origin = window.location.origin;
+                const res = await api.createCheckoutSession({
+                  plan_tier: 'pro_shield',
+                  billing_cycle: 'annual',
+                  success_url: `${origin}/#/portal`,
+                  cancel_url: `${origin}/#/pricing`,
+                });
+                if (res.checkout_url) window.location.href = res.checkout_url;
+              } catch (err: any) {
+                alert(err?.message || 'Online checkout is unavailable. Please contact support.');
+              }
+            }}
+          >
+            UPGRADE TO PRO SHIELD
+          </button>
         </div>
 
         <div>
