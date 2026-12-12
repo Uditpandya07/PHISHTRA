@@ -64,3 +64,10 @@ async def init_db() -> None:
                 if col_name not in existing_cols:
                     await conn.execute(text(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}"))
             await conn.execute(text("UPDATE users SET email = username WHERE email IS NULL"))
+
+            lic_res = await conn.execute(text("PRAGMA table_info(licenses)"))
+            lic_cols = {row[1] for row in lic_res.fetchall()}
+            if "plan_tier" not in lic_cols:
+                await conn.execute(text("ALTER TABLE licenses ADD COLUMN plan_tier VARCHAR(32) NOT NULL DEFAULT 'developer_trial'"))
+            if "max_devices" not in lic_cols:
+                await conn.execute(text("ALTER TABLE licenses ADD COLUMN max_devices INTEGER NOT NULL DEFAULT 1"))
