@@ -302,6 +302,17 @@ export const api = {
   getUserLicenses: async (username: string) => {
     return request<any[]>(`/api/v1/users/${encodeURIComponent(username)}/licenses`);
   },
+  createCheckoutSession: async (data: {
+    plan_tier: 'pro_shield';
+    billing_cycle: 'monthly' | 'annual';
+    success_url: string;
+    cancel_url: string;
+  }) => {
+    return request<{ checkout_url: string; session_id: string }>('/api/v1/payment/create-checkout-session', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
 
   // Audit Logs
   getAuditLogs: async () => {
