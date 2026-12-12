@@ -34,6 +34,9 @@ async def test_google_oauth_creates_and_logs_in_user(monkeypatch):
     client_id = "1234567890-testclient.apps.googleusercontent.com"
     monkeypatch.setattr(users_route.settings, "google_client_id", client_id)
 
+    import uuid
+    unique_email = f"oauth.{uuid.uuid4().hex[:8]}@gmail.com"
+
     async def fake_verify(id_token: str, expected_client_id: str) -> dict:
         assert expected_client_id == client_id
         if id_token == "bad-audience-token-0000000000":
@@ -41,7 +44,7 @@ async def test_google_oauth_creates_and_logs_in_user(monkeypatch):
         return {
             "aud": client_id,
             "iss": "https://accounts.google.com",
-            "email": "oauth.tester@gmail.com",
+            "email": unique_email,
             "email_verified": "true",
             "name": "OAuth Tester",
             "exp": str(int(time.time()) + 3600),
@@ -68,7 +71,7 @@ async def test_google_oauth_creates_and_logs_in_user(monkeypatch):
         )
         assert r1.status_code == 200
         body1 = r1.json()
-        assert body1["email"] == "oauth.tester@gmail.com"
+        assert body1["email"] == unique_email
         assert body1["full_name"] == "OAuth Tester"
         assert body1["is_new_user"] is True
         assert body1["access_token"]
