@@ -42,11 +42,11 @@ class ReplyTicketRequest(BaseModel):
 
 
 def _get_smtp_config() -> dict:
-    smtp_host = os.getenv("SMTP_HOST", "").strip()
-    smtp_port = int(os.getenv("SMTP_PORT", "587"))
-    smtp_user = os.getenv("SMTP_USER", "").strip()
-    smtp_pass = os.getenv("SMTP_PASS", "").strip()
-    smtp_from = os.getenv("SMTP_FROM", smtp_user or "support@phishtra.com").strip()
+    smtp_host = (os.getenv("PG_LICENSING_SMTP_HOST") or os.getenv("SMTP_HOST") or "").strip()
+    smtp_port = int((os.getenv("PG_LICENSING_SMTP_PORT") or os.getenv("SMTP_PORT") or "587").strip())
+    smtp_user = (os.getenv("PG_LICENSING_SMTP_USER") or os.getenv("SMTP_USER") or "").strip()
+    smtp_pass = (os.getenv("PG_LICENSING_SMTP_PASSWORD") or os.getenv("SMTP_PASS") or "").strip()
+    smtp_from = (os.getenv("PG_LICENSING_SMTP_FROM") or os.getenv("SMTP_FROM") or smtp_user or "support@phishtra.com").strip()
     return {
         "configured": bool(smtp_host),
         "host": smtp_host,
@@ -58,13 +58,14 @@ def _get_smtp_config() -> dict:
 
 
 def _send_reply_email_if_configured(recipient: str, subject: str, reply_body: str) -> tuple[bool, str]:
-    smtp_host = os.getenv("SMTP_HOST", "").strip()
+    cfg = _get_smtp_config()
+    smtp_host = cfg["host"]
     if not smtp_host:
         return False, "SMTP_HOST is not configured in the backend environment."
-    smtp_port = int(os.getenv("SMTP_PORT", "587"))
-    smtp_user = os.getenv("SMTP_USER", "").strip()
-    smtp_pass = os.getenv("SMTP_PASS", "").strip()
-    smtp_from = os.getenv("SMTP_FROM", smtp_user or "support@phishtra.com").strip()
+    smtp_port = cfg["port"]
+    smtp_user = cfg["user"]
+    smtp_pass = (os.getenv("PG_LICENSING_SMTP_PASSWORD") or os.getenv("SMTP_PASS") or "").strip()
+    smtp_from = cfg["from_email"]
 
     msg = EmailMessage()
     msg["Subject"] = f"Re: {subject} [Phishtra Support]"
