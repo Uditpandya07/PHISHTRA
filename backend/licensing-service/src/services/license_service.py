@@ -13,11 +13,11 @@ import hashlib
 import logging
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
-from src.models import License, User
+from src.models import License, LicenseDevice, User
 from src.schemas import (
     ActivateLicenseRequest,
     ActivateLicenseResponse,
@@ -25,6 +25,8 @@ from src.schemas import (
     GenerateLicenseResponse,
     LicenseResponse,
     LicenseStatus,
+    PLAN_MAX_DEVICES,
+    PlanTier,
     ProductTier,
     RegenerateLicenseRequest,
     RegenerateLicenseResponse,
@@ -83,10 +85,14 @@ async def generate_license(
     * Otherwise it is created as 'active' (payment integration stub).
     """
     license_key = License.generate_license_key()
+    resolved_max_devices = req.max_devices or PLAN_MAX_DEVICES.get(req.plan_tier, 5)
 
     lic = License(
         license_key=license_key,
         product_tier=req.product_tier.value,
+        plan_tier=req.plan_tier.value,
+        max_devices=resolved_max_devices,
+        username=req.username,
         status="active",
         payment_txn_id=req.payment_txn_id,
         notes=req.notes,
@@ -172,13 +178,26 @@ async def validate_license(
             message="License has expired",
         )
 
-    # Device binding check
-    if lic.device_fingerprint_hash is not None:
+    # Device binding check (supports multi-device LicenseDevice + legacy single hash)
+    dev_res = await session.execute(
+        select(LicenseDevice).where(LicenseDevice.license_id == lic.id)
+    )
+    bound_devices = dev_res.scalars().all()
+    active_count = len(bound_devices) if bound_devices else (1 if lic.device_fingerprint_hash else 0)
+    plan_tier_val = getattr(lic, "plan_tier", "developer_trial")
+    max_devs = getattr(lic, "max_devices", 1)
+
+    if bound_devices or lic.device_fingerprint_hash is not None:
         provided_hash = _hash_fingerprint(req.device_fingerprint)
-        if lic.device_fingerprint_hash != provided_hash:
+        matched_multi = any(d.device_fingerprint_hash == provided_hash for d in bound_devices)
+        matched_legacy = lic.device_fingerprint_hash == provided_hash
+        if not matched_multi and not matched_legacy:
             return ValidateLicenseResponse(
                 valid=False,
                 status=LicenseStatus(lic.status),
+                plan_tier=plan_tier_val,
+                max_devices=max_devs,
+                active_devices=active_count,
                 message="Device fingerprint mismatch — license is bound to another device",
             )
 
@@ -188,6 +207,9 @@ async def validate_license(
         valid=True,
         status=lic_status,
         product_tier=ProductTier(lic.product_tier),
+        plan_tier=plan_tier_val,
+        max_devices=max_devs,
+        active_devices=active_count,
         days_remaining=days_remaining,
         trial_state=compute_trial_state(lic_status, days_remaining),
         message="License is valid",
@@ -294,53 +316,95 @@ async def activate_license(
             message="Admin Developer Master License activated (Unlimited)",
         )
 
-    # First activation
-    if lic.device_fingerprint_hash is None:
-        lic.device_fingerprint_hash = _hash_fingerprint(req.device_fingerprint)
-        lic.device_name = req.device_name
-        lic.activation_date = datetime.now(timezone.utc).replace(tzinfo=None)
-        if lic.expiry_date is None:
-            lic.expiry_date = License.compute_expiry(settings.license_expiry_days).replace(tzinfo=None)
-        lic.status = "active"
-        await session.flush()
-        logger.info(
-            "License activated: %s (device=%s)", req.license_key, req.device_name
-        )
+    # Multi-device + legacy activation enforcement
+    provided_hash = _hash_fingerprint(req.device_fingerprint)
+    plan_tier_val = getattr(lic, "plan_tier", "developer_trial")
+    max_devs = max(1, int(getattr(lic, "max_devices", 1) or 1))
 
+    dev_res = await session.execute(
+        select(LicenseDevice).where(LicenseDevice.license_id == lic.id)
+    )
+    bound_devices = list(dev_res.scalars().all())
+    # Backfill legacy single-device binding into LicenseDevice list view
+    if not bound_devices and lic.device_fingerprint_hash is not None:
+        legacy_dev = LicenseDevice(
+            license_id=lic.id,
+            device_fingerprint_hash=lic.device_fingerprint_hash,
+            device_name=lic.device_name,
+        )
+        session.add(legacy_dev)
+        bound_devices.append(legacy_dev)
+
+    if any(d.device_fingerprint_hash == provided_hash for d in bound_devices):
+        lic_status = LicenseStatus(lic.status)
         days_remaining = lic.days_remaining()
         return ActivateLicenseResponse(
             success=True,
             license_key=lic.license_key,
             product_tier=ProductTier(lic.product_tier),
-            status=LicenseStatus.active,
+            plan_tier=plan_tier_val,
+            max_devices=max_devs,
+            active_devices=len(bound_devices),
+            status=lic_status,
             days_remaining=days_remaining,
-            trial_state=compute_trial_state(LicenseStatus.active, days_remaining),
-            message="License activated successfully",
+            trial_state=compute_trial_state(lic_status, days_remaining),
+            message="License already active on this device",
         )
 
-    # Re-activation: check device binding
-    if lic.device_fingerprint_hash != _hash_fingerprint(req.device_fingerprint):
+    if len(bound_devices) >= max_devs:
         return ActivateLicenseResponse(
             success=False,
             license_key=req.license_key,
             product_tier=ProductTier(lic.product_tier),
+            plan_tier=plan_tier_val,
+            max_devices=max_devs,
+            active_devices=len(bound_devices),
             status=LicenseStatus(lic.status),
             days_remaining=lic.days_remaining(),
             trial_state=TrialState.locked,
-            message="Device mismatch — this license is already bound to another device",
+            message=(
+                f"Device limit reached ({len(bound_devices)}/{max_devs} devices bound). "
+                "Unbind a device in your portal first."
+                if max_devs > 1
+                else "Device mismatch — this license is already bound to another device"
+            ),
         )
 
-    # Same device → refresh state
-    lic_status = LicenseStatus(lic.status)
+    new_dev = LicenseDevice(
+        license_id=lic.id,
+        device_fingerprint_hash=provided_hash,
+        device_name=req.device_name,
+    )
+    session.add(new_dev)
+    if lic.device_fingerprint_hash is None:
+        lic.device_fingerprint_hash = provided_hash
+        lic.device_name = req.device_name
+    if lic.activation_date is None:
+        lic.activation_date = datetime.now(timezone.utc).replace(tzinfo=None)
+    if lic.expiry_date is None:
+        lic.expiry_date = License.compute_expiry(settings.license_expiry_days).replace(tzinfo=None)
+    lic.status = "active"
+    await session.flush()
+    logger.info(
+        "License activated: %s (device=%s, slot=%d/%d)",
+        req.license_key,
+        req.device_name,
+        len(bound_devices) + 1,
+        max_devs,
+    )
+
     days_remaining = lic.days_remaining()
     return ActivateLicenseResponse(
         success=True,
         license_key=lic.license_key,
         product_tier=ProductTier(lic.product_tier),
-        status=lic_status,
+        plan_tier=plan_tier_val,
+        max_devices=max_devs,
+        active_devices=len(bound_devices) + 1,
+        status=LicenseStatus.active,
         days_remaining=days_remaining,
-        trial_state=compute_trial_state(lic_status, days_remaining),
-        message="License already active on this device",
+        trial_state=compute_trial_state(LicenseStatus.active, days_remaining),
+        message="License activated successfully",
     )
 
 
@@ -498,7 +562,11 @@ async def unbind_device(
             message="License key has been regenerated — use the new key instead",
         )
 
-    if lic.device_fingerprint_hash is None:
+    dev_check = await session.execute(
+        select(LicenseDevice).where(LicenseDevice.license_id == lic.id)
+    )
+    bound_rows = dev_check.scalars().all()
+    if lic.device_fingerprint_hash is None and not bound_rows:
         return UnbindLicenseResponse(
             success=False,
             license_key=req.license_key,
@@ -509,7 +577,8 @@ async def unbind_device(
     old_device_hash = lic.device_fingerprint_hash
     old_device_name = lic.device_name
 
-    # Reset device binding
+    # Reset device bindings (both multi-device table and legacy column)
+    await session.execute(delete(LicenseDevice).where(LicenseDevice.license_id == lic.id))
     lic.device_fingerprint_hash = None
     lic.device_name = None
     lic.activation_date = None
