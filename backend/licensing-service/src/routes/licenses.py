@@ -444,6 +444,8 @@ async def claim_developer_trial(
     lic = License(
         license_key=license_key,
         product_tier="browser",
+        plan_tier="developer_trial",
+        max_devices=1,
         status="active",
         username=current_user.username,
         expiry_date=expires_at,
