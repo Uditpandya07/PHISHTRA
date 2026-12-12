@@ -154,9 +154,9 @@ async def run_diagnostics(
         })
 
     # 6. SMTP Mailer Configuration & Reachability
-    smtp_host = os.getenv("SMTP_HOST", "").strip()
-    smtp_port = int(os.getenv("SMTP_PORT", "587"))
-    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_host = (os.getenv("PG_LICENSING_SMTP_HOST") or os.getenv("SMTP_HOST") or "").strip()
+    smtp_port = int((os.getenv("PG_LICENSING_SMTP_PORT") or os.getenv("SMTP_PORT") or "587").strip())
+    smtp_user = (os.getenv("PG_LICENSING_SMTP_USER") or os.getenv("SMTP_USER") or "").strip()
     if not smtp_host:
         checks.append({
             "id": "t_smtp_health",
