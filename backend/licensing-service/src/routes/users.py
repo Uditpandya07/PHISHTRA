@@ -240,11 +240,20 @@ def _send_otp_email_if_configured(recipient: str, code: str, purpose: str) -> bo
 </body>
 </html>"""
     msg.add_alternative(html_body, subtype="html")
-    with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
-        server.starttls()
-        if smtp_user and smtp_pass:
-            server.login(smtp_user, smtp_pass)
-        server.send_message(msg)
+    if smtp_port == 465:
+        with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=10) as server:
+            if smtp_user and smtp_pass:
+                server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+    else:
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
+            server.ehlo()
+            if server.has_extn("starttls"):
+                server.starttls()
+                server.ehlo()
+            if smtp_user and smtp_pass:
+                server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
     return True
 
 
@@ -802,17 +811,31 @@ async def update_user_profile(
 
 @router.get("/{username}/licenses")
 async def get_user_licenses(username: str, session: AsyncSession = Depends(get_session)):
+    from src.models import LicenseDevice
+    from sqlalchemy import func
+
     result = await session.execute(select(License).where(License.username == username))
     licenses = result.scalars().all()
 
-    return [
-        {
-            "license_key": lic.license_key,
-            "product_tier": lic.product_tier,
-            "status": lic.status,
-            "device_name": lic.device_name,
-            "days_remaining": lic.days_remaining(),
-            "created_at": lic.created_at.isoformat(),
-        }
-        for lic in licenses
-    ]
+    out = []
+    for lic in licenses:
+        cnt_res = await session.execute(
+            select(func.count(LicenseDevice.id)).where(LicenseDevice.license_id == lic.id)
+        )
+        dev_count = int(cnt_res.scalar() or 0)
+        if dev_count == 0 and lic.device_fingerprint_hash:
+            dev_count = 1
+        out.append(
+            {
+                "license_key": lic.license_key,
+                "product_tier": lic.product_tier,
+                "plan_tier": getattr(lic, "plan_tier", "developer_trial"),
+                "max_devices": getattr(lic, "max_devices", 1),
+                "active_devices": dev_count,
+                "status": lic.status,
+                "device_name": lic.device_name,
+                "days_remaining": lic.days_remaining(),
+                "created_at": lic.created_at.isoformat(),
+            }
+        )
+    return out
