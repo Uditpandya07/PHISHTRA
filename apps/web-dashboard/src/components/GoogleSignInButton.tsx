@@ -37,6 +37,9 @@ interface GoogleSignInButtonProps {
   onError: (msg: string) => void;
 }
 
+const DEFAULT_GOOGLE_CLIENT_ID =
+  '815351874471-9m6d9oq8hro6kbne44j9knk5ocaqg676.apps.googleusercontent.com';
+
 const ENV_GOOGLE_CLIENT_ID = (
   (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID as string | undefined
 )?.trim() || '';
@@ -48,8 +51,11 @@ export default function GoogleSignInButton({
   onError,
 }: GoogleSignInButtonProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [clientId, setClientId] = useState<string>(ENV_GOOGLE_CLIENT_ID);
+  const [clientId, setClientId] = useState<string>(
+    ENV_GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID,
+  );
   const [ready, setReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   // If VITE_GOOGLE_CLIENT_ID is not baked at build time, check backend config once
   useEffect(() => {
@@ -137,7 +143,10 @@ export default function GoogleSignInButton({
     script.defer = true;
     script.onload = renderGsi;
     script.onerror = () => {
-      if (!cancelled) setReady(false);
+      if (!cancelled) {
+        setReady(false);
+        setLoadFailed(true);
+      }
     };
     document.head.appendChild(script);
 
@@ -160,6 +169,11 @@ export default function GoogleSignInButton({
           pointerEvents: disabled ? 'none' : 'auto',
         }}
       />
+      {loadFailed && !ready && (
+        <p style={{ margin: 0, fontSize: '12px', color: '#94a3b8', textAlign: 'center' }}>
+          Google Sign-In could not load (check browser tracker/ad-blocker settings).
+        </p>
+      )}
       {ready && (
         <div
           style={{
