@@ -21,6 +21,21 @@ class ProductTier(str, Enum):
     ios = "ios"
 
 
+class PlanTier(str, Enum):
+    """Commercial subscription / trial tier governing device quotas and features."""
+
+    developer_trial = "developer_trial"
+    pro_shield = "pro_shield"
+    enterprise_fleet = "enterprise_fleet"
+
+
+PLAN_MAX_DEVICES: dict[PlanTier, int] = {
+    PlanTier.developer_trial: 1,
+    PlanTier.pro_shield: 5,
+    PlanTier.enterprise_fleet: 50,
+}
+
+
 class LicenseStatus(str, Enum):
     """Lifecycle state of a license."""
 
@@ -79,6 +94,9 @@ class GenerateLicenseRequest(BaseModel):
     """Payload to generate a new license key."""
 
     product_tier: ProductTier
+    plan_tier: PlanTier = PlanTier.developer_trial
+    max_devices: Optional[int] = Field(None, ge=1, le=1000)
+    username: Optional[str] = Field(None, max_length=128)
     payment_txn_id: Optional[str] = Field(
         None, description="Payment gateway transaction ID (stub)"
     )
@@ -184,6 +202,9 @@ class ValidateLicenseResponse(BaseModel):
     valid: bool
     status: LicenseStatus
     product_tier: Optional[ProductTier] = None
+    plan_tier: str = "developer_trial"
+    max_devices: int = 1
+    active_devices: int = 0
     days_remaining: int = 0
     trial_state: TrialState = TrialState.unactivated
     message: str = ""
@@ -222,6 +243,9 @@ class ActivateLicenseResponse(BaseModel):
     success: bool
     license_key: str
     product_tier: ProductTier
+    plan_tier: str = "developer_trial"
+    max_devices: int = 1
+    active_devices: int = 0
     status: LicenseStatus
     days_remaining: int
     trial_state: TrialState = TrialState.unactivated
