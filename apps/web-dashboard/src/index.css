@@ -948,14 +948,32 @@ html, body, #root {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 
-  #user-account-manager {
+  #user-account-manager,
+  .info-page-shell {
     flex-direction: column !important;
     padding: 0 16px !important;
     gap: 20px !important;
   }
 
-  #user-account-manager > div:first-child {
+  #user-account-manager > div:first-child,
+  .info-page-sidebar {
     width: 100% !important;
+  }
+
+  .info-page-content {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .info-page-content pre,
+  .info-page-content code {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 100%;
+  }
+
+  .site-footer {
+    padding: 48px 20px 128px !important;
   }
 
   table {
