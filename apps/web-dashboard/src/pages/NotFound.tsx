@@ -67,7 +67,20 @@ export default function NotFound() {
         The requested URL was not found on this server. This sector may have been moved, deleted, or you typed an incorrect address.
       </p>
       
-      <Link to="/" className="btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 32px' }}>
+      <Link
+        to="/"
+        className="btn-gradient"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '8px',
+          padding: '12px 32px',
+          borderRadius: '9999px',
+          color: '#040812',
+          fontWeight: 700,
+          textDecoration: 'none',
+        }}
+      >
         <Home size={18} />
         RETURN TO BASE
       </Link>
