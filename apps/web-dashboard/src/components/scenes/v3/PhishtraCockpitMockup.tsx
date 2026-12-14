@@ -474,7 +474,7 @@ export default function PhishtraCockpitMockup() {
           >
             {/* Header */}
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
                 <p style={{ margin: 0, fontSize: '14px', fontFamily: 'var(--font-sans)', color: 'rgba(255, 255, 255, 0.6)', fontWeight: 500 }}>
                   Neural Execution Latency
                 </p>
@@ -574,8 +574,10 @@ export default function PhishtraCockpitMockup() {
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '6px',
                   marginTop: '12px',
-                  fontSize: '10px',
+                  fontSize: '9.5px',
                   fontFamily: 'var(--font-mono)',
                   color: 'rgba(255, 255, 255, 0.6)',
                 }}
