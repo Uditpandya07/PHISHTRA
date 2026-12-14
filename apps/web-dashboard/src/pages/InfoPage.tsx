@@ -420,7 +420,7 @@ export default function InfoPage() {
   const { title, subtitle, icon, description, content } = getPageContent();
 
   const renderSidebar = () => (
-    <div style={{ width: '250px', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
+    <div className="info-page-sidebar-inner" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
       <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginBottom: 8, paddingLeft: 12 }}>RESOURCES</div>
       {[
         { path: '/docs', label: 'Documentation' },
@@ -507,18 +507,18 @@ export default function InfoPage() {
   return (
     <div style={{ minHeight: 'calc(100vh - 80px)', background: 'transparent', paddingTop: '40px', paddingBottom: '80px' }}>
       <SEO title={title} description={typeof description === 'string' ? description.substring(0, 150) : undefined} />
-      <StaggerContainer style={{ display: 'flex', gap: 32, padding: '0 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }}>
-        <FadeIn style={{ width: '250px', flexShrink: 0 }}>
+      <StaggerContainer className="info-page-shell" style={{ display: 'flex', gap: 32, padding: '0 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', alignItems: 'flex-start' }}>
+        <FadeIn className="info-page-sidebar" style={{ width: '250px', flexShrink: 0 }}>
           {renderSidebar()}
         </FadeIn>
         
-        <FadeIn style={{ flex: 1, display: 'flex' }}>
+        <FadeIn className="info-page-content" style={{ flex: 1, minWidth: 0, width: '100%', display: 'flex' }}>
         <motion.div
           key={location.pathname}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
-          style={{ flex: 1, display: 'flex' }}
+          style={{ flex: 1, minWidth: 0, width: '100%', display: 'flex' }}
         >
           <BentoCard title={title.toUpperCase()} subtitle={subtitle} style={{ flex: 1 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
