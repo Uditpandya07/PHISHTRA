@@ -422,12 +422,6 @@ export default function PublicLayout() {
             </Link>
           )}
 
-          {isAdmin && (
-            <Link to="/admin" onClick={() => setMenuOpen(false)} className="btn-secondary" style={{ padding: '10px 16px', fontSize: '14px', borderRadius: '8px', textAlign: 'center', width: '100%' }}>
-              Admin Console
-            </Link>
-          )}
-
           {isLoggedIn ? (
             <button onClick={() => { handleLogout(); setMenuOpen(false); }} className="btn-secondary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '10px 16px', fontSize: '14px', borderRadius: '8px', color: 'var(--error)', borderColor: 'rgba(255,50,50,0.2)', cursor: 'pointer', width: '100%' }}>
               <LogOut size={16} /> Sign Out
@@ -570,7 +564,7 @@ export default function PublicLayout() {
             right: 16px !important;
           }
           .site-footer {
-            padding: 40px 20px 96px !important;
+            padding: 40px 20px 148px !important;
           }
           .footer-links-grid {
             display: grid !important;
