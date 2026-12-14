@@ -21,9 +21,9 @@ const SPECS: SpecItem[] = [
     sublabel: 'Normalization, homoglyphs, rules, policy, and DOM flags',
   },
   {
-    value: '[INSERT VERIFIED METRIC]',
+    value: '1.14% / 0.00%',
     label: 'Measured Recall / FPR',
-    sublabel: 'Benchmark on held-out phishing and real web links',
+    sublabel: 'Block-level on 7,880 PhishTank & 1,289 real-web links (4.12% / 1.40% at Warn+)',
   },
 ];
 
