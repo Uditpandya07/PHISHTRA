@@ -247,7 +247,7 @@ export default function UserPortal() {
   };
 
   const renderSidebar = () => (
-    <div style={{ width: '250px', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
+    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
       {[
         { id: 'profile', label: 'My Profile', icon: User },
         { id: 'licenses', label: 'Product Licenses', icon: Key },
@@ -807,7 +807,7 @@ export default function UserPortal() {
           {renderSidebar()}
         </FadeIn>
         
-        <FadeIn style={{ flex: 1, display: 'flex' }}>
+        <FadeIn style={{ flex: 1, minWidth: 0, width: '100%', display: 'flex' }}>
           <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -818,7 +818,7 @@ export default function UserPortal() {
               hidden: { opacity: 0, y: 10 },
               visible: { opacity: 1, y: 0, transition: { duration: 0.15 } }
             }}
-            style={{ flex: 1, display: 'flex' }}
+            style={{ flex: 1, minWidth: 0, width: '100%', display: 'flex' }}
           >
             {activeTab === 'profile' && renderProfile()}
             {activeTab === 'licenses' && renderLicenses()}
