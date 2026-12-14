@@ -109,12 +109,14 @@ export default function GoogleSignInButton({
           }
         },
       });
+      const availWidth = containerRef.current.parentElement?.clientWidth || containerRef.current.clientWidth || 320;
+      const buttonWidth = Math.min(360, Math.max(220, Math.floor(availWidth)));
       window.google.accounts.id.renderButton(containerRef.current, {
         theme: 'filled_black',
         size: 'large',
         shape: 'pill',
         text: mode === 'register' ? 'signup_with' : 'continue_with',
-        width: 360,
+        width: buttonWidth,
       });
       setReady(true);
     };
@@ -164,6 +166,9 @@ export default function GoogleSignInButton({
         style={{
           display: 'flex',
           justifyContent: 'center',
+          width: '100%',
+          maxWidth: '100%',
+          overflow: 'hidden',
           minHeight: ready ? '44px' : '0px',
           opacity: disabled ? 0.55 : 1,
           pointerEvents: disabled ? 'none' : 'auto',
