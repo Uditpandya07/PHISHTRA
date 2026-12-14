@@ -67,11 +67,13 @@ export default function DashboardLayout() {
         
         {/* Top Header - Kept very minimal, floating */}
         <header style={{
-          height: '80px',
+          minHeight: '80px',
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '0 40px',
+          gap: '12px',
+          padding: '12px clamp(16px, 3vw, 40px)',
           zIndex: 40,
           background: darkMode
             ? 'linear-gradient(to bottom, rgba(10,10,12,0.85) 0%, rgba(10,10,12,0) 100%)'
