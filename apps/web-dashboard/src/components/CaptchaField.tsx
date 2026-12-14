@@ -40,7 +40,9 @@ export default function CaptchaField({
   }, [refreshSignal]);
 
   const boxStyle: React.CSSProperties = {
-    width: 190,
+    flex: '1 1 150px',
+    minWidth: 140,
+    maxWidth: 190,
     height: 52,
     borderRadius: 14,
     border: '1px solid rgba(255, 255, 255, 0.12)',
@@ -49,7 +51,6 @@ export default function CaptchaField({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    flexShrink: 0,
   };
 
   return (
@@ -81,7 +82,7 @@ export default function CaptchaField({
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
         {svg ? (
           <div style={boxStyle}>
             <img
@@ -106,19 +107,19 @@ export default function CaptchaField({
           onChange={(e) => onChange(e.target.value.toUpperCase())}
           required
           style={{
-            flex: 1,
-            minWidth: 0,
+            flex: '1 1 140px',
+            minWidth: 130,
             width: '100%',
             boxSizing: 'border-box',
             height: 52,
             borderRadius: 14,
-            padding: '0 16px',
+            padding: '0 14px',
             background: '#0d0e10',
             border: '1px solid rgba(255, 255, 255, 0.14)',
             color: '#ffffff',
             fontFamily: 'var(--font-mono)',
             fontSize: '15px',
-            letterSpacing: '0.18em',
+            letterSpacing: '0.14em',
             textTransform: 'uppercase',
             outline: 'none',
           }}
