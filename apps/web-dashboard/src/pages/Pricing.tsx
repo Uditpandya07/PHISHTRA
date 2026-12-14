@@ -143,6 +143,8 @@ export default function Pricing() {
           <div
             style={{
               display: 'inline-flex',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
               alignItems: 'center',
               gap: '6px',
               background: 'rgba(255, 255, 255, 0.04)',
@@ -150,12 +152,13 @@ export default function Pricing() {
               borderRadius: '999px',
               padding: '4px',
               marginTop: '32px',
+              maxWidth: '100%',
             }}
           >
             <button
               onClick={() => setBillingCycle('monthly')}
               style={{
-                padding: '8px 20px',
+                padding: '8px 16px',
                 borderRadius: '999px',
                 background: billingCycle === 'monthly' ? '#ffffff' : 'transparent',
                 color: billingCycle === 'monthly' ? '#000000' : 'rgba(255, 255, 255, 0.7)',
@@ -164,6 +167,7 @@ export default function Pricing() {
                 fontWeight: 600,
                 border: 'none',
                 cursor: 'pointer',
+                whiteSpace: 'nowrap',
                 transition: 'all 0.2s ease',
               }}
             >
@@ -172,7 +176,7 @@ export default function Pricing() {
             <button
               onClick={() => setBillingCycle('annual')}
               style={{
-                padding: '8px 20px',
+                padding: '8px 16px',
                 borderRadius: '999px',
                 background: billingCycle === 'annual' ? '#ffffff' : 'transparent',
                 color: billingCycle === 'annual' ? '#000000' : 'rgba(255, 255, 255, 0.7)',
@@ -184,11 +188,12 @@ export default function Pricing() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
+                whiteSpace: 'nowrap',
                 transition: 'all 0.2s ease',
               }}
             >
               <span>Annual Billing</span>
-              <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(0, 240, 255, 0.2)', color: 'var(--primary)', fontWeight: 800 }}>
+              <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(0, 240, 255, 0.2)', color: 'var(--primary)', fontWeight: 800, whiteSpace: 'nowrap' }}>
                 SAVE 20%
               </span>
             </button>
@@ -199,7 +204,7 @@ export default function Pricing() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
             gap: '24px',
             alignItems: 'stretch',
           }}
