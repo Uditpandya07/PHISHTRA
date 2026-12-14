@@ -67,6 +67,44 @@ export default function ComparisonMatrix() {
           </p>
         </motion.div>
 
+        <style>{`
+          .cmp-grid-wrap {
+            min-width: 0;
+          }
+          .cmp-header,
+          .cmp-row {
+            display: grid;
+            grid-template-columns: 1.1fr 1fr 1fr;
+          }
+          .cmp-mobile-label {
+            display: none;
+          }
+          @media (max-width: 720px) {
+            .cmp-header {
+              display: none !important;
+            }
+            .cmp-row {
+              grid-template-columns: 1fr !important;
+            }
+            .cmp-cell {
+              padding: 12px 16px !important;
+              border-left: none !important;
+              border-right: none !important;
+            }
+            .cmp-cell-feature {
+              padding-bottom: 6px !important;
+              font-size: 14px !important;
+            }
+            .cmp-mobile-label {
+              display: block;
+              font-size: 10px;
+              font-family: var(--font-mono);
+              text-transform: uppercase;
+              letter-spacing: 0.06em;
+              margin-bottom: 4px;
+            }
+          }
+        `}</style>
         <div
           className="liquid-glass"
           style={{
@@ -76,11 +114,11 @@ export default function ComparisonMatrix() {
             overflow: 'hidden',
           }}
         >
+          <div className="cmp-grid-wrap">
           {/* Header Row */}
           <div
+            className="cmp-header"
             style={{
-              display: 'grid',
-              gridTemplateColumns: '1.1fr 1fr 1fr',
               borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
               background: 'rgba(0, 225, 255, 0.04)',
             }}
@@ -125,20 +163,20 @@ export default function ComparisonMatrix() {
           {ROWS.map((row, idx) => (
             <motion.div
               key={row.feature}
+              className="cmp-row"
               initial={{ opacity: 0, x: -12 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true, margin: '-30px' }}
               transition={{ duration: 0.35, delay: idx * 0.06 }}
               style={{
-                display: 'grid',
-                gridTemplateColumns: '1.1fr 1fr 1fr',
                 borderBottom: idx < ROWS.length - 1 ? '1px solid rgba(255, 255, 255, 0.07)' : 'none',
               }}
             >
-              <div style={{ padding: '16px 20px', fontSize: '13.5px', fontWeight: 600, color: '#ffffff' }}>
+              <div className="cmp-cell cmp-cell-feature" style={{ padding: '16px 20px', fontSize: '13.5px', fontWeight: 600, color: '#ffffff' }}>
                 {row.feature}
               </div>
               <div
+                className="cmp-cell"
                 style={{
                   padding: '16px 20px',
                   display: 'flex',
@@ -166,9 +204,13 @@ export default function ComparisonMatrix() {
                 >
                   <Check size={12} strokeWidth={3} />
                 </span>
-                {row.phishtra}
+                <div>
+                  <span className="cmp-mobile-label" style={{ color: '#00e1ff' }}>Phishtra (On-Device WASM)</span>
+                  {row.phishtra}
+                </div>
               </div>
               <div
+                className="cmp-cell"
                 style={{
                   padding: '16px 20px',
                   display: 'flex',
@@ -193,10 +235,14 @@ export default function ComparisonMatrix() {
                 >
                   <X size={12} strokeWidth={3} />
                 </span>
-                {row.cloud}
+                <div>
+                  <span className="cmp-mobile-label" style={{ color: 'rgba(255, 255, 255, 0.5)' }}>Legacy Cloud Extensions</span>
+                  {row.cloud}
+                </div>
               </div>
             </motion.div>
           ))}
+          </div>
         </div>
       </div>
     </section>
