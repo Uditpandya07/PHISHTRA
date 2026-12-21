@@ -1,128 +1,250 @@
-# Phishtra — Zero-Trust Local Anti-Phishing Ecosystem
+# Phishtra
 
-[![Build & Verification](https://img.shields.io/badge/Build-Verified-brightgreen.svg)](#) [![Architecture](https://img.shields.io/badge/Architecture-Local--First%20Rust-blue.svg)](#) [![License](https://img.shields.io/badge/License-Proprietary-orange.svg)](#)
+**On-device anti-phishing protection that inspects links, lookalike domains, and credential forms in local WebAssembly and Rust before a page loads.** Visited URLs, page DOM signals, and form inputs stay inside browser or device memory—never uploaded to remote inspection servers.
 
-Phishtra is an enterprise-grade, local-first anti-phishing protection ecosystem engineered to intercept, analyze, and neutralize web, email, and social engineering threats in real-time. Built around a zero-trust architecture, Phishtra executes all content heuristic scanning, natural language classification, visual brand homograph detection, and URL reputation scoring locally on-device without exposing sensitive user browsing data to external cloud services.
-
----
-
-## 🏛️ Ecosystem Overview
-
-```
-                          ┌─────────────────────────────────────────┐
-                          │          Phishtra Local Core            │
-                          │        (Rust `pg-core` & FFI)           │
-                          └────────────────────┬────────────────────┘
-                                               │
-             ┌─────────────────────────────────┼─────────────────────────────────┐
-             │                                 │                                 │
-             ▼                                 ▼                                 ▼
-┌─────────────────────────┐       ┌─────────────────────────┐       ┌─────────────────────────┐
-│   Browser Extension     │       │       Android App       │       │    Desktop Security     │
-│ (Chrome / Edge / Firefox)│       │  (VpnService / JNI Core) │       │ (Native Host / Tray App)│
-└────────────┬────────────┘       └────────────┬────────────┘       └────────────┬────────────┘
-             │                                 │                                 │
-             └─────────────────────────────────┼─────────────────────────────────┘
-                                               │
-                                               ▼
-                                 ┌──────────────────────────┐
-                                 │   Executive Dashboard    │
-                                 │  (React / Vite Showcase) │
-                                 └──────────────────────────┘
-```
+**API:** `backend/licensing-service` (FastAPI) · **Extension:** `apps/browser-extension` (Manifest V3 + WASM) · **Web:** `apps/web-dashboard` (React + Vite)
 
 ---
 
-## 🚀 Key Architectural Pillars
+## Contents
 
-1. **Zero-Trust Local Execution**: All tokenization, homograph analysis, Levenshtein distance calculations, and rulepack evaluation occur directly within compiled Rust binaries (`pg-core`) embedded via FFI/WASM.
-2. **Sub-Millisecond Threat Interception**: Pre-click URL normalization and DOM mutation batching ensure zero lag during high-speed browsing sessions.
-3. **Multi-Platform Protection**:
-   - **Browser Extension (Manifest V3)**: Real-time web navigation scanning, dynamic DOM inspection, and shadow DOM warning overlays.
-   - **Android Security Client**: Local DNS/VPN filtering pipeline for systemic app-wide phishing protection.
-   - **Desktop Agent**: System-level native host integration for OS-wide network shield.
-   - **Executive Web Dashboard**: Centralized telemetry visualizer, interactive threat lab, and demo cockpit.
-4. **Differential Rulepack Updates**: Cryptographically signed, compressed rulepacks updated out-of-band with automatic rollback protection (`pg-update`).
+- [How protection works](#how-protection-works)
+- [Product surfaces](#product-surfaces)
+- [Architecture](#architecture)
+- [Licensing and privacy boundary](#licensing-and-privacy-boundary)
+- [Repository layout](#repository-layout)
+- [Running it locally](#running-it-locally)
+- [Testing and evaluation](#testing-and-evaluation)
+- [Deployment](#deployment)
+- [License](#license)
 
 ---
 
-## 📁 Repository Structure
+## How protection works
 
+Every navigation and form submission is evaluated locally in client memory. The licensing backend manages accounts, device bindings, and signed rule-pack distribution—it never receives browsing URLs.
+
+```mermaid
+flowchart LR
+    A["Link Click or<br/>Navigation"] --> B["pg-url<br/><sub>normalize &amp; IDN/Punycode<br/>registrable domain</sub>"]
+    B --> C["pg-features<br/><sub>homoglyphs, entropy,<br/>brand &amp; DOM flags</sub>"]
+    C --> D["pg-rules<br/><sub>signed local pack<br/>&amp; user allow/blocklist</sub>"]
+    D --> E["pg-policy<br/><sub>precedence &amp;<br/>risk threshold</sub>"]
+    E --> F{"Verdict"}
+    F -- "Safe / Notice" --> G["Load Page<br/><sub>0 B URL telemetry sent</sub>"]
+    F -- "Warn / Block" --> H["Interstitial Shield<br/><sub>explainable signals<br/>&amp; override option</sub>"]
+
+    classDef stop fill:#3a2523,stroke:#d8524a,color:#f2f4f5
+    classDef gate fill:#2a3136,stroke:#9fbad4,color:#f2f4f5
+    class H stop
+    class F gate
 ```
-Phishtra/
-├── apps/
-│   ├── android/            # Android Native Client (Kotlin, JNI, VpnService)
-│   ├── browser-extension/  # Manifest V3 Browser Extension (TypeScript, React)
-│   ├── desktop/            # Desktop Native Host Agent (Electron / Rust)
-│   └── web-dashboard/      # Web Dashboard & Public Showcase (React, Vite, Three.js)
-├── crates/                 # Core Rust Detection Workspace
-│   ├── pg-core/            # Main scan pipeline orchestrator
-│   ├── pg-explain/         # Threat reason generator & redaction
-│   ├── pg-features/        # Feature extraction (NLP, Phash, DOM, Homograph)
-│   ├── pg-ffi/             # JNI & WebAssembly bindings
-│   ├── pg-license/         # Enterprise license validation
-│   ├── pg-policy/          # Decision precedence & scoring engine
-│   ├── pg-rules/           # Compiled rulepack matchers
-│   ├── pg-storage/         # Fast local cache & storage adapters
-│   ├── pg-update/          # Staging, delta update & rollback engine
-│   └── pg-url/             # High-performance URL parsing & IDN normalizer
-├── docs/                   # Architectural blueprints & engineering specifications
-├── rulepacks/              # Rulepack compilers & distribution scripts
-└── test-fixtures/          # Golden corpora, snapshot baselines, and test packs
+
+### Pre-click and DOM inspection sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant B as Browser Extension (MV3)
+    participant W as pg-core (Rust / WASM)
+    participant P as Signed Local Rule Pack
+
+    U->>B: Clicks link or submits password form
+    B->>W: scan_url(url, context)
+    W->>P: Match allowlist, blocklist &amp; structural rules
+    P-->>W: Matched rule IDs &amp; signal scores
+    W-->>B: Verdict + RiskLevel + redacted reasons
+    alt High / Critical Risk
+        B-->>U: Render Warning Interstitial before load
+    else Safe
+        B-->>U: Allow navigation (no remote lookup)
+    end
 ```
 
 ---
 
-## 🛠️ Quick Start & Local Setup
+## Product surfaces
 
-### Web Dashboard & Showcase
+| Surface | Path | What it does |
+|---|---|---|
+| **Browser Extension** | `apps/browser-extension` | Manifest V3 extension for Chrome, Edge, Brave, and Opera. Runs the compiled Rust/WASM `pg-core` scanner, download guard (`chrome.downloads`), custom user rules, and shadow-DOM warning interstitial. |
+| **Web Dashboard &amp; Portal** | `apps/web-dashboard` | Public landing site, interactive Threat Lab (`/#/threat-lab`), User Portal (`/#/portal` for licenses, device unbinding, custom domain rules, and billing), and Admin Console (`/#/admin`). |
+| **Launch Video Studio** | `apps/launch-video` | Remotion (`1920x1080`, `60fps`) project generating `phishtra-launch.mp4` for `/#/youtube-promo`. |
+| **Android Client** | `apps/android` | Kotlin native client integrating `pg-ffi` via JNI for on-device link and VPN/DNS inspection. |
+| **iOS Client** | `apps/ios` | Swift client wrapping `pg_ffi` C/Swift bindings (`CoreScanner.swift`). |
+| **Desktop Host** | `apps/desktop` | Native desktop companion and host integration. |
+| **Licensing Service** | `backend/licensing-service` | FastAPI + SQLite/SQLAlchemy service handling registration, Google OAuth, SVG CAPTCHA + email OTP, 3-tier plans (`developer_trial`, `pro_shield`, `enterprise_fleet`), Stripe checkout/webhooks, and support tickets. |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Clients
+        EXT["Browser Extension<br/><sub>TypeScript · MV3 · WASM</sub>"]
+        WEB["Web Dashboard<br/><sub>React 19 · Vite 8</sub>"]
+        MOB["Android &amp; iOS<br/><sub>Kotlin JNI · Swift FFI</sub>"]
+    end
+
+    subgraph RustCore["Local Detection Core (crates/)"]
+        CORE["pg-core<br/><sub>scan pipeline orchestrator</sub>"]
+        URL["pg-url &amp; pg-features<br/><sub>IDN skeletons · entropy · DOM flags</sub>"]
+        POL["pg-rules &amp; pg-policy<br/><sub>rule matcher · action precedence</sub>"]
+        UPD["pg-update<br/><sub>Ed25519 verification · rollback</sub>"]
+    end
+
+    subgraph Backend["Licensing Backend (backend/licensing-service)"]
+        API["FastAPI<br/><sub>auth · licenses · payments · support</sub>"]
+        DB[("SQLite / SQLAlchemy<br/><sub>users · licenses · devices</sub>")]
+    end
+
+    EXT -->|in-memory| CORE
+    MOB -->|FFI / JNI| CORE
+    CORE --> URL --> POL
+    EXT -->|Ed25519 packs| UPD
+    WEB -->|REST /api/v1| API
+    EXT -->|activate / validate key| API
+    API --> DB
+```
+
+### Rust workspace crates
+
+| Crate | Purpose |
+|---|---|
+| `pg-core` | Main `Scanner` pipeline orchestrating URL parsing, feature extraction, rule matching, policy evaluation, and `eval_harness`. |
+| `pg-url` | URL canonicalization, `psl`-based registrable domain (`eTLD+1`) extraction, and IDN/Punycode handling. |
+| `pg-features` | Lexical, homoglyph/brand impersonation, Shannon entropy, obfuscation, and optional `PageSignals` feature extractors. |
+| `pg-rules` | JSON rule-pack compiler and fast runtime matcher. |
+| `pg-model` | Score provider interface (currently `NoModelScoreProvider` deterministic baseline; no live ML model shipped yet). |
+| `pg-policy` | Verdict precedence (`Safe`, `Low`, `Medium`, `High`, `Critical`) and user allowlist/blocklist overrides. |
+| `pg-explain` | Human-readable threat explanations and telemetry redaction. |
+| `pg-update` | Signed pack verification (`Ed25519`), atomic swap, and rollback persistence. |
+| `pg-ffi` | WASM (`wasm-bindgen`), Android JNI, and C/Swift FFI bindings. |
+| `pg-license` | Local license key format and entitlement helpers. |
+| `pg-storage` | Local storage adapters and caching. |
+
+---
+
+## Licensing and privacy boundary
+
+```mermaid
+stateDiagram-v2
+    [*] --> developer_trial: 7-day trial (1 device)
+    [*] --> pro_shield: Stripe checkout (5 devices)
+    [*] --> enterprise_fleet: Admin / volume issue (50 devices)
+    developer_trial --> active_bound: activate + bind hardware hash
+    pro_shield --> active_bound: activate up to 5 devices
+    enterprise_fleet --> active_bound: activate up to 50 devices
+    active_bound --> unbound: user unbinds device
+    active_bound --> revoked: admin pause / revoke
+```
+
+- **Zero URL telemetry:** Browsing URLs, page contents, and form values are never sent to `backend/licensing-service`.
+- **What the licensing API stores:** Account metadata, hashed passwords/OTP state, license keys, bound device fingerprints, support tickets, and client IP addresses for trial rate-limiting and audit logs.
+- **Signed rule packs:** Rule-pack updates are verified with Ed25519 signatures before loading, with fail-closed rollback on invalid signatures.
+
+---
+
+## Repository layout
+
+```
+apps/
+  android/               Kotlin Android client + JNI bridge
+  browser-extension/     Chrome / Chromium Manifest V3 extension + Vitest suite
+  desktop/               Desktop host agent
+  ios/                   Swift iOS client + C FFI header
+  launch-video/          Remotion 1080p60 product launch video
+  web-dashboard/         React + Vite public site, User Portal & Admin Console
+backend/
+  licensing-service/     FastAPI licensing, auth, Stripe & SMTP service + pytest suite
+crates/
+  pg-core/               Detection pipeline, CI gate & eval_harness
+  pg-url/                URL parser & PSL domain extractor
+  pg-features/           Homoglyph, brand, entropy & DOM signal extractors
+  pg-rules/              Rule-pack compiler & matcher
+  pg-policy/             Risk precedence & decision engine
+  pg-model/              Score provider trait (NoModelScoreProvider)
+  pg-explain/            Redacted explanation builder
+  pg-update/             Signed pack staging & rollback
+  pg-ffi/                WASM, JNI & C FFI exports
+  pg-license/            License helpers
+  pg-storage/            Storage adapters
+docs/                    Architecture, eval provenance, legal, ML & video specs
+```
+
+---
+
+## Running it locally
+
+**Prerequisites:** Rust toolchain, Node.js 20+, and Python 3.12 (for the licensing API).
+
+**Web dashboard**
 
 ```powershell
-# Navigate to web dashboard
 cd apps/web-dashboard
-
-# Install dependencies
 npm install
-
-# Launch local development server
-npm run dev
+npm run dev                  # http://127.0.0.1:5173
 ```
 
-Visit `http://localhost:5173` to explore the interactive threat lab, live cockpit mockup, and performance showcase.
-
-### Browser Extension
+**Browser extension**
 
 ```powershell
 cd apps/browser-extension
 npm install
-npm run build
+npm run build                # load apps/browser-extension/dist in chrome://extensions
 ```
 
-Load the unpacked extension from `apps/browser-extension/dist` in Chrome via `chrome://extensions`.
-
-### Rust Workspace
+**Licensing API**
 
 ```powershell
-# Run workspace unit & integration tests
-cargo test --workspace
-
-# Run performance benchmarks
-cargo bench --workspace
+cd backend/licensing-service
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn src.main:app --reload --port 8080
 ```
 
-> **Note on Evaluation & CI Fixtures:** `crates/pg-core/tests/ci_fixture_gate.rs` is a **regression-only** smoke gate on 200 synthetic first-party URLs, not a detection performance benchmark — **its numbers must never be cited externally**. See `docs/eval/DATA_SOURCES.md` for local/private-CI evaluation against real datasets.
+**Launch video (Remotion)**
+
+```powershell
+cd apps/launch-video
+npm install
+npx remotion render src/index.ts PhishtraLaunch out/phishtra-launch.mp4
+```
 
 ---
 
-## 🛡️ Security & Privacy Boundary
+## Testing and evaluation
 
-Phishtra enforces strict data minimization:
-- **No Remote Telemetry**: Raw URLs, credentials, and DOM content never leave the client device.
-- **Local Anonymized Signatures**: Only anonymized, one-way rulepack hit counters are cached locally.
-- **Cryptographic Rule Validation**: Rulepacks are validated using ED25519 digital signatures prior to runtime loading.
+```powershell
+# Rust core tests (offline)
+cargo test --workspace --offline
+
+# Browser extension typecheck & unit tests
+cd apps/browser-extension && npx tsc --noEmit && npm test
+
+# Web dashboard typecheck & build
+cd apps/web-dashboard && npx tsc --noEmit && npm run build
+
+# Licensing API tests
+cd backend/licensing-service && pytest
+```
+
+> **Regression-only CI gate:** `cargo test -p pg-core --test ci_fixture_gate` runs on 200 synthetic first-party URLs in `crates/pg-core/tests/fixtures/` solely to catch code regressions. **Do not cite CI fixture numbers externally as detection performance.**
+>
+> **Held-out evaluation:** See [`docs/eval/DATA_SOURCES.md`](docs/eval/DATA_SOURCES.md) for license provenance and instructions to run `cargo run -p pg-core --release --example eval_harness` against local PhishTank and real-web benign strata (`1.14%` BlockOnly TPR / `0.00%` real-web BlockOnly FPR on `n_test = 11,860`, `4.12%` / `1.40%` at `Warn+`).
 
 ---
 
-## 📄 License & Attribution
+## Deployment
+
+- **Web dashboard:** Deployed via AWS Amplify (`apps/web-dashboard/amplify.yml`), pointed at the HTTPS licensing API via `VITE_API_URL`.
+- **Licensing API:** Packaged via `backend/licensing-service/Dockerfile` and run behind Caddy HTTPS reverse proxy with a persistent SQLite volume (`/app/data/phishtra.db`). Secrets (`PG_LICENSING_ADMIN_API_KEY`, `PG_LICENSING_GOOGLE_CLIENT_ID`, `SMTP_*`, Stripe keys) are injected via container environment variables and never committed.
+
+---
+
+## License
 
 Commercial Proprietary Software. All rights reserved by Phishtra Security Engineering.
