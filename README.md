@@ -2,7 +2,9 @@
 
 **On-device anti-phishing protection that inspects links, lookalike domains, and credential forms in local WebAssembly and Rust before a page loads.** Visited URLs, page DOM signals, and form inputs stay inside browser or device memory—never uploaded to remote inspection servers.
 
-**API:** `backend/licensing-service` (FastAPI) · **Extension:** `apps/browser-extension` (Manifest V3 + WASM) · **Web:** `apps/web-dashboard` (React + Vite)
+[![Phishtra pre-click warning interstitial blocking a homoglyph login page](docs/screenshots/launch-intercept.jpg)](apps/web-dashboard/public/phishtra-launch.mp4)
+
+**Launch Film (1080p60 MP4):** [Watch / Download `phishtra-launch.mp4`](apps/web-dashboard/public/phishtra-launch.mp4) · **API:** `backend/licensing-service` (FastAPI) · **Extension:** `apps/browser-extension` (Manifest V3 + WASM) · **Web:** `apps/web-dashboard` (React + Vite)
 
 ---
 
@@ -75,6 +77,21 @@ sequenceDiagram
 | **iOS Client** | `apps/ios` | Swift client wrapping `pg_ffi` C/Swift bindings (`CoreScanner.swift`). |
 | **Desktop Host** | `apps/desktop` | Native desktop companion and host integration. |
 | **Licensing Service** | `backend/licensing-service` | FastAPI + SQLite/SQLAlchemy service handling registration, Google OAuth, SVG CAPTCHA + email OTP, 3-tier plans (`developer_trial`, `pro_shield`, `enterprise_fleet`), Stripe checkout/webhooks, and support tickets. |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/launch-threat-hook.jpg" alt="Modern phishing attack vectors: homoglyph lookalikes, 2FA proxy kits, and credential harvesters"><br><sub><b>Threat landscape.</b> Lookalike domains and 2FA proxy kits bypass static blocklists.</sub></td>
+<td width="50%"><img src="docs/screenshots/launch-intercept.jpg" alt="Phishtra pre-click warning interstitial blocking a deceptive login page"><br><sub><b>Pre-click intercept.</b> Risk score, matched signals, and safe exit before page load.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/launch-pipeline.jpg" alt="Four-stage local detection pipeline and proof cards"><br><sub><b>Local pipeline.</b> URL parsing, homoglyph skeleton math, rule packs, and DOM form shields.</sub></td>
+<td><img src="docs/screenshots/launch-privacy.jpg" alt="Legacy cloud extensions vs Phishtra on-device WASM comparison"><br><sub><b>Zero URL telemetry.</b> 0 B outbound browsing data vs. remote cloud lookups.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/launch-ecosystem.jpg" alt="Supported Chromium browsers and Phishtra User Portal"><br><sub><b>Browser &amp; portal.</b> Ready on Chrome, Edge, Brave, and Opera with custom domain policies.</sub></td>
+<td><img src="docs/screenshots/launch-lockup.jpg" alt="Phishtra launch film brand lockup"><br><sub><b>Launch film.</b> Rendered at 1920x1080 60fps with Remotion (<code>apps/launch-video</code>).</sub></td>
+</tr>
+</table>
 
 ---
 
