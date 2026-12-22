@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, User, ArrowRight, Shield } from 'lucide-react';
 import { api } from '../api';
+import { markSessionActive } from '../utils/session';
 import { motion } from 'framer-motion';
 import SEO from '../components/SEO';
 
@@ -21,8 +22,10 @@ export default function AdminLogin() {
       const response = await api.login(username, password);
       if (response.access_token) {
         localStorage.setItem('token', response.access_token);
+        if (response.refresh_token) localStorage.setItem('refreshToken', response.refresh_token);
         localStorage.setItem('isLoggedIn', 'true');
         localStorage.setItem('userEmail', 'admin@phishtra.com');
+        markSessionActive();
         window.dispatchEvent(new Event('auth-change'));
         navigate('/admin');
       } else {
