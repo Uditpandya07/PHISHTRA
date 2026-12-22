@@ -1,6 +1,8 @@
+import { clearSession, ensureValidSession, markSessionActive } from './utils/session';
+
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}, retried = false): Promise<T> {
   const token = localStorage.getItem('token');
   const headers = new Headers(options.headers);
   
@@ -24,11 +26,21 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     } catch {
       // JSON parse failed, use default message
     }
+    if (
+      response.status === 401 &&
+      token &&
+      !retried &&
+      !path.includes('/login') &&
+      !path.includes('/auth/refresh') &&
+      localStorage.getItem('refreshToken')
+    ) {
+      const refreshed = await ensureValidSession();
+      if (refreshed) {
+        return request<T>(path, options, true);
+      }
+    }
     if (response.status === 401 && token && !path.includes('/login')) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('isLoggedIn');
-      localStorage.removeItem('userEmail');
-      window.dispatchEvent(new Event('auth-change'));
+      clearSession();
       if (window.location.pathname !== '/login') {
         window.location.href = '/#/login?expired=1';
       }
@@ -37,13 +49,14 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     throw new Error(errorMsg);
   }
 
+  markSessionActive();
   return response.json() as Promise<T>;
 }
 
 export const api = {
   // Admin Auth
   login: async (username: string, password: string) => {
-    return request<{ access_token: string; role: string }>('/api/v1/auth/login', {
+    return request<{ access_token: string; refresh_token: string; role: string }>('/api/v1/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     });
