@@ -12,7 +12,7 @@ interface SEOProps {
 export default function SEO({ 
   title, 
   description = 'Phishtra - On-Device Anti-Phishing Security. Local WebAssembly URL inspection, lookalike domain checks, and credential form protection without uploading browsing history.',
-  canonicalUrl = 'https://phishtra.com',
+  canonicalUrl = 'https://phishtra.amplify.app',
   ogImage = '/social-share.png',
   keywords = 'anti-phishing, cybersecurity, zero-trust security, WebAssembly security, phishing detection, IDN homograph defense, QR code scanner, browser extension',
   type = 'website'
@@ -31,17 +31,12 @@ export default function SEO({
       price: '0.00',
       priceCurrency: 'USD',
     },
-    aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: '4.9',
-      reviewCount: '5200',
-    },
     description: description,
     publisher: {
       '@type': 'Organization',
       name: 'Phishtra Inc.',
-      url: 'https://phishtra.com',
-      logo: 'https://phishtra.com/phishtra-android-icon.png',
+      url: 'https://phishtra.amplify.app',
+      logo: 'https://phishtra.amplify.app/phishtra-android-icon.png',
     },
   };
 

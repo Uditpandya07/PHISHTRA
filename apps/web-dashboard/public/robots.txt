@@ -4,4 +4,4 @@ Disallow: /admin
 Disallow: /portal
 Disallow: /api
 
-Sitemap: https://phishtra.com/sitemap.xml
+Sitemap: https://phishtra.amplify.app/sitemap.xml
