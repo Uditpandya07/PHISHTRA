@@ -333,40 +333,40 @@ export default function PublicLayout() {
           gap: 16,
           boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
         }}>
-          <Link to="/" onClick={() => setMenuOpen(false)} style={{ 
-            textDecoration: 'none', 
+          <Link to="/" onClick={() => setMenuOpen(false)} style={{
+            textDecoration: 'none',
             color: location.pathname === '/' ? 'var(--primary)' : 'var(--text-secondary)',
             fontWeight: 600,
             fontSize: '16px'
           }}>
             Home
           </Link>
-          <Link to="/threat-lab" onClick={() => setMenuOpen(false)} style={{ 
-            textDecoration: 'none', 
+          <Link to="/threat-lab" onClick={() => setMenuOpen(false)} style={{
+            textDecoration: 'none',
             color: location.pathname === '/threat-lab' ? 'var(--primary)' : 'var(--text-secondary)',
             fontWeight: 600,
             fontSize: '16px'
           }}>
             Threat Lab
           </Link>
-          <a href="/#architecture" onClick={() => setMenuOpen(false)} style={{ 
-            textDecoration: 'none', 
+          <a href="/#architecture" onClick={() => setMenuOpen(false)} style={{
+            textDecoration: 'none',
             color: 'var(--text-secondary)',
             fontWeight: 600,
             fontSize: '16px'
           }}>
             Rust Architecture
           </a>
-          <Link to="/features" onClick={() => setMenuOpen(false)} style={{ 
-            textDecoration: 'none', 
+          <Link to="/features" onClick={() => setMenuOpen(false)} style={{
+            textDecoration: 'none',
             color: location.pathname === '/features' ? 'var(--primary)' : 'var(--text-secondary)',
             fontWeight: 600,
             fontSize: '16px'
           }}>
             Features
           </Link>
-          <Link to="/pricing" onClick={() => setMenuOpen(false)} style={{ 
-            textDecoration: 'none', 
+          <Link to="/pricing" onClick={() => setMenuOpen(false)} style={{
+            textDecoration: 'none',
             color: location.pathname === '/pricing' ? 'var(--primary)' : 'var(--text-secondary)',
             fontWeight: 600,
             fontSize: '16px'
@@ -395,10 +395,10 @@ export default function PublicLayout() {
           >
             <Download size={16} /> Install Free Extension
           </button>
-          
+
           {isAdmin && (
-            <Link to="/admin" onClick={() => setMenuOpen(false)} style={{ 
-              textDecoration: 'none', 
+            <Link to="/admin" onClick={() => setMenuOpen(false)} style={{
+              textDecoration: 'none',
               color: '#00e1ff',
               fontWeight: 700,
               fontSize: '16px',
@@ -411,8 +411,8 @@ export default function PublicLayout() {
           )}
 
           {isLoggedIn && (
-            <Link to="/portal" onClick={() => setMenuOpen(false)} style={{ 
-              textDecoration: 'none', 
+            <Link to="/portal" onClick={() => setMenuOpen(false)} style={{
+              textDecoration: 'none',
               color: location.pathname === '/portal' ? 'var(--primary)' : 'var(--text-secondary)',
               fontWeight: 600,
               fontSize: '16px'
@@ -436,7 +436,7 @@ export default function PublicLayout() {
       {/* Main Content Area */}
       <main id="main-content" style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 10 }}>
         {location.pathname !== '/' && <Breadcrumbs />}
-                <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait">
           <AnimatedPage key={location.pathname}>
             <Outlet />
           </AnimatedPage>
@@ -452,7 +452,7 @@ export default function PublicLayout() {
         padding: '60px 32px 30px',
       }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: '40px', justifyContent: 'space-between' }}>
-          
+
           {/* Brand Section */}
           <div style={{ flex: '1 1 250px', display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-primary)' }}>
@@ -526,10 +526,10 @@ export default function PublicLayout() {
         </div>
 
         {/* Bottom Bar */}
-        <div style={{ 
-          maxWidth: '1200px', 
-          margin: '40px auto 0', 
-          paddingTop: '20px', 
+        <div style={{
+          maxWidth: '1200px',
+          margin: '40px auto 0',
+          paddingTop: '20px',
           borderTop: '1px solid rgba(128, 128, 128, 0.2)',
           display: 'flex',
           flexWrap: 'wrap',

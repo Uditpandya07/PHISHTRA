@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { 
+import {
   LayoutDashboard, Key, ActivitySquare, LogOut, User, Sun, Moon, Globe, MessageSquareWarning
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -14,7 +14,7 @@ export default function DashboardLayout() {
   const [profileOpen, setProfileOpen] = useState(false);
 
   const [darkMode, setDarkMode] = useState(() => {
-    return localStorage.getItem('theme') === 'dark' || 
+    return localStorage.getItem('theme') === 'dark' ||
       (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
   });
 
@@ -64,13 +64,13 @@ export default function DashboardLayout() {
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-base)', color: 'var(--text-primary)', position: 'relative', overflow: 'hidden' }}>
-                  
+
       {/* Global 3D Environment */}
       <CyberCore viewState={viewState} />
 
       {/* Main Workspace */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, zIndex: 10, position: 'relative' }}>
-        
+
         {/* Top Header - Kept very minimal, floating */}
         <header style={{
           minHeight: '80px',
@@ -116,7 +116,7 @@ export default function DashboardLayout() {
               <Globe size={14} /> Main Website
             </Link>
 
-            <button 
+            <button
               onClick={() => setDarkMode(!darkMode)}
               style={{
                 background: 'var(--bg-surface)',
