@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { HashRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { initGA, trackPageView } from './utils/analytics';
+import { ensureValidSession, markSessionActive } from './utils/session';
 import ServiceStatusPage from './pages/ServiceStatusPage';
 import PublicLayout from './layouts/PublicLayout';
 import DashboardLayout from './layouts/DashboardLayout';
@@ -26,6 +27,7 @@ import Status from './pages/Status';
 import Dpa from './pages/Dpa';
 import Accessibility from './pages/Accessibility';
 import SmoothScrollProvider from './components/animations/SmoothScrollProvider';
+import ErrorBoundary from './components/ErrorBoundary';
 
 import DemoReel from './pages/DemoReel';
 import RealEmailApp from './pages/RealEmailApp';
@@ -37,13 +39,40 @@ function RouteAnalyticsTracker() {
   useEffect(() => {
     initGA();
     trackPageView(location.pathname + location.search);
+    void ensureValidSession();
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    let lastTouch = 0;
+    const onActivity = () => {
+      const now = Date.now();
+      if (now - lastTouch > 60_000) {
+        lastTouch = now;
+        markSessionActive();
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void ensureValidSession();
+      }
+    };
+    window.addEventListener('pointerdown', onActivity, { passive: true });
+    window.addEventListener('keydown', onActivity, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pointerdown', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
   return null;
 }
 
 export default function App() {
   return (
-    <SmoothScrollProvider>
+    <ErrorBoundary>
+      <SmoothScrollProvider>
       <HashRouter>
         <RouteAnalyticsTracker />
         <Routes>
@@ -85,6 +114,9 @@ export default function App() {
             <Route path="server-down" element={<ServiceStatusPage kind="server-down" />} />
             <Route path="payment-down" element={<ServiceStatusPage kind="payment-down" />} />
             <Route path="maintenance" element={<ServiceStatusPage kind="maintenance" />} />
+            <Route path="unauthorized" element={<ServiceStatusPage kind="unauthorized" />} />
+            <Route path="forbidden" element={<ServiceStatusPage kind="unauthorized" />} />
+            <Route path="rate-limited" element={<ServiceStatusPage kind="rate-limited" />} />
             <Route path="*" element={<NotFound />} />
           </Route>
 
@@ -97,6 +129,7 @@ export default function App() {
           </Route>
         </Routes>
       </HashRouter>
-    </SmoothScrollProvider>
+      </SmoothScrollProvider>
+    </ErrorBoundary>
   );
 }
