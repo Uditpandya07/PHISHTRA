@@ -6,6 +6,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import MagneticWrapper from '../components/animations/MagneticWrapper';
 import CyberCore from '../components/animations/CyberCore';
+import { clearSession, ensureValidSession } from '../utils/session';
 
 export default function DashboardLayout() {
   const location = useLocation();
@@ -28,11 +29,19 @@ export default function DashboardLayout() {
   }, [darkMode]);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    const userEmail = (localStorage.getItem('userEmail') || '').toLowerCase();
-    if (!token || userEmail !== 'admin@phishtra.com') {
-      navigate('/login');
-    }
+    let active = true;
+    (async () => {
+      const ok = await ensureValidSession();
+      if (!active) return;
+      const token = localStorage.getItem('token');
+      const userEmail = (localStorage.getItem('userEmail') || '').toLowerCase();
+      if (!ok || !token || userEmail !== 'admin@phishtra.com') {
+        navigate('/login');
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, [navigate]);
 
   const navItems = [
@@ -43,10 +52,7 @@ export default function DashboardLayout() {
   ];
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('isLoggedIn');
-    localStorage.removeItem('userEmail');
-    window.dispatchEvent(new Event('auth-change'));
+    clearSession();
     navigate('/');
   };
 
