@@ -4,6 +4,7 @@ import {
   UserPlus, KeyRound, Eye, EyeOff, ArrowRight, CheckCircle2, MailCheck
 } from 'lucide-react';
 import { api } from '../api';
+import { markSessionActive } from '../utils/session';
 import { motion } from 'framer-motion';
 import SEO from '../components/SEO';
 import CaptchaField from '../components/CaptchaField';
@@ -98,9 +99,11 @@ export default function Login() {
   const handleGoogleSuccess = useCallback(
     (auth: { access_token: string; email: string; full_name?: string }) => {
       localStorage.setItem('token', auth.access_token);
+      localStorage.removeItem('refreshToken');
       localStorage.setItem('isLoggedIn', 'true');
       localStorage.setItem('userEmail', auth.email);
       if (auth.full_name) localStorage.setItem('fullName', auth.full_name);
+      markSessionActive();
       window.dispatchEvent(new Event('auth-change'));
       navigate('/');
     },
@@ -242,8 +245,10 @@ export default function Login() {
         const response = await api.login(email.trim(), password);
         if (!response.access_token) throw new Error('Admin login failed: No token received.');
         localStorage.setItem('token', response.access_token);
+        if (response.refresh_token) localStorage.setItem('refreshToken', response.refresh_token);
         localStorage.setItem('isLoggedIn', 'true');
         localStorage.setItem('userEmail', email.trim());
+        markSessionActive();
         window.dispatchEvent(new Event('auth-change'));
         navigate('/');
         return;
@@ -258,9 +263,11 @@ export default function Login() {
       if (!loginResp.access_token) throw new Error('Sign in failed: No token received.');
 
       localStorage.setItem('token', loginResp.access_token);
+      localStorage.removeItem('refreshToken');
       localStorage.setItem('isLoggedIn', 'true');
       localStorage.setItem('userEmail', loginResp.email || email.trim());
       if (loginResp.full_name) localStorage.setItem('fullName', loginResp.full_name);
+      markSessionActive();
       window.dispatchEvent(new Event('auth-change'));
       navigate('/');
     } catch (err: any) {
