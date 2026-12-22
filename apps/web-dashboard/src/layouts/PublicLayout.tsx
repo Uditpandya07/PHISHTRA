@@ -9,10 +9,11 @@ import BrowserInstallModal from '../components/BrowserInstallModal';
 import BackgroundAtmosphere from '../components/landing/BackgroundAtmosphere';
 import CookieConsent from '../components/CookieConsent';
 import ContactModal from '../components/ContactModal';
+import { clearSession, isSessionValidSync } from '../utils/session';
 
 export default function PublicLayout() {
-  const [isLoggedIn, setIsLoggedIn] = useState(localStorage.getItem('isLoggedIn') === 'true');
-  const [userEmail, setUserEmail] = useState(localStorage.getItem('userEmail') || '');
+  const [isLoggedIn, setIsLoggedIn] = useState(() => isSessionValidSync());
+  const [userEmail, setUserEmail] = useState(() => (isSessionValidSync() ? localStorage.getItem('userEmail') || '' : ''));
   const [menuOpen, setMenuOpen] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
@@ -35,8 +36,9 @@ export default function PublicLayout() {
 
   useEffect(() => {
     const handleAuthChange = () => {
-      setIsLoggedIn(localStorage.getItem('isLoggedIn') === 'true');
-      setUserEmail(localStorage.getItem('userEmail') || '');
+      const valid = isSessionValidSync();
+      setIsLoggedIn(valid);
+      setUserEmail(valid ? localStorage.getItem('userEmail') || '' : '');
     };
     window.addEventListener('auth-change', handleAuthChange);
     return () => window.removeEventListener('auth-change', handleAuthChange);
@@ -76,12 +78,9 @@ export default function PublicLayout() {
   }, [location.pathname, location.hash]);
 
   const handleLogout = () => {
-    localStorage.removeItem('isLoggedIn');
-    localStorage.removeItem('userEmail');
-    localStorage.removeItem('token');
+    clearSession();
     setIsLoggedIn(false);
     setUserEmail('');
-    window.dispatchEvent(new Event('auth-change'));
     navigate('/login');
   };
 
