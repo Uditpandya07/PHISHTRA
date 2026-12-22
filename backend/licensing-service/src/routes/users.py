@@ -32,7 +32,7 @@ router = APIRouter(prefix="/api/v1/users", tags=["users"])
 bearer_scheme = HTTPBearer(auto_error=False)
 
 ALGORITHM = "HS256"
-USER_TOKEN_EXPIRE_HOURS = 24
+USER_TOKEN_EXPIRE_HOURS = 24 * 7  # 7-day sliding session window
 OTP_EXPIRE_MINUTES = 10
 CAPTCHA_EXPIRE_MINUTES = 5
 MAX_OTP_ATTEMPTS = 5
@@ -806,6 +806,18 @@ async def update_user_profile(
         "country": current_user.country or "",
         "is_verified": bool(current_user.is_verified),
         "created_at": current_user.created_at.isoformat(),
+    }
+
+
+@router.post("/session/refresh")
+async def refresh_user_session(current_user: User = Depends(get_current_user)):
+    """Slide the authenticated user's session forward when they are active."""
+    token = _create_user_jwt(current_user)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "email": current_user.username,
+        "full_name": current_user.full_name,
     }
 
 
