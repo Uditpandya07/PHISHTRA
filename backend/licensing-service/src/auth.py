@@ -20,7 +20,7 @@ from typing import Any
 import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from src.config import settings
 
@@ -103,6 +103,11 @@ def _get_admin_credentials() -> dict[str, dict[str, Any]]:
     }
 
 
+def _get_role(admin: dict[str, Any]) -> AdminRole:
+    """Return the role in one admin's credentials."""
+    return AdminRole(admin.get("role", AdminRole.ADMIN.value))
+
+
 def create_access_token(username: str, role: AdminRole) -> str:
     """Create a JWT access token.
 
@@ -130,11 +135,12 @@ def create_access_token(username: str, role: AdminRole) -> str:
     )
 
 
-def create_refresh_token(username: str) -> str:
+def create_refresh_token(username: str, role: AdminRole) -> str:
     """Create a JWT refresh token with longer expiry.
 
     Args:
         username: Admin username
+        role: Admin role for RBAC
 
     Returns:
         Encoded JWT refresh token string
@@ -144,7 +150,7 @@ def create_refresh_token(username: str) -> str:
     now = datetime.now(timezone.utc)
     payload = TokenPayload(
         sub=username,
-        role=AdminRole.ADMIN,  # Refresh tokens carry admin role
+        role=role,
         exp=now + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
         iat=now,
         jti=str(uuid.uuid4()),
@@ -157,24 +163,24 @@ def create_refresh_token(username: str) -> str:
 
 
 def verify_token(token: str) -> TokenPayload:
-    """Verify and decode a JWT token.
+    """Verify and decode an admin's JWT token.
 
     Args:
         token: JWT token string
 
     Returns:
-        Decoded TokenPayload
+        Decoded TokenPayload, with the role the admin has now
 
     Raises:
-        HTTPException: If token is invalid, expired, or malformed
+        HTTPException: If token is invalid, expired, malformed, or not from a current admin
     """
     try:
-        payload = jwt.decode(
+        claims = jwt.decode(
             token,
             settings.secret_key,
             algorithms=[ALGORITHM],
         )
-        return TokenPayload(**payload)
+        payload = TokenPayload(**claims)
     except jwt.ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -187,6 +193,25 @@ def verify_token(token: str) -> TokenPayload:
             detail=f"Invalid token: {str(e)}",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    except ValidationError:
+        # Customer tokens are signed with the same key but have no admin role.
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not an admin token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Take the role from the settings, not the token: refresh tokens issued by older versions
+    # all claim the admin role, and an admin may have been removed or given another role since.
+    admin = _get_admin_credentials().get(payload.sub)
+    if admin is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unknown admin. Please login again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    payload.role = _get_role(admin)
+    return payload
 
 
 # ── Authentication Dependencies ──────────────────────────────────────────────
@@ -328,10 +353,10 @@ async def login(request: Request, req: LoginRequest) -> TokenResponse:
             detail="Invalid username or password",
         )
 
-    role = AdminRole(user.get("role", AdminRole.ADMIN.value))
+    role = _get_role(user)
 
     access_token = create_access_token(req.username, role)
-    refresh_token = create_refresh_token(req.username)
+    refresh_token = create_refresh_token(req.username, role)
 
     logger.info("Successful login for user: %s (role: %s)", req.username, role.value)
 
@@ -355,7 +380,7 @@ async def refresh_token(refresh_token_str: str) -> TokenResponse:
 
     # Create new tokens
     new_access = create_access_token(payload.sub, payload.role)
-    new_refresh = create_refresh_token(payload.sub)
+    new_refresh = create_refresh_token(payload.sub, payload.role)
 
     return TokenResponse(
         access_token=new_access,
