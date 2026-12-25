@@ -69,9 +69,15 @@ The keystore file is stored as a base64-encoded GitHub secret and decoded during
     echo "$KEYSTORE_BASE64" | base64 -d > phishtra-upload-keystore.jks
 ```
 
+The address of the licensing service is not a secret. It is the GitHub Actions variable
+`LICENSING_SERVICE_URL`; a release build stops without it.
+
 ### 1.4 Verify Release Build
 
 ```bash
+# The address of your licensing service
+export LICENSING_SERVICE_URL=https://licensing.example.com
+
 # Build the release AAB
 ./gradlew bundleRelease
 
@@ -300,6 +306,7 @@ The feature graphic should be created with:
 
 ```bash
 # 1. Build release AAB
+export LICENSING_SERVICE_URL=https://licensing.example.com
 ./gradlew bundleRelease
 
 # 2. Verify AAB exists
