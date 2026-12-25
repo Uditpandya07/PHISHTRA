@@ -136,8 +136,8 @@ When real payment integration is added, the following environment variables will
 | `PG_RAZORPAY_KEY_ID` | Razorpay API key |
 | `PG_RAZORPAY_KEY_SECRET` | Razorpay API secret |
 | `PG_RAZORPAY_WEBHOOK_SECRET` | Razorpay webhook signing secret |
-| `PG_STRIPE_SECRET_KEY` | Stripe secret key |
-| `PG_STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
+| `PG_LICENSING_STRIPE_API_KEY` | Stripe secret key |
+| `PG_LICENSING_STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
 | `PG_PAYMENT_CALLBACK_URL` | Public URL for payment redirect |
 
 Currently, all payment configuration is optional and defaults to stub mode.
