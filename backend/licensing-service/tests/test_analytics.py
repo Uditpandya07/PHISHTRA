@@ -17,7 +17,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models import License
+from src.models import License, TelemetryEvent
 
 from .conftest import ADMIN_HEADERS, ADMIN_KEY
 
@@ -121,6 +121,16 @@ class TestAnalyticsEndpoint:
         await test_session.flush()
 
         assert await distribution() == {**before, bucket: before[bucket] + 1}
+
+    async def test_age_of_an_event_ignores_the_servers_time_zone(
+        self, client: AsyncClient, test_session: AsyncSession
+    ) -> None:
+        test_session.add(TelemetryEvent(platform="browser", event_type="detection"))
+        await test_session.flush()
+
+        response = await client.get("/api/v1/admin/telemetry/dashboard", headers=ADMIN_HEADERS)
+
+        assert response.json()["feed"][0]["time"] == "Just now"
 
     async def test_analytics_no_user_scan_data(self, client: AsyncClient) -> None:
         """S6_5-T10: Privacy invariant — analytics must never expose scan data."""
