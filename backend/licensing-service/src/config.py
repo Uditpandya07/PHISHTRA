@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings
+
+
+def _is_placeholder(secret: str) -> bool:
+    secret = secret.strip()
+    return not secret or secret.lower().startswith("change-me")
 
 
 class Settings(BaseSettings):
@@ -11,6 +17,9 @@ class Settings(BaseSettings):
     All values are loaded from environment variables with sensible defaults
     for local development. Never commit production secrets to git.
     """
+
+    # Only "development" may run with the placeholder secrets below.
+    environment: str = "production"
 
     # Database
     database_url: str = (
@@ -29,7 +38,7 @@ class Settings(BaseSettings):
     license_expiry_days: int = 30
     license_regeneration_limit: int = 3
 
-    # Secrets
+    # Secrets (these placeholders are public; see _refuse_placeholder_secrets)
     secret_key: str = "change-me-in-production"
     admin_api_key: str = "change-me-admin-key"
 
@@ -59,7 +68,29 @@ class Settings(BaseSettings):
     # Google OAuth (Google Identity Services)
     google_client_id: str = ""
 
-    model_config = {"env_prefix": "PG_LICENSING_", "env_file": ".env", "extra": "ignore"}
+    model_config = {
+        "env_prefix": "PG_LICENSING_",
+        "env_file": ".env",
+        "extra": "ignore",
+        # Startup errors are logged, and by default they quote the values, secrets included.
+        "hide_input_in_errors": True,
+    }
+
+    @model_validator(mode="after")
+    def _refuse_placeholder_secrets(self) -> Settings:
+        if self.environment.strip().lower() == "development":
+            return self
+        unusable = [
+            f"PG_LICENSING_{name.upper()}"
+            for name in ("secret_key", "admin_api_key")
+            if _is_placeholder(getattr(self, name))
+        ]
+        if unusable:
+            raise ValueError(
+                f"Refusing to start: set {' and '.join(unusable)} to a private random value. "
+                "For local development only, set PG_LICENSING_ENVIRONMENT=development instead."
+            )
+        return self
 
 
 settings = Settings()

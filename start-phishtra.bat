@@ -6,6 +6,7 @@ set "ROOT_DIR=%~dp0"
 if "%ROOT_DIR:~-1%"=="\" set "ROOT_DIR=%ROOT_DIR:~0,-1%"
 set "BACKEND_DIR=%ROOT_DIR%\backend\licensing-service"
 set "FRONTEND_DIR=%ROOT_DIR%\apps\web-dashboard"
+if not defined PG_LICENSING_ENVIRONMENT set "PG_LICENSING_ENVIRONMENT=development"
 
 echo ========================================================
 echo   PHISHTRA - Starting DBMS, Backend API, and Frontend

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from typing import AsyncGenerator
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+# Must be set before src.config is imported; it refuses placeholder secrets otherwise.
+os.environ.setdefault("PG_LICENSING_ENVIRONMENT", "development")
 
 from src.config import settings
 from src.database import Base, get_session
