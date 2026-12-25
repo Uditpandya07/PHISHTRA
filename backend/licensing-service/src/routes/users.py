@@ -154,9 +154,10 @@ async def _verify_and_consume_captcha(session: AsyncSession, challenge_id: str, 
         raise HTTPException(status_code=400, detail="Incorrect CAPTCHA code. Please try again.")
 
 
-async def _verify_and_consume_otp(
+async def _check_otp(
     session: AsyncSession, email: str, purpose: str, otp_code: str
-) -> None:
+) -> OtpChallenge:
+    """Return the challenge this code answers, or raise. Every guess uses up one attempt."""
     if not otp_code or len(otp_code.strip()) != 6:
         raise HTTPException(status_code=400, detail="Please enter the 6-digit OTP code")
 
@@ -173,24 +174,30 @@ async def _verify_and_consume_otp(
     if not otp:
         raise HTTPException(status_code=400, detail="No active OTP found. Please request a new code.")
     if _utcnow() > otp.expires_at:
-        otp.consumed = True
-        await session.flush()
         raise HTTPException(status_code=400, detail="OTP has expired. Please request a new code.")
-    if otp.attempts >= MAX_OTP_ATTEMPTS:
-        otp.consumed = True
-        await session.flush()
+
+    # Count the guess before checking it. It is committed here because get_session() rolls back
+    # when this raises, and added up in SQL so that parallel guesses cannot share one attempt.
+    otp.attempts = OtpChallenge.attempts + 1
+    await session.commit()
+    await session.refresh(otp)
+    if otp.attempts > MAX_OTP_ATTEMPTS:
         raise HTTPException(status_code=429, detail="Too many incorrect OTP attempts. Request a new code.")
 
     salt, expected_hex = otp.code_hash.split("$", 1)
     if not hmac.compare_digest(_hash_code(otp_code.strip(), salt), expected_hex):
-        otp.attempts += 1
-        await session.flush()
         remaining = MAX_OTP_ATTEMPTS - otp.attempts
         raise HTTPException(
             status_code=400,
             detail=f"Invalid OTP code ({remaining} attempt{'s' if remaining != 1 else ''} remaining)",
         )
+    return otp
 
+
+async def _verify_and_consume_otp(
+    session: AsyncSession, email: str, purpose: str, otp_code: str
+) -> None:
+    otp = await _check_otp(session, email, purpose, otp_code)
     otp.consumed = True
     await session.flush()
 
@@ -463,24 +470,7 @@ async def send_otp(data: SendOtpRequest, session: AsyncSession = Depends(get_ses
 
 @router.post("/otp/verify")
 async def verify_otp_preview(data: VerifyOtpRequest, session: AsyncSession = Depends(get_session)):
-    email = _validate_email(data.email)
-    res = await session.execute(
-        select(OtpChallenge)
-        .where(
-            OtpChallenge.email == email,
-            OtpChallenge.purpose == data.purpose,
-            OtpChallenge.consumed == False,  # noqa: E712
-        )
-        .order_by(OtpChallenge.created_at.desc())
-    )
-    otp = res.scalars().first()
-    if not otp or _utcnow() > otp.expires_at or otp.attempts >= MAX_OTP_ATTEMPTS:
-        raise HTTPException(status_code=400, detail="OTP is expired or unavailable")
-    salt, expected_hex = otp.code_hash.split("$", 1)
-    if not hmac.compare_digest(_hash_code(data.otp_code.strip(), salt), expected_hex):
-        otp.attempts += 1
-        await session.commit()
-        raise HTTPException(status_code=400, detail="Invalid OTP code")
+    await _check_otp(session, _validate_email(data.email), data.purpose, data.otp_code)
     return {"status": "ok", "valid": True}
 
 
