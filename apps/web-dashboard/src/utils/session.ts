@@ -165,10 +165,11 @@ export async function ensureValidSession(): Promise<boolean> {
       // Network offline: keep local session valid if token/refreshToken hasn't expired
       markSessionActive();
       return true;
-    } finally {
-      inflightRefresh = null;
     }
-  })();
+  })().finally(() => {
+    // Not inside the function: it can end before the assignment above has happened.
+    inflightRefresh = null;
+  });
 
   return inflightRefresh;
 }
