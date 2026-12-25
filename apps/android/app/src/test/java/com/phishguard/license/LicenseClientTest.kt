@@ -23,13 +23,39 @@ class LicenseClientTest {
         var mockResponse: JSONObject? = null
         var mockErrorResponse: String? = null
         var mockException: Exception? = null
+        /** Answers for single paths; [mockResponse] is the answer for all others. */
+        val mockAnswers = mutableMapOf<String, JSONObject>()
         val apiRequests = mutableListOf<Pair<String, JSONObject>>()
 
         override suspend fun apiPost(path: String, body: JSONObject): JSONObject {
             apiRequests.add(path to body)
             mockException?.let { throw it }
             mockErrorResponse?.let { throw RuntimeException(it) }
-            return mockResponse ?: JSONObject()
+            return mockAnswers[path] ?: mockResponse ?: JSONObject()
+        }
+    }
+
+    // Answers in the words of the licensing service, see
+    // backend/licensing-service/src/services/license_service.py
+
+    private fun serverSaysActivated(success: Boolean, state: String, message: String) {
+        client.mockAnswers["/api/v1/licenses/activate"] = JSONObject().apply {
+            put("success", success)
+            put("license_key", "a-key")
+            put("product_tier", "android")
+            put("state", state)
+            put("days_remaining", 0)
+            put("message", message)
+        }
+    }
+
+    private fun serverSaysValid(valid: Boolean, state: String, days: Int, message: String) {
+        client.mockAnswers["/api/v1/licenses/validate"] = JSONObject().apply {
+            put("valid", valid)
+            put("product_tier", if (valid) "android" else JSONObject.NULL)
+            put("state", state)
+            put("days_remaining", days)
+            put("message", message)
         }
     }
 
@@ -142,20 +168,110 @@ class LicenseClientTest {
 
     @Test
     fun `test activation success`() = runBlocking {
-        client.mockResponse = JSONObject().apply {
-            put("success", true)
-            put("license_key", "valid-key")
-            put("product_tier", "premium")
-            put("state", "Licensed")
-            put("days_remaining", 365)
-            put("message", "License is valid")
-        }
+        serverSaysActivated(true, "active", "License activated successfully")
+        serverSaysValid(true, "active", 374, "License is valid")
 
-        val result = client.activateLicense("valid-key")
+        val result = client.activateLicense(" valid-key ")
         assertTrue(result.success)
+        assertEquals("valid-key", client.apiRequests.first().second.getString("license_key"))
         assertEquals(LicenseState.Licensed, result.state)
-        assertEquals(365, result.daysRemaining)
+        assertEquals(374, result.daysRemaining)
+        assertEquals("android", result.productTier)
+        assertEquals("License is valid", result.message)
         assertEquals("valid-key", client.getStoredLicenseKey())
+        assertTrue(client.checkScanAllowed().canScan)
+    }
+
+    @Test
+    fun `test activation of a license that has run out`() = runBlocking {
+        serverSaysActivated(true, "expired", "License already active on this device")
+        serverSaysValid(false, "unactivated", 0, "License has expired")
+
+        val result = client.activateLicense("old-key")
+        assertEquals(LicenseState.Expired, result.state)
+        assertTrue(result.message.contains("has expired"))
+        assertFalse(client.checkScanAllowed().canScan)
+    }
+
+    @Test
+    fun `test new key replaces a license that is about to end`() = runBlocking {
+        client.setStoredLicenseKey("old-key")
+        serverSaysValid(true, "expiring_soon", 4, "License is valid")
+        assertEquals(4, client.checkScanAllowed().result.daysRemaining)
+
+        serverSaysActivated(true, "active", "License activated successfully")
+        serverSaysValid(true, "active", 374, "License is valid")
+        assertEquals(374, client.activateLicense("new-key").daysRemaining)
+    }
+
+    @Test
+    fun `test refused activation`() = runBlocking {
+        serverSaysActivated(false, "locked", "License key has been revoked")
+
+        val result = client.activateLicense("revoked-key")
+        assertFalse(result.success)
+        assertTrue(result.message.contains("has been revoked"))
+        assertNull(client.getStoredLicenseKey())
+    }
+
+    @Test
+    fun `test valid license unlocks the scanner whatever its state is called`() = runBlocking {
+        client.setStoredLicenseKey("a-key")
+        // The server says "expired" on the last day, although the license is still valid.
+        for ((state, days) in listOf("active" to 374, "expiring_soon" to 4, "expired" to 0)) {
+            serverSaysValid(true, state, days, "License is valid")
+            client.clearCache()
+            client.apiRequests.clear()
+
+            repeat(2) {
+                val gate = client.checkScanAllowed()
+                assertTrue(state, gate.canScan)
+                assertEquals(LicenseState.Licensed, gate.state)
+                assertEquals(days, gate.result.daysRemaining)
+                assertEquals("License is valid", gate.result.message)
+            }
+            assertEquals("the second answer comes from the cache", 1, client.apiRequests.size)
+        }
+    }
+
+    @Test
+    fun `test refused license locks the scanner and says why`() = runBlocking {
+        client.setStoredLicenseKey("a-key")
+        val refusals = listOf(
+            Triple("License has expired", LicenseState.Expired, "has expired"),
+            Triple("License key not found", LicenseState.Invalid, "was not found"),
+            Triple("License key has been revoked", LicenseState.Invalid, "has been revoked"),
+            Triple("License key has been regenerated (old key is invalid)", LicenseState.Invalid, "has been replaced"),
+            Triple("Device fingerprint mismatch — license is bound to another device", LicenseState.Invalid, "on another device")
+        )
+        for ((message, state, explanation) in refusals) {
+            serverSaysValid(false, "unactivated", 0, message)
+
+            val gate = client.checkScanAllowed()
+            assertFalse(message, gate.canScan)
+            assertEquals(state, gate.state)
+            assertTrue(gate.result.message, gate.result.message.contains(explanation))
+        }
+    }
+
+    @Test
+    fun `test late payment unlocks the scanner at the next check`() = runBlocking {
+        client.setStoredLicenseKey("a-key")
+        serverSaysValid(false, "unactivated", 0, "License has expired")
+        assertFalse(client.checkScanAllowed().canScan)
+
+        serverSaysValid(true, "active", 375, "License is valid")
+        assertTrue(client.checkScanAllowed().canScan)
+    }
+
+    @Test
+    fun `test going offline does not lift a refusal`() = runBlocking {
+        client.setStoredLicenseKey("a-key")
+        serverSaysValid(false, "unactivated", 0, "License key has been revoked")
+        assertFalse(client.checkScanAllowed().canScan)
+
+        client.mockException = RuntimeException("Offline")
+        assertFalse(client.checkScanAllowed().canScan)
     }
 
     @Test

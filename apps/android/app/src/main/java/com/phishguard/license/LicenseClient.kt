@@ -335,7 +335,9 @@ open class LicenseClient(private val context: Context) {
     // ── Validation ──────────────────────────────────────────────────────────
 
     suspend fun validateLicense(licenseKey: String? = null): LicenseValidationResult {
-        getCachedResult()?.let { return it }
+        val cached = getCachedResult()
+        if (cached != null && cached.state.canScan()) return cached
+        // A license that was refused may have been paid since, so ask again.
 
         val key = licenseKey ?: getStoredLicenseKey()
         if (key == null) return checkTrialState()
@@ -346,12 +348,11 @@ open class LicenseClient(private val context: Context) {
                 put("license_key", key)
                 put("device_fingerprint", fp)
             }
-            val json = apiPost("/api/v1/licenses/validate", body)
-            val result = parseValidationResult(json)
-            val mappedResult = result.copy(message = mapErrorMessage(result.message))
-            setCachedResult(mappedResult)
-            return mappedResult
+            val result = parseServerAnswer(apiPost("/api/v1/licenses/validate", body))
+            setCachedResult(result)
+            return result
         } catch (e: Exception) {
+            if (cached != null) return cached
             val staleJson = prefs.getString(LicensePrefsKeys.CACHED_RESULT_JSON, null)
             if (staleJson != null) {
                 val staleResult = parseValidationResult(staleJson)
@@ -365,7 +366,8 @@ open class LicenseClient(private val context: Context) {
 
     // ── Activation ──────────────────────────────────────────────────────────
 
-    suspend fun activateLicense(licenseKey: String, deviceName: String? = null): ActivationResult {
+    suspend fun activateLicense(enteredKey: String, deviceName: String? = null): ActivationResult {
+        val licenseKey = enteredKey.trim()
         val fp = getOrCreateDeviceFingerprint()
         val body = JSONObject().apply {
             put("license_key", licenseKey)
@@ -375,28 +377,22 @@ open class LicenseClient(private val context: Context) {
 
         try {
             val json = apiPost("/api/v1/licenses/activate", body)
-            val result = ActivationResult(
-                success = json.optBoolean("success", false),
-                licenseKey = json.optString("license_key", licenseKey),
-                productTier = json.optString("product_tier", ""),
-                state = parseState(json.optString("state", "invalid")),
-                daysRemaining = json.optInt("days_remaining", 0),
-                message = mapErrorMessage(json.optString("message", ""))
-            )
-
-            if (result.success) {
-                setStoredLicenseKey(licenseKey)
-                setCachedResult(
-                    LicenseValidationResult(
-                        state = result.state,
-                        daysRemaining = result.daysRemaining,
-                        productTier = result.productTier,
-                        message = result.message
-                    )
-                )
+            if (!json.optBoolean("success", false)) {
+                throw RuntimeException(json.optString("message", ""))
             }
 
-            return result
+            setStoredLicenseKey(licenseKey)
+            clearCache()
+            // Activation also succeeds for a license that has run out, so check the license itself.
+            val license = validateLicense()
+            return ActivationResult(
+                success = true,
+                licenseKey = licenseKey,
+                productTier = license.productTier.orEmpty(),
+                state = license.state,
+                daysRemaining = license.daysRemaining,
+                message = license.message
+            )
         } catch (e: Exception) {
             val mappedMsg = mapErrorMessage(e.message)
             return ActivationResult(
@@ -425,6 +421,25 @@ open class LicenseClient(private val context: Context) {
     )
 
     // ── JSON serialization ──────────────────────────────────────────────────
+
+    /**
+     * Reads the server's answer about a license. Its "state" uses other words than this app
+     * ("active", "expiring_soon", ...) and says "expired" on the last day, so only "valid" counts.
+     */
+    private fun parseServerAnswer(json: JSONObject): LicenseValidationResult {
+        val message = json.optString("message", "")
+        val state = when {
+            json.optBoolean("valid", false) -> LicenseState.Licensed
+            message == "License has expired" -> LicenseState.Expired
+            else -> LicenseState.Invalid
+        }
+        return LicenseValidationResult(
+            state = state,
+            daysRemaining = json.optInt("days_remaining", 0),
+            productTier = if (json.isNull("product_tier")) null else json.getString("product_tier"),
+            message = if (state == LicenseState.Licensed) message else mapErrorMessage(message)
+        )
+    }
 
     private fun parseState(s: String): LicenseState = try {
         LicenseState.valueOf(s.replaceFirstChar { it.uppercase() })
