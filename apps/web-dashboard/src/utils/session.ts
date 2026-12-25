@@ -11,6 +11,11 @@ export function markSessionActive(): void {
   }
 }
 
+/** Admins sign in separately and have no customer account behind their session. */
+export function isAdminSession(): boolean {
+  return (localStorage.getItem('userEmail') || '').toLowerCase() === 'admin@phishtra.com';
+}
+
 export function clearSession(): void {
   localStorage.removeItem('token');
   localStorage.removeItem('refreshToken');

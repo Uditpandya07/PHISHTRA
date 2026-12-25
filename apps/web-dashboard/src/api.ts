@@ -1,4 +1,4 @@
-import { clearSession, ensureValidSession, markSessionActive } from './utils/session';
+import { clearSession, ensureValidSession, isAdminSession, markSessionActive } from './utils/session';
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 
@@ -51,6 +51,17 @@ async function request<T>(path: string, options: RequestInit = {}, retried = fal
 
   markSessionActive();
   return response.json() as Promise<T>;
+}
+
+/**
+ * Path under the signed-in customer's own account. The API answers an admin token with
+ * 401 here, and request() would then sign the admin out, so stop before sending it.
+ */
+function accountPath(username: string, resource: string): string {
+  if (isAdminSession()) {
+    throw new Error('Admin sessions have no customer account.');
+  }
+  return `/api/v1/users/${encodeURIComponent(username)}/${resource}`;
 }
 
 export const api = {
@@ -291,7 +302,7 @@ export const api = {
       country: string;
       is_verified: boolean;
       created_at: string;
-    }>(`/api/v1/users/${encodeURIComponent(username)}/profile`);
+    }>(accountPath(username, 'profile'));
   },
   updateUserProfile: async (
     username: string,
@@ -307,13 +318,13 @@ export const api = {
       country: string;
       is_verified: boolean;
       created_at: string;
-    }>(`/api/v1/users/${encodeURIComponent(username)}/profile`, {
+    }>(accountPath(username, 'profile'), {
       method: 'PUT',
       body: JSON.stringify(data),
     });
   },
   getUserLicenses: async (username: string) => {
-    return request<any[]>(`/api/v1/users/${encodeURIComponent(username)}/licenses`);
+    return request<any[]>(accountPath(username, 'licenses'));
   },
   createCheckoutSession: async (data: {
     plan_tier: 'pro_shield';
@@ -340,16 +351,16 @@ export const api = {
 
   // Custom Rules
   getUserRules: async (username: string) => {
-    return request<any[]>(`/api/v1/users/${username}/rules`);
+    return request<any[]>(accountPath(username, 'rules'));
   },
   addUserRule: async (username: string, data: { domain: string; action: string }) => {
-    return request<{ status: string }>(`/api/v1/users/${username}/rules`, {
+    return request<{ status: string }>(accountPath(username, 'rules'), {
       method: 'POST',
       body: JSON.stringify(data),
     });
   },
   deleteUserRule: async (username: string, ruleId: number) => {
-    return request<{ status: string }>(`/api/v1/users/${username}/rules/${ruleId}`, {
+    return request<{ status: string }>(accountPath(username, `rules/${ruleId}`), {
       method: 'DELETE',
     });
   },
