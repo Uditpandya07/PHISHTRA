@@ -440,7 +440,16 @@ async def send_otp(data: SendOtpRequest, session: AsyncSession = Depends(get_ses
     try:
         emailed = _send_otp_email_if_configured(email, code, data.purpose)
     except Exception as exc:
-        logger.warning("SMTP delivery failed (%s); falling back to local preview", exc)
+        logger.warning("SMTP delivery failed: %s", exc)
+
+    if not emailed and not settings.is_development:
+        logger.error("A verification code could not be emailed; check the PG_LICENSING_SMTP_* environment variables")
+        otp.consumed = True  # nobody received this code, so it must not stay valid
+        await session.commit()
+        raise HTTPException(
+            status_code=503,
+            detail="We could not email your verification code. Please try again later or contact support.",
+        )
 
     resp: dict[str, object] = {
         "status": "ok",

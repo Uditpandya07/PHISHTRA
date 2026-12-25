@@ -87,6 +87,10 @@ class Settings(BaseSettings):
         "hide_input_in_errors": True,
     }
 
+    @property
+    def is_development(self) -> bool:
+        return self.environment.strip().lower() == "development"
+
     @field_validator("trusted_proxies")
     @classmethod
     def _check_trusted_proxies(cls, value: str) -> str:
@@ -95,7 +99,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _refuse_placeholder_secrets(self) -> Settings:
-        if self.environment.strip().lower() == "development":
+        if self.is_development:
             return self
         unusable = [
             f"PG_LICENSING_{name.upper()}"
