@@ -80,7 +80,7 @@ async def test_full_user_auth_lifecycle(client: AsyncClient) -> None:
     headers = {"Authorization": f"Bearer {token}"}
 
     # 4. Read and update profile
-    prof = (await client.get(f"/api/v1/users/{email}/profile")).json()
+    prof = (await client.get(f"/api/v1/users/{email}/profile", headers=headers)).json()
     assert prof["full_name"] == "Alex Morgan"
     assert prof["organization"] == "Acme Sec"
     assert prof["is_verified"] is True
@@ -155,5 +155,5 @@ async def test_full_user_auth_lifecycle(client: AsyncClient) -> None:
     assert del_resp.status_code == 200
 
     # 8. Confirm user no longer exists
-    after_del = await client.get(f"/api/v1/users/{email}/profile")
-    assert after_del.status_code == 404
+    after_del = await client.get(f"/api/v1/users/{email}/profile", headers=headers_v3)
+    assert after_del.status_code == 401

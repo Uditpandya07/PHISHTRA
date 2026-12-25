@@ -126,6 +126,15 @@ async def get_current_user(
     return user
 
 
+async def require_account_owner(
+    username: str, current_user: User = Depends(get_current_user)
+) -> User:
+    """Guard for /{username}/... routes: only the signed-in owner of that account may use them."""
+    if current_user.username != username and current_user.email != username:
+        raise HTTPException(status_code=403, detail="Not authorized to access this account")
+    return current_user
+
+
 async def _verify_and_consume_captcha(session: AsyncSession, challenge_id: str, answer: str) -> None:
     if not challenge_id or not answer or not answer.strip():
         raise HTTPException(status_code=400, detail="Please complete the CAPTCHA verification")
@@ -728,14 +737,23 @@ async def delete_account(
 
 
 @router.get("/{username}/rules")
-async def get_user_rules(username: str, session: AsyncSession = Depends(get_session)):
+async def get_user_rules(
+    username: str,
+    _owner: User = Depends(require_account_owner),
+    session: AsyncSession = Depends(get_session),
+):
     result = await session.execute(select(CustomRule).where(CustomRule.username == username))
     rules = result.scalars().all()
     return [{"id": r.id, "domain": r.domain, "action": r.action} for r in rules]
 
 
 @router.post("/{username}/rules")
-async def add_user_rule(username: str, data: RuleCreate, session: AsyncSession = Depends(get_session)):
+async def add_user_rule(
+    username: str,
+    data: RuleCreate,
+    _owner: User = Depends(require_account_owner),
+    session: AsyncSession = Depends(get_session),
+):
     rule = CustomRule(username=username, domain=data.domain, action=data.action)
     session.add(rule)
     await session.commit()
@@ -743,7 +761,12 @@ async def add_user_rule(username: str, data: RuleCreate, session: AsyncSession =
 
 
 @router.delete("/{username}/rules/{rule_id}")
-async def delete_user_rule(username: str, rule_id: int, session: AsyncSession = Depends(get_session)):
+async def delete_user_rule(
+    username: str,
+    rule_id: int,
+    _owner: User = Depends(require_account_owner),
+    session: AsyncSession = Depends(get_session),
+):
     rule = await session.execute(
         select(CustomRule).where(CustomRule.id == rule_id, CustomRule.username == username)
     )
@@ -755,14 +778,7 @@ async def delete_user_rule(username: str, rule_id: int, session: AsyncSession = 
 
 
 @router.get("/{username}/profile")
-async def get_user_profile(username: str, session: AsyncSession = Depends(get_session)):
-    result = await session.execute(
-        select(User).where(or_(User.username == username, User.email == username))
-    )
-    user = result.scalar_one_or_none()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-
+async def get_user_profile(user: User = Depends(require_account_owner)):
     return {
         "username": user.username,
         "email": user.email or user.username,
@@ -777,14 +793,10 @@ async def get_user_profile(username: str, session: AsyncSession = Depends(get_se
 
 @router.put("/{username}/profile")
 async def update_user_profile(
-    username: str,
     data: ProfileUpdateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_account_owner),
     session: AsyncSession = Depends(get_session),
 ):
-    if current_user.username != username and current_user.email != username:
-        raise HTTPException(status_code=403, detail="Not authorized to update this profile")
-
     if data.full_name is not None:
         current_user.full_name = data.full_name.strip()
     if data.phone is not None:
@@ -822,7 +834,11 @@ async def refresh_user_session(current_user: User = Depends(get_current_user)):
 
 
 @router.get("/{username}/licenses")
-async def get_user_licenses(username: str, session: AsyncSession = Depends(get_session)):
+async def get_user_licenses(
+    username: str,
+    _owner: User = Depends(require_account_owner),
+    session: AsyncSession = Depends(get_session),
+):
     from src.models import LicenseDevice
     from sqlalchemy import func
 
