@@ -16,11 +16,11 @@ from .conftest import auth_headers
 pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures("clears_database")]
 
 
-async def _add_license(session: AsyncSession, owner: User, **fields) -> License:
+async def _add_license(session: AsyncSession, owner: User | None, **fields) -> License:
     license_ = License(
         license_key=License.generate_license_key(),
         product_tier="browser",
-        username=owner.username,
+        username=owner.username if owner else None,
         **fields,
     )
     session.add(license_)
@@ -31,6 +31,13 @@ async def _add_license(session: AsyncSession, owner: User, **fields) -> License:
 async def _keys_by_status(session: AsyncSession) -> list[tuple[str, str]]:
     result = await session.execute(select(License).execution_options(populate_existing=True))
     return sorted((license_.license_key, license_.status) for license_ in result.scalars())
+
+
+async def _activate(client: AsyncClient, license_: License, device: str, **body: str) -> Response:
+    return await client.post(
+        "/api/v1/licenses/activate",
+        json={"license_key": license_.license_key, "device_fingerprint": device, **body},
+    )
 
 
 async def _regenerate(client: AsyncClient, caller: User | None, **body: str) -> Response:
@@ -106,11 +113,32 @@ async def test_withdrawn_key_cannot_be_brought_back(
     license_ = await _add_license(test_session, owner, status=status)
 
     regenerated = await _regenerate(client, owner, license_key=license_.license_key)
-    activated = await client.post(
-        "/api/v1/licenses/activate",
-        json={"license_key": license_.license_key, "device_fingerprint": "device"},
-    )
+    activated = await _activate(client, license_, "device")
 
     assert not regenerated.json()["success"]
     assert not activated.json()["success"]
     assert await _keys_by_status(test_session) == [(license_.license_key, status)]
+
+
+async def test_first_activation_registers_the_owner(
+    client: AsyncClient, test_session: AsyncSession, owner: User
+) -> None:
+    license_ = await _add_license(test_session, None)
+
+    await _activate(client, license_, "first device", name=owner.email)
+
+    regenerated = await _regenerate(client, owner, license_key=license_.license_key)
+    assert regenerated.json()["success"]
+
+
+@pytest.mark.parametrize("max_devices", [1, 5])
+async def test_later_activation_does_not_become_the_owner(
+    client: AsyncClient, test_session: AsyncSession, stranger: User, max_devices: int
+) -> None:
+    license_ = await _add_license(test_session, None, max_devices=max_devices)
+    await _activate(client, license_, "first device")
+
+    await _activate(client, license_, "another device", name=stranger.email)
+
+    regenerated = await _regenerate(client, stranger, license_key=license_.license_key)
+    assert not regenerated.json()["success"]

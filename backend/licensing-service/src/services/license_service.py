@@ -278,6 +278,7 @@ async def activate_license(
         )
 
     # Name matching validation
+    new_owner: str | None = None
     if req.name and req.name.strip():
         req_name = req.name.strip().lower()
         if lic.username:
@@ -307,10 +308,11 @@ async def activate_license(
                     message=f"Name '{req.name.strip()}' does not match the registered license owner ({lic.username}).",
                 )
         else:
-            lic.username = req.name.strip()
+            new_owner = req.name.strip()
 
     # Admin Developer Master License override: unlimited reinstalls & no expiry
     if _is_admin_dev_license(lic):
+        lic.username = lic.username or new_owner
         lic.device_fingerprint_hash = _hash_fingerprint(req.device_fingerprint)
         lic.device_name = req.device_name or "Admin Dev Browser"
         lic.activation_date = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -345,6 +347,11 @@ async def activate_license(
         )
         session.add(legacy_dev)
         bound_devices.append(legacy_dev)
+
+    # Whoever activates an ownerless license first becomes its owner. Once it is in use on
+    # another device, knowing the key is not enough.
+    if new_owner and all(d.device_fingerprint_hash == provided_hash for d in bound_devices):
+        lic.username = new_owner
 
     if any(d.device_fingerprint_hash == provided_hash for d in bound_devices):
         lic_status = LicenseStatus(lic.status)
