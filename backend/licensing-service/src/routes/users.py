@@ -19,7 +19,7 @@ import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
@@ -177,16 +177,20 @@ async def _check_otp(
         raise HTTPException(status_code=400, detail="OTP has expired. Please request a new code.")
 
     # Count the guess before checking it. It is committed here because get_session() rolls back
-    # when this raises, and added up in SQL so that parallel guesses cannot share one attempt.
-    otp.attempts = OtpChallenge.attempts + 1
+    # when this raises, and numbered by the database so that parallel guesses each get their own.
+    attempt = await session.scalar(
+        update(OtpChallenge)
+        .where(OtpChallenge.id == otp.id)
+        .values(attempts=OtpChallenge.attempts + 1)
+        .returning(OtpChallenge.attempts)
+    )
     await session.commit()
-    await session.refresh(otp)
-    if otp.attempts > MAX_OTP_ATTEMPTS:
+    if attempt > MAX_OTP_ATTEMPTS:
         raise HTTPException(status_code=429, detail="Too many incorrect OTP attempts. Request a new code.")
 
     salt, expected_hex = otp.code_hash.split("$", 1)
     if not hmac.compare_digest(_hash_code(otp_code.strip(), salt), expected_hex):
-        remaining = MAX_OTP_ATTEMPTS - otp.attempts
+        remaining = MAX_OTP_ATTEMPTS - attempt
         raise HTTPException(
             status_code=400,
             detail=f"Invalid OTP code ({remaining} attempt{'s' if remaining != 1 else ''} remaining)",
