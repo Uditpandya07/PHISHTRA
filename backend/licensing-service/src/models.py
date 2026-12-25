@@ -7,6 +7,7 @@ Device fingerprints are stored as hashed values — never raw hardware identifie
 
 from __future__ import annotations
 
+import math
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -36,6 +37,17 @@ def _ensure_utc(dt: datetime | None) -> datetime | None:
     if dt.tzinfo is not None:
         return dt.astimezone(timezone.utc).replace(tzinfo=None)
     return dt
+
+
+def days_until(end: datetime | None) -> int:
+    """Return the days left until a UTC time, 0 if it has passed or is not set.
+
+    A day that has begun counts as a whole one. The apps lock the scanner at 0, so 0 must
+    not appear before the time is up.
+    """
+    if end is None:
+        return 0
+    return max(math.ceil((_ensure_utc(end) - _utcnow()) / timedelta(days=1)), 0)
 
 
 class License(Base):
@@ -112,12 +124,8 @@ class License(Base):
         return _utcnow() > expiry
 
     def days_remaining(self) -> int:
-        """Return whole days remaining before expiry. 0 if expired or not activated."""
-        expiry = _ensure_utc(self.expiry_date)
-        if expiry is None:
-            return 0
-        remaining = (expiry - _utcnow()).days
-        return max(remaining, 0)
+        """Return the days remaining before expiry. 0 if expired or not activated."""
+        return days_until(self.expiry_date)
 
 
     def can_regenerate(self) -> bool:
@@ -268,12 +276,8 @@ class Trial(Base):
         return _utcnow() > _ensure_utc(self.trial_end_date)
 
     def days_remaining(self) -> int:
-        """Return whole days remaining before trial expiry. 0 if expired."""
-        end = _ensure_utc(self.trial_end_date)
-        if end is None:
-            return 0
-        remaining = (end - _utcnow()).days
-        return max(remaining, 0)
+        """Return the days remaining before trial expiry. 0 if expired."""
+        return days_until(self.trial_end_date)
 
     @staticmethod
     def compute_trial_end(start: datetime | None = None, days: int = 30) -> datetime:

@@ -359,8 +359,7 @@ class TestPaidPeriod:
     ) -> None:
         license_ = await _validate(client, await buy(billing_cycle))
 
-        # The current day has already begun, so it is not counted.
-        assert license_["days_remaining"] == days + settings.renewal_grace_days - 1
+        assert license_["days_remaining"] == days + settings.renewal_grace_days
 
     async def test_renewal_extends_the_license_and_no_other(
         self, client: AsyncClient, test_session: AsyncSession, buy: Buy
@@ -373,7 +372,7 @@ class TestPaidPeriod:
 
         assert response.status_code == 200
         days_left = (await _validate(client, key))["days_remaining"]
-        assert days_left == 61 + settings.renewal_grace_days - 1
+        assert days_left == 61 + settings.renewal_grace_days
         assert (await _license_for(test_session, "cs_other")).expiry_date is None
 
     async def test_renewal_in_the_older_event_format_extends_the_license(
@@ -387,7 +386,7 @@ class TestPaidPeriod:
         await _send_event(client, "invoice.paid", invoice)
 
         days_left = (await _validate(client, key))["days_remaining"]
-        assert days_left == 61 + settings.renewal_grace_days - 1
+        assert days_left == 61 + settings.renewal_grace_days
 
     async def test_late_renewal_revives_an_expired_license(
         self, client: AsyncClient, test_session: AsyncSession, buy: Buy
@@ -416,7 +415,7 @@ class TestPaidPeriod:
         )
 
         renewed = await _validate(client, new_key)
-        assert renewed["days_remaining"] == 61 + settings.renewal_grace_days - 1
+        assert renewed["days_remaining"] == 61 + settings.renewal_grace_days
         assert (await _validate(client, old_key))["valid"] is False
 
     async def test_old_report_does_not_shorten_the_license(self, client: AsyncClient, buy: Buy) -> None:
@@ -427,7 +426,7 @@ class TestPaidPeriod:
             await _send_event(client, "invoice.paid", _invoice(now + timedelta(days=days)))
 
         days_left = (await _validate(client, key))["days_remaining"]
-        assert days_left == 61 + settings.renewal_grace_days - 1
+        assert days_left == 61 + settings.renewal_grace_days
 
     async def test_renewal_does_not_bring_back_a_revoked_license(
         self, client: AsyncClient, buy: Buy

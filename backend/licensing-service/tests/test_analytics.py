@@ -107,9 +107,11 @@ class TestAnalyticsEndpoint:
         }
         assert set(expiry.keys()) == expected_buckets
 
-    @pytest.mark.parametrize("days, bucket", [(25, "22_to_30_days"), (300, "over_30_days")])
-    async def test_yearly_licenses_are_counted_apart(
-        self, client: AsyncClient, test_session: AsyncSession, days: int, bucket: str
+    @pytest.mark.parametrize(
+        "days, bucket", [(7.5, "8_to_14_days"), (25, "22_to_30_days"), (300, "over_30_days")]
+    )
+    async def test_licenses_are_counted_by_the_days_they_have_left(
+        self, client: AsyncClient, test_session: AsyncSession, days: float, bucket: str
     ) -> None:
         async def distribution() -> dict[str, int]:
             response = await client.get("/api/v1/admin/analytics", headers=ADMIN_HEADERS)
@@ -117,7 +119,7 @@ class TestAnalyticsEndpoint:
 
         before = await distribution()
         expiry = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=days)
-        test_session.add(License(license_key="yearly", product_tier="browser", expiry_date=expiry))
+        test_session.add(License(license_key="a-key", product_tier="browser", expiry_date=expiry))
         await test_session.flush()
 
         assert await distribution() == {**before, bucket: before[bucket] + 1}

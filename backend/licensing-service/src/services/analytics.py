@@ -18,7 +18,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models import License
+from src.models import License, days_until
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +76,7 @@ async def get_analytics_summary(session: AsyncSession) -> dict[str, Any]:
         elif now > ed:
             expiry_buckets["expired"] += 1
         else:
-            days_remaining = (ed - now).days
+            days_remaining = days_until(ed)
             if days_remaining <= 7:
                 expiry_buckets["0_to_7_days"] += 1
             elif days_remaining <= 14:

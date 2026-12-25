@@ -6,10 +6,13 @@ No URLs, browsing history, or user messages appear in any test payload.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models import User
+from src.models import License, User
 
 from .conftest import ADMIN_HEADERS, auth_headers
 
@@ -240,8 +243,7 @@ class TestActivateLicense:
         data = response.json()
         assert data["success"] is True
         assert data["status"] == "active"
-        # Allow 29-30 due to sub-day rounding during test execution
-        assert 29 <= data["days_remaining"] <= 30
+        assert data["days_remaining"] == 30
 
     async def test_activate_already_bound_same_device(
         self, client: AsyncClient
@@ -302,6 +304,43 @@ class TestActivateLicense:
         )
         assert response.status_code == 200
         assert response.json()["success"] is False
+
+
+class TestLastDay:
+    """The apps lock the scanner at 0 days, so a day that has begun has to count."""
+
+    @staticmethod
+    async def _use(client: AsyncClient, session: AsyncSession, hours_left: float) -> tuple[dict, dict]:
+        """Activate and validate a license that ends in the given number of hours."""
+        end = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=hours_left)
+        license_ = License(
+            license_key=License.generate_license_key(), product_tier="browser", expiry_date=end
+        )
+        session.add(license_)
+        await session.flush()
+        request = {"license_key": license_.license_key, "device_fingerprint": "laptop"}
+        activated = await client.post("/api/v1/licenses/activate", json=request)
+        validated = await client.post("/api/v1/licenses/validate", json=request)
+        return activated.json(), validated.json()
+
+    @pytest.mark.parametrize("hours_left, days", [(1, 1), (23, 1), (25, 2)])
+    async def test_license_works_until_it_ends(
+        self, client: AsyncClient, test_session: AsyncSession, hours_left: float, days: int
+    ) -> None:
+        activated, validated = await self._use(client, test_session, hours_left)
+
+        assert (activated["success"], validated["valid"]) == (True, True)
+        for answer in (activated, validated):
+            assert (answer["days_remaining"], answer["state"]) == (days, "expiring_soon")
+
+    @pytest.mark.parametrize("hours_left", [-1, -50])
+    async def test_license_has_no_days_left_once_it_ended(
+        self, client: AsyncClient, test_session: AsyncSession, hours_left: float
+    ) -> None:
+        activated, validated = await self._use(client, test_session, hours_left)
+
+        assert (activated["days_remaining"], activated["state"]) == (0, "expired")
+        assert (validated["valid"], validated["days_remaining"]) == (False, 0)
 
 
 # ── Regenerate ─────────────────────────────────────────────────────────────

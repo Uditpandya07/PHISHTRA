@@ -320,7 +320,7 @@ If you sell through Stripe, set `PG_LICENSING_STRIPE_API_KEY` and `PG_LICENSING_
 - `invoice.paid` extends it at each renewal. Without this event licenses run out although the customer keeps paying.
 - `checkout.session.async_payment_succeeded` issues the license for payment methods that take days, such as bank debits.
 
-A license stays valid for `PG_LICENSING_RENEWAL_GRACE_DAYS` after the paid period. Stripe charges for a renewal only after the old period has ended, and the apps ask people to renew once fewer than 8 days are left, so keep it at 9 or more. A refund does not end a license; revoke it in the admin portal.
+A license stays valid for `PG_LICENSING_RENEWAL_GRACE_DAYS` after the paid period. Stripe charges for a renewal only after the old period has ended, and the apps ask people to renew once 7 days or fewer are left, so keep it at 8 or more. A refund does not end a license; revoke it in the admin portal.
 
 ---
 
@@ -388,7 +388,7 @@ This service handles **only** license metadata. The following rules are enforced
 ### S6_5-T7: 30-Day Free-Use Enforcement ✅
 
 - License activates a 30-day timer on first use (via `expiry_date = now + 30 days`)
-- `days_remaining()` method returns whole days remaining (0 if expired)
+- `days_remaining()` method returns the days remaining, counting a day that has begun (0 only once expired)
 - `is_expired()` check validates expiry in all validation paths
 - `compute_trial_state()` derives user-facing trial state map:
   - `active`: >7 days remaining
