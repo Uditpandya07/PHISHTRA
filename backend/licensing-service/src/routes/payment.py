@@ -132,6 +132,8 @@ async def payment_webhook(
 
     if event["type"] == "checkout.session.completed":
         session_obj = event["data"]["object"]
+        if hasattr(session_obj, "to_dict"):
+            session_obj = session_obj.to_dict()  # recent Stripe versions return objects without .get()
         txn_id = session_obj.get("id")
         
         metadata = session_obj.get("metadata", {})

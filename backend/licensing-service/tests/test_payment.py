@@ -165,6 +165,27 @@ class TestWebhookSecret:
         assert response.status_code == 400
         assert await _license_for(test_session, "cs_forged") is None
 
+    @pytest.mark.parametrize(
+        "environment, secret", [("production", PRIVATE_SECRET), ("development", "whsec_...")]
+    )
+    async def test_real_payment_issues_the_license(
+        self,
+        client: AsyncClient,
+        test_session: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
+        environment: str,
+        secret: str,
+    ) -> None:
+        monkeypatch.setattr(settings, "environment", environment)
+        monkeypatch.setattr(settings, "stripe_webhook_secret", secret)
+
+        response = await _send_paid_event(client, "cs_paid", secret)
+
+        assert response.status_code == 200
+        license_ = await _license_for(test_session, "cs_paid")
+        assert license_.username == "buyer@phishtra-test.com"
+        assert (license_.plan_tier, license_.max_devices) == ("pro_shield", 5)
+
 
 class TestPaymentConfig:
     """Payment provider configuration status endpoint."""
