@@ -272,7 +272,7 @@ Response 200:
 | `device_fingerprint_hash` | VARCHAR(256) | SHA-256 hash (nullable, set on activation) |
 | `device_name` | VARCHAR(256) | Human-readable device label (nullable) |
 | `activation_date` | DATETIME | When first activated (nullable) |
-| `expiry_date` | DATETIME | 30 days after activation (nullable) |
+| `expiry_date` | DATETIME | End of the paid period plus the grace days if bought through Stripe, otherwise 30 days after activation (nullable) |
 | `regeneration_count` | INTEGER | Number of times regenerated (default 0) |
 | `regeneration_limit` | INTEGER | Max regenerations (default 3) |
 | `payment_txn_id` | VARCHAR(128) | Payment gateway reference (nullable) |
@@ -293,7 +293,8 @@ All configuration is via environment variables with the `PG_LICENSING_` prefix.
 | `PG_LICENSING_HOST` | `0.0.0.0` | Server bind address |
 | `PG_LICENSING_PORT` | `8080` | Server port |
 | `PG_LICENSING_LOG_LEVEL` | `info` | Logging level |
-| `PG_LICENSING_LICENSE_EXPIRY_DAYS` | `30` | Trial duration |
+| `PG_LICENSING_LICENSE_EXPIRY_DAYS` | `30` | Days from activation, for licenses not bought through Stripe |
+| `PG_LICENSING_RENEWAL_GRACE_DAYS` | `10` | Days a license bought through Stripe stays valid after the paid period |
 | `PG_LICENSING_LICENSE_REGENERATION_LIMIT` | `3` | Max regenerations |
 | `PG_LICENSING_SECRET_KEY` | placeholder, rejected outside development | API signing secret |
 | `PG_LICENSING_ADMIN_API_KEY` | placeholder, rejected outside development | Admin endpoint auth |
@@ -313,7 +314,13 @@ Behind a reverse proxy, set `PG_LICENSING_TRUSTED_PROXIES` to the address the pr
 
 Set the SMTP variables as well. Outside development a one-time code is only ever emailed, so without a working mail server nobody can sign up with an email address, reset a password or delete their account. These variables must be in the process environment; unlike the others, they are not read from a `.env` file.
 
-If you sell through Stripe, set `PG_LICENSING_STRIPE_API_KEY` and `PG_LICENSING_STRIPE_WEBHOOK_SECRET`. Until the webhook secret is set, payment events are refused and paying customers get no license.
+If you sell through Stripe, set `PG_LICENSING_STRIPE_API_KEY` and `PG_LICENSING_STRIPE_WEBHOOK_SECRET`. Until the webhook secret is set, payment events are refused and paying customers get no license. In Stripe, let the webhook endpoint send these events:
+
+- `checkout.session.completed` issues the license, valid for the month or year that was paid.
+- `invoice.paid` extends it at each renewal. Without this event licenses run out although the customer keeps paying.
+- `checkout.session.async_payment_succeeded` issues the license for payment methods that take days, such as bank debits.
+
+A license stays valid for `PG_LICENSING_RENEWAL_GRACE_DAYS` after the paid period. Stripe charges for a renewal only after the old period has ended, and the apps ask people to renew once fewer than 8 days are left, so keep it at 9 or more. A refund does not end a license; revoke it in the admin portal.
 
 ---
 

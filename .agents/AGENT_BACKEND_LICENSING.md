@@ -85,7 +85,7 @@ Canonical spec: `backend/licensing-service/api-spec.yaml`
 | `device_fingerprint_hash` | VARCHAR | Hashed device fingerprint |
 | `device_name` | VARCHAR | Human-readable device label |
 | `activation_date` | TIMESTAMP | When first activated |
-| `expiry_date` | TIMESTAMP | 30 days from activation |
+| `expiry_date` | TIMESTAMP | End of the paid period plus grace days (Stripe), otherwise 30 days from activation |
 | `regeneration_count` | INTEGER | Max 3 |
 | `regeneration_limit` | INTEGER | Default 3 |
 | `payment_txn_id` | VARCHAR | Payment gateway transaction ID |
