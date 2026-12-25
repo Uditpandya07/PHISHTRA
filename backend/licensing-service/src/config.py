@@ -2,8 +2,15 @@
 
 from __future__ import annotations
 
-from pydantic import model_validator
+from ipaddress import IPv4Network, IPv6Network, ip_network
+
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings
+
+
+def parse_networks(value: str) -> list[IPv4Network | IPv6Network]:
+    """Parse a comma-separated list of IP addresses and CIDR ranges."""
+    return [ip_network(entry.strip(), strict=False) for entry in value.split(",") if entry.strip()]
 
 
 def _is_placeholder(secret: str) -> bool:
@@ -33,6 +40,10 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8080
     log_level: str = "info"
+
+    # Reverse proxies whose X-Forwarded-For header is believed, as comma-separated
+    # IPs or CIDR ranges. Empty means the header is always ignored.
+    trusted_proxies: str = ""
 
     # License defaults
     license_expiry_days: int = 30
@@ -75,6 +86,12 @@ class Settings(BaseSettings):
         # Startup errors are logged, and by default they quote the values, secrets included.
         "hide_input_in_errors": True,
     }
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _check_trusted_proxies(cls, value: str) -> str:
+        parse_networks(value)
+        return value
 
     @model_validator(mode="after")
     def _refuse_placeholder_secrets(self) -> Settings:
