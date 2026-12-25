@@ -162,6 +162,7 @@ def main() -> None:
         port=settings.port,
         log_level=settings.log_level.lower(),
         reload=False,
+        proxy_headers=False,  # Only src/client_ip.py decides which proxies to believe.
     )
 
 

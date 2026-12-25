@@ -12,6 +12,7 @@ services:
       - PG_LICENSING_LOG_LEVEL=info
       - PG_LICENSING_SECRET_KEY=${PG_LICENSING_SECRET_KEY:?must be set}
       - PG_LICENSING_ADMIN_API_KEY=${PG_LICENSING_ADMIN_API_KEY:?must be set}
+      - PG_LICENSING_TRUSTED_PROXIES=${PG_LICENSING_TRUSTED_PROXIES:-}
     depends_on:
       db:
         condition: service_healthy

@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import AdminRole, authenticate_admin, require_role
 from src.audit import AuditEvent, record_audit_event
+from src.client_ip import get_client_ip
 from src.database import get_session
 from src.models import DeveloperTrialClaim, License, User
 from src.rate_limit import limiter
@@ -417,8 +418,7 @@ async def claim_developer_trial(
             detail="You must accept the Fair Use & Anti-Reverse-Engineering Terms before downloading.",
         )
 
-    forwarded = request.headers.get("x-forwarded-for", "")
-    client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+    client_ip = get_client_ip(request) or "unknown"
     ua_raw = request.headers.get("user-agent", "")
     ua_hash = hashlib.sha256(ua_raw.encode("utf-8")).hexdigest()[:32] if ua_raw else None
 
@@ -511,8 +511,7 @@ async def download_extension(
             detail="An active license or 7-day developer trial is required to download the extension.",
         )
 
-    forwarded = request.headers.get("x-forwarded-for", "")
-    client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+    client_ip = get_client_ip(request) or "unknown"
     ua_raw = request.headers.get("user-agent", "")
 
     record_audit_event(

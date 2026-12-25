@@ -17,6 +17,8 @@ os.environ.setdefault("PG_LICENSING_ENVIRONMENT", "development")
 from src.config import settings
 from src.database import Base, get_session
 from src.main import app
+from src.models import User
+from src.routes.users import _create_user_jwt
 
 # Use an in-memory SQLite database for tests
 TEST_DATABASE_URL = "sqlite+aiosqlite:///./test_licensing.db"
@@ -29,6 +31,20 @@ ADMIN_KEY = settings.admin_api_key
 ADMIN_HEADERS: dict[str, str] = {
     "X-Admin-Key": ADMIN_KEY,
 }
+
+
+async def create_user(session: AsyncSession, name: str) -> User:
+    """Create a customer account whose username is its email, as sign-up does."""
+    email = f"{name}@phishtra-test.com"
+    user = User(username=email, email=email, full_name=name.title(), password_hash="unused")
+    session.add(user)
+    await session.commit()
+    return user
+
+
+def auth_headers(user: User) -> dict[str, str]:
+    """Return the headers of a request made by a signed-in customer."""
+    return {"Authorization": f"Bearer {_create_user_jwt(user)}"}
 
 
 # ── Fixtures ────────────────────────────────────────────────────────────────
@@ -62,6 +78,15 @@ async def test_session(test_engine) -> AsyncGenerator[AsyncSession, None]:
     )
     async with session_factory() as session:
         yield session
+
+
+@pytest_asyncio.fixture
+async def clears_database(test_engine) -> AsyncGenerator[None, None]:
+    """For tests that commit rows: every test shares one database, so empty it afterwards."""
+    yield
+    async with test_engine.begin() as conn:
+        for table in reversed(Base.metadata.sorted_tables):
+            await conn.execute(table.delete())
 
 
 @pytest_asyncio.fixture
