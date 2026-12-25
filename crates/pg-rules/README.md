@@ -16,5 +16,6 @@
 
 ```bash
 # Compile raw JSON rule definitions into optimized binary rulepack
+# Needs PHISHTRA_SIGNING_KEY_HEX; for a local test build, add --dev-key instead
 python rulepacks/compiler/build-rulepacks.py --input rulepacks/samples --output rulepacks/compiled/default.pack
 ```
