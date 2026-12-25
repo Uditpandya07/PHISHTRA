@@ -29,8 +29,9 @@ python -m venv .venv
 # Install dependencies
 pip install -r requirements.txt
 
-# Copy environment file
-copy .env.example .env
+# On a development machine only, create a .env file here containing this line;
+# it lets the service start with placeholder secrets:
+#   PG_LICENSING_ENVIRONMENT=development
 
 # Run tests
 pytest -v
@@ -42,6 +43,10 @@ uvicorn src.main:app --reload --port 8080
 ### Docker
 
 ```bash
+# Local development, with placeholder secrets
+docker compose -f docker/docker-compose.dev.yml up --build
+
+# Production: set PG_LICENSING_SECRET_KEY and PG_LICENSING_ADMIN_API_KEY first
 docker-compose up --build
 ```
 
@@ -281,6 +286,7 @@ All configuration is via environment variables with the `PG_LICENSING_` prefix.
 
 | Variable | Default | Description |
 |---|---|---|
+| `PG_LICENSING_ENVIRONMENT` | `production` | Only `development` may start with placeholder secrets |
 | `PG_LICENSING_DATABASE_URL` | `postgresql+asyncpg://postgres:postgres@localhost:5432/phishtra_licensing` | Async DB connection |
 | `PG_LICENSING_DATABASE_URL_SYNC` | `postgresql+psycopg2://postgres:postgres@localhost:5432/phishtra_licensing` | Sync DB connection |
 | `PG_LICENSING_HOST` | `0.0.0.0` | Server bind address |
@@ -288,9 +294,13 @@ All configuration is via environment variables with the `PG_LICENSING_` prefix.
 | `PG_LICENSING_LOG_LEVEL` | `info` | Logging level |
 | `PG_LICENSING_LICENSE_EXPIRY_DAYS` | `30` | Trial duration |
 | `PG_LICENSING_LICENSE_REGENERATION_LIMIT` | `3` | Max regenerations |
-| `PG_LICENSING_SECRET_KEY` | `change-me-in-production` | API signing secret |
-| `PG_LICENSING_ADMIN_API_KEY` | `change-me-admin-key` | Admin endpoint auth |
+| `PG_LICENSING_SECRET_KEY` | placeholder, rejected outside development | API signing secret |
+| `PG_LICENSING_ADMIN_API_KEY` | placeholder, rejected outside development | Admin endpoint auth |
 | `PG_LICENSING_PAYMENT_WEBHOOK_SECRET` | `change-me-webhook-secret` | Payment callback auth |
+
+### Required on a server
+
+Generate each secret separately, for example with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Changing `PG_LICENSING_SECRET_KEY` signs everyone out.
 
 ---
 
