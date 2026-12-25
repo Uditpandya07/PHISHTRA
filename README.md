@@ -258,7 +258,7 @@ cd backend/licensing-service && pytest
 ## Deployment
 
 - **Web dashboard:** Deployed via AWS Amplify (`apps/web-dashboard/amplify.yml`), pointed at the HTTPS licensing API via `VITE_API_URL`.
-- **Licensing API:** Packaged via `backend/licensing-service/Dockerfile` and run behind Caddy HTTPS reverse proxy with a persistent SQLite volume (`/app/data/phishtra.db`). Secrets (`PG_LICENSING_SECRET_KEY`, `PG_LICENSING_ADMIN_API_KEY`, `PG_LICENSING_GOOGLE_CLIENT_ID`, `SMTP_*`, Stripe keys) are injected via container environment variables and never committed; the service refuses to start without the first two.
+- **Licensing API:** Packaged via `backend/licensing-service/Dockerfile` and run behind Caddy HTTPS reverse proxy with a persistent SQLite volume (`/app/data/phishtra.db`). Secrets (`PG_LICENSING_SECRET_KEY`, `PG_LICENSING_ADMIN_API_KEY`, `PG_LICENSING_GOOGLE_CLIENT_ID`, `SMTP_*`, Stripe keys) are injected via container environment variables and never committed; the service refuses to start without the first two. Set `PG_LICENSING_TRUSTED_PROXIES` to Caddy's address so that rate limits and free trials see real client IPs.
 
 ---
 

@@ -296,11 +296,14 @@ All configuration is via environment variables with the `PG_LICENSING_` prefix.
 | `PG_LICENSING_LICENSE_REGENERATION_LIMIT` | `3` | Max regenerations |
 | `PG_LICENSING_SECRET_KEY` | placeholder, rejected outside development | API signing secret |
 | `PG_LICENSING_ADMIN_API_KEY` | placeholder, rejected outside development | Admin endpoint auth |
+| `PG_LICENSING_TRUSTED_PROXIES` | empty | Reverse proxies whose `X-Forwarded-For` is believed, as comma-separated IPs or CIDR ranges |
 | `PG_LICENSING_PAYMENT_WEBHOOK_SECRET` | `change-me-webhook-secret` | Payment callback auth |
 
 ### Required on a server
 
 Generate each secret separately, for example with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Changing `PG_LICENSING_SECRET_KEY` signs everyone out.
+
+Behind a reverse proxy, set `PG_LICENSING_TRUSTED_PROXIES` to the address the proxy connects from, as seen by this service (for a proxy in Docker, its container network). Without it every visitor appears to come from the proxy, so they share one rate limit and one free trial. List only the proxy, and don't expose the service's own port publicly. If you start uvicorn yourself instead of using the Docker image, pass `--no-proxy-headers`; otherwise uvicorn applies `X-Forwarded-For` by its own rules first.
 
 ---
 
