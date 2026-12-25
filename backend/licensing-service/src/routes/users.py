@@ -16,7 +16,7 @@ from email.message import EmailMessage
 
 import httpx
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, or_, select, update
@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.config import settings
 from src.database import get_session
 from src.models import CaptchaChallenge, CustomRule, License, OtpChallenge, User
+from src.rate_limit import count_sign_in, forget_sign_ins, limiter
 
 logger = logging.getLogger(__name__)
 
@@ -344,7 +345,7 @@ class RegisterRequest(BaseModel):
 
 
 class UserLoginRequest(BaseModel):
-    username: str  # email or username
+    username: str = Field(..., max_length=256)  # email or username
     password: str
     captcha_id: str | None = None
     captcha_answer: str | None = None
@@ -531,10 +532,23 @@ async def register_user(data: RegisterRequest, session: AsyncSession = Depends(g
 
 
 @router.post("/login")
-async def login_user(data: UserLoginRequest, session: AsyncSession = Depends(get_session)):
+@limiter.limit(settings.rate_limit_login)
+async def login_user(
+    request: Request,
+    response: Response,
+    data: UserLoginRequest,
+    session: AsyncSession = Depends(get_session),
+):
     identifier = data.username.strip().lower()
     if data.captcha_id is not None or data.captcha_answer is not None:
         await _verify_and_consume_captcha(session, data.captcha_id or "", data.captcha_answer or "")
+
+    # Counted before the password is checked, so that parallel guesses cannot slip through.
+    if not count_sign_in(identifier):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many sign-in attempts for this account. Reset your password, or try again in an hour.",
+        )
 
     res = await session.execute(
         select(User).where(or_(User.username == identifier, User.email == identifier))
@@ -543,6 +557,7 @@ async def login_user(data: UserLoginRequest, session: AsyncSession = Depends(get
 
     if not user or not verify_password(data.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
+    forget_sign_ins(identifier)
 
     # Transparently upgrade legacy SHA-256 hash to PBKDF2 on successful login
     if not user.password_hash.startswith("pbkdf2_sha256$"):
@@ -695,6 +710,7 @@ async def forgot_password_reset(
     user.password_hash = hash_password(data.new_password)
     user.updated_at = _utcnow()
     await session.commit()
+    forget_sign_ins(email)
     return {"status": "ok", "message": "Password reset successfully. You can now sign in."}
 
 

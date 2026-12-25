@@ -9,11 +9,18 @@ from typing import AsyncGenerator
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.pool import NullPool
 
 # Must be set before src.config is imported; it refuses placeholder secrets otherwise.
 os.environ.setdefault("PG_LICENSING_ENVIRONMENT", "development")
 
+from src import database
 from src.config import settings
 from src.database import Base, get_session
 from src.main import app
@@ -119,4 +126,35 @@ async def client(test_session: AsyncSession) -> AsyncGenerator[AsyncClient, None
     app.dependency_overrides.clear()
 
 
+@pytest.fixture
+def from_peer(client: AsyncClient):
+    """Build clients whose TCP connection comes from a given address (`client` wires up the database)."""
 
+    def build(peer: str) -> AsyncClient:
+        transport = ASGITransport(app=app, client=(peer, 50000))
+        return AsyncClient(transport=transport, base_url="http://test")
+
+    return build
+
+
+@pytest.fixture
+def rate_limiting(client: AsyncClient):
+    """Turn the limiter back on; the `client` fixture switches it off."""
+    limiter = app.state.limiter
+    limiter.enabled = True
+    limiter.reset()
+    yield
+    limiter.reset()
+    limiter.enabled = False
+
+
+@pytest_asyncio.fixture
+async def real_sessions(
+    client: AsyncClient, test_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Give every request its own session, rolled back on errors, as on a real server."""
+    engine = create_async_engine(test_engine.url, poolclass=NullPool)
+    monkeypatch.setattr(
+        database, "async_session_factory", async_sessionmaker(engine, expire_on_commit=False)
+    )
+    del app.dependency_overrides[database.get_session]

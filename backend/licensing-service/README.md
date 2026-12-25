@@ -309,7 +309,7 @@ All configuration is via environment variables with the `PG_LICENSING_` prefix.
 
 Generate each secret separately, for example with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Changing `PG_LICENSING_SECRET_KEY` signs everyone out.
 
-Behind a reverse proxy, set `PG_LICENSING_TRUSTED_PROXIES` to the address the proxy connects from, as seen by this service (for a proxy in Docker, its container network). Without it every visitor appears to come from the proxy, so they share one rate limit and one free trial. List only the proxy, and don't expose the service's own port publicly. If you start uvicorn yourself instead of using the Docker image, pass `--no-proxy-headers`; otherwise uvicorn applies `X-Forwarded-For` by its own rules first.
+Behind a reverse proxy, set `PG_LICENSING_TRUSTED_PROXIES` to the address the proxy connects from, as seen by this service (for a proxy in Docker, its container network). Without it every visitor appears to come from the proxy, so they share one free trial and one rate limit: all customers together could sign in only five times a minute. List only the proxy, and don't expose the service's own port publicly. If you start uvicorn yourself instead of using the Docker image, pass `--no-proxy-headers`; otherwise uvicorn applies `X-Forwarded-For` by its own rules first.
 
 Set the SMTP variables as well. Outside development a one-time code is only ever emailed, so without a working mail server nobody can sign up with an email address, reset a password or delete their account. These variables must be in the process environment; unlike the others, they are not read from a `.env` file.
 

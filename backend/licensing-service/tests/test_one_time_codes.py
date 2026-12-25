@@ -10,17 +10,9 @@ import pytest
 import pytest_asyncio
 from httpx import AsyncClient, Response
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import (
-    AsyncEngine,
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
-from sqlalchemy.pool import NullPool
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import database
 from src.config import settings
-from src.main import app
 from src.models import OtpChallenge, User
 from src.routes.users import MAX_OTP_ATTEMPTS
 
@@ -75,18 +67,6 @@ def no_mail_server(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest_asyncio.fixture
 async def user(test_session: AsyncSession) -> User:
     return await create_user(test_session, "owner")
-
-
-@pytest_asyncio.fixture
-async def real_sessions(
-    client: AsyncClient, test_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Give every request its own session, rolled back on errors, as on a real server."""
-    engine = create_async_engine(test_engine.url, poolclass=NullPool)
-    monkeypatch.setattr(
-        database, "async_session_factory", async_sessionmaker(engine, expire_on_commit=False)
-    )
-    del app.dependency_overrides[database.get_session]
 
 
 async def _request_code(client: AsyncClient, email: str, purpose: str) -> Response:

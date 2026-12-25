@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
-from src.main import app
 from src.models import License, SupportTicket
 from src.routes import licenses as licenses_route
 
@@ -26,28 +25,6 @@ TICKET = {
 }
 
 
-@pytest.fixture
-def from_peer(client: AsyncClient):
-    """Build clients whose TCP connection comes from a given address (`client` wires up the database)."""
-
-    def build(peer: str = PEER) -> AsyncClient:
-        transport = ASGITransport(app=app, client=(peer, 50000))
-        return AsyncClient(transport=transport, base_url="http://test")
-
-    return build
-
-
-@pytest.fixture
-def rate_limiting(client: AsyncClient):
-    """Turn the limiter back on; the `client` fixture switches it off."""
-    limiter = app.state.limiter
-    limiter.enabled = True
-    limiter.reset()
-    yield
-    limiter.reset()
-    limiter.enabled = False
-
-
 async def _submit_ticket(http: AsyncClient, session: AsyncSession, forwarded_for: str) -> SupportTicket:
     response = await http.post(
         "/api/v1/support/tickets", json=TICKET, headers={"X-Forwarded-For": forwarded_for}
@@ -61,7 +38,7 @@ async def _submit_ticket(http: AsyncClient, session: AsyncSession, forwarded_for
 
 async def test_rate_limit_holds_when_the_header_changes_every_request(from_peer, rate_limiting) -> None:
     """The ticket endpoint allows 10 requests a minute."""
-    async with from_peer() as http:
+    async with from_peer(PEER) as http:
         statuses = [
             (
                 await http.post(
@@ -78,7 +55,7 @@ async def test_rate_limit_holds_when_the_header_changes_every_request(from_peer,
 
 async def test_free_trial_stays_one_per_ip(from_peer, test_session: AsyncSession) -> None:
     statuses = []
-    async with from_peer() as http:
+    async with from_peer(PEER) as http:
         for name, forwarded_for in (("first", "198.51.100.1"), ("second", "198.51.100.2")):
             user = await create_user(test_session, name)
             response = await http.post(
@@ -92,7 +69,7 @@ async def test_free_trial_stays_one_per_ip(from_peer, test_session: AsyncSession
 
 
 async def test_support_ticket_records_the_real_peer(from_peer, test_session: AsyncSession) -> None:
-    async with from_peer() as http:
+    async with from_peer(PEER) as http:
         ticket = await _submit_ticket(http, test_session, FORGED)
 
     assert ticket.ip_address == PEER
@@ -114,7 +91,7 @@ async def test_extension_download_audits_the_real_peer(
     events: list[dict] = []
     monkeypatch.setattr(licenses_route, "record_audit_event", lambda _event, context: events.append(context))
 
-    async with from_peer() as http:
+    async with from_peer(PEER) as http:
         response = await http.get(
             "/api/v1/licenses/download-extension",
             headers={**auth_headers(user), "X-Forwarded-For": FORGED},

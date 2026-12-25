@@ -72,6 +72,7 @@ class Settings(BaseSettings):
     rate_limit_revoke: str = "20/minute"
     rate_limit_unbind: str = "10/minute"
     rate_limit_login: str = "5/minute"
+    rate_limit_login_account: str = "20/hour"
 
     # Payment (Stripe)
     stripe_api_key: str = "sk_test_..."

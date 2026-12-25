@@ -16,6 +16,7 @@ Enhanced with:
 
 from __future__ import annotations
 
+from limits import parse
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
@@ -34,3 +35,16 @@ limiter = Limiter(
     # Enable retry-after headers for better client experience
     headers_enabled=True,
 )
+
+# Password guesses against one customer account, whatever addresses they come from.
+ACCOUNT_SIGN_IN_LIMIT = parse(settings.rate_limit_login_account)
+
+
+def count_sign_in(account: str) -> bool:
+    """Count an attempt to sign in. Return False if the account has had too many."""
+    return limiter.limiter.hit(ACCOUNT_SIGN_IN_LIMIT, "sign-in", account)
+
+
+def forget_sign_ins(account: str) -> None:
+    """Start counting afresh, once the owner has signed in or reset the password."""
+    limiter.limiter.clear(ACCOUNT_SIGN_IN_LIMIT, "sign-in", account)
