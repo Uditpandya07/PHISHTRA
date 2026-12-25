@@ -48,7 +48,8 @@ class License(Base):
         device_fingerprint_hash: Hashed device identifier (never raw serials).
         device_name: Human-readable label for the activated device.
         activation_date: When the license was first activated.
-        expiry_date: 30 days after activation.
+        expiry_date: End of the paid period plus some grace for licenses bought through
+            Stripe, otherwise 30 days after activation.
         regeneration_count: How many times the key has been regenerated.
         regeneration_limit: Max allowed regenerations (default 3).
         payment_txn_id: Payment gateway transaction reference.
@@ -158,10 +159,14 @@ class User(Base):
 
 
 class ProcessedPayment(Base):
-    """A payment that has its license. Stripe can report the same payment more than once."""
+    """A payment that has its license. Stripe can report the same payment more than once.
+
+    Renewals name only the subscription; this leads them to the license, which has the ``txn_id``.
+    """
     __tablename__ = "processed_payments"
 
     txn_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    subscription_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(), default=_utcnow)
 
 

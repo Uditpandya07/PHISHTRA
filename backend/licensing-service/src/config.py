@@ -48,6 +48,10 @@ class Settings(BaseSettings):
 
     # License defaults
     license_expiry_days: int = 30
+    # How long a license bought through Stripe outlasts the period that was paid for. Stripe
+    # charges for a renewal only after the old period has ended, and the apps ask people to
+    # renew once fewer than 8 days are left.
+    renewal_grace_days: int = 10
     license_regeneration_limit: int = 3
 
     # Secrets (these placeholders are public; see _refuse_placeholder_secrets)

@@ -11,8 +11,13 @@ Privacy invariant:
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.models import License
 
 from .conftest import ADMIN_HEADERS, ADMIN_KEY
 
@@ -98,9 +103,24 @@ class TestAnalyticsEndpoint:
         expiry = data["expiry_distribution"]
         expected_buckets = {
             "expired", "0_to_7_days", "8_to_14_days",
-            "15_to_21_days", "22_to_30_days", "no_expiry",
+            "15_to_21_days", "22_to_30_days", "over_30_days", "no_expiry",
         }
         assert set(expiry.keys()) == expected_buckets
+
+    @pytest.mark.parametrize("days, bucket", [(25, "22_to_30_days"), (300, "over_30_days")])
+    async def test_yearly_licenses_are_counted_apart(
+        self, client: AsyncClient, test_session: AsyncSession, days: int, bucket: str
+    ) -> None:
+        async def distribution() -> dict[str, int]:
+            response = await client.get("/api/v1/admin/analytics", headers=ADMIN_HEADERS)
+            return response.json()["expiry_distribution"]
+
+        before = await distribution()
+        expiry = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=days)
+        test_session.add(License(license_key="yearly", product_tier="browser", expiry_date=expiry))
+        await test_session.flush()
+
+        assert await distribution() == {**before, bucket: before[bucket] + 1}
 
     async def test_analytics_no_user_scan_data(self, client: AsyncClient) -> None:
         """S6_5-T10: Privacy invariant — analytics must never expose scan data."""

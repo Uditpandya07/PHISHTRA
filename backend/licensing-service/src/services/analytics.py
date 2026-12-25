@@ -66,6 +66,7 @@ async def get_analytics_summary(session: AsyncSession) -> dict[str, Any]:
         "8_to_14_days": 0,
         "15_to_21_days": 0,
         "22_to_30_days": 0,
+        "over_30_days": 0,
         "no_expiry": 0,
     }
 
@@ -82,8 +83,10 @@ async def get_analytics_summary(session: AsyncSession) -> dict[str, Any]:
                 expiry_buckets["8_to_14_days"] += 1
             elif days_remaining <= 21:
                 expiry_buckets["15_to_21_days"] += 1
-            else:
+            elif days_remaining <= 30:
                 expiry_buckets["22_to_30_days"] += 1
+            else:
+                expiry_buckets["over_30_days"] += 1
 
     # Tier distribution
     result = await session.execute(

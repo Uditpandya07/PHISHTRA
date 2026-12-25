@@ -53,9 +53,9 @@ class TrialState(str, Enum):
     can display appropriate messaging (e.g. "30 days remaining", "Trial
     expired — activate now").
 
-    - ``active``:   License is active and within the 30-day window.
+    - ``active``:   License is active and has more than 7 days remaining.
     - ``expiring_soon``: License is active but has <= 7 days remaining.
-    - ``expired``:  License has passed its 30-day expiry (locked state).
+    - ``expired``:  License has passed its expiry date (locked state).
     - ``locked``:   License is revoked, regenerated, or otherwise unusable.
     - ``unactivated``: License key exists but has never been activated.
     """
