@@ -3,7 +3,7 @@
  *
  * Mirrors `crates/pg-license/src/types.rs`.
  *
- * S6_75-T5, T6, T7, T8: License enforcement, activation, regeneration,
+ * S6_75-T5, T6, T7, T8: License enforcement, activation,
  * and UI indicators.
  */
 package com.phishguard.license
@@ -51,15 +51,6 @@ data class ActivationResult(
     val productTier: String,
     val state: LicenseState,
     val daysRemaining: Int,
-    val message: String
-)
-
-/**
- * Result of a license regeneration call.
- */
-data class RegenerateResult(
-    val success: Boolean,
-    val newLicenseKey: String?,
     val message: String
 )
 

@@ -1,7 +1,7 @@
 /**
  * ViewModel for license management UI in Phishtra Android.
  *
- * S6_75-T5, T6, T7, T8: Enforcement gate, activation screen, regeneration
+ * S6_75-T5, T6, T7, T8: Enforcement gate, activation screen, lost key
  * flow, and license state badge.
  */
 package com.phishguard.license
@@ -23,19 +23,18 @@ data class LicenseUiState(
     val state: LicenseState = LicenseState.Unlicensed,
     val validationResult: LicenseValidationResult? = null,
     val activationResult: ActivationResult? = null,
-    val regenerateResult: RegenerateResult? = null,
     val errorMessage: String? = null,
     val currentView: LicenseView = LicenseView.Scanner
 )
 
-enum class LicenseView { Scanner, Activation, Regeneration }
+enum class LicenseView { Scanner, Activation, LostKey }
 
 /**
  * ViewModel driving all license-related UI.
  *
  * T5: Trial enforcement gate (checkScanAllowed)
  * T6: Activation/purchase screen (activateLicense)
- * T7: Regeneration flow (regenerateLicense)
+ * T7: Lost key screen (showLostKeyView)
  * T8: License state badge (state exposed via uiState)
  */
 class LicenseViewModel(application: Application) : AndroidViewModel(application) {
@@ -81,10 +80,10 @@ class LicenseViewModel(application: Application) : AndroidViewModel(application)
         )
     }
 
-    /** Switch to the regeneration view. */
-    fun showRegenerationView() {
+    /** T7: Switch to the lost key view. */
+    fun showLostKeyView() {
         _uiState.value = _uiState.value.copy(
-            currentView = LicenseView.Regeneration,
+            currentView = LicenseView.LostKey,
             errorMessage = null
         )
     }
@@ -127,35 +126,6 @@ class LicenseViewModel(application: Application) : AndroidViewModel(application)
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     errorMessage = e.message ?: "Activation failed"
-                )
-            }
-        }
-    }
-
-    /** T7: Regenerate a lost license key. */
-    fun regenerateLicense(email: String) {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
-            try {
-                val result = client.regenerateLicense(email = email)
-                if (result.success) {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        regenerateResult = result,
-                        currentView = LicenseView.Scanner
-                    )
-                    // Refresh state to show the new license
-                    refreshLicenseState()
-                } else {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        errorMessage = result.message
-                    )
-                }
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    errorMessage = e.message ?: "Regeneration failed"
                 )
             }
         }

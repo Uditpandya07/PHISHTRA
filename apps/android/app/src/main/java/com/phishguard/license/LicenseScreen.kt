@@ -3,7 +3,7 @@
  *
  * S6_75-T5: ScannerGate composable — wraps scanner behind license check
  * S6_75-T6: ActivationScreen — enter license key to activate
- * S6_75-T7: RegenerationScreen — regenerate lost key via email
+ * S6_75-T7: LostKeyDialog — tells owners where to find their key
  * S6_75-T8: LicenseBadge, LicenseWarningBanner, LicenseStatusCard — license state indicators
  */
 package com.phishguard.license
@@ -274,7 +274,7 @@ fun ScannerGate(
             // Render dialogs if needed even when canScan is true (e.g. they triggered activate from the badge)
             when (uiState.currentView) {
                 LicenseView.Activation -> ActivationDialog(viewModel = viewModel)
-                LicenseView.Regeneration -> RegenerationDialog(viewModel = viewModel)
+                LicenseView.LostKey -> LostKeyDialog(viewModel = viewModel)
                 LicenseView.Scanner -> { /* No dialog */ }
             }
         }
@@ -357,8 +357,8 @@ private fun LicenseLockedScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // T7: Regeneration link
-            TextButton(onClick = { viewModel.showRegenerationView() }) {
+            // T7: Lost key link
+            TextButton(onClick = { viewModel.showLostKeyView() }) {
                 Text("Lost your license key?", color = MaterialTheme.colorScheme.primary)
             }
 
@@ -374,10 +374,10 @@ private fun LicenseLockedScreen(
         }
     }
 
-    // Show activation/regeneration screens as dialogs
+    // Show activation/lost key screens as dialogs
     when (uiState.currentView) {
         LicenseView.Activation -> ActivationDialog(viewModel = viewModel)
-        LicenseView.Regeneration -> RegenerationDialog(viewModel = viewModel)
+        LicenseView.LostKey -> LostKeyDialog(viewModel = viewModel)
         LicenseView.Scanner -> { /* No dialog */ }
     }
 }
@@ -457,58 +457,24 @@ private fun ActivationDialog(viewModel: LicenseViewModel) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// T7: Regeneration screen (dialog)
+// T7: Lost key screen (dialog)
 // ═══════════════════════════════════════════════════════════════════════════════
 
 @Composable
-private fun RegenerationDialog(viewModel: LicenseViewModel) {
-    var email by remember { mutableStateOf("") }
-    val uiState by viewModel.uiState.collectAsState()
-
+private fun LostKeyDialog(viewModel: LicenseViewModel) {
     AlertDialog(
         onDismissRequest = { viewModel.showScannerView() },
         title = { Text("Lost Your License Key?") },
         text = {
-            Column {
-                Text(
-                    text = "Enter the email address you used to purchase Phishtra. A new key will be issued.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("Purchase email") },
-                    singleLine = true,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Email
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                uiState.errorMessage?.let { error ->
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = error,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
+            Text(
+                text = "Sign in to your account on the Phishtra website to see your license key, then enter it here.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         },
         confirmButton = {
-            Button(
-                onClick = { viewModel.regenerateLicense(email) },
-                enabled = email.contains("@") && !uiState.isLoading
-            ) {
-                if (uiState.isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text("Regenerate Key")
-                }
+            Button(onClick = { viewModel.showActivationView() }) {
+                Text("Enter Key")
             }
         },
         dismissButton = {
@@ -642,10 +608,10 @@ fun LicenseStatusCard(
         }
     }
 
-    // Show dialogs for activation/regeneration
+    // Show dialogs for activation/lost key
     when (uiState.currentView) {
         LicenseView.Activation -> ActivationDialog(viewModel = viewModel)
-        LicenseView.Regeneration -> RegenerationDialog(viewModel = viewModel)
+        LicenseView.LostKey -> LostKeyDialog(viewModel = viewModel)
         LicenseView.Scanner -> { /* No dialog */ }
     }
 }

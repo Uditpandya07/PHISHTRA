@@ -3,7 +3,6 @@
  *
  * S6_75-T5: Trial enforcement gate
  * S6_75-T6: Activation flow
- * S6_75-T7: Regeneration flow
  * S6_75-T8: License state indicators
  */
 package com.phishguard.license
@@ -24,7 +23,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Manages license validation, activation, regeneration, local caching,
+ * Manages license validation, activation, local caching,
  * device fingerprinting, and 30-day trial enforcement for Android.
  */
 open class LicenseClient(private val context: Context) {
@@ -94,11 +93,9 @@ open class LicenseClient(private val context: Context) {
         "License key not found" to "The license key you entered was not found. Please check for typos and try again.",
         "License has expired" to "This license has expired. Please purchase a new one to continue using Phishtra.",
         "License key has been revoked" to "This license has been revoked. Please contact support for assistance.",
-        "License key has been regenerated" to "This license key has been replaced. Please use your new key or regenerate another.",
+        "License key has been regenerated" to "This license key has been replaced. Please use your new key.",
         "Device fingerprint mismatch" to "This license is already activated on another device. Please deactivate it there first, or contact support for help.",
         "Device mismatch" to "This license is already activated on another device. Please deactivate it there first, or contact support for help.",
-        "No eligible license found" to "No license was found for regeneration. Please check your email or license key and try again.",
-        "Regeneration limit reached" to "You have reached the maximum number of regenerations (3) for this purchase. Please contact support if you need further assistance.",
         "Trial token is invalid" to "Your trial session could not be verified. Please try again or contact support.",
         "Trial token has expired" to "Your free trial has ended. Please purchase a license to continue using Phishtra."
     )
@@ -408,38 +405,6 @@ open class LicenseClient(private val context: Context) {
                 productTier = "",
                 state = LicenseState.Invalid,
                 daysRemaining = 0,
-                message = mappedMsg
-            )
-        }
-    }
-
-    // ── Regeneration ────────────────────────────────────────────────────────
-
-    suspend fun regenerateLicense(email: String? = null, oldLicenseKey: String? = null): RegenerateResult {
-        val body = JSONObject().apply {
-            oldLicenseKey?.let { put("license_key", it) }
-            email?.let { put("email", it) }
-        }
-
-        try {
-            val json = apiPost("/api/v1/licenses/regenerate", body)
-            val result = RegenerateResult(
-                success = json.optBoolean("success", false),
-                newLicenseKey = json.optString("new_license_key", null),
-                message = mapErrorMessage(json.optString("message", ""))
-            )
-
-            if (result.success && result.newLicenseKey != null) {
-                setStoredLicenseKey(result.newLicenseKey)
-                clearCache()
-            }
-
-            return result
-        } catch (e: Exception) {
-            val mappedMsg = mapErrorMessage(e.message)
-            return RegenerateResult(
-                success = false,
-                newLicenseKey = null,
                 message = mappedMsg
             )
         }
