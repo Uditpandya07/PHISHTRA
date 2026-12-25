@@ -6,6 +6,7 @@ Privacy invariant:
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -13,12 +14,15 @@ import time
 
 import pytest
 from httpx import AsyncClient, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 import stripe
 
 from src.config import settings
 from src.models import License
+from src.services import license_service
+
+from .conftest import ADMIN_HEADERS
 
 pytestmark = pytest.mark.asyncio
 
@@ -57,6 +61,12 @@ async def _send_paid_event(client: AsyncClient, txn_id: str, secret: str) -> Res
 async def _license_for(session: AsyncSession, txn_id: str) -> License | None:
     result = await session.execute(select(License).where(License.payment_txn_id == txn_id))
     return result.scalar_one_or_none()
+
+
+async def _count_licenses(session: AsyncSession, txn_id: str) -> int | None:
+    return await session.scalar(
+        select(func.count(License.id)).where(License.payment_txn_id == txn_id)
+    )
 
 
 class TestStripePaymentWebhook:
@@ -185,6 +195,76 @@ class TestWebhookSecret:
         license_ = await _license_for(test_session, "cs_paid")
         assert license_.username == "buyer@phishtra-test.com"
         assert (license_.plan_tier, license_.max_devices) == ("pro_shield", 5)
+
+
+@pytest.mark.usefixtures("clears_database")
+class TestRepeatedReports:
+    """Stripe can report one payment several times. It still buys only one license."""
+
+    @pytest.fixture(autouse=True)
+    def private_secret(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(settings, "stripe_webhook_secret", PRIVATE_SECRET)
+
+    async def test_repeated_report_issues_no_second_license(
+        self, client: AsyncClient, test_session: AsyncSession
+    ) -> None:
+        for _ in range(2):
+            response = await _send_paid_event(client, "cs_twice", PRIVATE_SECRET)
+            assert response.status_code == 200
+
+        assert await _count_licenses(test_session, "cs_twice") == 1
+
+    async def test_reports_arriving_together_issue_one_license(
+        self, client: AsyncClient, test_session: AsyncSession, real_sessions: None
+    ) -> None:
+        responses = await asyncio.gather(
+            *(_send_paid_event(client, "cs_together", PRIVATE_SECRET) for _ in range(10))
+        )
+
+        assert {response.status_code for response in responses} == {200}
+        assert await _count_licenses(test_session, "cs_together") == 1
+
+    async def test_payment_licensed_by_hand_gets_no_second_license(
+        self, client: AsyncClient, test_session: AsyncSession
+    ) -> None:
+        by_hand = await client.post(
+            "/api/v1/licenses/generate",
+            json={"product_tier": "browser", "payment_txn_id": "cs_by_hand"},
+            headers=ADMIN_HEADERS,
+        )
+        assert by_hand.status_code == 200
+
+        response = await _send_paid_event(client, "cs_by_hand", PRIVATE_SECRET)
+
+        assert response.status_code == 200
+        assert await _count_licenses(test_session, "cs_by_hand") == 1
+
+    async def test_buyer_gets_the_license_when_a_failed_report_is_repeated(
+        self,
+        client: AsyncClient,
+        test_session: AsyncSession,
+        real_sessions: None,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        async def fail(*args) -> None:
+            raise RuntimeError("database trouble")
+
+        with monkeypatch.context() as trouble:
+            trouble.setattr(license_service, "generate_license", fail)
+            failed = await _send_paid_event(client, "cs_retried", PRIVATE_SECRET)
+        assert failed.status_code == 500
+
+        repeated = await _send_paid_event(client, "cs_retried", PRIVATE_SECRET)
+
+        assert repeated.status_code == 200
+        assert await _count_licenses(test_session, "cs_retried") == 1
+
+    async def test_every_payment_gets_its_own_license(
+        self, client: AsyncClient, test_session: AsyncSession
+    ) -> None:
+        for txn_id in ("cs_first", "cs_second"):
+            await _send_paid_event(client, txn_id, PRIVATE_SECRET)
+            assert await _count_licenses(test_session, txn_id) == 1
 
 
 class TestPaymentConfig:

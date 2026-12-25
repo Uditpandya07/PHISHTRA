@@ -12,11 +12,14 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import stripe
 
 from src.database import get_session
+from src.models import License, ProcessedPayment
 from src.routes.users import get_current_user
 from src.schemas import PLAN_MAX_DEVICES, PlanTier, ProductTier
 from src.config import is_placeholder, settings
@@ -89,6 +92,23 @@ async def create_checkout_session(
         raise HTTPException(status_code=502, detail=f"Payment gateway error: {exc}") from exc
 
 
+async def _needs_license(session: AsyncSession, txn_id: str) -> bool:
+    """Record this payment. Return False if it already has its license.
+
+    The record is saved together with the license, so that only one of several reports can issue
+    it, even if they arrive at the same moment, and so that a failed one can be repeated.
+    """
+    session.add(ProcessedPayment(txn_id=txn_id))
+    try:
+        await session.flush()
+    except IntegrityError:
+        await session.rollback()
+        return False
+    # Issued by hand, or before payments were recorded.
+    existing = select(License.id).where(License.payment_txn_id == txn_id).limit(1)
+    return await session.scalar(existing) is None
+
+
 @router.post(
     "/webhook",
     status_code=status.HTTP_200_OK,
@@ -153,6 +173,10 @@ async def payment_webhook(
         from src.schemas import GenerateLicenseRequest
         
         try:
+            if not await _needs_license(session, txn_id):
+                logger.info("Payment %s already has its license; nothing to do", txn_id)
+                return {"status": "success"}
+
             req = GenerateLicenseRequest(
                 product_tier=tier,
                 plan_tier=plan,

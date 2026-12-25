@@ -157,6 +157,14 @@ class User(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(), default=_utcnow, onupdate=_utcnow)
 
 
+class ProcessedPayment(Base):
+    """A payment that has its license. Stripe can report the same payment more than once."""
+    __tablename__ = "processed_payments"
+
+    txn_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(), default=_utcnow)
+
+
 class OtpChallenge(Base):
     """One-time 6-digit verification challenges for registration, password reset, and account deletion."""
     __tablename__ = "otp_challenges"
