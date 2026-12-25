@@ -13,9 +13,10 @@ def parse_networks(value: str) -> list[IPv4Network | IPv6Network]:
     return [ip_network(entry.strip(), strict=False) for entry in value.split(",") if entry.strip()]
 
 
-def _is_placeholder(secret: str) -> bool:
+def is_placeholder(secret: str) -> bool:
+    """Tell whether a secret is blank or one of the public defaults below."""
     secret = secret.strip()
-    return not secret or secret.lower().startswith("change-me")
+    return not secret or secret.lower().startswith("change-me") or secret.endswith("...")
 
 
 class Settings(BaseSettings):
@@ -104,7 +105,7 @@ class Settings(BaseSettings):
         unusable = [
             f"PG_LICENSING_{name.upper()}"
             for name in ("secret_key", "admin_api_key")
-            if _is_placeholder(getattr(self, name))
+            if is_placeholder(getattr(self, name))
         ]
         if unusable:
             raise ValueError(

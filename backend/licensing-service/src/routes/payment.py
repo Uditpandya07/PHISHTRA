@@ -19,7 +19,7 @@ import stripe
 from src.database import get_session
 from src.routes.users import get_current_user
 from src.schemas import PLAN_MAX_DEVICES, PlanTier, ProductTier
-from src.config import settings
+from src.config import is_placeholder, settings
 
 
 logger = logging.getLogger(__name__)
@@ -104,6 +104,12 @@ async def payment_webhook(
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, str]:
     """Handle Stripe webhook notification."""
+    # Anyone can sign events with a public secret. Stripe retries after a 503, so a real
+    # payment is not lost if the secret is set soon after.
+    if is_placeholder(settings.stripe_webhook_secret) and not settings.is_development:
+        logger.error("Refused a payment event: PG_LICENSING_STRIPE_WEBHOOK_SECRET is not set")
+        raise HTTPException(status_code=503, detail="Payment webhook is not configured")
+
     payload = await request.body()
     sig_header = request.headers.get("Stripe-Signature")
 
