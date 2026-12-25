@@ -22,7 +22,7 @@ async function request<T>(path: string, options: RequestInit = {}, retried = fal
     let errorMsg = 'An error occurred';
     try {
       const errData = await response.json();
-      errorMsg = errData.detail || errorMsg;
+      errorMsg = errData.detail || errData.error || errorMsg; // rate limits answer with `error`
     } catch {
       // JSON parse failed, use default message
     }
