@@ -16,7 +16,7 @@ import hmac
 import logging
 from datetime import datetime, timedelta, timezone
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 import jwt
 from fastapi import Depends, HTTPException, Request, status
@@ -44,12 +44,16 @@ class AdminRole(str, Enum):
 
 # ── Token Schemas ────────────────────────────────────────────────────────────
 
+# Access tokens open the admin routes, refresh tokens only get new tokens.
+TokenType = Literal["access", "refresh"]
+
 
 class TokenPayload(BaseModel):
     """Payload structure for JWT tokens."""
 
     sub: str  # Subject (admin username)
     role: AdminRole
+    type: TokenType
     exp: datetime
     iat: datetime
     jti: str | None = None  # Token ID for revocation tracking
@@ -136,6 +140,7 @@ def create_access_token(username: str, role: AdminRole) -> str:
     payload = TokenPayload(
         sub=username,
         role=role,
+        type="access",
         exp=now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
         iat=now,
         jti=str(uuid.uuid4()),
@@ -163,6 +168,7 @@ def create_refresh_token(username: str, role: AdminRole) -> str:
     payload = TokenPayload(
         sub=username,
         role=role,
+        type="refresh",
         exp=now + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
         iat=now,
         jti=str(uuid.uuid4()),
@@ -174,17 +180,19 @@ def create_refresh_token(username: str, role: AdminRole) -> str:
     )
 
 
-def verify_token(token: str) -> TokenPayload:
+def verify_token(token: str, expected_type: TokenType) -> TokenPayload:
     """Verify and decode an admin's JWT token.
 
     Args:
         token: JWT token string
+        expected_type: The kind of token that is good for this purpose
 
     Returns:
         Decoded TokenPayload, with the role the admin has now
 
     Raises:
-        HTTPException: If token is invalid, expired, malformed, or not from a current admin
+        HTTPException: If token is invalid, expired, malformed, of the other kind, or not from
+            a current admin
     """
     try:
         claims = jwt.decode(
@@ -206,15 +214,23 @@ def verify_token(token: str) -> TokenPayload:
             headers={"WWW-Authenticate": "Bearer"},
         )
     except ValidationError:
-        # Customer tokens are signed with the same key but have no admin role.
+        # Customer tokens are signed with the same key but have no admin role. Admin tokens from
+        # older versions do not say which kind they are.
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Not an admin token",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Take the role from the settings, not the token: refresh tokens issued by older versions
-    # all claim the admin role, and an admin may have been removed or given another role since.
+    if payload.type != expected_type:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Not a valid {expected_type} token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Take the role from the settings, not the token: the admin may have been removed or given
+    # another role since.
     admin = _get_admin_credentials().get(payload.sub)
     if admin is None:
         raise HTTPException(
@@ -257,6 +273,7 @@ async def authenticate_admin(
             return TokenPayload(
                 sub="legacy-admin",
                 role=AdminRole.ADMIN,
+                type="access",
                 exp=datetime.now(timezone.utc) + timedelta(hours=1),
                 iat=datetime.now(timezone.utc),
             )
@@ -268,7 +285,7 @@ async def authenticate_admin(
     # Method 2: JWT Bearer token
     if credentials is not None:
         try:
-            return verify_token(credentials.credentials)
+            return verify_token(credentials.credentials, "access")
         except HTTPException:
             raise
         except Exception as e:
@@ -385,7 +402,7 @@ async def refresh_token(refresh_token_str: str) -> TokenResponse:
     Returns:
         TokenResponse with new access and refresh tokens
     """
-    payload = verify_token(refresh_token_str)
+    payload = verify_token(refresh_token_str, "refresh")
 
     # Create new tokens
     new_access = create_access_token(payload.sub, payload.role)

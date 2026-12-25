@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 
+import jwt
 import pytest
 from httpx import AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import AdminRole, create_access_token
+from src.auth import ALGORITHM, AdminRole, create_access_token, create_refresh_token
 from src.config import settings
 from src.routes.users import _create_user_jwt
 
@@ -65,18 +67,29 @@ async def test_refresh_keeps_the_role(
     assert await _use_admin_only_route(client, refreshed["access_token"]) == admin_only_status
 
 
-async def test_refresh_token_used_directly_grants_only_the_role(client: AsyncClient) -> None:
-    tokens = await _login(client, "helper")
+async def test_each_token_is_good_for_one_purpose(client: AsyncClient) -> None:
+    """An access token ends after an hour. It must not be able to renew itself."""
+    tokens = await _login(client, "boss")
 
-    assert await _use_admin_only_route(client, tokens["refresh_token"]) == 403
+    assert await _use_admin_only_route(client, tokens["refresh_token"]) == 401
+    assert (await _refresh(client, tokens["access_token"])).status_code == 401
 
 
-async def test_token_that_claims_too_much(client: AsyncClient) -> None:
-    """Refresh tokens issued by older versions last seven days and all claim the admin role."""
-    old_token = create_access_token("helper", AdminRole.ADMIN)
+async def test_token_from_before_the_two_kinds_is_refused(client: AsyncClient) -> None:
+    now = datetime.now(timezone.utc)
+    claims = {"sub": "boss", "role": "admin", "iat": now, "exp": now + timedelta(days=7)}
+    old_token = jwt.encode(claims, settings.secret_key, algorithm=ALGORITHM)
 
-    assert await _use_admin_only_route(client, old_token) == 403
-    assert (await _refresh(client, old_token)).json()["role"] == "support"
+    assert await _use_admin_only_route(client, old_token) == 401
+    assert (await _refresh(client, old_token)).status_code == 401
+
+
+async def test_role_lowered_since_the_token_was_issued(client: AsyncClient) -> None:
+    access_token = create_access_token("helper", AdminRole.ADMIN)
+    refresh_token = create_refresh_token("helper", AdminRole.ADMIN)
+
+    assert await _use_admin_only_route(client, access_token) == 403
+    assert (await _refresh(client, refresh_token)).json()["role"] == "support"
 
 
 async def test_removed_admin_is_signed_out(
