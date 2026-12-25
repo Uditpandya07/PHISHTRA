@@ -9,7 +9,9 @@ from __future__ import annotations
 import pytest
 from httpx import AsyncClient
 
-from .conftest import ADMIN_HEADERS
+from src.models import User
+
+from .conftest import ADMIN_HEADERS, auth_headers
 
 # Mark all test methods in this module as asyncio-compatible
 pytestmark = pytest.mark.asyncio
@@ -18,11 +20,13 @@ pytestmark = pytest.mark.asyncio
 # ── Helper ─────────────────────────────────────────────────────────────────
 
 
-async def _generate_key(client: AsyncClient, tier: str = "browser") -> str:
+async def _generate_key(
+    client: AsyncClient, tier: str = "browser", owner: User | None = None
+) -> str:
     """Create a license key and return its key string."""
     response = await client.post(
         "/api/v1/licenses/generate",
-        json={"product_tier": tier},
+        json={"product_tier": tier, "username": owner.username if owner else None},
         headers=ADMIN_HEADERS,
     )
     assert response.status_code == 200
@@ -303,10 +307,11 @@ class TestActivateLicense:
 # ── Regenerate ─────────────────────────────────────────────────────────────
 
 
+@pytest.mark.usefixtures("clears_database")
 class TestRegenerateLicense:
-    async def test_regenerate_creates_new_key(self, client: AsyncClient) -> None:
+    async def test_regenerate_creates_new_key(self, client: AsyncClient, owner: User) -> None:
         """Should create a new key and mark old as regenerated."""
-        key = await _generate_key(client)
+        key = await _generate_key(client, owner=owner)
         # Activate first
         await client.post(
             "/api/v1/licenses/activate",
@@ -318,7 +323,8 @@ class TestRegenerateLicense:
         # Regenerate
         response = await client.post(
             "/api/v1/licenses/regenerate",
-            json={"email": "test@example.com"},
+            json={"email": owner.email},
+            headers=auth_headers(owner),
         )
         assert response.status_code == 200
         data = response.json()
@@ -346,20 +352,21 @@ class TestRegenerateLicense:
         )
         assert validate_new.json()["valid"] is True
 
-    async def test_regenerate_nonexistent_email(self, client: AsyncClient) -> None:
+    async def test_regenerate_nonexistent_email(self, client: AsyncClient, owner: User) -> None:
         """Should handle case where no eligible license found."""
         response = await client.post(
             "/api/v1/licenses/regenerate",
             json={"email": "nobody@example.com"},
+            headers=auth_headers(owner),
         )
         assert response.status_code == 200
         assert response.json()["success"] is False
 
     # ── S6_5-T6: Regenerate by license_key ──────────────────────────────────
 
-    async def test_regenerate_by_license_key(self, client: AsyncClient) -> None:
+    async def test_regenerate_by_license_key(self, client: AsyncClient, owner: User) -> None:
         """S6_5-T6: Should regenerate using the original license key."""
-        key = await _generate_key(client)
+        key = await _generate_key(client, owner=owner)
         await client.post(
             "/api/v1/licenses/activate",
             json={
@@ -371,6 +378,7 @@ class TestRegenerateLicense:
         response = await client.post(
             "/api/v1/licenses/regenerate",
             json={"license_key": key},
+            headers=auth_headers(owner),
         )
         assert response.status_code == 200
         data = response.json()
@@ -399,20 +407,21 @@ class TestRegenerateLicense:
         assert validate_new.json()["valid"] is True
 
     async def test_regenerate_by_license_key_nonexistent(
-        self, client: AsyncClient
+        self, client: AsyncClient, owner: User
     ) -> None:
         """S6_5-T6: Should fail gracefully for a non-existent license_key."""
         response = await client.post(
             "/api/v1/licenses/regenerate",
             json={"license_key": "00000000-0000-0000-0000-000000000000"},
+            headers=auth_headers(owner),
         )
         assert response.status_code == 200
         assert response.json()["success"] is False
 
-    async def test_regenerate_enforces_limit_by_key(self, client: AsyncClient) -> None:
+    async def test_regenerate_enforces_limit_by_key(self, client: AsyncClient, owner: User) -> None:
         """S6_5-T6: Should enforce the regeneration limit when using license_key."""
         # Generate and activate
-        key = await _generate_key(client)
+        key = await _generate_key(client, owner=owner)
         await client.post(
             "/api/v1/licenses/activate",
             json={
@@ -426,6 +435,7 @@ class TestRegenerateLicense:
             response = await client.post(
                 "/api/v1/licenses/regenerate",
                 json={"license_key": key if i == 0 else final_new_key},
+                headers=auth_headers(owner),
             )
             assert response.status_code == 200
             data = response.json()
@@ -436,6 +446,7 @@ class TestRegenerateLicense:
         response = await client.post(
             "/api/v1/licenses/regenerate",
             json={"license_key": final_new_key},
+            headers=auth_headers(owner),
         )
         assert response.status_code == 200
         data = response.json()
@@ -591,9 +602,10 @@ class TestUnbindDevice:
         assert response.json()["success"] is False
         assert "revoked" in response.json()["message"].lower()
 
-    async def test_unbind_regenerated_key(self, client: AsyncClient) -> None:
+    @pytest.mark.usefixtures("clears_database")
+    async def test_unbind_regenerated_key(self, client: AsyncClient, owner: User) -> None:
         """S6_5-T5: Should fail for a regenerated (old) license."""
-        key = await _generate_key(client)
+        key = await _generate_key(client, owner=owner)
         await client.post(
             "/api/v1/licenses/activate",
             json={
@@ -605,6 +617,7 @@ class TestUnbindDevice:
         regen_response = await client.post(
             "/api/v1/licenses/regenerate",
             json={"license_key": key},
+            headers=auth_headers(owner),
         )
         assert regen_response.json()["success"] is True
         old_key = key  # key is now regenerated

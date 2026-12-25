@@ -13,7 +13,7 @@ import hashlib
 import logging
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
@@ -266,6 +266,17 @@ async def activate_license(
             message="Subscription temporarily paused by administrator",
         )
 
+    if lic.status == LicenseStatus.regenerated.value:
+        return ActivateLicenseResponse(
+            success=False,
+            license_key=req.license_key,
+            product_tier=ProductTier(lic.product_tier),
+            status=LicenseStatus.regenerated,
+            days_remaining=0,
+            trial_state=TrialState.locked,
+            message="License key has been regenerated (old key is invalid)",
+        )
+
     # Name matching validation
     if req.name and req.name.strip():
         req_name = req.name.strip().lower()
@@ -413,63 +424,66 @@ async def activate_license(
 
 async def regenerate_license(
     req: RegenerateLicenseRequest,
+    owner: User,
     session: AsyncSession,
 ) -> RegenerateLicenseResponse:
-    """Regenerate a license key by license_key or email.
+    """Replace the key of one of the signed-in owner's licenses.
 
-    Accepts either the original ``license_key`` or the registered ``email``
-    (looked up via payment_txn_id metadata as a stub).
+    The license is named by its current ``license_key``, or by the owner's
+    ``email`` if only one of their licenses can be regenerated.
 
     The regeneration limit is enforced per original purchase.
     Regeneration count is cumulative across the key chain so that the
     per-purchase limit is not reset by issuing a new key.
     """
-    lic: License | None = None
-
-    # Lookup by license_key (preferred — precise match)
+    owner_names = [name.lower() for name in (owner.username, owner.email) if name]
+    query = select(License).where(
+        func.lower(License.username).in_(owner_names),
+        License.status.in_(["active", "expired"]),
+    )
     if req.license_key is not None:
-        result = await session.execute(
-            select(License).where(License.license_key == req.license_key)
-        )
-        lic = result.scalar_one_or_none()
+        query = query.where(License.license_key == req.license_key)
+    if req.email is not None:
+        query = query.where(func.lower(License.username) == req.email.strip().lower())
+    licenses = (await session.execute(query)).scalars().all()
 
-    # Lookup by email (stub: scans active/expired licenses where payment_txn_id
-    # matches metadata tied to the email; in production this joins with payment
-    # provider records)
-    if lic is None and req.email is not None:
-        result = await session.execute(
-            select(License).where(
-                License.status.in_(["active", "expired"]),
-                License.regeneration_count < License.regeneration_limit,
-            )
-        )
-        lic = result.scalar_one_or_none()
-
-    if lic is None:
+    if not licenses:
         return RegenerateLicenseResponse(
             success=False,
             message="No eligible license found for regeneration (limit reached or none exist)",
         )
 
     # Enforce regeneration limit per purchase
-    if not lic.can_regenerate():
+    eligible = [lic for lic in licenses if lic.can_regenerate()]
+    if not eligible:
         return RegenerateLicenseResponse(
             success=False,
             message="Regeneration limit reached. Maximum 3 regenerations per purchase.",
         )
+    if len(eligible) > 1:
+        return RegenerateLicenseResponse(
+            success=False,
+            message="You have several licenses. Send the license key of the one to replace.",
+        )
+    lic = eligible[0]
 
     # Mark old key as regenerated
-    old_key = lic.license_key
+    old_key, old_status = lic.license_key, lic.status
     lic.status = "regenerated"
     lic.regeneration_count += 1
 
-    # Generate new key — inherit the parent's regeneration count so the
-    # per-purchase limit is cumulative across the entire key chain.
+    # Generate new key for the same purchase: same owner, plan and expiry. It inherits
+    # the parent's regeneration count so the per-purchase limit is cumulative across
+    # the entire key chain.
     new_key = License.generate_license_key()
     new_lic = License(
         license_key=new_key,
         product_tier=lic.product_tier,
-        status="active",
+        plan_tier=lic.plan_tier,
+        max_devices=lic.max_devices,
+        username=lic.username,
+        status=old_status,
+        expiry_date=lic.expiry_date,
         regeneration_count=lic.regeneration_count,
         regeneration_limit=lic.regeneration_limit,
         payment_txn_id=lic.payment_txn_id,

@@ -124,9 +124,10 @@ class ActivateLicenseRequest(BaseModel):
 
 
 class RegenerateLicenseRequest(BaseModel):
-    """Payload to regenerate a license key.
+    """Payload to regenerate one of the signed-in owner's license keys.
 
-    Accepts either the original license key OR the registered email.
+    Accepts either the original license key OR the owner's own email, which is
+    enough if only one of their licenses can be regenerated.
     At least one identifier must be provided for lookup.
     """
 
@@ -136,7 +137,7 @@ class RegenerateLicenseRequest(BaseModel):
     )
     email: Optional[str] = Field(
         None, min_length=3, max_length=256,
-        description="Registered email for the license (alternative to license_key)"
+        description="Email of the signed-in owner (alternative to license_key)"
     )
 
     @model_validator(mode="after")

@@ -151,9 +151,9 @@ async def activate_license(
     "/regenerate",
     response_model=RegenerateLicenseResponse,
     status_code=status.HTTP_200_OK,
-    summary="Regenerate a license key",
-    description="Email-based rekey flow. The old key is marked as regenerated "
-    "and a new key is issued. Enforces a regeneration limit (default 3).",
+    summary="Replace one of your own license keys",
+    description="Requires the license owner to be signed in. The old key is marked as "
+    "regenerated and a new key is issued. Enforces a regeneration limit (default 3).",
 )
 @limiter.limit("5/minute")
 async def regenerate_license(
@@ -161,14 +161,16 @@ async def regenerate_license(
     response: Response,
     req: RegenerateLicenseRequest,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ) -> RegenerateLicenseResponse:
-    result = await license_service.regenerate_license(req, session)
+    result = await license_service.regenerate_license(req, current_user, session)
     # RULE-S3: Audit log for license regeneration
     if result.success:
         record_audit_event(
             AuditEvent.LICENSE_REGENERATED,
             {
                 "new_key": result.new_license_key,
+                "username": current_user.username,
                 "ip_address": request.client.host if request.client else None,
             },
         )

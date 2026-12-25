@@ -90,6 +90,16 @@ async def clears_database(test_engine) -> AsyncGenerator[None, None]:
 
 
 @pytest_asyncio.fixture
+async def owner(test_session: AsyncSession) -> User:
+    return await create_user(test_session, "owner")
+
+
+@pytest_asyncio.fixture
+async def stranger(test_session: AsyncSession) -> User:
+    return await create_user(test_session, "stranger")
+
+
+@pytest_asyncio.fixture
 async def client(test_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     """Provide an HTTP test client with the test database session injected."""
 

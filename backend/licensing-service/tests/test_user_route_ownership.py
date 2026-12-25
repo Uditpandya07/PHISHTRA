@@ -18,16 +18,6 @@ NEW_RULE = {"domain": "evil.example", "action": "allow"}
 
 
 @pytest_asyncio.fixture
-async def owner(test_session: AsyncSession) -> User:
-    return await create_user(test_session, "owner")
-
-
-@pytest_asyncio.fixture
-async def stranger(test_session: AsyncSession) -> User:
-    return await create_user(test_session, "stranger")
-
-
-@pytest_asyncio.fixture
 async def rule(test_session: AsyncSession, owner: User) -> CustomRule:
     rule = CustomRule(username=owner.username, domain="bank.example", action="block")
     test_session.add(rule)
