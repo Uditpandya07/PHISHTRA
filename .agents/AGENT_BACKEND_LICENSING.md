@@ -69,7 +69,7 @@ Canonical spec: `backend/licensing-service/api-spec.yaml`
 | `/api/v1/licenses/generate` | POST | Generate new license key (admin/payment webhook) |
 | `/api/v1/licenses/validate` | POST | Validate key + device fingerprint; return status + days remaining |
 | `/api/v1/licenses/activate` | POST | First-time activation; bind license to device |
-| `/api/v1/licenses/regenerate` | POST | Email-based rekey; enforce regeneration limit (3/purchase) |
+| `/api/v1/licenses/regenerate` | POST | Signed-in owner replaces a key; enforce regeneration limit (3/purchase) |
 | `/api/v1/licenses/revoke` | POST | Admin: revoke a key |
 | `/api/v1/payment/webhook` | POST | Payment provider callback (stub in Sprint 6.5, real in later sprint) |
 | `/api/v1/admin/licenses` | GET | Admin portal: list/search licenses |

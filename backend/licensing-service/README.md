@@ -101,7 +101,7 @@ All license endpoints are prefixed with `/api/v1/licenses`.
 | `/api/v1/licenses/generate` | POST | Generate new license key |
 | `/api/v1/licenses/validate` | POST | Validate key + device fingerprint |
 | `/api/v1/licenses/activate` | POST | First-time device binding |
-| `/api/v1/licenses/regenerate` | POST | Email-based rekey |
+| `/api/v1/licenses/regenerate` | POST | Owner: replace a license key |
 | `/api/v1/licenses/revoke` | POST | Admin: revoke a key |
 | `/api/v1/licenses` | GET | Admin: list/search licenses |
 
@@ -201,11 +201,12 @@ Response 200 (device mismatch):
 
 ```
 POST /api/v1/licenses/regenerate
+Authorization: Bearer <access token from /api/v1/users/login>
 Content-Type: application/json
 
 Request:
 {
-  "email": "user@example.com"
+  "license_key": "uuid-here"       // or "email", if you have only one license
 }
 
 Response 200:
