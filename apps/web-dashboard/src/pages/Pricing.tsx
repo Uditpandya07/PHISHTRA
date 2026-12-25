@@ -36,7 +36,7 @@ export default function Pricing() {
       features: [
         'Everything in Developer Trial',
         'Multi-Device License Binding (Up to 5 Devices)',
-        '30-Day Renewable License Key',
+        'License Key That Renews With Your Subscription',
         'Custom Domain Allowlist & Blocklist Sync',
         'Self-Service Device Unbind & Key Recovery',
         'Direct Email Support via Portal',
