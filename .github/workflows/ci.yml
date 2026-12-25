@@ -472,6 +472,7 @@ jobs:
         working-directory: apps/android
         run: ./gradlew bundleRelease --no-daemon --stacktrace
         env:
+          LICENSING_SERVICE_URL: ${{ vars.LICENSING_SERVICE_URL }}
           PHISHGUARD_KEYSTORE_PATH: ${{ secrets.PHISHGUARD_KEYSTORE_PATH }}
           PHISHGUARD_KEYSTORE_PASSWORD: ${{ secrets.PHISHGUARD_KEYSTORE_PASSWORD }}
           PHISHGUARD_KEY_ALIAS: ${{ secrets.PHISHGUARD_KEY_ALIAS }}

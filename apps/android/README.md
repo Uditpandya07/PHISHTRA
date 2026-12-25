@@ -72,6 +72,8 @@ The **Phishtra Android Security Client** provides sub-millisecond, zero-trust of
 ./gradlew assembleDebug
 
 # Production Release Bundle (Requires Signing Keystore)
+# LICENSING_SERVICE_URL is the address of your licensing service. A debug build uses it too, if set.
+export LICENSING_SERVICE_URL=https://licensing.example.com
 ./gradlew assembleRelease
 ```
 
