@@ -423,21 +423,26 @@ open class LicenseClient(private val context: Context) {
     // ── JSON serialization ──────────────────────────────────────────────────
 
     /**
-     * Reads the server's answer about a license. Its "state" uses other words than this app
-     * ("active", "expiring_soon", ...) and says "expired" on the last day, so only "valid" counts.
+     * Reads the server's answer about a license, by the same rules as `crates/pg-license`.
+     * The answer's own "state" uses other words than this app ("active", "expiring_soon", ...).
      */
     private fun parseServerAnswer(json: JSONObject): LicenseValidationResult {
         val message = json.optString("message", "")
+        val daysRemaining = json.optInt("days_remaining", 0)
+        val isTrial = json.optString("plan_tier") == TRIAL_PLAN && daysRemaining < NEVER_ENDS_DAYS
         val state = when {
-            json.optBoolean("valid", false) -> LicenseState.Licensed
-            message == "License has expired" -> LicenseState.Expired
+            json.optBoolean("valid", false) ->
+                if (isTrial) LicenseState.TrialActive else LicenseState.Licensed
+            // An unknown key is also reported as "expired".
+            json.optString("status") == "expired" && !message.contains("not found") ->
+                LicenseState.Expired
             else -> LicenseState.Invalid
         }
         return LicenseValidationResult(
             state = state,
-            daysRemaining = json.optInt("days_remaining", 0),
+            daysRemaining = daysRemaining,
             productTier = if (json.isNull("product_tier")) null else json.getString("product_tier"),
-            message = if (state == LicenseState.Licensed) message else mapErrorMessage(message)
+            message = if (state.canScan()) message else mapErrorMessage(message)
         )
     }
 
