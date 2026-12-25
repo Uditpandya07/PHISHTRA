@@ -12,6 +12,7 @@ Production-hardened authentication using JWT-based tokens with:
 
 from __future__ import annotations
 
+import hmac
 import logging
 from datetime import datetime, timedelta, timezone
 from enum import Enum
@@ -106,6 +107,17 @@ def _get_admin_credentials() -> dict[str, dict[str, Any]]:
 def _get_role(admin: dict[str, Any]) -> AdminRole:
     """Return the role in one admin's credentials."""
     return AdminRole(admin.get("role", AdminRole.ADMIN.value))
+
+
+def _is_same_secret(given: str, expected: str) -> bool:
+    """Compare two secrets in constant time.
+
+    They are compared as bytes, because compare_digest() raises an error for non-ASCII text.
+    """
+    given_bytes, expected_bytes = (
+        text.encode("utf-8", "surrogatepass") for text in (given, expected)
+    )
+    return hmac.compare_digest(given_bytes, expected_bytes)
 
 
 def create_access_token(username: str, role: AdminRole) -> str:
@@ -240,7 +252,7 @@ async def authenticate_admin(
     """
     # Method 1: Legacy API key header (Check this first to allow easy override)
     if admin_key is not None:
-        if admin_key == settings.admin_api_key:
+        if _is_same_secret(admin_key, settings.admin_api_key):
             # Legacy key maps to full admin role
             return TokenPayload(
                 sub="legacy-admin",
@@ -343,10 +355,7 @@ async def login(request: Request, req: LoginRequest) -> TokenResponse:
 
     # In production, use bcrypt or argon2 for password hashing
     # For now, constant-time comparison to mitigate timing attacks
-    import hmac
-
-    stored_password = user["password"]
-    if not hmac.compare_digest(req.password, stored_password):
+    if not _is_same_secret(req.password, user["password"]):
         logger.warning("Failed login attempt for user: %s", req.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
