@@ -31,6 +31,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.phishguard.PRICING_URL
+import com.phishguard.openWebsite
 
 /**
  * Data exposed by [ScannerGate] via [LocalLicenseGateInfo] so that child
@@ -223,7 +225,7 @@ fun ScannerGate(
                 },
                 onBuy = {
                     showDetailsDialog = false
-                    openPricingPage(context)
+                    openWebsite(context, PRICING_URL)
                 }
             )
         }
@@ -259,7 +261,7 @@ fun ScannerGate(
                             state = uiState.state,
                             daysRemaining = result.daysRemaining,
                             onActivate = { viewModel.showActivationView() },
-                            onBuy = { openPricingPage(context) }
+                            onBuy = { openWebsite(context, PRICING_URL) }
                         )
                     }
 
@@ -339,7 +341,7 @@ private fun LicenseLockedScreen(
 
             // T6: Buy button
             OutlinedButton(
-                onClick = { openPricingPage(context) },
+                onClick = { openWebsite(context, PRICING_URL) },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(
@@ -570,7 +572,7 @@ fun LicenseStatusCard(
                         state = uiState.state,
                         daysRemaining = result.daysRemaining,
                         onActivate = { viewModel.showActivationView() },
-                        onBuy = { openPricingPage(context) }
+                        onBuy = { openWebsite(context, PRICING_URL) }
                     )
                 }
 

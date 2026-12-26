@@ -1,4 +1,4 @@
-package com.phishguard.license
+package com.phishguard
 
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -14,7 +14,7 @@ import org.robolectric.shadows.ShadowToast
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE)
-class PricingPageTest {
+class WebsiteTest {
 
     private class Phone(private val hasBrowser: Boolean) :
         ContextWrapper(ApplicationProvider.getApplicationContext<Context>()) {
@@ -27,19 +27,22 @@ class PricingPageTest {
     }
 
     @Test
-    fun `test pricing page opens in the browser`() {
+    fun `test pages open in the browser`() {
         val phone = Phone(hasBrowser = true)
 
-        openPricingPage(phone)
+        openWebsite(phone, PRICING_URL)
+        openWebsite(phone, PRIVACY_URL)
 
-        val intent = phone.opened.single()
-        assertEquals(Intent.ACTION_VIEW, intent.action)
-        assertEquals("https://phishtra.amplify.app/#/pricing", intent.dataString)
+        assertTrue(phone.opened.all { it.action == Intent.ACTION_VIEW })
+        assertEquals(
+            listOf("https://phishtra.amplify.app/#/pricing", "https://phishtra.amplify.app/#/privacy"),
+            phone.opened.map { it.dataString }
+        )
     }
 
     @Test
     fun `test phone without a browser shows the address`() {
-        openPricingPage(Phone(hasBrowser = false))
+        openWebsite(Phone(hasBrowser = false), PRICING_URL)
 
         assertTrue(ShadowToast.getTextOfLatestToast().contains(PRICING_URL))
     }

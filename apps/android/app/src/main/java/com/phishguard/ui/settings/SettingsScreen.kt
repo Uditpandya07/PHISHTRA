@@ -66,6 +66,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.phishguard.PRIVACY_URL
+import com.phishguard.openWebsite
 import com.phishguard.scanner.DiagnosticsExporter
 import com.phishguard.ui.theme.RiskCritical
 import kotlinx.coroutines.launch
@@ -500,10 +502,7 @@ fun SettingsScreen(
             }
 
             TextButton(
-                onClick = { 
-                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://phishtra.com/privacy"))
-                    context.startActivity(intent)
-                },
+                onClick = { openWebsite(context, PRIVACY_URL) },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
