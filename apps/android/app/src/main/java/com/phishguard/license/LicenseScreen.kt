@@ -82,7 +82,7 @@ fun LicenseWarningBanner(
     state: LicenseState,
     daysRemaining: Int,
     onActivate: () -> Unit = {},
-    onBuy: () -> Unit = {}
+    onBuy: () -> Unit
 ) {
     // ── Case 1: Expired / Trial expired ──────────────────────────────────────
     if (state == LicenseState.TrialExpired || state == LicenseState.Expired) {
@@ -223,11 +223,7 @@ fun ScannerGate(
                 },
                 onBuy = {
                     showDetailsDialog = false
-                    val intent = android.content.Intent(
-                        android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("https://phishtra.com/pricing")
-                    )
-                    context.startActivity(intent)
+                    openPricingPage(context)
                 }
             )
         }
@@ -263,7 +259,7 @@ fun ScannerGate(
                             state = uiState.state,
                             daysRemaining = result.daysRemaining,
                             onActivate = { viewModel.showActivationView() },
-                            onBuy = { /* Open pricing page */ }
+                            onBuy = { openPricingPage(context) }
                         )
                     }
 
@@ -293,6 +289,8 @@ private fun LicenseLockedScreen(
     viewModel: LicenseViewModel,
     uiState: LicenseUiState
 ) {
+    val context = LocalContext.current
+
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -341,9 +339,7 @@ private fun LicenseLockedScreen(
 
             // T6: Buy button
             OutlinedButton(
-                onClick = {
-                    // Open pricing page in browser
-                },
+                onClick = { openPricingPage(context) },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(
@@ -550,6 +546,7 @@ fun LicenseStatusCard(
     viewModel: LicenseViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) { viewModel.refreshLicenseState() }
 
@@ -573,7 +570,7 @@ fun LicenseStatusCard(
                         state = uiState.state,
                         daysRemaining = result.daysRemaining,
                         onActivate = { viewModel.showActivationView() },
-                        onBuy = { /* Open pricing page */ }
+                        onBuy = { openPricingPage(context) }
                     )
                 }
 
