@@ -51,10 +51,7 @@ The only data processed by Phishtra is operational licensing metadata required t
 
 ### 4.3 India Digital Personal Data Protection (DPDP) Act 2023
 - **Data Principal Rights:** In full alignment with India's DPDP Act 2023, zero employee web traffic is transferred outside the sovereignty of India.
-- **Grievance Officer:** 
-  - Name: Priya R. Sharma, Legal Counsel & Grievance Officer
-  - Email: `phishtra.security@gmail.com`
-  - Address: Phishtra Cyber Operations, Cyber City, Gurugram, Haryana 122002, India
+- **Grievances:** Send them to `phishtra.security@gmail.com`.
 
 ---
 
