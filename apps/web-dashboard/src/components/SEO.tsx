@@ -34,7 +34,7 @@ export default function SEO({
     description: description,
     publisher: {
       '@type': 'Organization',
-      name: 'Phishtra Inc.',
+      name: 'Phishtra',
       url: 'https://phishtra.amplify.app',
       logo: 'https://phishtra.amplify.app/phishtra-android-icon.png',
     },

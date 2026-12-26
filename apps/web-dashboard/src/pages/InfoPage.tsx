@@ -271,7 +271,7 @@ export default function InfoPage() {
           description: 'Effective Date: ' + new Date().toLocaleDateString(),
           content: (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
-              <p>This Cookie Policy explains how Phishtra Inc. uses cookies and similar technologies to recognize you when you visit our website. It explains what these technologies are and why we use them, as well as your rights to control our use of them.</p>
+              <p>This Cookie Policy explains how Phishtra uses cookies and similar technologies to recognize you when you visit our website. It explains what these technologies are and why we use them, as well as your rights to control our use of them.</p>
               <h4 style={{ margin: '16px 0 4px', color: 'var(--text-primary)' }}>1. WHAT ARE COOKIES?</h4>
               <p>Cookies are small data files that are placed on your computer or mobile device when you visit a website. Cookies are widely used by website owners in order to make their websites work, or to work more efficiently, as well as to provide reporting information.</p>
               <h4 style={{ margin: '16px 0 4px', color: 'var(--text-primary)' }}>2. ESSENTIAL COOKIES</h4>
