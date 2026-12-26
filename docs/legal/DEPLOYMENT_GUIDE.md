@@ -114,4 +114,4 @@ curl -f http://localhost:8080/health
 ```
 
 ---
-*For technical deployment assistance, contact: support@phishtra.com.*
+*For technical deployment assistance, contact: phishtra.security@gmail.com.*

@@ -86,4 +86,4 @@ EACH PARTY&rsquo;S AGGREGATE LIABILITY UNDER THIS AGREEMENT SHALL BE STRICTLY LI
 This Agreement is governed by the laws of the State of Delaware, United States, without regard to conflict of laws principles. The parties submit to the exclusive jurisdiction of the state and federal courts located in Wilmington, Delaware. Both parties agree to comply with all applicable United States and international export control regulations (EAR/ITAR).
 
 ---
-*For questions regarding this EULA or enterprise customized master agreements, contact: legal@phishtra.com.*
+*For questions regarding this EULA or enterprise customized master agreements, contact: phishtra.security@gmail.com.*
