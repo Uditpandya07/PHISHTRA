@@ -88,10 +88,6 @@ src-tauri/target/
 .env.*
 *.env
 
-# CI artifacts
-ci/scripts/*.ps1
-ci/scripts/*.bat
-
 # Compiled artifacts
 *.exe
 *.dll

@@ -16,15 +16,16 @@ from email.message import EmailMessage
 
 import httpx
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.database import get_session
 from src.models import CaptchaChallenge, CustomRule, License, OtpChallenge, User
+from src.rate_limit import count_sign_in, forget_sign_ins, limiter
 
 logger = logging.getLogger(__name__)
 
@@ -126,6 +127,15 @@ async def get_current_user(
     return user
 
 
+async def require_account_owner(
+    username: str, current_user: User = Depends(get_current_user)
+) -> User:
+    """Guard for /{username}/... routes: only the signed-in owner of that account may use them."""
+    if current_user.username != username and current_user.email != username:
+        raise HTTPException(status_code=403, detail="Not authorized to access this account")
+    return current_user
+
+
 async def _verify_and_consume_captcha(session: AsyncSession, challenge_id: str, answer: str) -> None:
     if not challenge_id or not answer or not answer.strip():
         raise HTTPException(status_code=400, detail="Please complete the CAPTCHA verification")
@@ -145,9 +155,10 @@ async def _verify_and_consume_captcha(session: AsyncSession, challenge_id: str, 
         raise HTTPException(status_code=400, detail="Incorrect CAPTCHA code. Please try again.")
 
 
-async def _verify_and_consume_otp(
+async def _check_otp(
     session: AsyncSession, email: str, purpose: str, otp_code: str
-) -> None:
+) -> OtpChallenge:
+    """Return the challenge this code answers, or raise. Every guess uses up one attempt."""
     if not otp_code or len(otp_code.strip()) != 6:
         raise HTTPException(status_code=400, detail="Please enter the 6-digit OTP code")
 
@@ -164,24 +175,34 @@ async def _verify_and_consume_otp(
     if not otp:
         raise HTTPException(status_code=400, detail="No active OTP found. Please request a new code.")
     if _utcnow() > otp.expires_at:
-        otp.consumed = True
-        await session.flush()
         raise HTTPException(status_code=400, detail="OTP has expired. Please request a new code.")
-    if otp.attempts >= MAX_OTP_ATTEMPTS:
-        otp.consumed = True
-        await session.flush()
+
+    # Count the guess before checking it. It is committed here because get_session() rolls back
+    # when this raises, and numbered by the database so that parallel guesses each get their own.
+    attempt = await session.scalar(
+        update(OtpChallenge)
+        .where(OtpChallenge.id == otp.id)
+        .values(attempts=OtpChallenge.attempts + 1)
+        .returning(OtpChallenge.attempts)
+    )
+    await session.commit()
+    if attempt > MAX_OTP_ATTEMPTS:
         raise HTTPException(status_code=429, detail="Too many incorrect OTP attempts. Request a new code.")
 
     salt, expected_hex = otp.code_hash.split("$", 1)
     if not hmac.compare_digest(_hash_code(otp_code.strip(), salt), expected_hex):
-        otp.attempts += 1
-        await session.flush()
-        remaining = MAX_OTP_ATTEMPTS - otp.attempts
+        remaining = MAX_OTP_ATTEMPTS - attempt
         raise HTTPException(
             status_code=400,
             detail=f"Invalid OTP code ({remaining} attempt{'s' if remaining != 1 else ''} remaining)",
         )
+    return otp
 
+
+async def _verify_and_consume_otp(
+    session: AsyncSession, email: str, purpose: str, otp_code: str
+) -> None:
+    otp = await _check_otp(session, email, purpose, otp_code)
     otp.consumed = True
     await session.flush()
 
@@ -324,7 +345,7 @@ class RegisterRequest(BaseModel):
 
 
 class UserLoginRequest(BaseModel):
-    username: str  # email or username
+    username: str = Field(..., max_length=256)  # email or username
     password: str
     captcha_id: str | None = None
     captcha_answer: str | None = None
@@ -431,7 +452,16 @@ async def send_otp(data: SendOtpRequest, session: AsyncSession = Depends(get_ses
     try:
         emailed = _send_otp_email_if_configured(email, code, data.purpose)
     except Exception as exc:
-        logger.warning("SMTP delivery failed (%s); falling back to local preview", exc)
+        logger.warning("SMTP delivery failed: %s", exc)
+
+    if not emailed and not settings.is_development:
+        logger.error("A verification code could not be emailed; check the PG_LICENSING_SMTP_* environment variables")
+        otp.consumed = True  # nobody received this code, so it must not stay valid
+        await session.commit()
+        raise HTTPException(
+            status_code=503,
+            detail="We could not email your verification code. Please try again later or contact support.",
+        )
 
     resp: dict[str, object] = {
         "status": "ok",
@@ -445,24 +475,7 @@ async def send_otp(data: SendOtpRequest, session: AsyncSession = Depends(get_ses
 
 @router.post("/otp/verify")
 async def verify_otp_preview(data: VerifyOtpRequest, session: AsyncSession = Depends(get_session)):
-    email = _validate_email(data.email)
-    res = await session.execute(
-        select(OtpChallenge)
-        .where(
-            OtpChallenge.email == email,
-            OtpChallenge.purpose == data.purpose,
-            OtpChallenge.consumed == False,  # noqa: E712
-        )
-        .order_by(OtpChallenge.created_at.desc())
-    )
-    otp = res.scalars().first()
-    if not otp or _utcnow() > otp.expires_at or otp.attempts >= MAX_OTP_ATTEMPTS:
-        raise HTTPException(status_code=400, detail="OTP is expired or unavailable")
-    salt, expected_hex = otp.code_hash.split("$", 1)
-    if not hmac.compare_digest(_hash_code(data.otp_code.strip(), salt), expected_hex):
-        otp.attempts += 1
-        await session.commit()
-        raise HTTPException(status_code=400, detail="Invalid OTP code")
+    await _check_otp(session, _validate_email(data.email), data.purpose, data.otp_code)
     return {"status": "ok", "valid": True}
 
 
@@ -519,10 +532,23 @@ async def register_user(data: RegisterRequest, session: AsyncSession = Depends(g
 
 
 @router.post("/login")
-async def login_user(data: UserLoginRequest, session: AsyncSession = Depends(get_session)):
+@limiter.limit(settings.rate_limit_login)
+async def login_user(
+    request: Request,
+    response: Response,
+    data: UserLoginRequest,
+    session: AsyncSession = Depends(get_session),
+):
     identifier = data.username.strip().lower()
     if data.captcha_id is not None or data.captcha_answer is not None:
         await _verify_and_consume_captcha(session, data.captcha_id or "", data.captcha_answer or "")
+
+    # Counted before the password is checked, so that parallel guesses cannot slip through.
+    if not count_sign_in(identifier):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many sign-in attempts for this account. Reset your password, or try again in an hour.",
+        )
 
     res = await session.execute(
         select(User).where(or_(User.username == identifier, User.email == identifier))
@@ -531,6 +557,7 @@ async def login_user(data: UserLoginRequest, session: AsyncSession = Depends(get
 
     if not user or not verify_password(data.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
+    forget_sign_ins(identifier)
 
     # Transparently upgrade legacy SHA-256 hash to PBKDF2 on successful login
     if not user.password_hash.startswith("pbkdf2_sha256$"):
@@ -683,6 +710,7 @@ async def forgot_password_reset(
     user.password_hash = hash_password(data.new_password)
     user.updated_at = _utcnow()
     await session.commit()
+    forget_sign_ins(email)
     return {"status": "ok", "message": "Password reset successfully. You can now sign in."}
 
 
@@ -728,14 +756,23 @@ async def delete_account(
 
 
 @router.get("/{username}/rules")
-async def get_user_rules(username: str, session: AsyncSession = Depends(get_session)):
+async def get_user_rules(
+    username: str,
+    _owner: User = Depends(require_account_owner),
+    session: AsyncSession = Depends(get_session),
+):
     result = await session.execute(select(CustomRule).where(CustomRule.username == username))
     rules = result.scalars().all()
     return [{"id": r.id, "domain": r.domain, "action": r.action} for r in rules]
 
 
 @router.post("/{username}/rules")
-async def add_user_rule(username: str, data: RuleCreate, session: AsyncSession = Depends(get_session)):
+async def add_user_rule(
+    username: str,
+    data: RuleCreate,
+    _owner: User = Depends(require_account_owner),
+    session: AsyncSession = Depends(get_session),
+):
     rule = CustomRule(username=username, domain=data.domain, action=data.action)
     session.add(rule)
     await session.commit()
@@ -743,7 +780,12 @@ async def add_user_rule(username: str, data: RuleCreate, session: AsyncSession =
 
 
 @router.delete("/{username}/rules/{rule_id}")
-async def delete_user_rule(username: str, rule_id: int, session: AsyncSession = Depends(get_session)):
+async def delete_user_rule(
+    username: str,
+    rule_id: int,
+    _owner: User = Depends(require_account_owner),
+    session: AsyncSession = Depends(get_session),
+):
     rule = await session.execute(
         select(CustomRule).where(CustomRule.id == rule_id, CustomRule.username == username)
     )
@@ -755,14 +797,7 @@ async def delete_user_rule(username: str, rule_id: int, session: AsyncSession = 
 
 
 @router.get("/{username}/profile")
-async def get_user_profile(username: str, session: AsyncSession = Depends(get_session)):
-    result = await session.execute(
-        select(User).where(or_(User.username == username, User.email == username))
-    )
-    user = result.scalar_one_or_none()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-
+async def get_user_profile(user: User = Depends(require_account_owner)):
     return {
         "username": user.username,
         "email": user.email or user.username,
@@ -777,14 +812,10 @@ async def get_user_profile(username: str, session: AsyncSession = Depends(get_se
 
 @router.put("/{username}/profile")
 async def update_user_profile(
-    username: str,
     data: ProfileUpdateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_account_owner),
     session: AsyncSession = Depends(get_session),
 ):
-    if current_user.username != username and current_user.email != username:
-        raise HTTPException(status_code=403, detail="Not authorized to update this profile")
-
     if data.full_name is not None:
         current_user.full_name = data.full_name.strip()
     if data.phone is not None:
@@ -822,7 +853,11 @@ async def refresh_user_session(current_user: User = Depends(get_current_user)):
 
 
 @router.get("/{username}/licenses")
-async def get_user_licenses(username: str, session: AsyncSession = Depends(get_session)):
+async def get_user_licenses(
+    username: str,
+    _owner: User = Depends(require_account_owner),
+    session: AsyncSession = Depends(get_session),
+):
     from src.models import LicenseDevice
     from sqlalchemy import func
 

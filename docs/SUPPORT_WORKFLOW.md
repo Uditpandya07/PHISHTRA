@@ -18,5 +18,5 @@ Use the `bug_report.md` issue template which guides you on how to attach privacy
 
 ## 3. Security Escalation Path
 For critical security or privacy vulnerabilities, do **not** open a public issue.
-Instead, email `security@phishtra.com`.
+Instead, email `phishtra.security@gmail.com`.
 The incident will be routed to the Core Security Team, acknowledged within 24 hours, and patched in an out-of-band release if necessary.

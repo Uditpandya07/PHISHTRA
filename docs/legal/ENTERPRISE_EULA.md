@@ -9,7 +9,7 @@
 ## 1. Parties and Preamble
 
 This Enterprise End User License Agreement (&ldquo;Agreement&rdquo;) is a legally binding contract entered into by and between:
-1. **Phishtra Inc.**, a Delaware corporation having its principal place of business at 100 Cyberway Suite 400, Wilmington, DE 19801 (&ldquo;Licensor&rdquo; or &ldquo;Phishtra&rdquo;); and
+1. **[SELLER'S LEGAL NAME]**, [SELLER'S ADDRESS] (&ldquo;Licensor&rdquo; or &ldquo;Phishtra&rdquo;); and
 2. **The Customer / Licensee** (&ldquo;Licensee&rdquo; or &ldquo;Enterprise Customer&rdquo;), meaning the legal corporate entity, government agency, or educational institution on whose behalf this Agreement is executed.
 
 ---
@@ -86,4 +86,4 @@ EACH PARTY&rsquo;S AGGREGATE LIABILITY UNDER THIS AGREEMENT SHALL BE STRICTLY LI
 This Agreement is governed by the laws of the State of Delaware, United States, without regard to conflict of laws principles. The parties submit to the exclusive jurisdiction of the state and federal courts located in Wilmington, Delaware. Both parties agree to comply with all applicable United States and international export control regulations (EAR/ITAR).
 
 ---
-*For questions regarding this EULA or enterprise customized master agreements, contact: legal@phishtra.com.*
+*For questions regarding this EULA or enterprise customized master agreements, contact: phishtra.security@gmail.com.*

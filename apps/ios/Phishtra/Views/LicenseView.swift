@@ -223,9 +223,9 @@ final class LicenseViewModel: ObservableObject {
         }
     }
 
-    /// T6: Open the in-app purchase URL.
+    /// T6: Open the pricing page. The website needs the "#": without it, the page is not found.
     func buyLicense() {
-        guard let url = URL(string: "https://phishtra.dev/pricing") else { return }
+        guard let url = URL(string: "https://phishtra.amplify.app/#/pricing") else { return }
         #if os(iOS)
         UIApplication.shared.open(url)
         #endif

@@ -65,7 +65,7 @@ export default function Terms() {
               4. Intellectual Property & Rulepack Ownership
             </h2>
             <p>
-              All patents, copyrights, trade secrets, trademarks, heuristic rule models, neural network weights, and proprietary detection algorithms in Phishtra remain the sole and exclusive intellectual property of Phishtra Inc. and its licensors. Customer retains exclusive ownership of its own internal corporate policies and custom user whitelist/blacklist rules.
+              All patents, copyrights, trade secrets, trademarks, heuristic rule models, neural network weights, and proprietary detection algorithms in Phishtra remain the sole and exclusive intellectual property of Phishtra and its licensors. Customer retains exclusive ownership of its own internal corporate policies and custom user whitelist/blacklist rules.
             </p>
           </section>
 
@@ -77,7 +77,7 @@ export default function Terms() {
               Phishtra provides local heuristic and rule-based defense against deceptive links and phishing attacks. However, given the evolving nature of social engineering and adversary tactics, Phishtra does not warrant that the software will detect 100% of all potential cyber threats or that operation will be error-free.
             </p>
             <p style={{ marginTop: '12px' }}>
-              TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL PHISHTRA INC. BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR LOSS OF PROFITS, DATA, USE, OR GOODWILL. IN NO EVENT SHALL PHISHTRA&rsquo;S AGGREGATE LIABILITY EXCEED THE TOTAL SUBSCRIPTION FEES PAID BY CUSTOMER IN THE PRECEDING TWELVE (12) MONTHS.
+              TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL PHISHTRA BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR LOSS OF PROFITS, DATA, USE, OR GOODWILL. IN NO EVENT SHALL PHISHTRA&rsquo;S AGGREGATE LIABILITY EXCEED THE TOTAL SUBSCRIPTION FEES PAID BY CUSTOMER IN THE PRECEDING TWELVE (12) MONTHS.
             </p>
           </section>
 

@@ -122,10 +122,11 @@ paths:
   /api/v1/licenses/regenerate:
     post:
       operationId: regenerateLicense
-      summary: Regenerate a license key
+      summary: Replace one of your own license keys
       description: |
-        Email-based rekey flow. The old key is marked as 'regenerated' and a
-        new key is issued. Enforces a regeneration limit (default 3 per purchase).
+        Requires the license owner's sign-in token. The old key is marked as
+        'regenerated' and a new key is issued for the same owner, plan and expiry.
+        Enforces a regeneration limit (default 3 per purchase).
       tags: [Licenses]
       requestBody:
         required: true
@@ -134,7 +135,7 @@ paths:
             schema:
               $ref: "#/components/schemas/RegenerateLicenseRequest"
       security:
-        - AdminKey: []
+        - CustomerToken: []
       responses:
         "200":
           description: Regeneration result
@@ -142,6 +143,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RegenerateLicenseResponse"
+        "401":
+          description: Not signed in
         "422":
           $ref: "#/components/responses/ValidationError"
 
@@ -298,6 +301,11 @@ components:
       in: header
       name: X-Admin-Key
       description: Admin API key for privileged operations.
+    CustomerToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token returned by POST /api/v1/users/login.
 
   schemas:
     # ── Enums ────────────────────────────────────────────────────────────
@@ -317,9 +325,9 @@ components:
       enum: [active, expiring_soon, expired, locked, unactivated]
       description: |
         Communication-friendly trial status for client apps.
-        - active: License is active and within the 30-day window.
+        - active: License is active and has more than 7 days remaining.
         - expiring_soon: License is active but has <= 7 days remaining.
-        - expired: License has passed its 30-day expiry.
+        - expired: License has passed its expiry date.
         - locked: License is revoked, regenerated, or otherwise unusable.
         - unactivated: License key exists but has never been activated.
 
@@ -390,8 +398,9 @@ components:
     RegenerateLicenseRequest:
       type: object
       description: |
-        Payload to regenerate a license key.
-        Accepts either the original license key OR the registered email.
+        Payload to regenerate one of the signed-in owner's license keys.
+        Accepts either the original license key OR the owner's own email, which is
+        enough if only one of their licenses can be regenerated.
         At least one identifier must be provided.
       oneOf:
         - required: [license_key]
@@ -405,7 +414,7 @@ components:
           format: uuid
         email:
           type: string
-          description: Registered email for the license (alternative to license_key)
+          description: Email of the signed-in owner (alternative to license_key)
           minLength: 3
           maxLength: 256
           format: email

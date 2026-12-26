@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import AdminRole, authenticate_admin, require_role
 from src.audit import AuditEvent, record_audit_event
+from src.client_ip import get_client_ip
 from src.database import get_session
 from src.models import DeveloperTrialClaim, License, User
 from src.rate_limit import limiter
@@ -150,9 +151,9 @@ async def activate_license(
     "/regenerate",
     response_model=RegenerateLicenseResponse,
     status_code=status.HTTP_200_OK,
-    summary="Regenerate a license key",
-    description="Email-based rekey flow. The old key is marked as regenerated "
-    "and a new key is issued. Enforces a regeneration limit (default 3).",
+    summary="Replace one of your own license keys",
+    description="Requires the license owner to be signed in. The old key is marked as "
+    "regenerated and a new key is issued. Enforces a regeneration limit (default 3).",
 )
 @limiter.limit("5/minute")
 async def regenerate_license(
@@ -160,14 +161,16 @@ async def regenerate_license(
     response: Response,
     req: RegenerateLicenseRequest,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ) -> RegenerateLicenseResponse:
-    result = await license_service.regenerate_license(req, session)
+    result = await license_service.regenerate_license(req, current_user, session)
     # RULE-S3: Audit log for license regeneration
     if result.success:
         record_audit_event(
             AuditEvent.LICENSE_REGENERATED,
             {
                 "new_key": result.new_license_key,
+                "username": current_user.username,
                 "ip_address": request.client.host if request.client else None,
             },
         )
@@ -417,8 +420,7 @@ async def claim_developer_trial(
             detail="You must accept the Fair Use & Anti-Reverse-Engineering Terms before downloading.",
         )
 
-    forwarded = request.headers.get("x-forwarded-for", "")
-    client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+    client_ip = get_client_ip(request) or "unknown"
     ua_raw = request.headers.get("user-agent", "")
     ua_hash = hashlib.sha256(ua_raw.encode("utf-8")).hexdigest()[:32] if ua_raw else None
 
@@ -511,8 +513,7 @@ async def download_extension(
             detail="An active license or 7-day developer trial is required to download the extension.",
         )
 
-    forwarded = request.headers.get("x-forwarded-for", "")
-    client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+    client_ip = get_client_ip(request) or "unknown"
     ua_raw = request.headers.get("user-agent", "")
 
     record_audit_event(

@@ -29,8 +29,9 @@ python -m venv .venv
 # Install dependencies
 pip install -r requirements.txt
 
-# Copy environment file
-copy .env.example .env
+# On a development machine only, create a .env file here containing this line;
+# it lets the service start with placeholder secrets:
+#   PG_LICENSING_ENVIRONMENT=development
 
 # Run tests
 pytest -v
@@ -42,6 +43,10 @@ uvicorn src.main:app --reload --port 8080
 ### Docker
 
 ```bash
+# Local development, with placeholder secrets
+docker compose -f docker/docker-compose.dev.yml up --build
+
+# Production: set PG_LICENSING_SECRET_KEY and PG_LICENSING_ADMIN_API_KEY first
 docker-compose up --build
 ```
 
@@ -96,7 +101,7 @@ All license endpoints are prefixed with `/api/v1/licenses`.
 | `/api/v1/licenses/generate` | POST | Generate new license key |
 | `/api/v1/licenses/validate` | POST | Validate key + device fingerprint |
 | `/api/v1/licenses/activate` | POST | First-time device binding |
-| `/api/v1/licenses/regenerate` | POST | Email-based rekey |
+| `/api/v1/licenses/regenerate` | POST | Owner: replace a license key |
 | `/api/v1/licenses/revoke` | POST | Admin: revoke a key |
 | `/api/v1/licenses` | GET | Admin: list/search licenses |
 
@@ -196,11 +201,12 @@ Response 200 (device mismatch):
 
 ```
 POST /api/v1/licenses/regenerate
+Authorization: Bearer <access token from /api/v1/users/login>
 Content-Type: application/json
 
 Request:
 {
-  "email": "user@example.com"
+  "license_key": "uuid-here"       // or "email", if you have only one license
 }
 
 Response 200:
@@ -266,7 +272,7 @@ Response 200:
 | `device_fingerprint_hash` | VARCHAR(256) | SHA-256 hash (nullable, set on activation) |
 | `device_name` | VARCHAR(256) | Human-readable device label (nullable) |
 | `activation_date` | DATETIME | When first activated (nullable) |
-| `expiry_date` | DATETIME | 30 days after activation (nullable) |
+| `expiry_date` | DATETIME | End of the paid period plus the grace days if bought through Stripe, otherwise 30 days after activation (nullable) |
 | `regeneration_count` | INTEGER | Number of times regenerated (default 0) |
 | `regeneration_limit` | INTEGER | Max regenerations (default 3) |
 | `payment_txn_id` | VARCHAR(128) | Payment gateway reference (nullable) |
@@ -281,16 +287,40 @@ All configuration is via environment variables with the `PG_LICENSING_` prefix.
 
 | Variable | Default | Description |
 |---|---|---|
+| `PG_LICENSING_ENVIRONMENT` | `production` | Only `development` may start with placeholder secrets |
 | `PG_LICENSING_DATABASE_URL` | `postgresql+asyncpg://postgres:postgres@localhost:5432/phishtra_licensing` | Async DB connection |
 | `PG_LICENSING_DATABASE_URL_SYNC` | `postgresql+psycopg2://postgres:postgres@localhost:5432/phishtra_licensing` | Sync DB connection |
 | `PG_LICENSING_HOST` | `0.0.0.0` | Server bind address |
 | `PG_LICENSING_PORT` | `8080` | Server port |
 | `PG_LICENSING_LOG_LEVEL` | `info` | Logging level |
-| `PG_LICENSING_LICENSE_EXPIRY_DAYS` | `30` | Trial duration |
+| `PG_LICENSING_LICENSE_EXPIRY_DAYS` | `30` | Days from activation, for licenses not bought through Stripe |
+| `PG_LICENSING_RENEWAL_GRACE_DAYS` | `10` | Days a license bought through Stripe stays valid after the paid period |
 | `PG_LICENSING_LICENSE_REGENERATION_LIMIT` | `3` | Max regenerations |
-| `PG_LICENSING_SECRET_KEY` | `change-me-in-production` | API signing secret |
-| `PG_LICENSING_ADMIN_API_KEY` | `change-me-admin-key` | Admin endpoint auth |
-| `PG_LICENSING_PAYMENT_WEBHOOK_SECRET` | `change-me-webhook-secret` | Payment callback auth |
+| `PG_LICENSING_SECRET_KEY` | placeholder, rejected outside development | API signing secret |
+| `PG_LICENSING_ADMIN_API_KEY` | placeholder, rejected outside development | Admin endpoint auth |
+| `PG_LICENSING_TRUSTED_PROXIES` | empty | Reverse proxies whose `X-Forwarded-For` is believed, as comma-separated IPs or CIDR ranges |
+| `PG_LICENSING_SMTP_HOST` | empty | Mail server that sends one-time codes |
+| `PG_LICENSING_SMTP_PORT` | `587` | Mail server port |
+| `PG_LICENSING_SMTP_USER`, `PG_LICENSING_SMTP_PASSWORD` | empty | Mail server sign-in |
+| `PG_LICENSING_SMTP_FROM` | the SMTP user | Sender address of those emails |
+| `PG_LICENSING_STRIPE_API_KEY` | placeholder, checkout disabled | Stripe secret key |
+| `PG_LICENSING_STRIPE_WEBHOOK_SECRET` | placeholder, rejected outside development | Signing secret of the Stripe webhook endpoint |
+
+### Required on a server
+
+Generate each secret separately, for example with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Changing `PG_LICENSING_SECRET_KEY` signs everyone out.
+
+Behind a reverse proxy, set `PG_LICENSING_TRUSTED_PROXIES` to the address the proxy connects from, as seen by this service (for a proxy in Docker, its container network). Without it every visitor appears to come from the proxy, so they share one free trial and one rate limit: all customers together could sign in only five times a minute. List only the proxy, and don't expose the service's own port publicly. If you start uvicorn yourself instead of using the Docker image, pass `--no-proxy-headers`; otherwise uvicorn applies `X-Forwarded-For` by its own rules first.
+
+Set the SMTP variables as well. Outside development a one-time code is only ever emailed, so without a working mail server nobody can sign up with an email address, reset a password or delete their account. These variables must be in the process environment; unlike the others, they are not read from a `.env` file.
+
+If you sell through Stripe, set `PG_LICENSING_STRIPE_API_KEY` and `PG_LICENSING_STRIPE_WEBHOOK_SECRET`. Until the webhook secret is set, payment events are refused and paying customers get no license. In Stripe, let the webhook endpoint send these events:
+
+- `checkout.session.completed` issues the license, valid for the month or year that was paid.
+- `invoice.paid` extends it at each renewal. Without this event licenses run out although the customer keeps paying.
+- `checkout.session.async_payment_succeeded` issues the license for payment methods that take days, such as bank debits.
+
+A license stays valid for `PG_LICENSING_RENEWAL_GRACE_DAYS` after the paid period. Stripe charges for a renewal only after the old period has ended, and the apps ask people to renew once 7 days or fewer are left, so keep it at 8 or more. A refund does not end a license; revoke it in the admin portal.
 
 ---
 
@@ -358,7 +388,7 @@ This service handles **only** license metadata. The following rules are enforced
 ### S6_5-T7: 30-Day Free-Use Enforcement ✅
 
 - License activates a 30-day timer on first use (via `expiry_date = now + 30 days`)
-- `days_remaining()` method returns whole days remaining (0 if expired)
+- `days_remaining()` method returns the days remaining, counting a day that has begun (0 only once expired)
 - `is_expired()` check validates expiry in all validation paths
 - `compute_trial_state()` derives user-facing trial state map:
   - `active`: >7 days remaining

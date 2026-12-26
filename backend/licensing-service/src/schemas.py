@@ -53,9 +53,9 @@ class TrialState(str, Enum):
     can display appropriate messaging (e.g. "30 days remaining", "Trial
     expired — activate now").
 
-    - ``active``:   License is active and within the 30-day window.
+    - ``active``:   License is active and has more than 7 days remaining.
     - ``expiring_soon``: License is active but has <= 7 days remaining.
-    - ``expired``:  License has passed its 30-day expiry (locked state).
+    - ``expired``:  License has passed its expiry date (locked state).
     - ``locked``:   License is revoked, regenerated, or otherwise unusable.
     - ``unactivated``: License key exists but has never been activated.
     """
@@ -124,9 +124,10 @@ class ActivateLicenseRequest(BaseModel):
 
 
 class RegenerateLicenseRequest(BaseModel):
-    """Payload to regenerate a license key.
+    """Payload to regenerate one of the signed-in owner's license keys.
 
-    Accepts either the original license key OR the registered email.
+    Accepts either the original license key OR the owner's own email, which is
+    enough if only one of their licenses can be regenerated.
     At least one identifier must be provided for lookup.
     """
 
@@ -136,7 +137,7 @@ class RegenerateLicenseRequest(BaseModel):
     )
     email: Optional[str] = Field(
         None, min_length=3, max_length=256,
-        description="Registered email for the license (alternative to license_key)"
+        description="Email of the signed-in owner (alternative to license_key)"
     )
 
     @model_validator(mode="after")

@@ -18,6 +18,14 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+val isReleaseTask = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+
+// Address of the licensing service. A release without the right one could not activate any license.
+val licensingServiceUrl = System.getenv("LICENSING_SERVICE_URL").orEmpty().trimEnd('/')
+if (isReleaseTask && !licensingServiceUrl.startsWith("https://")) {
+    throw GradleException("Release build requires LICENSING_SERVICE_URL, the https:// address of the licensing service.")
+}
+
 android {
     namespace = "com.phishguard"
     compileSdk = 35
@@ -37,13 +45,12 @@ android {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
         }
 
-        buildConfigField("String", "LICENSING_SERVICE_URL", "\"https://license.phishguard.dev\"")
+        buildConfigField("String", "LICENSING_SERVICE_URL", "\"$licensingServiceUrl\"")
     }
 
     // ── Signing configuration (S14-T3) ────────────────────────────────────────
     signingConfigs {
         create("release") {
-            val isReleaseTask = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
             val ksPath = System.getenv("PHISHGUARD_KEYSTORE_PATH")
             val ksPass = System.getenv("PHISHGUARD_KEYSTORE_PASSWORD")
             val ksAlias = System.getenv("PHISHGUARD_KEY_ALIAS")
@@ -77,7 +84,7 @@ android {
             isDebuggable = true
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            buildConfigField("String", "LICENSING_SERVICE_URL", "\"http://10.0.2.2:8080\"")
+            buildConfigField("String", "LICENSING_SERVICE_URL", "\"${licensingServiceUrl.ifEmpty { "http://10.0.2.2:8080" }}\"")
         }
         release {
             isMinifyEnabled = true

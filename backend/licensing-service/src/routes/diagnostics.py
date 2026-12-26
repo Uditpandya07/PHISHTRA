@@ -18,6 +18,9 @@ from src.models import DeveloperTrialClaim, License, SupportTicket, User
 
 router = APIRouter(prefix="/api/v1/admin/diagnostics", tags=["diagnostics"])
 
+# Never leave the server, not even for admins.
+_SECRET_COLUMNS = {"password_hash", "security_answer_hash"}
+
 
 @router.get(
     "/run",
@@ -260,10 +263,10 @@ async def get_db_tables(
             count_res = await session.execute(text(f"SELECT COUNT(*) FROM {tbl}"))
             total = int(count_res.scalar() or 0)
             rows_res = await session.execute(text(f"SELECT * FROM {tbl} LIMIT 50"))
-            cols = [c for c in rows_res.keys() if c != "password_hash"]
+            cols = [c for c in rows_res.keys() if c not in _SECRET_COLUMNS]
             rows = []
             for r in rows_res.mappings().all():
-                rows.append({k: (str(v) if v is not None else None) for k, v in r.items() if k != "password_hash"})
+                rows.append({c: (str(r[c]) if r[c] is not None else None) for c in cols})
             result.append({"name": tbl, "count": total, "columns": cols, "rows": rows})
         except Exception as exc:
             result.append({"name": tbl, "count": 0, "columns": [], "rows": [], "error": str(exc)})

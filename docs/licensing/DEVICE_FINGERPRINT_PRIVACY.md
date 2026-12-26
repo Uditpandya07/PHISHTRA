@@ -97,7 +97,7 @@ This flow is documented in the admin portal guide (`docs/licensing/ADMIN_PORTAL_
 |---|---|
 | Fingerprint collision | SHA-256 provides negligible collision probability |
 | Fingerprint spoofing | Fingerprint is combined with app-specific salt |
-| Brute-force regeneration | Regeneration is rate-limited (5/minute) and requires knowledge of license key or email |
+| Brute-force regeneration | Regeneration is rate-limited (5/minute) and requires the license owner to be signed in |
 | Database leak | Only hashed fingerprints are stored — raw device IDs require 2^256 hash preimage |
 | Cross-app tracking | Fingerprint is application-scoped, not a device-wide persistent identifier |
 

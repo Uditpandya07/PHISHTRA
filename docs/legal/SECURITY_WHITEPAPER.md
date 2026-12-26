@@ -102,4 +102,4 @@ Entropies exceeding 7.2 / 8.0 immediately flag packed or obfuscated malicious pa
 4. **Fast-Redirect Chains:** Unrolled and inspected up to depth 5 without executing arbitrary JavaScript.
 
 ---
-*For enterprise security architecture reviews, reach out to security@phishtra.com.*
+*For enterprise security architecture reviews, reach out to phishtra.security@gmail.com.*

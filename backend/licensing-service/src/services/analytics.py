@@ -18,7 +18,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models import License
+from src.models import License, days_until
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +66,7 @@ async def get_analytics_summary(session: AsyncSession) -> dict[str, Any]:
         "8_to_14_days": 0,
         "15_to_21_days": 0,
         "22_to_30_days": 0,
+        "over_30_days": 0,
         "no_expiry": 0,
     }
 
@@ -75,15 +76,17 @@ async def get_analytics_summary(session: AsyncSession) -> dict[str, Any]:
         elif now > ed:
             expiry_buckets["expired"] += 1
         else:
-            days_remaining = (ed - now).days
+            days_remaining = days_until(ed)
             if days_remaining <= 7:
                 expiry_buckets["0_to_7_days"] += 1
             elif days_remaining <= 14:
                 expiry_buckets["8_to_14_days"] += 1
             elif days_remaining <= 21:
                 expiry_buckets["15_to_21_days"] += 1
-            else:
+            elif days_remaining <= 30:
                 expiry_buckets["22_to_30_days"] += 1
+            else:
+                expiry_buckets["over_30_days"] += 1
 
     # Tier distribution
     result = await session.execute(

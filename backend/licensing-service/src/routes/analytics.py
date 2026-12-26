@@ -49,8 +49,7 @@ async def analytics(
 @router.get("/telemetry/dashboard", summary="Get dashboard telemetry data")
 async def get_dashboard_telemetry(session: AsyncSession = Depends(get_session), _admin = Depends(require_role(AdminRole.ADMIN, AdminRole.READ_ONLY))):
     from sqlalchemy import select, func, case
-    from src.models import DeveloperTrialClaim, License, SupportTicket, TelemetryEvent, User
-    import datetime
+    from src.models import DeveloperTrialClaim, License, SupportTicket, TelemetryEvent, User, _utcnow
 
     # Real database counts
     total_users = (await session.execute(select(func.count(User.id)))).scalar() or 0
@@ -69,7 +68,7 @@ async def get_dashboard_telemetry(session: AsyncSession = Depends(get_session), 
     )
     feed = []
     for f in feed_q.scalars():
-        diff = (datetime.datetime.now() - f.created_at).total_seconds()
+        diff = (_utcnow() - f.created_at).total_seconds()
         if diff < 60: time_str = "Just now"
         elif diff < 3600: time_str = f"{int(diff//60)} mins ago"
         elif diff < 86400: time_str = f"{int(diff//3600)} hours ago"

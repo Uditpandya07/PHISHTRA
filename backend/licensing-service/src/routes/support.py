@@ -15,6 +15,7 @@ from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import AdminRole, require_role
+from src.client_ip import get_client_ip
 from src.database import get_session
 from src.models import SupportTicket
 from src.rate_limit import limiter
@@ -125,9 +126,6 @@ async def submit_support_ticket(
     if "@" not in req.email or "." not in req.email:
         raise HTTPException(status_code=400, detail="Please provide a valid email address.")
 
-    forwarded = request.headers.get("x-forwarded-for", "")
-    client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else None)
-
     ticket = SupportTicket(
         name=req.name.strip(),
         email=req.email.strip().lower(),
@@ -135,7 +133,7 @@ async def submit_support_ticket(
         subject=req.subject.strip(),
         license_key=req.license_key.strip() if req.license_key else None,
         message=req.message.strip(),
-        ip_address=client_ip,
+        ip_address=get_client_ip(request),
         status="open",
     )
     session.add(ticket)

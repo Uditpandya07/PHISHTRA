@@ -10,29 +10,23 @@ needs the limiter for decorators).
 Enhanced with:
 - Configurable per-endpoint limits from settings
 - Burst allowance for legitimate traffic patterns
-- IP-based tracking with X-Forwarded-For support
+- IP-based tracking that honours X-Forwarded-For from trusted proxies only
 - Separate limits for admin vs public endpoints
 """
 
 from __future__ import annotations
 
+from limits import parse
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
+from src.client_ip import get_client_ip
 from src.config import settings
 
 
 def _get_rate_limit_key(request) -> str:
-    """Extract rate limit key from request, supporting proxy headers.
-
-    Uses X-Forwarded-For header when available (for deployments behind
-    reverse proxies), falling back to the direct remote address.
-    """
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        # Take the first IP in the chain (original client)
-        return forwarded.split(",")[0].strip()
-    return get_remote_address(request)
+    """Count requests per client IP address."""
+    return get_client_ip(request) or get_remote_address(request)
 
 
 limiter = Limiter(
@@ -41,3 +35,16 @@ limiter = Limiter(
     # Enable retry-after headers for better client experience
     headers_enabled=True,
 )
+
+# Password guesses against one customer account, whatever addresses they come from.
+ACCOUNT_SIGN_IN_LIMIT = parse(settings.rate_limit_login_account)
+
+
+def count_sign_in(account: str) -> bool:
+    """Count an attempt to sign in. Return False if the account has had too many."""
+    return limiter.limiter.hit(ACCOUNT_SIGN_IN_LIMIT, "sign-in", account)
+
+
+def forget_sign_ins(account: str) -> None:
+    """Start counting afresh, once the owner has signed in or reset the password."""
+    limiter.limiter.clear(ACCOUNT_SIGN_IN_LIMIT, "sign-in", account)

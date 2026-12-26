@@ -332,7 +332,7 @@ class PrivacyPolicyActivity : AppCompatActivity() {
             <h2>Contact Us</h2>
             <p>If you have any questions about this privacy policy or Phishtra's 
             privacy practices, please contact us at:</p>
-            <p>Email: privacy@phishtra.com</p>
+            <p>Email: phishtra.security@gmail.com</p>
             
             <hr/>
             <p><em>This privacy policy is designed to be transparent and comprehensive. 

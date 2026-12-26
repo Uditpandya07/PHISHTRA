@@ -3,7 +3,7 @@
  *
  * Mirrors `crates/pg-license/src/types.rs`.
  *
- * S6_75-T5, T6, T7, T8: License enforcement, activation, regeneration,
+ * S6_75-T5, T6, T7, T8: License enforcement, activation,
  * and UI indicators.
  */
 package com.phishguard.license
@@ -54,20 +54,17 @@ data class ActivationResult(
     val message: String
 )
 
-/**
- * Result of a license regeneration call.
- */
-data class RegenerateResult(
-    val success: Boolean,
-    val newLicenseKey: String?,
-    val message: String
-)
-
 /** Default TTL for cached validation (1 hour in milliseconds). */
 const val CACHE_TTL_MS = 60L * 60 * 1000
 
 /** Default trial duration in days. */
 const val TRIAL_DURATION_DAYS = 30
+
+/** The licensing service's plan for keys that are given out to try Phishtra. */
+const val TRIAL_PLAN = "developer_trial"
+
+/** What the licensing service reports as days remaining for a license without an end. */
+const val NEVER_ENDS_DAYS = 9999
 
 /** Licensing service base URL. */
 val LICENSING_SERVICE_URL = BuildConfig.LICENSING_SERVICE_URL

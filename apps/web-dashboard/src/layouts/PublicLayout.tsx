@@ -538,7 +538,7 @@ export default function PublicLayout() {
           gap: 20
         }}>
           <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: 0 }}>
-            &copy; {new Date().getFullYear()} Phishtra Inc. All rights reserved.
+            &copy; {new Date().getFullYear()} Phishtra. All rights reserved.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
             <Link to="/privacy" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '13px' }}>Privacy Policy</Link>

@@ -13,4 +13,5 @@ COPY releases ./releases
 
 EXPOSE 8080
 
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8080"]
+# --no-proxy-headers: only src/client_ip.py decides which proxies to believe.
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8080", "--no-proxy-headers"]

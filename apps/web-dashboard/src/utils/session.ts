@@ -11,6 +11,11 @@ export function markSessionActive(): void {
   }
 }
 
+/** Admins sign in separately and have no customer account behind their session. */
+export function isAdminSession(): boolean {
+  return (localStorage.getItem('userEmail') || '').toLowerCase() === 'admin@phishtra.com';
+}
+
 export function clearSession(): void {
   localStorage.removeItem('token');
   localStorage.removeItem('refreshToken');
@@ -160,10 +165,11 @@ export async function ensureValidSession(): Promise<boolean> {
       // Network offline: keep local session valid if token/refreshToken hasn't expired
       markSessionActive();
       return true;
-    } finally {
-      inflightRefresh = null;
     }
-  })();
+  })().finally(() => {
+    // Not inside the function: it can end before the assignment above has happened.
+    inflightRefresh = null;
+  });
 
   return inflightRefresh;
 }

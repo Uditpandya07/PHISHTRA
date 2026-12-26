@@ -8,7 +8,7 @@
 
 ## 1. Core Commitment: Privacy-By-Design & Zero-Data Retention
 
-Phishtra Inc. was engineered around a foundational premise: **True enterprise cybersecurity must never compromise employee or individual privacy.** 
+Phishtra was engineered around a foundational premise: **True enterprise cybersecurity must never compromise employee or individual privacy.** 
 
 Unlike legacy secure web gateways (SWGs) and cloud-proxy inspection solutions that intercept, decrypt, log, and forward browsing histories to centralized cloud databases, **Phishtra performs 100% of all threat detection heuristics locally on the user's endpoint**.
 
@@ -42,7 +42,7 @@ The only data processed by Phishtra is operational licensing metadata required t
 ### 4.1 European Union (GDPR)
 - **Data Minimization (Art. 5(1)(c)):** Phishtra collects only data strictly necessary for licensing.
 - **Privacy by Design & by Default (Art. 25):** The client-side WASM and JNI scanning architecture ensures that data never leaves the host boundary.
-- **Data Subject Rights (Articles 15–22):** Administrators and individual users may request access, rectification, or erasure of their account records by contacting `dpo@phishtra.com`.
+- **Data Subject Rights (Articles 15–22):** Administrators and individual users may request access, rectification, or erasure of their account records by contacting `phishtra.security@gmail.com`.
 - **Zero Cross-Border Personal Data Transfer:** Because browsing data never leaves the device, cross-border data transfer restrictions under Chapter V of GDPR are inherently satisfied.
 
 ### 4.2 California Consumer Privacy Act (CCPA) / CPRA
@@ -51,10 +51,7 @@ The only data processed by Phishtra is operational licensing metadata required t
 
 ### 4.3 India Digital Personal Data Protection (DPDP) Act 2023
 - **Data Principal Rights:** In full alignment with India's DPDP Act 2023, zero employee web traffic is transferred outside the sovereignty of India.
-- **Grievance Officer:** 
-  - Name: Priya R. Sharma, Legal Counsel & Grievance Officer
-  - Email: `grievance-officer@phishtra.com`
-  - Address: Phishtra Cyber Operations, Cyber City, Gurugram, Haryana 122002, India
+- **Grievances:** Send them to `phishtra.security@gmail.com`.
 
 ---
 
@@ -69,5 +66,5 @@ The only data processed by Phishtra is operational licensing metadata required t
 ## 6. Contact and Inquiries
 
 For regulatory audits, security questionnaires, or privacy inquiries:
-- **Global Data Protection Office:** `privacy@phishtra.com`
-- **Security Compliance Team:** `security@phishtra.com`
+- **Global Data Protection Office:** `phishtra.security@gmail.com`
+- **Security Compliance Team:** `phishtra.security@gmail.com`

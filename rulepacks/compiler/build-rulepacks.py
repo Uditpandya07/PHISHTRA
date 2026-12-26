@@ -4,14 +4,20 @@ build-rulepacks.py — Phishtra Production Rulepack Compiler
 
 Compiles rule definition JSON files into cryptographically signed .pack binaries
 using Ed25519 signatures and deterministic canonical JSON manifest serialization.
+
+The signing key comes from PHISHTRA_SIGNING_KEY_HEX; see README.md in this folder.
 """
 
+import argparse
 import hashlib
 import json
 import os
 import sys
 from datetime import datetime, timezone
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+# Public, because it is in this file: a pack signed with it proves nothing about who made it.
+DEV_KEY_SEED = b"phishtra-deterministic-key-seed!"
 
 def canonical_json(manifest: dict) -> bytes:
     ordered = [
@@ -47,17 +53,29 @@ def sign_manifest(manifest: dict, private_key: Ed25519PrivateKey) -> str:
     signature_bytes = private_key.sign(canonical_bytes)
     return signature_bytes.hex()
 
-def build_production_rulepack(samples_dir: str, output_path: str):
+def load_signing_key(use_dev_key: bool) -> Ed25519PrivateKey:
+    """Return the key in PHISHTRA_SIGNING_KEY_HEX, or the public development key if asked for."""
+    if use_dev_key:
+        print(
+            "[Phishtra Compiler] WARNING: signing with the public development key. "
+            "Anyone can forge packs signed with it, so do not ship this one.",
+            file=sys.stderr,
+        )
+        return Ed25519PrivateKey.from_private_bytes(DEV_KEY_SEED)
+
+    try:
+        seed = bytes.fromhex(os.environ.get("PHISHTRA_SIGNING_KEY_HEX", ""))
+    except ValueError:
+        seed = b""
+    if len(seed) != 32 or seed == DEV_KEY_SEED:
+        sys.exit(
+            "[Phishtra Compiler] PHISHTRA_SIGNING_KEY_HEX must hold a private 32-byte key as 64 hex "
+            "characters. For a local test build only, pass --dev-key instead."
+        )
+    return Ed25519PrivateKey.from_private_bytes(seed)
+
+def build_production_rulepack(samples_dir: str, output_path: str, private_key: Ed25519PrivateKey):
     print(f"[Phishtra Compiler] Compiling rulepack from: {samples_dir}")
-    
-    # Generate reproducible/deterministic dev-signing key or load from env
-    key_seed = os.environ.get("PHISHTRA_SIGNING_KEY_HEX")
-    if key_seed and len(key_seed) == 64:
-        private_key = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(key_seed))
-    else:
-        # Standard reproducible dev-key for deterministic builds
-        fixed_seed = b"phishtra-deterministic-key-seed!"
-        private_key = Ed25519PrivateKey.from_private_bytes(fixed_seed)
 
     pubkey_hex = private_key.public_key().public_bytes_raw().hex()
     print(f"[Phishtra Compiler] Signer Public Key: {pubkey_hex}")
@@ -105,7 +123,11 @@ def build_production_rulepack(samples_dir: str, output_path: str):
     print(f"[Phishtra Compiler] Successfully compiled rulepack to: {output_path} ({len(pack_payload)} bytes)")
 
 if __name__ == "__main__":
-    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    samples = os.path.join(repo_root, "rulepacks", "samples")
-    out = os.path.join(repo_root, "rulepacks", "dist", "rules.pack")
-    build_production_rulepack(samples, out)
+    rulepacks_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    parser = argparse.ArgumentParser(description="Compile rule definitions into a signed rulepack.")
+    parser.add_argument("--input", default=os.path.join(rulepacks_dir, "samples"), help="folder of rule JSON files")
+    parser.add_argument("--output", default=os.path.join(rulepacks_dir, "dist", "rules.pack"), help="pack file to write")
+    parser.add_argument("--dev-key", action="store_true", help="sign with the public development key (never ship the result)")
+    args = parser.parse_args()
+
+    build_production_rulepack(args.input, os.path.abspath(args.output), load_signing_key(args.dev_key))

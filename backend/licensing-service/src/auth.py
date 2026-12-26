@@ -12,15 +12,16 @@ Production-hardened authentication using JWT-based tokens with:
 
 from __future__ import annotations
 
+import hmac
 import logging
 from datetime import datetime, timedelta, timezone
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from src.config import settings
 
@@ -43,12 +44,16 @@ class AdminRole(str, Enum):
 
 # ── Token Schemas ────────────────────────────────────────────────────────────
 
+# Access tokens open the admin routes, refresh tokens only get new tokens.
+TokenType = Literal["access", "refresh"]
+
 
 class TokenPayload(BaseModel):
     """Payload structure for JWT tokens."""
 
     sub: str  # Subject (admin username)
     role: AdminRole
+    type: TokenType
     exp: datetime
     iat: datetime
     jti: str | None = None  # Token ID for revocation tracking
@@ -103,6 +108,22 @@ def _get_admin_credentials() -> dict[str, dict[str, Any]]:
     }
 
 
+def _get_role(admin: dict[str, Any]) -> AdminRole:
+    """Return the role in one admin's credentials."""
+    return AdminRole(admin.get("role", AdminRole.ADMIN.value))
+
+
+def _is_same_secret(given: str, expected: str) -> bool:
+    """Compare two secrets in constant time.
+
+    They are compared as bytes, because compare_digest() raises an error for non-ASCII text.
+    """
+    given_bytes, expected_bytes = (
+        text.encode("utf-8", "surrogatepass") for text in (given, expected)
+    )
+    return hmac.compare_digest(given_bytes, expected_bytes)
+
+
 def create_access_token(username: str, role: AdminRole) -> str:
     """Create a JWT access token.
 
@@ -119,6 +140,7 @@ def create_access_token(username: str, role: AdminRole) -> str:
     payload = TokenPayload(
         sub=username,
         role=role,
+        type="access",
         exp=now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
         iat=now,
         jti=str(uuid.uuid4()),
@@ -130,11 +152,12 @@ def create_access_token(username: str, role: AdminRole) -> str:
     )
 
 
-def create_refresh_token(username: str) -> str:
+def create_refresh_token(username: str, role: AdminRole) -> str:
     """Create a JWT refresh token with longer expiry.
 
     Args:
         username: Admin username
+        role: Admin role for RBAC
 
     Returns:
         Encoded JWT refresh token string
@@ -144,7 +167,8 @@ def create_refresh_token(username: str) -> str:
     now = datetime.now(timezone.utc)
     payload = TokenPayload(
         sub=username,
-        role=AdminRole.ADMIN,  # Refresh tokens carry admin role
+        role=role,
+        type="refresh",
         exp=now + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
         iat=now,
         jti=str(uuid.uuid4()),
@@ -156,25 +180,27 @@ def create_refresh_token(username: str) -> str:
     )
 
 
-def verify_token(token: str) -> TokenPayload:
-    """Verify and decode a JWT token.
+def verify_token(token: str, expected_type: TokenType) -> TokenPayload:
+    """Verify and decode an admin's JWT token.
 
     Args:
         token: JWT token string
+        expected_type: The kind of token that is good for this purpose
 
     Returns:
-        Decoded TokenPayload
+        Decoded TokenPayload, with the role the admin has now
 
     Raises:
-        HTTPException: If token is invalid, expired, or malformed
+        HTTPException: If token is invalid, expired, malformed, of the other kind, or not from
+            a current admin
     """
     try:
-        payload = jwt.decode(
+        claims = jwt.decode(
             token,
             settings.secret_key,
             algorithms=[ALGORITHM],
         )
-        return TokenPayload(**payload)
+        payload = TokenPayload(**claims)
     except jwt.ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -187,6 +213,33 @@ def verify_token(token: str) -> TokenPayload:
             detail=f"Invalid token: {str(e)}",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    except ValidationError:
+        # Customer tokens are signed with the same key but have no admin role. Admin tokens from
+        # older versions do not say which kind they are.
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not an admin token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if payload.type != expected_type:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Not a valid {expected_type} token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Take the role from the settings, not the token: the admin may have been removed or given
+    # another role since.
+    admin = _get_admin_credentials().get(payload.sub)
+    if admin is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unknown admin. Please login again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    payload.role = _get_role(admin)
+    return payload
 
 
 # ── Authentication Dependencies ──────────────────────────────────────────────
@@ -215,11 +268,12 @@ async def authenticate_admin(
     """
     # Method 1: Legacy API key header (Check this first to allow easy override)
     if admin_key is not None:
-        if admin_key == settings.admin_api_key:
+        if _is_same_secret(admin_key, settings.admin_api_key):
             # Legacy key maps to full admin role
             return TokenPayload(
                 sub="legacy-admin",
                 role=AdminRole.ADMIN,
+                type="access",
                 exp=datetime.now(timezone.utc) + timedelta(hours=1),
                 iat=datetime.now(timezone.utc),
             )
@@ -231,7 +285,7 @@ async def authenticate_admin(
     # Method 2: JWT Bearer token
     if credentials is not None:
         try:
-            return verify_token(credentials.credentials)
+            return verify_token(credentials.credentials, "access")
         except HTTPException:
             raise
         except Exception as e:
@@ -318,20 +372,17 @@ async def login(request: Request, req: LoginRequest) -> TokenResponse:
 
     # In production, use bcrypt or argon2 for password hashing
     # For now, constant-time comparison to mitigate timing attacks
-    import hmac
-
-    stored_password = user["password"]
-    if not hmac.compare_digest(req.password, stored_password):
+    if not _is_same_secret(req.password, user["password"]):
         logger.warning("Failed login attempt for user: %s", req.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password",
         )
 
-    role = AdminRole(user.get("role", AdminRole.ADMIN.value))
+    role = _get_role(user)
 
     access_token = create_access_token(req.username, role)
-    refresh_token = create_refresh_token(req.username)
+    refresh_token = create_refresh_token(req.username, role)
 
     logger.info("Successful login for user: %s (role: %s)", req.username, role.value)
 
@@ -351,11 +402,11 @@ async def refresh_token(refresh_token_str: str) -> TokenResponse:
     Returns:
         TokenResponse with new access and refresh tokens
     """
-    payload = verify_token(refresh_token_str)
+    payload = verify_token(refresh_token_str, "refresh")
 
     # Create new tokens
     new_access = create_access_token(payload.sub, payload.role)
-    new_refresh = create_refresh_token(payload.sub)
+    new_refresh = create_refresh_token(payload.sub, payload.role)
 
     return TokenResponse(
         access_token=new_access,

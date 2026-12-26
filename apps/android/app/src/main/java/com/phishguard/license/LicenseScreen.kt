@@ -3,7 +3,7 @@
  *
  * S6_75-T5: ScannerGate composable — wraps scanner behind license check
  * S6_75-T6: ActivationScreen — enter license key to activate
- * S6_75-T7: RegenerationScreen — regenerate lost key via email
+ * S6_75-T7: LostKeyDialog — tells owners where to find their key
  * S6_75-T8: LicenseBadge, LicenseWarningBanner, LicenseStatusCard — license state indicators
  */
 package com.phishguard.license
@@ -31,6 +31,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.phishguard.PRICING_URL
+import com.phishguard.openWebsite
 
 /**
  * Data exposed by [ScannerGate] via [LocalLicenseGateInfo] so that child
@@ -82,7 +84,7 @@ fun LicenseWarningBanner(
     state: LicenseState,
     daysRemaining: Int,
     onActivate: () -> Unit = {},
-    onBuy: () -> Unit = {}
+    onBuy: () -> Unit
 ) {
     // ── Case 1: Expired / Trial expired ──────────────────────────────────────
     if (state == LicenseState.TrialExpired || state == LicenseState.Expired) {
@@ -223,11 +225,7 @@ fun ScannerGate(
                 },
                 onBuy = {
                     showDetailsDialog = false
-                    val intent = android.content.Intent(
-                        android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("https://phishtra.com/pricing")
-                    )
-                    context.startActivity(intent)
+                    openWebsite(context, PRICING_URL)
                 }
             )
         }
@@ -263,7 +261,7 @@ fun ScannerGate(
                             state = uiState.state,
                             daysRemaining = result.daysRemaining,
                             onActivate = { viewModel.showActivationView() },
-                            onBuy = { /* Open pricing page */ }
+                            onBuy = { openWebsite(context, PRICING_URL) }
                         )
                     }
 
@@ -274,7 +272,7 @@ fun ScannerGate(
             // Render dialogs if needed even when canScan is true (e.g. they triggered activate from the badge)
             when (uiState.currentView) {
                 LicenseView.Activation -> ActivationDialog(viewModel = viewModel)
-                LicenseView.Regeneration -> RegenerationDialog(viewModel = viewModel)
+                LicenseView.LostKey -> LostKeyDialog(viewModel = viewModel)
                 LicenseView.Scanner -> { /* No dialog */ }
             }
         }
@@ -293,6 +291,8 @@ private fun LicenseLockedScreen(
     viewModel: LicenseViewModel,
     uiState: LicenseUiState
 ) {
+    val context = LocalContext.current
+
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -341,9 +341,7 @@ private fun LicenseLockedScreen(
 
             // T6: Buy button
             OutlinedButton(
-                onClick = {
-                    // Open pricing page in browser
-                },
+                onClick = { openWebsite(context, PRICING_URL) },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(
@@ -357,8 +355,8 @@ private fun LicenseLockedScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // T7: Regeneration link
-            TextButton(onClick = { viewModel.showRegenerationView() }) {
+            // T7: Lost key link
+            TextButton(onClick = { viewModel.showLostKeyView() }) {
                 Text("Lost your license key?", color = MaterialTheme.colorScheme.primary)
             }
 
@@ -374,10 +372,10 @@ private fun LicenseLockedScreen(
         }
     }
 
-    // Show activation/regeneration screens as dialogs
+    // Show activation/lost key screens as dialogs
     when (uiState.currentView) {
         LicenseView.Activation -> ActivationDialog(viewModel = viewModel)
-        LicenseView.Regeneration -> RegenerationDialog(viewModel = viewModel)
+        LicenseView.LostKey -> LostKeyDialog(viewModel = viewModel)
         LicenseView.Scanner -> { /* No dialog */ }
     }
 }
@@ -457,58 +455,24 @@ private fun ActivationDialog(viewModel: LicenseViewModel) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// T7: Regeneration screen (dialog)
+// T7: Lost key screen (dialog)
 // ═══════════════════════════════════════════════════════════════════════════════
 
 @Composable
-private fun RegenerationDialog(viewModel: LicenseViewModel) {
-    var email by remember { mutableStateOf("") }
-    val uiState by viewModel.uiState.collectAsState()
-
+private fun LostKeyDialog(viewModel: LicenseViewModel) {
     AlertDialog(
         onDismissRequest = { viewModel.showScannerView() },
         title = { Text("Lost Your License Key?") },
         text = {
-            Column {
-                Text(
-                    text = "Enter the email address you used to purchase Phishtra. A new key will be issued.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("Purchase email") },
-                    singleLine = true,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Email
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                uiState.errorMessage?.let { error ->
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = error,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
+            Text(
+                text = "Sign in to your account on the Phishtra website to see your license key, then enter it here.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         },
         confirmButton = {
-            Button(
-                onClick = { viewModel.regenerateLicense(email) },
-                enabled = email.contains("@") && !uiState.isLoading
-            ) {
-                if (uiState.isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text("Regenerate Key")
-                }
+            Button(onClick = { viewModel.showActivationView() }) {
+                Text("Enter Key")
             }
         },
         dismissButton = {
@@ -584,6 +548,7 @@ fun LicenseStatusCard(
     viewModel: LicenseViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) { viewModel.refreshLicenseState() }
 
@@ -607,7 +572,7 @@ fun LicenseStatusCard(
                         state = uiState.state,
                         daysRemaining = result.daysRemaining,
                         onActivate = { viewModel.showActivationView() },
-                        onBuy = { /* Open pricing page */ }
+                        onBuy = { openWebsite(context, PRICING_URL) }
                     )
                 }
 
@@ -642,10 +607,10 @@ fun LicenseStatusCard(
         }
     }
 
-    // Show dialogs for activation/regeneration
+    // Show dialogs for activation/lost key
     when (uiState.currentView) {
         LicenseView.Activation -> ActivationDialog(viewModel = viewModel)
-        LicenseView.Regeneration -> RegenerationDialog(viewModel = viewModel)
+        LicenseView.LostKey -> LostKeyDialog(viewModel = viewModel)
         LicenseView.Scanner -> { /* No dialog */ }
     }
 }
