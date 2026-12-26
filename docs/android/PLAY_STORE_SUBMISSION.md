@@ -201,7 +201,7 @@ Changes will be posted on this page with an updated revision date.
 ## Contact
 
 For privacy-related questions, contact:
-privacy@phishtra.dev
+phishtra.security@gmail.com
 ```
 
 ---
