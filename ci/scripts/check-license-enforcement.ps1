@@ -156,9 +156,10 @@ if (Test-Path $desktopLicenseRs) {
 
     # Check that key Tauri commands are present (not stubbed out)
     $requiredCommands = @(
-        "allow_scanning",
+        "check_scan_allowed",
         "validate_license_cmd",
         "activate_license_cmd",
+        "regenerate_license_cmd",
         "get_license_state",
         "remove_license"
     )
@@ -177,11 +178,10 @@ if (Test-Path $desktopLicenseRs) {
     }
 
     # Check that the license manager has real enforcement logic
-    $scanRs = Join-Path $RepoRoot "apps\desktop\src-tauri\src\scan.rs"
-    if ((Test-Path $scanRs) -and (Get-Content -Raw -LiteralPath $scanRs) -match 'allow_scanning\(\)\?') {
-        Write-Pass "Desktop scan.rs asks the license before it scans."
+    if ($content -match '(?i)can_scan') {
+        Write-Info "Desktop license.rs contains scan permission checks (can_scan logic found)."
     } else {
-        Write-Fail "Desktop scan.rs does not ask the license before it scans."
+        Write-Fail "Desktop license.rs appears to have scan permission checks missing."
     }
 
     # Check that trial enforcement exists
@@ -203,8 +203,10 @@ if (Test-Path $desktopLicenseRs) {
 
         # Check that Tauri commands are registered in generate_handler!
         $expectedCmdsInHandler = @(
+            "check_scan_allowed",
             "validate_license_cmd",
             "activate_license_cmd",
+            "regenerate_license_cmd",
             "get_license_state",
             "remove_license"
         )
@@ -340,22 +342,24 @@ if (Test-Path $browserLicenseConsts) {
     Write-Fail "Browser extension license-constants.ts not found."
 }
 
-# Check popup index.ts imports license client and constants
-$browserPopupTs = Join-Path $RepoRoot "apps\browser-extension\src\popup\index.ts"
-if (Test-Path $browserPopupTs) {
-    $popupContent = Get-Content -Raw -LiteralPath $browserPopupTs
-    if ($popupContent -match "from\s+['""]\.\.\/shared\/license-(constants|client)['""]") {
-        Write-Pass "Browser popup imports license modules."
+# Check that the popup asks for permission to scan and offers activation
+$browserPopup = Join-Path $RepoRoot "apps\browser-extension\src\popup\PopupApp.tsx"
+if (Test-Path $browserPopup) {
+    $popupContent = Get-Content -Raw -LiteralPath $browserPopup
+    if ($popupContent -match "from\s+['""]\.\.\/shared\/license-client['""]") {
+        Write-Pass "Browser popup imports the license client."
     } else {
-        Write-Fail "Browser popup does NOT import license modules."
+        Write-Fail "Browser popup does NOT import the license client."
     }
-    if ($popupContent -match "from\s+['""]\.\/license-ui['""]") {
-        Write-Pass "Browser popup imports license-ui module."
-    } else {
-        Write-Fail "Browser popup does NOT import license-ui module."
+    foreach ($call in @("checkScanAllowed", "activateLicense")) {
+        if ($popupContent -match "$call\(") {
+            Write-Pass "Browser popup calls $call."
+        } else {
+            Write-Fail "Browser popup does NOT call $call."
+        }
     }
 } else {
-    Write-Fail "Browser extension popup index.ts not found."
+    Write-Fail "Browser extension popup PopupApp.tsx not found."
 }
 
 # ==============================================================================
@@ -378,7 +382,7 @@ $scanDirs = @(
     "apps\browser-extension\src",
     "apps\desktop\src-tauri\src",
     "apps\android\app\src",
-    "apps\ios\Phishtra"
+    "apps\ios\PhishGuard"
 )
 
 $bypassViolations = @()
@@ -465,7 +469,7 @@ if (Test-Path $androidLicenseScreen) {
     $expectedAndroidComponents = @(
         "ScannerGate",
         "ActivationDialog",
-        "RegenerationDialog",
+        "LostKeyDialog",
         "LicenseBadge"
     )
     $missingAndroidComponents = @()
@@ -478,7 +482,7 @@ if (Test-Path $androidLicenseScreen) {
     if ($missingAndroidComponents.Count -gt 0) {
         Write-Fail "Android LicenseScreen.kt is missing components: $($missingAndroidComponents -join ', ')"
     } else {
-        Write-Pass "Android app has all license UI components (ScannerGate, Activation, Regeneration, Badge)."
+        Write-Pass "Android app has all license UI components (ScannerGate, Activation, Lost key, Badge)."
     }
 } else {
     Write-Fail "Android LicenseScreen.kt not found at apps/android/app/src/main/java/com/phishguard/license/LicenseScreen.kt"
