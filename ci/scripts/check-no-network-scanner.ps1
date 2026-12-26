@@ -118,23 +118,6 @@ if (-not (Test-Path "$ProjectRoot/src/__tests__/privacy-no-network.test.ts")) {
 }
 
 # --- Ensure Node Dependencies -----------------------------------------------
-# The test environment (jsdom) is declared in the package.json at the repository root.
-$workspaceRoot = (Resolve-Path "$PSScriptRoot\..\..").Path
-if (-not (Test-Path (Join-Path $workspaceRoot "node_modules/jsdom"))) {
-    Write-Log "jsdom not found. Running npm ci at the repository root..."
-    Push-Location $workspaceRoot
-    try {
-        npm ci --no-audit --no-fund
-        if ($LASTEXITCODE -ne 0) {
-            Write-Log "ERROR: npm ci failed with exit code $LASTEXITCODE"
-            exit 2
-        }
-    }
-    finally {
-        Pop-Location
-    }
-}
-
 Write-Log "Checking node_modules..."
 if (-not (Test-Path "$ProjectRoot/node_modules/.package-lock.json")) {
     Write-Log "node_modules not found or incomplete. Running npm install..."
@@ -164,9 +147,21 @@ $reportFile = Join-Path $ReportDir "no-network-test-report-$reportDate.txt"
 $junitFile  = Join-Path $ReportDir "no-network-test-results-$reportDate.xml"
 
 # --- Run the Test -----------------------------------------------------------
-if (-not (Test-Path "$ProjectRoot/dist/manifest.json")) {
-    Write-Warning "The extension is not built (no dist/manifest.json), so this run does not test the extension itself."
+# The test loads the built extension, so build it (and the detection engine, if missing) first.
+Push-Location $ProjectRoot
+try {
+    foreach ($step in @("build:wasm", "build:dev")) {
+        npm run $step
+        if ($LASTEXITCODE -ne 0) {
+            Write-Log "ERROR: npm run $step failed with exit code $LASTEXITCODE"
+            exit 2
+        }
+    }
 }
+finally {
+    Pop-Location
+}
+
 Write-Log "Starting no-network privacy test..."
 Write-Log "Running: npx vitest run --reporter verbose --reporter junit --outputFile $junitFile $TestPattern"
 Write-Log ""

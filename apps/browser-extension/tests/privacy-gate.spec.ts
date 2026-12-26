@@ -1,96 +1,117 @@
-import { test, expect, beforeAll, afterAll } from 'vitest';
-import puppeteer, { Browser, Page } from 'puppeteer';
-import path from 'path';
-import { fileURLToPath } from 'url';
+// @vitest-environment node
+/**
+ * Privacy gate: the built extension must not contact anyone while it scans a page.
+ *
+ * All traffic of the test browser goes through a local proxy that records and refuses it.
+ * That includes requests made while the extension starts, before a debugger could attach.
+ *
+ * `npm run test:privacy` builds the extension first; the build needs Rust.
+ */
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import puppeteer, { type Browser, type WebWorker } from 'puppeteer';
+import { existsSync } from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const EXTENSION_PATH = path.resolve(__dirname, '../dist');
+const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist');
+const PHISHING_URL = 'http://paypa1-login.xyz/verify';
+const LINKS = [...Array.from({ length: 50 }, (_, i) => `https://example-${i}.com/`), PHISHING_URL];
 
-let browser: Browser;
-let page: Page;
+/** Hosts that Chrome itself contacts at startup, also without an extension. */
+const CHROME_HOSTS = new Set(['clients2.google.com', 'accounts.google.com', 'android.clients.google.com']);
 
-const TEST_FILE_PATH = path.resolve(__dirname, 'test-dummy.html');
+const contacted: string[] = [];
+const proxy = http.createServer((req, res) => {
+  contacted.push(new URL(req.url ?? '').hostname);
+  res.writeHead(502).end();
+});
+proxy.on('connect', (req, socket) => {
+  contacted.push((req.url ?? '').replace(/:\d+$/, ''));
+  socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+});
+const site = http.createServer((_req, res) => {
+  res.setHeader('content-type', 'text/html');
+  res.end(`<body>${LINKS.map((url) => `<p><a href="${url}">${url}</a></p>`).join('')}</body>`);
+});
+
+let browser: Browser | undefined;
+let worker: WebWorker;
+
+const outside = () => contacted.filter((host) => !CHROME_HOSTS.has(host));
+const listen = (server: http.Server) =>
+  new Promise<number>((done) => server.listen(0, '127.0.0.1', () => done((server.address() as AddressInfo).port)));
 
 beforeAll(async () => {
-  // Create a local HTML file with 50 links
-  const fs = await import('fs');
-  let html = '<html><body>';
-  for (let i = 0; i < 50; i++) {
-    html += `<a href="https://example-${i}.com">Link ${i}</a><br>`;
+  for (const file of ['manifest.json', 'wasm/pg_core_bg.wasm']) {
+    if (!existsSync(path.join(DIST, file))) {
+      throw new Error(`dist/${file} is missing. Run "npm run build:wasm" and "npm run build:dev" first.`);
+    }
   }
-  html += '</body></html>';
-  fs.writeFileSync(TEST_FILE_PATH, html);
+  const [proxyPort, sitePort] = [await listen(proxy), await listen(site)];
 
-  // Launch browser with the extension loaded
-  const chromePath = process.env.PUPPETEER_EXECUTABLE_PATH ||
-    (fs.existsSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe')
-      ? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
-      : undefined);
-
+  // Puppeteer's own Chrome: regular Chrome ignores --load-extension.
   browser = await puppeteer.launch({
     headless: true,
-    executablePath: chromePath,
     args: [
-      `--disable-extensions-except=${EXTENSION_PATH}`,
-      `--load-extension=${EXTENSION_PATH}`,
+      `--disable-extensions-except=${DIST}`,
+      `--load-extension=${DIST}`,
+      `--proxy-server=http://127.0.0.1:${proxyPort}`,
+      // Only the test page skips the proxy; other local addresses are recorded too.
+      `--proxy-bypass-list=<-loopback>;127.0.0.1:${sitePort}`,
       '--no-sandbox',
-      '--disable-setuid-sandbox'
-    ]
+    ],
   });
+  const target = await browser.waitForTarget(
+    (t) => t.type() === 'service_worker' && t.url().endsWith('/background/index.js'),
+    { timeout: 20_000 },
+  );
+  worker = (await target.worker())!;
+
+  // The worker can be found before its extension APIs are ready.
+  while (!(await worker.evaluate(() => Boolean(globalThis.chrome?.storage)))) {
+    await new Promise((done) => setTimeout(done, 50));
+  }
+
+  // Without a license the extension refuses to scan, and this test would prove nothing.
+  await worker.evaluate(() =>
+    chrome.storage.local.set({
+      phishtra_license_key: 'privacy-gate',
+      phishtra_license_cached_result: {
+        state: 'licensed', days_remaining: 30, product_tier: 'browser', message: '', valid: true,
+      },
+      phishtra_license_cache_timestamp: Date.now(),
+    }),
+  );
 });
 
 afterAll(async () => {
-  if (browser) {
-    await browser.close();
-  }
-  const fs = await import('fs');
-  if (fs.existsSync(TEST_FILE_PATH)) {
-    fs.unlinkSync(TEST_FILE_PATH);
-  }
+  await browser?.close();
+  proxy.close();
+  site.close();
 });
 
-test('Privacy Gate: Zero external HTTP requests during navigation', async () => {
-  const externalRequests: string[] = [];
+test('Privacy Gate: scanning a page contacts nobody', async () => {
+  const page = await browser!.newPage();
+  await page.goto(`http://127.0.0.1:${(site.address() as AddressInfo).port}/`);
 
-  page = await browser.newPage();
+  // The content script marks the phishing link once the engine has judged it.
+  await page.waitForSelector('.phishtra-threat-badge', { timeout: 15_000 });
 
-  page.on('request', (req) => {
-    const url = req.url();
-    // Ignore data URIs and local file URIs
-    if (!url.startsWith('data:') && !url.startsWith('file:')) {
-      externalRequests.push(`Page Request: ${url}`);
-    }
-  });
+  // The extension's own scan entry point answers with a verdict from the engine.
+  const settings = await browser!.newPage();
+  await settings.goto(`chrome-extension://${new URL(worker.url()).host}/settings/index.html`);
+  const scan = await settings.evaluate(
+    (url) => chrome.runtime.sendMessage({ type: 'scan:url', payload: { url, context: 'BrowserClick' } }),
+    PHISHING_URL,
+  );
+  expect(scan).toMatchObject({ success: true });
 
-  // Attach to the service worker to intercept background script requests
-  const targets = await browser.targets();
-  const backgroundTarget = targets.find(t => t.type() === 'service_worker' && t.url().includes('chrome-extension://'));
-  
-  if (backgroundTarget) {
-    const swWorker = await backgroundTarget.worker();
-    if (swWorker) {
-      const client = await backgroundTarget.createCDPSession();
-      await client.send('Network.enable');
-      client.on('Network.requestWillBeSent', (e) => {
-        const url = e.request.url;
-        if (!url.startsWith('chrome-extension://') && !url.startsWith('data:')) {
-          externalRequests.push(`Background Request: ${url}`);
-        }
-      });
-    }
-  }
+  await new Promise((done) => setTimeout(done, 2000));
+  expect(outside()).toEqual([]);
 
-  // Load the local file. This will trigger the content script to extract all 50 URLs
-  // and send them to the background script for scanning.
-  await page.goto(`file://${TEST_FILE_PATH}`, { waitUntil: 'networkidle0' });
-
-  // Give the extension 2 seconds to finish any offline background processing
-  await new Promise(r => setTimeout(r, 2000));
-
-  if (externalRequests.length > 0) {
-    console.error('Violating requests found:', externalRequests);
-  }
-
-  // Assert absolutely zero external network requests were made
-  expect(externalRequests.length).toBe(0);
-}, 30000);
+  // Control: a request from the extension does show up in the recording.
+  await worker.evaluate(() => fetch('http://control.test/').catch(() => undefined));
+  expect(outside()).toEqual(['control.test']);
+});

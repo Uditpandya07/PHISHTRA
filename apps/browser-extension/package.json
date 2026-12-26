@@ -19,6 +19,7 @@
     "prebuild": "npm run clean",
     "test": "vitest run src/",
     "test:watch": "vitest src/",
+    "pretest:privacy": "npm run build:wasm && npm run build:dev",
     "test:privacy": "vitest run tests/privacy-gate.spec.ts",
     "validate:release": "node scripts/validate-release.mjs",
     "test:cross-browser": "vitest run --config vitest.e2e.config.ts tests/cross-browser/",
@@ -57,7 +58,8 @@
     "rimraf": "^6.0.0",
     "typescript": "^5.5.0",
     "typescript-eslint": "^8.59.1",
-    "vitest": "^4.1.5"
+    "vitest": "^4.1.5",
+    "wasm-pack": "^0.15.2"
   },
   "engines": {
     "node": ">=20.0.0"
