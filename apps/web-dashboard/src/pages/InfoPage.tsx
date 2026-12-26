@@ -1,7 +1,7 @@
 import { useLocation, Link } from 'react-router-dom';
 import { 
-  Book, Code, ShieldAlert, FileText, Users, Briefcase, FileSignature, 
-  Shield, Cookie, Download, Smartphone
+  Book, Code, ShieldAlert, FileText, Users, Briefcase,
+  Cookie, Download, Smartphone
 } from 'lucide-react';
 import BentoCard from '../components/BentoCard';
 import { motion } from 'framer-motion';
@@ -224,42 +224,6 @@ export default function InfoPage() {
               <div style={{ background: 'var(--bg-sidebar)', padding: '16px', border: '1px solid var(--border-color)' }}>
                 Reach out to our team via <a href="/?contact=1" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>Contact Support</a> or <a href="mailto:phishtra.security@gmail.com" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>phishtra.security@gmail.com</a>.
               </div>
-            </div>
-          ),
-        };
-      case '/privacy':
-        return {
-          title: 'Privacy Policy',
-          subtitle: 'LEGAL.PRIVACY_COMPLIANCE',
-          icon: <Shield size={24} color="var(--primary)" />,
-          description: 'Effective Date: ' + new Date().toLocaleDateString(),
-          content: (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
-              <p>At Phishtra Inc. ("we," "our," or "us"), we respect your privacy and are committed to protecting it through our compliance with this policy. This Privacy Policy describes the types of information we may collect from you or that you may provide when you visit the website Phishtra.com or use our products.</p>
-              <h4 style={{ margin: '16px 0 4px', color: 'var(--text-primary)' }}>1. INFORMATION WE COLLECT</h4>
-              <p>We do not collect any browsing history, URLs, web page contents, passwords, or personal communication data. Our on-device architecture ensures all heuristic analysis remains on your hardware.</p>
-              <p>We only collect:</p>
-              <ul style={{ paddingLeft: '16px', margin: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <li><strong>Account Information:</strong> Name, email address, and payment details when you purchase a subscription.</li>
-                <li><strong>Telemetry Data:</strong> Anonymous device hash (SHA-256), operating system version, and Phishtra application version for licensing and updates.</li>
-                <li><strong>Threat Metrics:</strong> Aggregated, non-identifiable statistics on blocked threat categories (e.g., "100 phishing attempts blocked").</li>
-              </ul>
-            </div>
-          ),
-        };
-      case '/terms':
-        return {
-          title: 'Terms of Service',
-          subtitle: 'LEGAL.USER_AGREEMENT',
-          icon: <FileSignature size={24} color="var(--primary)" />,
-          description: 'Last Updated: ' + new Date().toLocaleDateString(),
-          content: (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
-              <p>These Terms of Service ("Terms") govern your use of the Phishtra Inc. website, products, and services (collectively, the "Services"). By accessing or using our Services, you agree to be bound by these Terms.</p>
-              <h4 style={{ margin: '16px 0 4px', color: 'var(--text-primary)' }}>1. LICENSE AND ACCESS</h4>
-              <p>Subject to your compliance with these Terms and your payment of any applicable fees, Phishtra Inc. grants you a limited, non-exclusive, non-transferable, non-assignable license to access and make personal use of the Services.</p>
-              <h4 style={{ margin: '16px 0 4px', color: 'var(--text-primary)' }}>2. RESTRICTIONS</h4>
-              <p>You may not: reverse engineer, decompile, disassemble, or circumvent any security measures within the Phishtra software or ONNX ML models.</p>
             </div>
           ),
         };
