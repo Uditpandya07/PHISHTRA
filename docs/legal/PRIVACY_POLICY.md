@@ -8,7 +8,7 @@
 
 ## 1. Core Commitment: Privacy-By-Design & Zero-Data Retention
 
-Phishtra Inc. was engineered around a foundational premise: **True enterprise cybersecurity must never compromise employee or individual privacy.** 
+Phishtra was engineered around a foundational premise: **True enterprise cybersecurity must never compromise employee or individual privacy.** 
 
 Unlike legacy secure web gateways (SWGs) and cloud-proxy inspection solutions that intercept, decrypt, log, and forward browsing histories to centralized cloud databases, **Phishtra performs 100% of all threat detection heuristics locally on the user's endpoint**.
 
